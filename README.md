@@ -41,7 +41,7 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | The guest acts with the normal interface (move, shoot, abilities) | ✅ Move, abilities, unit switching |
 | End turn, hacking and other special cases | 🚧 End turn ✅, hacking and others to do |
 | Each player controls their own soldiers | ✅ Automatic split, partner marker (pre-mission split screen to do) |
-| Simultaneous XCOM turn for both players | To do |
+| Simultaneous XCOM turn for both players | ✅ Turn ends when both are ready (on-screen status to do) |
 | Launch without the console (menus) | To do |
 
 Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).

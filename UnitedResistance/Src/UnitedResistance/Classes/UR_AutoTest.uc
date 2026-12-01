@@ -42,7 +42,7 @@ var bool bQuitting;
 var float QuitDelay;
 
 // Host
-var bool bLoadRequested, bHosting, bShared, bClientGone, bQuicksaveTested;
+var bool bLoadRequested, bHosting, bShared, bClientGone, bQuicksaveTested, bHostEndedTurn;
 
 // Client
 var bool bJoined, bLoggedConnectedMP;
@@ -372,6 +372,18 @@ function HostTick()
 		bQuicksaveTested = true;
 		Check(UR_AutosaveMgr(`AUTOSAVEMGR) != none, "rules: the autosave manager is UR_AutosaveMgr (" $ `AUTOSAVEMGR.Class.Name $ ")");
 		`AUTOSAVEMGR.DoQuicksave(OnHostQuicksave);
+	}
+	else if (GetSpike().bClientEndTurnReady && !GetSpike().bHostEndTurnReady && !bHostEndedTurn)
+	{
+		// Work item 3: the client is ready; the host plays its End turn button a moment later.
+		if (WaitTime > 2)
+		{
+			bHostEndedTurn = true;
+			Check(class'UR_TurnSync'.static.CheckXComTurn() == "", "host: still the XCOM turn while the client waits");
+			XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).PerformEndTurn(ePlayerEndTurnType_PlayerInput);
+			Info("host: End turn pressed (both players ready)");
+			NextPhase();
+		}
 	}
 	else if (bClientGone)
 	{
@@ -891,7 +903,9 @@ function RunScenario()
 	case 10: // the host ends the turn
 		if (Spike.NumActionResults > ResultsAtStart)
 		{
-			if (Check(Left(Spike.LastActionResult, 2) == "OK", "end turn executed by the host (" $ Spike.LastActionResult $ ")"))
+			// Work item 3: the client is ready first, the turn waits for the host (the host's test presses End turn then).
+			if (Check(Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "waiting for the host") >= 0,
+				"end turn: client ready, waiting for the host (" $ Spike.LastActionResult $ ")"))
 				GotoStep(11);
 			else
 				GotoStep(13);
@@ -1378,27 +1392,10 @@ static function string GetAbilityName(UITacticalHUD TacticalHUD, int Idx)
 	return Template != none ? string(Template.DataName) : "?";
 }
 
-/// History index of the latest turn begin (XCOM or not) after AfterIndex, or -1.
+/// History index of the latest turn begin (XCOM or not) after AfterIndex, or -1 (see UR_TurnSync).
 static function int FindTurnBegin(int AfterIndex, bool bXCom)
 {
-	local XComGameStateHistory History;
-	local XComGameState GameState;
-	local XComGameStateContext_TacticalGameRule RuleContext;
-	local XComGameState_Player PlayerState;
-	local int Idx;
-
-	History = `XCOMHISTORY;
-	for (Idx = History.GetCurrentHistoryIndex(); Idx > AfterIndex; --Idx)
-	{
-		GameState = History.GetGameStateFromHistory(Idx);
-		RuleContext = GameState != none ? XComGameStateContext_TacticalGameRule(GameState.GetContext()) : none;
-		if (RuleContext == none || RuleContext.GameRuleType != eGameRule_PlayerTurnBegin)
-			continue;
-		PlayerState = XComGameState_Player(History.GetGameStateForObjectID(RuleContext.PlayerRef.ObjectID));
-		if (PlayerState != none && (PlayerState.TeamFlag == eTeam_XCom) == bXCom)
-			return Idx;
-	}
-	return -1;
+	return class'UR_TurnSync'.static.FindTurnBegin(AfterIndex, bXCom);
 }
 
 static function UR_NetSpike GetSpike()

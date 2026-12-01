@@ -21,6 +21,18 @@ simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 	return super.Visualizer_SelectUnit(SelectedUnit);
 }
 
+/// Work item 3: during a co-op session, the host's End turn only ends the turn once the client is ready too.
+simulated function bool PerformEndTurn(EPlayerEndTurnType eEndTurnType)
+{
+	if (eEndTurnType == ePlayerEndTurnType_PlayerInput && class'UR_Session'.static.IsCoopHostActive()
+		&& class'UR_TurnSync'.static.CheckXComTurn() == "" && !class'UR_TurnSync'.static.OnHostEndTurn())
+	{
+		PlaySound(SoundCue'SoundUI.PositiveUISelctionCue', true, true);
+		return true; // waiting for the client
+	}
+	return super.PerformEndTurn(eEndTurnType);
+}
+
 /// Host: after the ownership table changed, do not keep a soldier of the client selected.
 static function SelectOwnUnitIfNeeded()
 {

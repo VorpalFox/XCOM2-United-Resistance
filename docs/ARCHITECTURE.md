@@ -136,6 +136,7 @@ Vue d'ensemble :
 | `UR_Ownership` | `Object` (statique) | hôte + client | — | Chantier 2 : table de propriété des soldats, répartition, envoi |
 | `UR_TacticalController` | `XComTacticalController` | hôte (tout jeu solo, n'agit qu'en session) | une mission | L'hôte ne sélectionne que ses soldats |
 | `UR_UIUnitFlag` | `UIUnitFlag` | hôte + client | un drapeau d'unité | Repère « PARTENAIRE » sur les soldats de l'autre joueur |
+| `UR_TurnSync` | `Object` (statique) | hôte + client | — | Chantier 3 : le tour XCOM se termine quand les deux joueurs sont prêts |
 | `UR_Visualizations` | `Object` (statique) | hôte + client | — | Copies de fonctions de visualisation du jeu, avec le comportement solo en session (mise en overwatch) |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
 | `UR_AbilityToHitCalc_StandardAim`, `UR_AbilityToHitCalc_StasisLance` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Coup critique en flanc, skulljack, comme en solo |
@@ -286,7 +287,7 @@ Remplace `XComMPTacticalController` partout (voir section 3). Chaque surcharge a
 | Élément | Description |
 |---|---|
 | `SetInputState(État, bForce)` | Force (`bForce = true`) tout changement d'état demandé par l'interface, sauf `Multiplayer_Inactive` et `''`, qui bloqueraient le joueur. Sans ça, pendant le replay, l'interface ne revient jamais à `ActiveUnit_Moving` après une capacité, une annulation ou un changement de soldat : pas d'aperçu de déplacement (l'état branche l'aperçu sur le soldat actif en y **entrant**), clics restés en mode ciblage, impossible de sélectionner un soldat au clic. |
-| `PerformEndTurn(Type)` | Bouton Fin de tour du joueur : son de validation et `UR_Actions.RequestEndTurn`. Le chemin du JcJ (fenêtre de confirmation, puis vérification native « est-ce mon tour ? » dans `XGPlayer.EndTurn`) n'aboutit pas sur le client. Les fins de tour automatiques (minuteur) passent par l'original. |
+| `PerformEndTurn(Type)` | Bouton Fin de tour du joueur : son de validation et `UR_Actions.RequestEndTurn` (le client est alors prêt, voir section 4.12). Le chemin du JcJ (fenêtre de confirmation, puis vérification native « est-ce mon tour ? » dans `XGPlayer.EndTurn`) n'aboutit pas sur le client. Les fins de tour automatiques (minuteur) passent par l'original. |
 | `Visualizer_SelectUnit(Unité)` | Si la sélection change pendant qu'une capacité est en train d'être visée (par exemple quand une action de l'hôte déplace le focus du client), annule d'abord le ciblage (`UITacticalHUD.CancelTargetingAction`). |
 
 ### 4.7 Actions de visualisation : `UR_Action_*`
@@ -379,7 +380,24 @@ Quel joueur contrôle quel soldat XCOM. La table vit dans `UR_NetSpike` (`OwnedU
 | `UR_Ownership.AssignNewUnits()`, `FindObtainingOwner(Unité)` | Hôte, dans `UR_HostSync.Tick` juste avant chaque envoi de frames : une unité XCOM absente de la table (contrôle mental, VIP escorté, soldat apparu…) va au propriétaire du soldat XCOM dont la dernière capacité la visait (cible principale ou multi-cible, 200 dernières frames), sinon à l'hôte. La table modifiée est renvoyée **avant** les frames qui montrent l'unité. Non testé en jeu (aucun cas dans la sauvegarde de test). |
 | `UR_UIUnitFlag` | Remplace `UIUnitFlag`. En session (ou pendant le chargement du client), `SetNames` ajoute au surnom des soldats de l'autre joueur le repère localisé `m_strPartnerTag` (« PARTENAIRE » / « PARTNER », `Localization/UnitedResistance.fra` / `.int`). `RefreshAll()` réécrit les noms de tous les drapeaux quand la table change (hôte : après la répartition et après une nouvelle unité ; client : à la réception de la table). |
 
-À venir : écran de répartition avant le combat (avec le chantier 4), tour simultané (chantier 3 : pour l'instant, un joueur qui finit le tour le finit pour les deux).
+À venir : écran de répartition avant le combat (avec le chantier 4).
+
+### 4.12 `UR_TurnSync` (chantier 3 : tour XCOM simultané)
+
+Les deux joueurs jouent le tour XCOM en même temps ; le tour ne se termine que quand **les deux** ont appuyé sur Fin de tour. Quand plus aucun soldat XCOM ne peut agir, le jeu termine le tour tout seul, comme en solo (inchangé). Un joueur prêt ne peut pas encore annuler.
+
+| Élément | Description |
+|---|---|
+| `UR_NetSpike.bHostEndTurnReady`, `bClientEndTurnReady`, `ReadyTurnIndex` | Hôte : qui est prêt, et pour quel tour (index du dernier début de tour XCOM dans l'historique). |
+| `UR_NetSpike.bPartnerEndTurnReady` | Client : l'hôte est prêt. |
+| `OnHostEndTurn()` | Hôte, appelée par `UR_TacticalController.PerformEndTurn` (bouton de l'hôte, en session, pendant le tour XCOM). Marque l'hôte prêt ; si le client l'est déjà, le tour se termine normalement, sinon l'hôte est prévenu et `UR_TurnStatus` part au client. |
+| `OnClientEndTurn()` | Hôte, à la réception de `UR_EndTurn`. Marque le client prêt ; si l'hôte l'est déjà, termine le tour (`UR_Actions.EndTurnOnHost`), sinon répond `OK: ready, waiting for the host to end its turn` et prévient l'hôte. |
+| `OnStatusReceived()` | Client : l'hôte est prêt, message en console. |
+| `ResetIfNewTurn()`, `Reset()` | Les drapeaux appartiennent à un tour : ils sont oubliés quand un nouveau tour XCOM commence, et remis à zéro quand le tour se termine. |
+| `CheckXComTurn()` | `""` pendant la phase d'actions du tour XCOM, sinon le refus. |
+| `FindTurnBegin(Après, bXCom)` | Index du dernier début de tour (XCOM ou non) dans l'historique (aussi utilisée par le test automatique). |
+
+Les messages « prêt / en attente » passent pour l'instant par la console et le log ; un affichage à l'écran viendra avec le chantier 4.
 
 ## 5. Protocole réseau
 
@@ -399,10 +417,11 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | *(historique partiel)* | H → C | — | Nouvelles frames, visualisées par le replay. |
 | `HistoryReceived` | C → H | — | Envoyé **par le jeu** (ruleset JcJ) après chaque historique reçu ; sert d'accusé de réception. |
 | `UR_Action` | C → H | voir ci-dessous | Action du joueur client. |
-| `UR_EndTurn` | C → H | — | Le joueur client a appuyé sur Fin de tour. |
+| `UR_EndTurn` | C → H | — | Le joueur client a appuyé sur Fin de tour (chantier 3 : il est prêt ; le tour se termine quand l'hôte l'est aussi). |
 | `UR_ActionResult` | H → C | string | Réponse à `UR_Action` ou `UR_EndTurn` : `OK: …` / `refused: …` / `failed: …`. |
 | `UR_HackChoice` | C → H | int unité, int option de récompense | Choix fait sur l'écran de piratage du client (section 4.10). Pas de réponse : le résultat arrive par l'historique. |
 | `UR_HackCancel` | C → H | int unité | Le client annule son piratage. |
+| `UR_TurnStatus` | H → C | int hôte prêt, int client prêt | Chantier 3 : l'hôte est prêt à finir le tour. |
 | `UR_Ownership` | H → C | int nombre, puis (int ObjectID, int propriétaire : 0 hôte, 1 client) | Table de propriété des soldats (section 4.11), envoyée au partage avant `UR_LoadMission`. |
 | `UR_MoveRequest` | C → H | int ObjectID, int dx, int dy | **(dev)** Déplacement par la console. |
 | `UR_MoveResult` | H → C | string | **(dev)** Réponse. |
@@ -482,6 +501,6 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 |---|---|
 | 1c | Fin de tour et actions spéciales (piratage…) dans `UR_Actions` / `UR_ClientRuleset`. |
 | 2 | Propriété des unités : table, répartition automatique, application, unités arrivées en cours de mission et repère « PARTENAIRE » faits (section 4.11) ; reste un écran de répartition (avec le chantier 4). |
-| 3 | Tour XCOM simultané : l'hôte ne termine le tour que quand les deux joueurs ont fini. |
+| 3 | Tour XCOM simultané : fait (section 4.12) ; restent l'affichage à l'écran de l'état « prêt » et l'annulation. |
 | 4 | Lancement sans console : interface (lobby, rejoindre), probablement un `UIScreenListener` sur le menu et l'écran de mission. |
 | Plus tard | « Ombre » de l'autre joueur (case survolée) via nos propres remote commands ; découpage de `UR_NetSpike` en classes de connexion / partage / debug. |

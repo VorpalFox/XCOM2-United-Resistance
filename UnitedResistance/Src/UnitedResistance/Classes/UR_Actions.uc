@@ -426,7 +426,7 @@ static function string EndTurnOnHost()
 	EndTurnContext.SetSendGameState(true);
 	Rules.SubmitGameStateContext(EndTurnContext);
 	EndTurnContext.SetSendGameState(false);
-	return "OK: XCOM turn ended by the client";
+	return "OK: XCOM turn ended (both players ready)";
 }
 
 //---------------------------------------------------------------------------------------

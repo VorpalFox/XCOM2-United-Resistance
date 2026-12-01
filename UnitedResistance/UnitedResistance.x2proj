@@ -49,6 +49,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_Ownership.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_TacticalController.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIUnitFlag.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_TurnSync.uc" />
     <Content Include="Localization\UnitedResistance.int" />
     <Content Include="Localization\UnitedResistance.fra" />
     <Content Include="Src\UnitedResistance\Classes\UR_AutoTest.uc" />

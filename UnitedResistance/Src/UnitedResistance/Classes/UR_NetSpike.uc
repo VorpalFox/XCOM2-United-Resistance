@@ -49,6 +49,12 @@ var int NumActionResults;             // client: number of UR_ActionResult recei
 var array<int> OwnedUnitIDs;
 var array<int> OwnedUnitOwners;
 
+// Work item 3: simultaneous XCOM turn (see UR_TurnSync)
+var bool bHostEndTurnReady;           // host: the host pressed End turn this XCOM turn
+var bool bClientEndTurnReady;         // host: the client pressed End turn this XCOM turn
+var int ReadyTurnIndex;               // host: history index of the XCOM turn begin these flags belong to
+var bool bPartnerEndTurnReady;        // client: the host is ready to end the turn
+
 // Hacking (see UR_UIHackingScreen)
 var int PendingClientHackUnitID;      // client: unit of the last hack started by this client
 var int PendingRemoteHackUnitID;      // host: unit of the hack started by the client, waiting for its choice
@@ -537,10 +543,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == class'UR_Actions'.const.CMD_END_TURN)
 	{
-		Message = class'UR_Actions'.static.EndTurnOnHost();
+		Message = class'UR_TurnSync'.static.OnClientEndTurn();
 		Say("Client end turn: " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
 		GetNetMgr().SendRemoteCommand(class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+	}
+	else if (Command == class'UR_TurnSync'.const.CMD_TURN_STATUS)
+	{
+		class'UR_TurnSync'.static.OnStatusReceived(RawParams);
 	}
 	else if (Command == class'UR_Ownership'.const.CMD_OWNERSHIP)
 	{
@@ -667,5 +677,6 @@ static function string GetLocalName()
 defaultproperties
 {
 	ClientGameClass="XComGame.XComMPTacticalGame"
+	ReadyTurnIndex=-2
 	bForwardActions=true
 }
