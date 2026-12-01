@@ -594,9 +594,9 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 
 | Chantier | Changement prévu |
 |---|---|
-| 1c | Fin de tour et actions spéciales (piratage…) dans `UR_Actions` / `UR_ClientRuleset`. |
-| 2 | Propriété des unités : table, répartition automatique, application, unités arrivées en cours de mission et repère « PARTENAIRE » faits (section 4.11) ; reste un écran de répartition (avec le chantier 4). |
-| 3 | Tour XCOM simultané : fait (section 4.12) ; restent l'affichage à l'écran de l'état « prêt » et l'annulation. |
-| 4 | Lancement sans console : fait pour l'escarmouche (section 4.13) ; restent l'affichage à l'écran des messages du tour simultané, un écran de répartition des soldats, la recherche de parties (Steam). |
-| Multi | Jusqu'à 4 joueurs : fait et vérifié à deux (section 4.15) ; reste l'essai à trois jeux ou plus. |
-| Plus tard | « Ombre » de l'autre joueur (case survolée) via nos propres remote commands ; découpage de `UR_NetSpike` en classes de connexion / partage / debug. |
+| Campagne | Lancer la co-op depuis une mission de campagne sans la console : `URHost` en mission (ou un bouton) qui met `bHostCoopPending`, pour avoir l'attente et « LANCER LA CO-OP » comme en escarmouche. Les clients ne voient que le tactique ; entre deux missions ils retournent au menu et rejoignent la suivante. |
+| 2 / 4 | Écran de répartition des soldats avant le combat (remplit la table de `UR_Ownership` à la place de la répartition automatique). |
+| 4 | Recherche de parties / invitation Steam (aujourd'hui : IP directe). |
+| Visuel | Caméra des capacités de l'hôte hors de vue du client (`ShouldFrameAbility`, section 7). |
+| Publication | Nettoyage avant publication : commandes console de développement, test automatique, empaquetage Workshop. |
+| Plus tard | « Ombre » de l'autre joueur (case survolée) via nos propres remote commands ; découpage de `UR_NetSpike` en classes de connexion / partage / debug ; annuler « prêt » en fin de tour (aujourd'hui impossible : les points d'action sont retirés). |
