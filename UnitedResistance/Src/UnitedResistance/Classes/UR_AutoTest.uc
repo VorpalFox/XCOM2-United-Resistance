@@ -383,6 +383,8 @@ function CheckRuleOverrides()
 	CheckAbilityObjects('Suppression');
 	CheckAbilityObjects('SKULLJACKAbility');
 	CheckAbilityObjects('Shadowbind');
+	CheckOverwatchVisualization('Overwatch');
+	CheckOverwatchVisualization('PistolOverwatch');
 	Check(UR_HostRuleset(`TACTICALRULES) != none, "rules: the host's ruleset is UR_HostRuleset (" $ `TACTICALRULES.Class.Name $ ")");
 	Check(class'UR_Session'.static.IsCoopSessionActive() == false, "host: no co-op session before hosting");
 }
@@ -416,6 +418,21 @@ function CheckAbilityObjects(name TemplateName)
 		bBaseClassLeft = bBaseClassLeft || IsReplacedBaseClass(Effect.Class.Name);
 	}
 	Check(!bBaseClassLeft, "rules: " $ TemplateName $ " uses the mod's classes (" $ Objects $ ")");
+}
+
+function CheckOverwatchVisualization(name TemplateName)
+{
+	local X2AbilityTemplate Template;
+	local delegate<X2AbilityTemplate.BuildVisualizationDelegate> OurFn;
+
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(TemplateName);
+	if (Template == none)
+	{
+		Info("rules: no ability template " $ TemplateName);
+		return;
+	}
+	OurFn = class'UR_Visualizations'.static.OverwatchAbility_BuildVisualization;
+	Check(Template.BuildVisualizationFn == OurFn, "rules: " $ TemplateName $ " uses the mod's overwatch visualization");
 }
 
 /// A base game class that the mod replaces (its instance should have been created as the mod class).

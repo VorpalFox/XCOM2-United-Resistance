@@ -11,6 +11,9 @@ class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentIn
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
 
+// Ability templates using X2Ability_DefaultAbilitySet.OverwatchAbility_BuildVisualization (see PatchVisualizationTemplates)
+var array<name> OverwatchVisualizationTemplates;
+
 static event OnLoadedSavedGame()
 {}
 
@@ -22,6 +25,34 @@ static event OnPostTemplatesCreated()
 {
 	`log("Mod loaded - templates created.",, 'UnitedResistance');
 	PatchStandardAimTemplates();
+	PatchVisualizationTemplates();
+}
+
+/// Ability templates whose visualization function has an IsMultiPlayerGame() test (true during a co-op
+/// session): use the UR_Visualizations copy instead.
+static function PatchVisualizationTemplates()
+{
+	local X2AbilityTemplateManager Manager;
+	local X2DataTemplate DataTemplate;
+	local X2AbilityTemplate Template;
+	local int NumPatched;
+	local delegate<X2AbilityTemplate.BuildVisualizationDelegate> OriginalOverwatchFn;
+
+	OriginalOverwatchFn = class'X2Ability_DefaultAbilitySet'.static.OverwatchAbility_BuildVisualization;
+	Manager = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager();
+	foreach Manager.IterateTemplates(DataTemplate, none)
+	{
+		Template = X2AbilityTemplate(DataTemplate);
+		// The delegate comparison only matches templates bound like ours (e.g. LongWatch); the ones created in
+		// X2Ability_DefaultAbilitySet itself are bound differently, so they are also listed by name.
+		if (Template != none && (Template.BuildVisualizationFn == OriginalOverwatchFn
+			|| default.OverwatchVisualizationTemplates.Find(Template.DataName) != INDEX_NONE))
+		{
+			Template.BuildVisualizationFn = class'UR_Visualizations'.static.OverwatchAbility_BuildVisualization;
+			++NumPatched;
+		}
+	}
+	`log("Overwatch visualization replaced in " $ NumPatched $ " ability templates",, 'UnitedResistance');
 }
 
 /// The StandardAim hit calcs created in defaultproperties (e.g. X2Ability.SimpleStandardAim, used by the
@@ -201,4 +232,13 @@ static function UR_AutoTest FindAutoTest()
 		}
 	}
 	return none;
+}
+
+defaultproperties
+{
+	OverwatchVisualizationTemplates(0)=Overwatch
+	OverwatchVisualizationTemplates(1)=PistolOverwatch
+	OverwatchVisualizationTemplates(2)=SniperRifleOverwatch
+	OverwatchVisualizationTemplates(3)=LongWatch
+	OverwatchVisualizationTemplates(4)=DarkEventAbility_Overwatch
 }

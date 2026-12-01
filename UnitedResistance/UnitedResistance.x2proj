@@ -44,6 +44,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_Effect_SpawnShadowbindUnit.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HostRuleset.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIHackingScreen.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Visualizations.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AutoTest.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AutoTestRunner.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AutoTestListener.uc" />
