@@ -92,7 +92,7 @@ Le build (`build.cmd` → `.scripts/build.ps1` → X2ModBuildCommon) copie les s
 - Deuxième `ModClassOverrides` : le contrôleur du joueur de la classe de jeu JcJ (`XComMPTacticalController`, celle que le client utilise) devient `UR_MPTacticalController`.
   - **Pourquoi** : certaines fonctions de l'interface passent par le contrôleur, pas par le ruleset (changement d'état d'entrée, bouton Fin de tour). Voir section 4.6.
   - **Attention** : remplacer `XComTacticalController` ne suffit pas. Le jeu JcJ crée directement sa sous-classe `XComMPTacticalController`, et un remplacement ne s'applique qu'à la classe exacte créée.
-  - **Effet ailleurs** : aucun. L'hôte (jeu solo) utilise `XComTacticalController`, non remplacé. Sur le client, chaque surcharge appelle l'original sauf si le ruleset est un `UR_ClientRuleset` interactif.
+  - **Effet ailleurs** : aucun. L'hôte (jeu solo) utilise `XComTacticalController`, remplacé à part par `UR_TacticalController` (section 4.11), sans effet sur cette classe-ci. Sur le client, chaque surcharge appelle l'original sauf si le ruleset est un `UR_ClientRuleset` interactif.
   - **Compatibilité** : un autre mod qui remplace aussi cette classe entrerait en conflit (un seul remplacement par classe). Le client l'affiche en console au lancement du replay s'il le détecte.
 - Remplacements « fidélité au solo » (sections 4.7 et 4.8) : `IsMultiPlayerGame()` devient vrai dès qu'une connexion existe, chez l'hôte comme chez le client (section 7). Le jeu applique alors des règles et des visuels JcJ, y compris dans la partie solo de l'hôte. Chacun de ces remplacements reprend le comportement solo seulement pendant une session co-op (`UR_Session.IsCoopSessionActive()`), et appelle l'original partout ailleurs (solo sans réseau, vrai JcJ).
   - Visuel : `X2Action_CameraFollowUnit` → `UR_Action_CameraFollowUnit` (caméra qui suit un déplacement ; en JcJ seulement les alliés dissimulés), `X2Action_PlaySoundAndFlyOver` → `UR_Action_PlaySoundAndFlyOver` (message au-dessus d'une unité ; en JcJ seulement si l'unité est visible), `X2Action_ExitCover` → `UR_Action_ExitCover` (début d'un tir ; en JcJ ni dévoilement du brouillard de guerre ni cadrage d'un tireur ennemi caché).
@@ -132,6 +132,8 @@ Vue d'ensemble :
 | `UR_Session` | `Object` (statique) | hôte + client | — | Dit si une session co-op est active, et de quel côté |
 | `UR_UIHackingScreen` | `UIHackingScreen` | hôte + client | un piratage | Piratage en co-op : le joueur qui pirate choisit, l'hôte tire le résultat |
 | `UR_AutosaveMgr` | `XComAutosaveMgr` | hôte + client (n'agit que chez l'hôte en session) | une mission | Sauvegarde rapide F5 chez l'hôte pendant une session |
+| `UR_Ownership` | `Object` (statique) | hôte + client | — | Chantier 2 : table de propriété des soldats, répartition, envoi |
+| `UR_TacticalController` | `XComTacticalController` | hôte (tout jeu solo, n'agit qu'en session) | une mission | L'hôte ne sélectionne que ses soldats |
 | `UR_Visualizations` | `Object` (statique) | hôte + client | — | Copies de fonctions de visualisation du jeu, avec le comportement solo en session (mise en overwatch) |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
 | `UR_AbilityToHitCalc_StandardAim`, `UR_AbilityToHitCalc_StasisLance` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Coup critique en flanc, skulljack, comme en solo |
@@ -341,7 +343,7 @@ Classe purement statique : format réseau des actions du joueur, côté client e
 | `IsHackAbility(Nom)`, `IsSecondStepAbility(Nom)` | les deux | Capacités en deux temps (piratage, skulljack…) : la première a un `FinalizeAbilityName` ; la seconde est le `FinalizeAbilityName` ou le `CancelAbilityName` d'un modèle. Le client n'envoie jamais une seconde étape en `UR_Action` (l'hôte la refuse aussi) : c'est l'écran de piratage qui envoie le choix. Quand le client envoie une première étape, il retient l'unité (`UR_NetSpike.PendingClientHackUnitID`) ; quand l'hôte l'exécute, il la retient aussi (`PendingRemoteHackUnitID`). |
 | `SendHackChoice(Unité, Option)`, `SendHackCancel(Unité)` | client | Envoient `UR_HackChoice` / `UR_HackCancel` (voir `UR_UIHackingScreen`). |
 
-Limites connues : pas encore de contrôle de propriété des unités (chantier 2) ; seul le premier chemin de déplacement est transmis ; la vérification de position ne couvre que la portée (pas la visibilité exigée par certains lance-grenades, `bRestrictToSquadsightRange`).
+Limites connues : seul le premier chemin de déplacement est transmis ; la vérification de position ne couvre que la portée (pas la visibilité exigée par certains lance-grenades, `bRestrictToSquadsightRange`).
 
 ### 4.10 `UR_UIHackingScreen` (piratage)
 
@@ -357,6 +359,22 @@ Remplace `UIHackingScreen` (`ModClassOverrides`). Un piratage se joue en deux te
 **Non testé en jeu** pour l'instant (il faut une sauvegarde avec une cible à pirater à portée).
 
 ---
+
+### 4.11 `UR_Ownership`, `UR_TacticalController` (chantier 2 : propriété des unités)
+
+Quel joueur contrôle quel soldat XCOM. La table vit dans `UR_NetSpike` (`OwnedUnitIDs`, `OwnedUnitOwners` : tableaux parallèles, propriétaire `EUROwner` en int), survit aux changements de carte, et utilise les ObjectID des unités, identiques des deux côtés. L'hôte la décide **avant** que le client charge la mission, et l'envoie (`UR_Ownership`) avant `UR_LoadMission` : plus tard, un écran de répartition avant le combat remplira la même table. Une unité absente de la table appartient à l'hôte.
+
+| Élément | Description |
+|---|---|
+| `UR_Ownership.AssignAutomatically()` | Hôte, dans `ShareMission` : un soldat sur deux, dans l'ordre des ObjectID (`GetXComUnits`), le premier à l'hôte. Pendant le test automatique, le premier va au client (pour que la grenadière de la sauvegarde de test soit au client). |
+| `SetOwner`, `GetOwner`, `GetLocalOwner`, `IsLocallyControlled(Unité)` | Lecture / écriture de la table ; joueur local (client si `IsCoopClientActive` ou rôle réseau `client`) ; vrai hors session. |
+| `SendTable()` / `ReceiveTable()` | Commande `UR_Ownership` : nombre, puis paires (ObjectID, propriétaire). Le client remplace sa table. |
+| `LogTable(Pourquoi)` | Écrit la table (log et console). `URUnits` affiche aussi le propriétaire. |
+| Application chez l'hôte | `UR_Actions.ExecuteOnHost` refuse une action du client sur une unité qui n'est pas au client (`refused: … is controlled by the host`). |
+| `UR_TacticalController` | Remplace `XComTacticalController` (contrôleur du jeu solo, celui de l'hôte). En session, `Visualizer_SelectUnit` refuse les soldats XCOM du client : clic, Tab et sélection automatique passent tous par là, et le passage au soldat suivant essaie simplement le suivant. `SelectOwnUnitIfNeeded()` : après la répartition, si l'hôte avait un soldat du client sélectionné, passe au suivant. |
+| Application chez le client | `UR_MPTacticalController.Visualizer_SelectUnit` refuse les soldats XCOM de l'hôte ; `UR_ClientRuleset.EnsureSelectedUnit` ne garde et ne choisit que des soldats du client (si le replay sélectionne un soldat de l'hôte, il en choisit un à lui). |
+
+À venir : unités arrivées en cours de mission (au joueur dont l'action les a amenées), repère visuel du propriétaire, tour simultané (chantier 3 : pour l'instant, un joueur qui finit le tour le finit pour les deux).
 
 ## 5. Protocole réseau
 
@@ -380,6 +398,7 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | `UR_ActionResult` | H → C | string | Réponse à `UR_Action` ou `UR_EndTurn` : `OK: …` / `refused: …` / `failed: …`. |
 | `UR_HackChoice` | C → H | int unité, int option de récompense | Choix fait sur l'écran de piratage du client (section 4.10). Pas de réponse : le résultat arrive par l'historique. |
 | `UR_HackCancel` | C → H | int unité | Le client annule son piratage. |
+| `UR_Ownership` | H → C | int nombre, puis (int ObjectID, int propriétaire : 0 hôte, 1 client) | Table de propriété des soldats (section 4.11), envoyée au partage avant `UR_LoadMission`. |
 | `UR_MoveRequest` | C → H | int ObjectID, int dx, int dy | **(dev)** Déplacement par la console. |
 | `UR_MoveResult` | H → C | string | **(dev)** Réponse. |
 
@@ -457,7 +476,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 | Chantier | Changement prévu |
 |---|---|
 | 1c | Fin de tour et actions spéciales (piratage…) dans `UR_Actions` / `UR_ClientRuleset`. |
-| 2 | Propriété des unités : quel joueur contrôle quel soldat, vérifiée dans `ExecuteOnHost`, affichée côté client. |
+| 2 | Propriété des unités : table, répartition automatique et application faites (section 4.11) ; restent les unités arrivées en cours de mission, le repère visuel, un écran de répartition (avec le chantier 4). |
 | 3 | Tour XCOM simultané : l'hôte ne termine le tour que quand les deux joueurs ont fini. |
 | 4 | Lancement sans console : interface (lobby, rejoindre), probablement un `UIScreenListener` sur le menu et l'écran de mission. |
 | Plus tard | « Ombre » de l'autre joueur (case survolée) via nos propres remote commands ; découpage de `UR_NetSpike` en classes de connexion / partage / debug. |

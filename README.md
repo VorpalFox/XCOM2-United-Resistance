@@ -40,7 +40,7 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | The guest sees everything happening on the host live (actions, enemy turn) | ✅ |
 | The guest acts with the normal interface (move, shoot, abilities) | ✅ Move, abilities, unit switching |
 | End turn, hacking and other special cases | 🚧 End turn ✅, hacking and others to do |
-| Each player controls their own soldiers | To do |
+| Each player controls their own soldiers | 🚧 Automatic split ✅, units joining mid-mission and owner marker to do |
 | Simultaneous XCOM turn for both players | To do |
 | Launch without the console (menus) | To do |
 

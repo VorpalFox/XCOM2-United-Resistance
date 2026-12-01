@@ -128,6 +128,8 @@ function EnsureSelectedUnit(XComTacticalController LocalController)
 		return; // wait for the visualization to finish, like the solo game does
 
 	CurrentUnit = XComGameState_Unit(CachedHistory.GetGameStateForObjectID(LocalController.ControllingUnit.ObjectID));
+	if (CurrentUnit != none && !class'UR_Ownership'.static.IsLocallyControlled(CurrentUnit.ObjectID))
+		CurrentUnit = none; // a soldier of the host (e.g. selected by the replay): pick one of ours
 	if (CurrentUnit != none && CurrentUnit.IsAlive())
 	{
 		bCanAct = UnitHasActionsAvailable(CurrentUnit);
@@ -142,6 +144,7 @@ function EnsureSelectedUnit(XComTacticalController LocalController)
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
 		if (Units[Idx].ObjectID != LocalController.ControllingUnit.ObjectID
+			&& class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID)
 			&& UnitHasActionsAvailable(Units[Idx]) && LocalController.Visualizer_SelectUnit(Units[Idx]))
 		{
 			// Re-enter the movement state so it attaches the movement preview to the new unit (it only does

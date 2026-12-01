@@ -40,6 +40,13 @@ simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 {
 	local UITacticalHUD TacticalHUD;
 
+	// Work item 2: the client only selects its own XCOM soldiers (click, Tab, automatic selection).
+	if (SelectedUnit != none && SelectedUnit.GetTeam() == eTeam_XCom && class'UR_ClientRuleset'.static.IsCoopClientActive()
+		&& !class'UR_Ownership'.static.IsLocallyControlled(SelectedUnit.ObjectID))
+	{
+		return false;
+	}
+
 	if (SelectedUnit != none && SelectedUnit.ObjectID != ControllingUnit.ObjectID
 		&& class'UR_ClientRuleset'.static.IsCoopClientActive())
 	{

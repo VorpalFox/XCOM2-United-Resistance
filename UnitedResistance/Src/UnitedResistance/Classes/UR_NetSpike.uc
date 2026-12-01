@@ -45,6 +45,10 @@ var bool bForwardActions;             // client: send the UI actions to the host
 var string LastActionResult;          // client: last UR_ActionResult received from the host
 var int NumActionResults;             // client: number of UR_ActionResult received (used by UR_AutoTest)
 
+// Work item 2: unit ownership (see UR_Ownership). Parallel arrays: unit ObjectID, owner (EUROwner as int).
+var array<int> OwnedUnitIDs;
+var array<int> OwnedUnitOwners;
+
 // Hacking (see UR_UIHackingScreen)
 var int PendingClientHackUnitID;      // client: unit of the last hack started by this client
 var int PendingRemoteHackUnitID;      // host: unit of the hack started by the client, waiting for its choice
@@ -138,6 +142,12 @@ function ShareMission()
 
 	Params.Length = 0; // no parameters (also silences the "used before assigned" warning)
 	StartListening();
+
+	// Work item 2: who controls which soldier, decided before the client loads the mission.
+	class'UR_Ownership'.static.AssignAutomatically();
+	class'UR_Ownership'.static.SendTable();
+	class'UR_TacticalController'.static.SelectOwnUnitIfNeeded();
+
 	History = `XCOMHISTORY;
 	`log("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "')",, 'UnitedResistance');
 	GetNetMgr().SendHistory(History, `XEVENTMGR);
@@ -323,7 +333,8 @@ function ListUnits()
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
 		Unit = Units[Idx];
-		Say("  " $ (Idx + 1) $ ". " $ Unit.GetFullName() @ "[id " $ Unit.ObjectID $ "]"
+		Say("  " $ (Idx + 1) $ ". " $ Unit.GetFullName() @ "[id " $ Unit.ObjectID $ ", "
+			$ class'UR_Ownership'.static.OwnerName(class'UR_Ownership'.static.GetOwner(Unit.ObjectID)) $ "]"
 			@ "tile (" $ Unit.TileLocation.X $ "," $ Unit.TileLocation.Y $ "," $ Unit.TileLocation.Z $ ")"
 			@ "AP=" $ Unit.NumAllActionPoints());
 	}
@@ -529,6 +540,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		Say("Client end turn: " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
 		GetNetMgr().SendRemoteCommand(class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+	}
+	else if (Command == class'UR_Ownership'.const.CMD_OWNERSHIP)
+	{
+		class'UR_Ownership'.static.ReceiveTable(RawParams);
 	}
 	else if (Command == class'UR_Actions'.const.CMD_HACK_CHOICE)
 	{

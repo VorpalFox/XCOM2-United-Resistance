@@ -357,6 +357,7 @@ function HostTick()
 				`log("AUTOTEST host: client connected, sharing the mission",, 'UnitedResistance');
 				Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
 				GetSpike().ShareMission();
+				CheckHostOwnership();
 				NextPhase();
 			}
 		}
@@ -476,6 +477,35 @@ static function bool IsReplacedBaseClass(name ClassName)
 		|| ClassName == 'X2Effect_Suppression' || ClassName == 'X2Effect_SpawnShadowbindUnit';
 }
 
+/// Host, right after sharing: work item 2.
+function CheckHostOwnership()
+{
+	local XComTacticalController PC;
+	local array<XComGameState_Unit> Units;
+	local XComGameState_Unit Selected;
+	local int Idx, NumClient;
+
+	PC = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	Check(UR_TacticalController(PC) != none, "host: controller is UR_TacticalController (" $ PC.Class.Name $ ")");
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == eUROwner_Client)
+			++NumClient;
+	}
+	Check(NumClient > 0 && NumClient < Units.Length, "host: soldiers split between host and client (" $ NumClient $ " of " $ Units.Length $ " to the client)");
+	Selected = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PC.ControllingUnit.ObjectID));
+	Check(Selected == none || class'UR_Ownership'.static.IsLocallyControlled(Selected.ObjectID), "host: the selected soldier is one of the host's");
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (!class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID))
+		{
+			Check(!PC.Visualizer_SelectUnit(Units[Idx]), "host: a soldier of the client can't be selected by the host (" $ Units[Idx].GetFullName() $ ")");
+			break;
+		}
+	}
+}
+
 function OnHostQuicksave(bool bWasSuccessful)
 {
 	Check(bWasSuccessful, "host: quicksave (F5) during the co-op session");
@@ -592,6 +622,8 @@ function RunScenario()
 			Abort("no selected soldier");
 			break;
 		}
+		Check(class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID), "the selected soldier is one of the client's (" $ Unit.GetFullName() $ ")");
+		class'UR_Ownership'.static.LogTable("client, at the start of the scenario");
 		TestUnitID = Unit.ObjectID;
 		StartTile = Unit.TileLocation;
 		if (!PointCursorNear(PC, Unit))
@@ -655,7 +687,37 @@ function RunScenario()
 			break;
 		Unit = XComGameState_Unit(History.GetGameStateForObjectID(OtherUnitID));
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "movement preview follows the newly selected soldier (" $ PreviewDesc(PC) $ ")");
-		GotoStep(6);
+		GotoStep(28);
+		break;
+
+	case 28: // work item 2: a soldier of the host can't be selected, and an action for it is refused by the host
+		if (bBusy || WaitTime < 1)
+			break;
+		Unit = FindForeignUnitWithAbility(GrenadeAbilityID);
+		if (Unit == none)
+		{
+			Info("no soldier of the host can act, ownership negative tests skipped");
+			GotoStep(6);
+			break;
+		}
+		Check(!PC.Visualizer_SelectUnit(Unit), "a soldier of the host can't be selected by the client (" $ Unit.GetFullName() $ ")");
+		ResultsAtStart = Spike.NumActionResults;
+		class'UR_Actions'.static.SendRawLocationAction(GrenadeAbilityID, Unit.ObjectID,
+			class'XComWorldData'.static.GetWorldData().GetPositionFromTileCoordinates(Unit.TileLocation));
+		GotoStep(29);
+		break;
+
+	case 29:
+		if (Spike.NumActionResults > ResultsAtStart)
+		{
+			Check(InStr(Spike.LastActionResult, "controlled by the host") >= 0, "action for a soldier of the host refused by the host (" $ Spike.LastActionResult $ ")");
+			GotoStep(6);
+		}
+		else if (WaitTime > 10)
+		{
+			Fail("no answer from the host to the action for one of its soldiers");
+			GotoStep(6);
+		}
 		break;
 
 	case 6: // pick a self-targeted ability, click its button once (targeting opens)
@@ -1004,7 +1066,7 @@ static function XComGameState_Unit FindOtherActingUnit(int ExcludedID)
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		if (Units[Idx].ObjectID != ExcludedID && `TACTICALRULES.UnitHasActionsAvailable(Units[Idx]))
+		if (Units[Idx].ObjectID != ExcludedID && class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID) && `TACTICALRULES.UnitHasActionsAvailable(Units[Idx]))
 			return Units[Idx];
 	}
 	return none;
@@ -1104,6 +1166,32 @@ static function int FindSelfTargetAbility(UITacticalHUD TacticalHUD)
 	return -1;
 }
 
+/// A living XCOM soldier NOT controlled by the local player with an available ability (its ID in AbilityID).
+static function XComGameState_Unit FindForeignUnitWithAbility(out int AbilityID)
+{
+	local array<XComGameState_Unit> Units;
+	local GameRulesCache_Unit UnitCache;
+	local AvailableAction Action;
+	local int Idx;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID))
+			continue;
+		`TACTICALRULES.GetGameRulesCache_Unit(Units[Idx].GetReference(), UnitCache);
+		foreach UnitCache.AvailableActions(Action)
+		{
+			if (Action.AvailableCode == 'AA_Success')
+			{
+				AbilityID = Action.AbilityObjectRef.ObjectID;
+				return Units[Idx];
+			}
+		}
+	}
+	return none;
+}
+
 /// Close the dialog box shown on top, if any, as if the player clicked Cancel. Returns true if one was open.
 static function bool CancelOpenDialog(XComTacticalController PC)
 {
@@ -1130,6 +1218,8 @@ static function XComGameState_Unit FindUnitWithAbility(string AbilityNames, out 
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
+		if (!class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID))
+			continue; // work item 2: only our own soldiers
 		`TACTICALRULES.GetGameRulesCache_Unit(Units[Idx].GetReference(), UnitCache);
 		foreach UnitCache.AvailableActions(Action)
 		{
@@ -1200,6 +1290,8 @@ static function XComGameState_Unit FindShooter(out int TargetID)
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
+		if (!class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID))
+			continue; // work item 2: only our own soldiers
 		`TACTICALRULES.GetGameRulesCache_Unit(Units[Idx].GetReference(), UnitCache);
 		foreach UnitCache.AvailableActions(Action)
 		{

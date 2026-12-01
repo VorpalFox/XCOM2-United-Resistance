@@ -284,7 +284,8 @@ static function string ExecuteOnHost(array<byte> Params)
 		return "refused: " $ AbilityName $ " does not belong to unit " $ SourceID;
 	if (Unit.GetTeam() != eTeam_XCom || !Unit.IsAlive())
 		return "refused: " $ Unit.GetFullName() $ " is not a living XCOM soldier";
-	// TODO (work item 2): check that this soldier belongs to the client.
+	if (class'UR_Ownership'.static.GetOwner(Unit.ObjectID) != eUROwner_Client)
+		return "refused: " $ Unit.GetFullName() $ " is controlled by the host";
 
 	`TACTICALRULES.GetGameRulesCache_Unit(Unit.GetReference(), UnitCache);
 	foreach UnitCache.AvailableActions(Action)
