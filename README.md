@@ -44,7 +44,7 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | Simultaneous XCOM turn for both players | ✅ Turn ends when both are ready (on-screen status to do) |
 | Launch without the console (menus) | ✅ Skirmish: Host / Join buttons |
 | Disconnection / reconnection | ✅ The host takes over the absent player's soldiers; the guest rejoins automatically and gets them back |
-| Up to 4 players | 🚧 Coded and tested with 3 players (player list locked at mission start, "Start co-op" button); 4 players and manual play to test |
+| Up to 4 players | 🚧 Coded, automated test passes with 2, 3 and 4 players (player list locked at mission start, "Start co-op" button); manual play to test |
 
 Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).
 
