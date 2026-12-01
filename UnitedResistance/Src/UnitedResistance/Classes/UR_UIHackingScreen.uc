@@ -216,7 +216,8 @@ static function UR_UIHackingScreen FindOpenScreen()
 	local XComPresentationLayer Pres;
 
 	Pres = XComPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres);
-	return Pres != none ? UR_UIHackingScreen(Pres.ScreenStack.GetScreen(class'UIHackingScreen')) : none;
+	// GetScreen only matches the exact class: GetFirstInstanceOf also matches this subclass.
+	return Pres != none ? UR_UIHackingScreen(Pres.ScreenStack.GetFirstInstanceOf(class'UIHackingScreen')) : none;
 }
 
 //---------------------------------------------------------------------------------------

@@ -137,6 +137,9 @@ Vue d'ensemble :
 | `UR_TacticalController` | `XComTacticalController` | hôte (tout jeu solo, n'agit qu'en session) | une mission | L'hôte ne sélectionne que ses soldats |
 | `UR_UIUnitFlag` | `UIUnitFlag` | hôte + client | un drapeau d'unité | Repère « PARTENAIRE » sur les soldats de l'autre joueur |
 | `UR_TurnSync` | `Object` (statique) | hôte + client | — | Chantier 3 : le tour XCOM se termine quand les deux joueurs sont prêts |
+| `UR_ShellListener`, `UR_SkirmishListener`, `UR_HostTacticalListener` | `UIScreenListener` | hôte + client | toute la partie | Chantier 4 : menus (mention du mod, Rejoindre, Héberger, partage automatique) |
+| `UR_Settings` | `Object` (config) | client | — | Dernière adresse saisie |
+| `UR_AbilityRules` | `Object` (statique) | hôte | — | Règle du piratage qui retrouve `UR_UIHackingScreen` |
 | `UR_Visualizations` | `Object` (statique) | hôte + client | — | Copies de fonctions de visualisation du jeu, avec le comportement solo en session (mise en overwatch) |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
 | `UR_AbilityToHitCalc_StandardAim`, `UR_AbilityToHitCalc_StasisLance` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Coup critique en flanc, skulljack, comme en solo |
@@ -359,6 +362,8 @@ Remplace `UIHackingScreen` (`ModClassOverrides`). Un piratage se joue en deux te
 | `eURHack_ClientSpectator` | client, piratage lancé par l'hôte | Aucune entrée, aucun lancement automatique. Affiche le résultat de l'hôte dès que sa frame arrive, puis se ferme (2,5 s). Si l'hôte annule (`CancelHack`), se ferme. |
 | `eURHack_HostRemote` | hôte, piratage lancé par le client (`PendingRemoteHackUnitID`) | Clavier et souris de l'hôte ignorés. À l'arrivée de `UR_HackChoice` (`HostApplyClientChoice`, ou après l'ouverture si le choix est arrivé avant : `PendingRemoteHackOption`), applique l'option et lance le `InitiateHack` d'origine : la règle lit donc le choix du client sur cet écran. Se ferme seul (2 s). `UR_HackCancel` lance l'annulation d'origine. |
 
+**Attention, `GetScreen`** : `ScreenStack.GetScreen(Classe)` ne trouve que la classe **exacte**. La règle du jeu `X2Ability_DefaultAbilitySet.FinalizeHackAbility_BuildGameState` y cherche `UIHackingScreen` : avec `UR_UIHackingScreen` elle ne trouverait rien, et le piratage réussirait toujours avec la plus petite récompense. `UR_AbilityRules.FinalizeHackAbility_BuildGameState` est une copie qui utilise `GetFirstInstanceOf` ; `PatchAbilityRules` la met au démarrage dans les 8 modèles concernés (`FinalizeHack`, les 3 piratages du mode Défi, `FinalizeSKULLJACK`, `FinalizeSKULLMINE`, `FinalizeIntrusion`, `FinalizeHaywire`).
+
 **Non testé en jeu** pour l'instant (il faut une sauvegarde avec une cible à pirater à portée).
 
 ---
@@ -398,6 +403,20 @@ Les deux joueurs jouent le tour XCOM en même temps ; le tour ne se termine que 
 | `FindTurnBegin(Après, bXCom)` | Index du dernier début de tour (XCOM ou non) dans l'historique (aussi utilisée par le test automatique). |
 
 Les messages « prêt / en attente » passent pour l'instant par la console et le log ; un affichage à l'écran viendra avec le chantier 4.
+
+### 4.13 Menus (chantier 4 : lancer sans la console)
+
+| Classe | Écran | Rôle |
+|---|---|---|
+| `UR_ShellListener` | menu principal (`UIShell` et sous-classes) | Mention « United Resistance <version> chargé » en bas à gauche (`MOD_VERSION` du DLCInfo) ; bouton « Rejoindre (co-op) » inséré avant « Options » (`CreateItem`, puis son clic est rebranché sur `OnJoinClicked`) ; boîte d'adresse (`UIInputDialog`, `IP` ou `IP:port`, dernière adresse retenue) ; ligne d'état (connexion, connecté, chargement, échec). Pendant une connexion, le bouton devient « Quitter la partie co-op ». Le menu se reconstruit après coup (`ClearMenu` + `UpdateMenu`) : le bouton est remis à chaque passage du minuteur (0,5 s). |
+| `UR_NetSpike.StartJoin()`, `PollJoin()`, `IsJoiningOrConnected()` | — | La connexion elle-même : nouvelle tentative toutes les 10 s, abandon après 60 s. Dans `UR_NetSpike` (aucune référence d'écran), l'écouteur ne fait qu'afficher. |
+| `UR_Settings` | — | Config utilisateur `XComUnitedResistance.ini` (`SaveConfig`) : `LastJoinAddress`. |
+| `UR_SkirmishListener` | configuration d'escarmouche (`UITLE_SkirmishModeMenu`) | Bouton « HÉBERGER (CO-OP) » au-dessus du bouton de lancement : `UR_NetSpike.Host`, `bHostCoopPending = true`, puis le même clic que le bouton du jeu (`ContinueButton.OnClickedDelegate`). |
+| `UR_HostTacticalListener` | HUD tactique de l'hôte | Si `bHostCoopPending` : affiche « Co-op : en attente d'un joueur (port 7777) » ; dès qu'un client est connecté et la mission prête (`TurnPhase_UnitActions`), attend 3 s et appelle `ShareMission` (plus besoin de `URShare`). |
+
+Textes : `Localization/UnitedResistance.int` (anglais) et `.fra` (français, **en UTF-16** : sinon les accents sont perdus).
+
+**Règle des écouteurs d'écran** : un `UIScreenListener` est créé une fois et vit **toute la partie**. Il ne doit garder **aucune** référence à un écran, un panneau ou un acteur : sinon la carte de cet écran ne peut plus être libérée au changement de carte et le jeu plante (`World ... not cleaned up by garbage collection`). Les écouteurs du mod retrouvent l'écran à chaque appel (`ScreenStack.GetFirstInstanceOf`, `GetChildByName`) et posent leurs minuteurs sur l'écran (ils meurent avec lui). Constaté au premier essai du bouton « Rejoindre » (plantage de l'hôte et du client au chargement de la mission).
 
 ## 5. Protocole réseau
 
@@ -482,6 +501,8 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
   Rétablies (section 4.8, vérifiées par le test automatique) : coup critique en flanc, suppression, Lance de stase, Ombre-liée, capacités des unités apparues en cours de mission, et les visuels `CameraFollowUnit` / `PlaySoundAndFlyOver` / `ExitCover` des deux côtés. L'autosave et la sauvegarde depuis le menu pause marchent chez l'hôte (pas de test JcJ) ; la pause n'est pas faite, ce qui convient au co-op. Rétablie aussi : caméra de la mise en overwatch (`UR_Visualizations`). Rétablie aussi : sauvegarde rapide F5 chez l'hôte (`UR_AutosaveMgr`). Rétablies aussi : visualisations de synchronisation de 4 ennemis rares (`UR_Visualizations`). Restent : réactions JcJ de `XComTacticalController` à une perte de connexion en ligne.
 - **`ShouldFrameAbility` et le ruleset JcJ** : `XComGameStateContext_Ability.ShouldFrameAbility` ne cadre une capacité que si sa source est vue par le joueur local dès que le ruleset est un `X2TacticalMPGameRuleset`, ce qui est le cas de `UR_ClientRuleset`. En solo, une capacité marquée `bFrameEvenWhenUnitIsHidden` est cadrée même si l'unité est cachée : c'est la caméra que l'hôte montre sur les ennemis hors de vue pendant « Activité extraterrestre », et que le client n'a pas. Les contextes viennent de l'hôte et ne peuvent pas être remplacés : correction à trouver.
 - **Comparer des délégués** : `Template.BuildVisualizationFn == MaVariable` ne reconnaît une fonction que si elle a été liée de la même façon. Les modèles créés dans la classe qui définit la fonction (`X2Ability_DefaultAbilitySet`) ne sont pas reconnus quand on compare avec `class'X2Ability_DefaultAbilitySet'.static.Fonction` ; ceux qui l'assignent ainsi (`LongWatch`) le sont. Pour remplacer une visualisation, compléter par une liste de noms de modèles. Comparer directement un délégué à `class'X'.static.Fonction` ne compile pas : passer par une variable `delegate<X2AbilityTemplate.BuildVisualizationDelegate>`.
+- **`GetScreen` et classes remplacées** : `ScreenStack.GetScreen(class'X')` ne trouve que la classe exacte `X` : un écran remplacé par une sous-classe du mod n'est plus trouvé par le code du jeu qui le cherche ainsi. Avant de remplacer un écran, chercher `GetScreen(class'X')` dans le jeu (cas du piratage, section 4.10). Dans le mod, toujours utiliser `GetFirstInstanceOf`.
+- **Écouteurs d'écran** : jamais de référence à un écran ou un acteur (section 4.13).
 - **`ModClassOverrides` et sous-classes** : un remplacement ne s'applique qu'à la classe exacte que le jeu crée, pas à ses sous-classes. Le jeu JcJ crée `XComMPTacticalController`, pas `XComTacticalController` : c'est la première qu'il faut remplacer. `UR_ClientRuleset.SetInteractive` vérifie la classe du contrôleur et prévient en console.
 - **Entrée pendant un replay** : `SetInputState(État)` ne fait rien tant que `bInReplay` est vrai (sauf tutoriel) ; il faut `SetInputState(État, true)`. Le jeu, lui, ne force jamais (fin d'une capacité, annulation, sélection d'un soldat) : `UR_MPTacticalController.SetInputState` force donc ces changements sur le client, et `UR_ClientRuleset.EnsureInputState` corrige ce qui aurait échappé. Entrer dans `ActiveUnit_Moving` sans soldat actif ne branche pas l'aperçu de déplacement : il faut y ré-entrer après la sélection.
 - **Joueur local** : `XGPlayer.IsRemotePlayer` considère comme local tout joueur sans identifiant réseau ; dans une partie solo chargée par le client, ce n'est pas forcément XCOM. Le client force le joueur XCOM.
@@ -502,5 +523,5 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 | 1c | Fin de tour et actions spéciales (piratage…) dans `UR_Actions` / `UR_ClientRuleset`. |
 | 2 | Propriété des unités : table, répartition automatique, application, unités arrivées en cours de mission et repère « PARTENAIRE » faits (section 4.11) ; reste un écran de répartition (avec le chantier 4). |
 | 3 | Tour XCOM simultané : fait (section 4.12) ; restent l'affichage à l'écran de l'état « prêt » et l'annulation. |
-| 4 | Lancement sans console : interface (lobby, rejoindre), probablement un `UIScreenListener` sur le menu et l'écran de mission. |
+| 4 | Lancement sans console : fait pour l'escarmouche (section 4.13) ; restent l'affichage à l'écran des messages du tour simultané, un écran de répartition des soldats, la recherche de parties (Steam). |
 | Plus tard | « Ombre » de l'autre joueur (case survolée) via nos propres remote commands ; découpage de `UR_NetSpike` en classes de connexion / partage / debug. |

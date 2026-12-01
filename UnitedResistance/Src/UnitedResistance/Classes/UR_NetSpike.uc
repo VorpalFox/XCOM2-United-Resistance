@@ -49,6 +49,15 @@ var int NumActionResults;             // client: number of UR_ActionResult recei
 var array<int> OwnedUnitIDs;
 var array<int> OwnedUnitOwners;
 
+// Work item 4: the next mission was started with "Host (co-op)" (UR_SkirmishListener, UR_HostTacticalListener)
+var bool bHostCoopPending;
+
+// Work item 4: joining from the main menu (UR_ShellListener only displays this state). No Actor here.
+var bool bJoining;                    // a join is in progress (retries until connected or timed out)
+var string JoinAddress;
+var int JoinPort;
+var float JoinElapsed, JoinRetryElapsed;
+
 // Work item 3: simultaneous XCOM turn (see UR_TurnSync)
 var bool bHostEndTurnReady;           // host: the host pressed End turn this XCOM turn
 var bool bClientEndTurnReady;         // host: the client pressed End turn this XCOM turn
@@ -99,6 +108,63 @@ function Join(string Address, int Port)
 		bOk = GetNetMgr().ForceConnectionAttempt();
 		`log("Join: ForceConnectionAttempt ->" @ (bOk ? "OK" : "FAILED"),, 'UnitedResistance');
 	}
+}
+
+//---------------------------------------------------------------------------------------
+// Work item 4: join from the main menu ("Join (co-op)" box, UR_ShellListener)
+//---------------------------------------------------------------------------------------
+
+const JOIN_RETRY_INTERVAL = 10.0;
+const JOIN_TIMEOUT = 60.0;
+
+/// "address" or "address:port": remembered for next time, then joined (with retries, see PollJoin).
+function StartJoin(string Text)
+{
+	local array<string> Parts;
+
+	Text = Repl(Text, " ", "");
+	if (Text == "")
+		return;
+	class'UR_Settings'.static.SetLastJoinAddress(Text);
+	Parts = SplitString(Text, ":");
+	JoinAddress = Parts[0];
+	JoinPort = Parts.Length > 1 ? int(Parts[1]) : 0;
+	bJoining = true;
+	JoinElapsed = 0;
+	JoinRetryElapsed = 0;
+	Join(JoinAddress, JoinPort);
+}
+
+/// Called regularly while on the main menu. Returns the state: "connecting", "connected", "loading",
+/// "failed" (just timed out) or "" (not joining).
+function string PollJoin(float DeltaTime)
+{
+	if (!bJoining)
+		return "";
+	if (bIsSharedMissionClient)
+		return "loading";
+	if (GetNetMgr().HasClientConnection())
+		return "connected";
+	JoinElapsed += DeltaTime;
+	JoinRetryElapsed += DeltaTime;
+	if (JoinElapsed >= JOIN_TIMEOUT)
+	{
+		bJoining = false;
+		Leave();
+		return "failed";
+	}
+	if (JoinRetryElapsed >= JOIN_RETRY_INTERVAL)
+	{
+		JoinRetryElapsed = 0;
+		Leave();
+		Join(JoinAddress, JoinPort);
+	}
+	return "connecting";
+}
+
+function bool IsJoiningOrConnected()
+{
+	return bJoining || GetNetMgr().HasClientConnection();
 }
 
 function Leave()

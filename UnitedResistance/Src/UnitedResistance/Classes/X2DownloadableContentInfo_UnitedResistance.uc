@@ -8,11 +8,16 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
+const MOD_VERSION = "0.1-dev"; // shown on the main menu (UR_ShellListener)
+
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
 
 // Ability templates using X2Ability_DefaultAbilitySet.OverwatchAbility_BuildVisualization (see PatchVisualizationTemplates)
 var array<name> OverwatchVisualizationTemplates;
+
+// Ability templates using X2Ability_DefaultAbilitySet.FinalizeHackAbility_BuildGameState (see PatchAbilityRules)
+var array<name> FinalizeHackTemplates;
 
 static event OnLoadedSavedGame()
 {}
@@ -26,6 +31,28 @@ static event OnPostTemplatesCreated()
 	`log("Mod loaded - templates created.",, 'UnitedResistance');
 	PatchStandardAimTemplates();
 	PatchVisualizationTemplates();
+	PatchAbilityRules();
+}
+
+/// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).
+static function PatchAbilityRules()
+{
+	local X2AbilityTemplateManager Manager;
+	local X2AbilityTemplate Template;
+	local name TemplateName;
+	local int NumPatched;
+
+	Manager = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager();
+	foreach default.FinalizeHackTemplates(TemplateName)
+	{
+		Template = Manager.FindAbilityTemplate(TemplateName);
+		if (Template != none)
+		{
+			Template.BuildNewGameStateFn = class'UR_AbilityRules'.static.FinalizeHackAbility_BuildGameState;
+			++NumPatched;
+		}
+	}
+	`log("FinalizeHack rule replaced in " $ NumPatched $ " ability templates",, 'UnitedResistance');
 }
 
 /// Ability templates whose visualization function has an IsMultiPlayerGame() test (true during a co-op
@@ -255,4 +282,12 @@ defaultproperties
 	OverwatchVisualizationTemplates(2)=SniperRifleOverwatch
 	OverwatchVisualizationTemplates(3)=LongWatch
 	OverwatchVisualizationTemplates(4)=DarkEventAbility_Overwatch
+	FinalizeHackTemplates(0)=FinalizeHack
+	FinalizeHackTemplates(1)=ChallengeMode_Hack
+	FinalizeHackTemplates(2)=ChallengeMode_Hack_Workstation
+	FinalizeHackTemplates(3)=ChallengeMode_Hack_ObjectiveChest
+	FinalizeHackTemplates(4)=FinalizeSKULLJACK
+	FinalizeHackTemplates(5)=FinalizeSKULLMINE
+	FinalizeHackTemplates(6)=FinalizeIntrusion
+	FinalizeHackTemplates(7)=FinalizeHaywire
 }

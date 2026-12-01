@@ -45,7 +45,7 @@ var float QuitDelay;
 var bool bLoadRequested, bHosting, bShared, bClientGone, bQuicksaveTested, bHostEndedTurn;
 
 // Client
-var bool bJoined, bLoggedConnectedMP;
+var bool bJoined, bLoggedConnectedMP, bJoinedThroughMenu;
 var int JoinAttempts;
 var int Step;
 var int NumPassed, NumFailed;
@@ -311,10 +311,15 @@ function HostTick()
 
 	if (`TACTICALRULES == none)
 	{
-		// Main menu: load the test save.
+		// Main menu: host like the "Host (co-op)" button of the skirmish screen (UR_SkirmishListener), then load
+		// the test save. In the mission, UR_HostTacticalListener must share it by itself once the client is there.
 		if (!bLoadRequested && WaitTime > 5 && `ONLINEEVENTMGR.bHasProfileSettings)
 		{
 			bLoadRequested = true;
+			Info("host: IsMultiPlayerGame before hosting = " $ `XENGINE.IsMultiPlayerGame());
+			GetSpike().Host(0);
+			GetSpike().bHostCoopPending = true;
+			Info("host: IsMultiPlayerGame after CreateServer = " $ `XENGINE.IsMultiPlayerGame());
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			`log("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")",, 'UnitedResistance');
 			if (SaveID < 0)
@@ -336,34 +341,22 @@ function HostTick()
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
 		{
 			bHosting = true;
+			`log("AUTOTEST host: mission ready (hosting since the main menu)",, 'UnitedResistance');
 			CheckRuleOverrides();
-			Info("host: IsMultiPlayerGame before hosting = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
-			`log("AUTOTEST host: mission ready, hosting",, 'UnitedResistance');
-			GetSpike().Host(0);
-			Info("host: IsMultiPlayerGame after CreateServer = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
-			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active once hosting (solo rules restored)");
+			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active in the mission (solo rules restored)");
 			NextPhase();
 		}
 	}
 	else if (!bShared)
 	{
-		// The connection's bValidated flag never becomes true with our direct-IP setup: wait a few
-		// seconds after the client connected instead (like a player typing URShare).
-		if (NetMgr.Connections.Length > 0)
+		// Work item 4: UR_HostTacticalListener shares the mission by itself once the client is connected.
+		if (!GetSpike().bHostCoopPending)
 		{
-			if (WaitTime > 4)
-			{
-				bShared = true;
-				`log("AUTOTEST host: client connected, sharing the mission",, 'UnitedResistance');
-				Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
-				GetSpike().ShareMission();
-				CheckHostOwnership();
-				NextPhase();
-			}
-		}
-		else
-		{
-			WaitTime = 0;
+			bShared = true;
+			Pass("host: the mission was shared by the co-op host flow (client connected: " $ NetMgr.Connections.Length $ ")");
+			Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
+			CheckHostOwnership();
+			NextPhase();
 		}
 	}
 	else if (!bQuicksaveTested && WaitTime > 10)
@@ -406,8 +399,9 @@ function CheckRuleOverrides()
 	CheckOverwatchVisualization('Overwatch');
 	CheckOverwatchVisualization('PistolOverwatch');
 	CheckSyncVisualizations();
+	CheckFinalizeHackRule('FinalizeHack');
+	CheckFinalizeHackRule('FinalizeIntrusion');
 	Check(UR_HostRuleset(`TACTICALRULES) != none, "rules: the host's ruleset is UR_HostRuleset (" $ `TACTICALRULES.Class.Name $ ")");
-	Check(class'UR_Session'.static.IsCoopSessionActive() == false, "host: no co-op session before hosting");
 }
 
 function CheckAbilityObjects(name TemplateName)
@@ -454,6 +448,17 @@ function CheckOverwatchVisualization(name TemplateName)
 	}
 	OurFn = class'UR_Visualizations'.static.OverwatchAbility_BuildVisualization;
 	Check(Template.BuildVisualizationFn == OurFn, "rules: " $ TemplateName $ " uses the mod's overwatch visualization");
+}
+
+/// The hack reward rule must be the mod's copy (it finds UR_UIHackingScreen, see UR_AbilityRules).
+function CheckFinalizeHackRule(name TemplateName)
+{
+	local X2AbilityTemplate Template;
+	local delegate<X2AbilityTemplate.BuildNewGameStateDelegate> OurFn;
+
+	OurFn = class'UR_AbilityRules'.static.FinalizeHackAbility_BuildGameState;
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(TemplateName);
+	Check(Template != none && Template.BuildNewGameStateFn == OurFn, "rules: " $ TemplateName $ " uses the mod's hack reward rule");
 }
 
 /// The 4 "sync" visualizations (rebuilt on load) must be the mod's copies (UR_Visualizations).
@@ -563,18 +568,20 @@ function ClientTick()
 		}
 		if (!bJoined)
 		{
-			if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings)
+			// Wait for the main menu and its co-op Join button (at most 30 s).
+			if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings && (MainMenuHasJoinButton() || WaitTime > 30))
 			{
 				bJoined = true;
 				++JoinAttempts;
 				`log("AUTOTEST client: joining " $ HostAddress $ " (attempt " $ JoinAttempts $ ")",, 'UnitedResistance');
-				Info("client: IsMultiPlayerGame before joining = " $ `XENGINE.IsMultiPlayerGame());
-				Spike.Join(HostAddress, 0);
-				Info("client: IsMultiPlayerGame after CreateClient = " $ `XENGINE.IsMultiPlayerGame());
+				// Work item 4: the main menu shows the co-op Join button; join like its box does (with retries).
+				Check(MainMenuHasJoinButton(), "client: the main menu has the co-op Join button");
+				bJoinedThroughMenu = true;
+				Spike.StartJoin(HostAddress);
 				NextPhase();
 			}
 		}
-		else if (WaitTime > 15 && !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+		else if (!bJoinedThroughMenu && WaitTime > 15 && !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
 		{
 			`log("AUTOTEST client: no connection yet, retrying",, 'UnitedResistance');
 			Spike.Leave();
@@ -1228,6 +1235,24 @@ static function XComGameState_Unit FindForeignUnitWithAbility(out int AbilityID)
 		}
 	}
 	return none;
+}
+
+static function bool MainMenuHasJoinButton()
+{
+	local XComPlayerController PC;
+	local UIShell Shell;
+	local int Idx;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	Shell = PC != none ? UIShell(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIShell')) : none;
+	if (Shell == none)
+		return false;
+	for (Idx = 0; Idx < Shell.MainMenu.Length; ++Idx)
+	{
+		if (Shell.MainMenu[Idx].MCName == 'UR_Join')
+			return true;
+	}
+	return false;
 }
 
 /// Close the dialog box shown on top, if any, as if the player clicked Cancel. Returns true if one was open.

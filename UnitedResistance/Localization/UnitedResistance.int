@@ -1,2 +1,20 @@
 [UR_UIUnitFlag]
 m_strPartnerTag="PARTNER"
+
+[UR_ShellListener]
+m_strModLoaded="United Resistance %VERSION loaded (co-op)"
+m_strJoin="Join (co-op)"
+m_strLeave="Leave the co-op game"
+m_strJoinTitle="Host address (IP, or IP:port)"
+m_strConnecting="Connecting to %ADDRESS..."
+m_strConnected="Connected: waiting for the host to start the mission"
+m_strLoading="Loading the host's mission..."
+m_strFailed="Could not reach %ADDRESS (is the host hosting? port 7777 open?)"
+m_strLeft="Left the co-op game"
+
+[UR_SkirmishListener]
+m_strHost="HOST (CO-OP)"
+
+[UR_HostTacticalListener]
+m_strWaiting="Co-op: waiting for a player to join (port 7777)"
+m_strSharing="Co-op: a player joined, sharing the mission"

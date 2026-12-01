@@ -50,6 +50,11 @@
     <Content Include="Src\UnitedResistance\Classes\UR_TacticalController.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIUnitFlag.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_TurnSync.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Settings.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_ShellListener.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_SkirmishListener.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_HostTacticalListener.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_AbilityRules.uc" />
     <Content Include="Localization\UnitedResistance.int" />
     <Content Include="Localization\UnitedResistance.fra" />
     <Content Include="Src\UnitedResistance\Classes\UR_AutoTest.uc" />

@@ -39,10 +39,10 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | The guest loads the host's mission | ✅ |
 | The guest sees everything happening on the host live (actions, enemy turn) | ✅ |
 | The guest acts with the normal interface (move, shoot, abilities) | ✅ Move, abilities, unit switching |
-| End turn, hacking and other special cases | 🚧 End turn ✅, hacking and others to do |
+| End turn, grenades and other special cases | ✅ End turn, area abilities; 🚧 hacking coded, to be tested |
 | Each player controls their own soldiers | ✅ Automatic split, partner marker (pre-mission split screen to do) |
 | Simultaneous XCOM turn for both players | ✅ Turn ends when both are ready (on-screen status to do) |
-| Launch without the console (menus) | To do |
+| Launch without the console (menus) | ✅ Skirmish: Host / Join buttons |
 
 Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).
 
@@ -55,16 +55,18 @@ Requirements: XCOM 2 + War of the Chosen, and the **XCOM 2 War of the Chosen SDK
 1. Check the SDK and game paths in `build.cmd`.
 2. Run `build.cmd`. The mod is compiled and deployed to `…\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance\`.
 3. Enable **United Resistance (WOTC Co-Op)** in 2K's "Original Mod Launcher".
-4. Launch the game with the `-allowconsole -log` options.
+4. Launch the game. The main menu shows **United Resistance … loaded** at the bottom left: if it is missing, the mod is not active.
 
 Tools, paths and testing tips (two instances on one PC, network logs…): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in French).
 
 ## Testing a co-op mission
 
-1. **Host**: start a Skirmish, then in the console (`~`, or `ù` on AZERTY keyboards): `URHost`.
-2. **Guest**: from the main menu, `URJoin "host.ip.address"` (no address: `127.0.0.1`).
-3. **Host**: `URShare`. The guest loads the mission and shows `[UR] Synchronized with the host` in their console.
-4. The guest plays with the mouse, just like in single player.
+1. **Host**: set up a Skirmish, then click **HOST (CO-OP)** instead of the start button. The mission starts and shows *waiting for a player (port 7777)*.
+2. **Guest**: in the main menu, click **Join (co-op)** and type the host's address (`IP` or `IP:port`; the last one is remembered).
+3. As soon as the guest is connected, the host shares the mission and the guest loads it.
+4. Each player controls half of the squad (the other player's soldiers are marked **PARTNER**). The XCOM turn ends when both players have pressed End turn.
+
+The host's port 7777 must be reachable (same network, or port forwarded). The console commands below still work (`-allowconsole`).
 
 ## Console commands
 
