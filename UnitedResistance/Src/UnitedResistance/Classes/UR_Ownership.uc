@@ -34,6 +34,12 @@ static function AssignAutomatically()
 	FirstOffset = (class'UR_AutoTest'.static.TraceEnabled() && Slots.Length > 1) ? 1 : 0;
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 		SetOwner(Units[Idx].ObjectID, Slots[(Idx + FirstOffset) % Slots.Length]);
+	// (dev) and the soldiers that can hack right now (hacking save) go to the first client too
+	for (Idx = 0; Idx < Units.Length && FirstOffset > 0; ++Idx)
+	{
+		if (class'UR_AutoTest'.static.CanHackNow(Units[Idx]))
+			SetOwner(Units[Idx].ObjectID, Slots[1]);
+	}
 	LogTable("automatic split between " $ Slots.Length $ " players");
 }
 

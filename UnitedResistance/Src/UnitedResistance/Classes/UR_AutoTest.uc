@@ -39,6 +39,8 @@ const CAMERA_SAMPLE_INTERVAL = 0.25;
 const CAMERA_MAX_LOG_LINES = 400;
 const TILE_SIZE = 96.0;
 const GRENADE_ABILITIES = "ThrowGrenade,LaunchGrenade";
+const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hack_Scan,IntrusionProtocol,IntrusionProtocol_Chest,IntrusionProtocol_Workstation,IntrusionProtocol_ObjectiveChest,IntrusionProtocol_Scan,HaywireProtocol";
+const MAX_HACKS = 2;
 
 var bool bChecked;
 var bool bActive;
@@ -67,6 +69,8 @@ var float LateRefusalTime;                      // latecomer: WorldInfo.TimeSeco
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
 var int PreviewRetries;    // client, step 2
+var int HackAbilityID, NumHacks; // client, steps 50-57 (hacking)
+var name HackAbilityName;
 var bool bSawPlayer2Leave; // client of slot 2+: player 2 seen away or loading again
 var float ReconnectStart;
 var int EnemyCameraFollows; // UR_Action_CameraFollowUnit: enemy moves followed by the camera
@@ -846,6 +850,7 @@ function RunScenario()
 	local XComGameState_Unit Unit;
 	local UITacticalHUD TacticalHUD;
 	local UR_NetSpike Spike;
+	local UR_UIHackingScreen HackScreen;
 	local bool bBusy;
 
 	PC = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
@@ -881,6 +886,12 @@ function RunScenario()
 		if (Spike.LocalSlot >= 2)
 			Info("client: player " $ (Spike.LocalSlot + 1) $ ", short scenario (move, end turn, player 2's reconnection)");
 		CheckPartnerFlags(PC);
+		// A save with something to hack (e.g. save_UR_Test_Piratage_1): hacking first (steps 50-57), then end turn.
+		if (Spike.LocalSlot == 1 && FindUnitWithAbility(HACK_ABILITIES, HackAbilityID, HackAbilityName) != none)
+		{
+			GotoStep(50);
+			break;
+		}
 		TestUnitID = Unit.ObjectID;
 		StartTile = Unit.TileLocation;
 		if (!PointCursorNear(PC, Unit))
@@ -1264,9 +1275,11 @@ function RunScenario()
 			Check(PC.GetInputState() == 'ActiveUnit_Moving', "input back to ActiveUnit_Moving after the shot (" $ PC.GetInputState() $ ")");
 			GotoStep(13);
 		}
-		else if (WaitTime > 30)
+		else if (WaitTime > 90 || (WaitTime > 30 && !(Spike.NumActionResults > ResultsAtStart && bBusy)))
 		{
-			Fail("shot not replayed after 30 s (host answers=" $ (Spike.NumActionResults - ResultsAtStart) $ ", last: " $ Spike.LastActionResult $ ")");
+			// Accepted and still visualizing: a shot can start a long chain (concealment broken, reveals,
+			// reaction fire, the Lost...): up to 90 s then.
+			Fail("shot not replayed after " $ int(WaitTime) $ " s (host answers=" $ (Spike.NumActionResults - ResultsAtStart) $ ", visualizer busy=" $ bBusy $ ", last: " $ Spike.LastActionResult $ ")");
 			GotoStep(13);
 		}
 		break;
@@ -1294,6 +1307,124 @@ function RunScenario()
 		Check(Spike.OwnedUnitIDs.Length > 0, "reconnection: the ownership table was received again (" $ Spike.OwnedUnitIDs.Length $ " units)");
 		CheckPartnerFlags(PC);
 		GotoStep(13);
+		break;
+
+	case 50: // hacking: select a soldier of ours that can hack now
+		if (bBusy || WaitTime < 1)
+			break;
+		Unit = FindUnitWithAbility(HACK_ABILITIES, HackAbilityID, HackAbilityName);
+		if (Unit == none)
+		{
+			Info("no hack available any more");
+			GotoStep(9);
+			break;
+		}
+		TestUnitID = Unit.ObjectID;
+		Info("hack: " $ HackAbilityName $ " by " $ Unit.GetFullName());
+		if (PC.ControllingUnit.ObjectID != Unit.ObjectID)
+			PC.Visualizer_SelectUnit(Unit);
+		GotoStep(51);
+		break;
+
+	case 51: // click the hack button: targeting opens
+		if (WaitTime < 1)
+			break;
+		AbilityIndex = TacticalHUD.m_kAbilityHUD.GetAbilityIndexByName(HackAbilityName);
+		if (!Check(AbilityIndex >= 0, HackAbilityName $ " in the ability bar"))
+		{
+			GotoStep(9);
+			break;
+		}
+		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
+		GotoStep(52);
+		break;
+
+	case 52: // click again: confirm on the first target
+		if (WaitTime < 2)
+			break;
+		Info("before hacking: input=" $ PC.GetInputState() $ ", HUD raised=" $ TacticalHUD.m_isMenuRaised);
+		ResultsAtStart = Spike.NumActionResults;
+		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
+		GotoStep(53);
+		break;
+
+	case 53: // the host starts the hack; its visualization opens the hacking screen here, as our own hack
+		if (Spike.NumActionResults > ResultsAtStart && Left(Spike.LastActionResult, 2) != "OK")
+		{
+			Fail("hack refused by the host (" $ Spike.LastActionResult $ ")");
+			GotoStep(9);
+			break;
+		}
+		HackScreen = class'UR_UIHackingScreen'.static.FindOpenScreen();
+		if (HackScreen != none && Spike.NumActionResults > ResultsAtStart)
+		{
+			Check(Left(Spike.LastActionResult, 2) == "OK", "hack started by the host (" $ Spike.LastActionResult $ ")");
+			Check(int(HackScreen.CoopMode) == 1, "hacking screen open on the client as its own hack (mode " $ int(HackScreen.CoopMode) $ ", 1 = ClientOwn)");
+			GotoStep(54);
+		}
+		else if (WaitTime > 40)
+		{
+			Fail("no hacking screen 40 s after the hack (host answers=" $ (Spike.NumActionResults - ResultsAtStart) $ ", last: " $ Spike.LastActionResult $ ")");
+			GotoStep(9);
+		}
+		break;
+
+	case 54: // choose the first reward, like a click on it then on the hack button
+		if (WaitTime < 4)
+			break;
+		HackScreen = class'UR_UIHackingScreen'.static.FindOpenScreen();
+		if (HackScreen == none)
+		{
+			Fail("hacking screen closed before the choice");
+			GotoStep(9);
+			break;
+		}
+		Info("hack: rewards " $ HackScreen.HackRewards.Length $ ", chance of reward 1: " $ HackScreen.GetHackChance(1) $ "%");
+		HackScreen.OnCommand("SelectReward", "1");
+		HackScreen.InitiateHack();
+		Check(HackScreen.bChoiceSent, "hack: choice sent to the host (reward 1)");
+		GotoStep(55);
+		break;
+
+	case 55: // the host rolls and finalizes the hack; the screen shows its result
+		HackScreen = class'UR_UIHackingScreen'.static.FindOpenScreen();
+		if (HackScreen != none && HackScreen.bResultShown)
+		{
+			Pass("hack: the host's result is shown on the client after " $ int(WaitTime) $ " s");
+			GotoStep(56);
+		}
+		else if (HackScreen == none || WaitTime > 30)
+		{
+			Fail("hack: no result from the host after " $ int(WaitTime) $ " s (screen open: " $ (HackScreen != none) $ ")");
+			GotoStep(9);
+		}
+		break;
+
+	case 56: // the result animation ends, then "any key" closes the screen
+		HackScreen = class'UR_UIHackingScreen'.static.FindOpenScreen();
+		if (HackScreen == none)
+		{
+			GotoStep(57);
+			break;
+		}
+		if (HackScreen.bWaitingForInput || WaitTime > 20)
+		{
+			if (!HackScreen.bWaitingForInput)
+				Info("hack: result animation not finished after 20 s, closing anyway");
+			HackScreen.HackEnded();
+			GotoStep(57);
+		}
+		break;
+
+	case 57: // back to the mission
+		if (bBusy || WaitTime < 3)
+			break;
+		++NumHacks;
+		Check(class'UR_UIHackingScreen'.static.FindOpenScreen() == none, "hack: the hacking screen is closed");
+		Check(PC.GetInputState() == 'ActiveUnit_Moving', "hack: input back to ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
+		Check(Spike.PendingClientHackUnitID == 0, "hack: no pending hack left on the client");
+		class'UR_Ownership'.static.LogTable("client, after hack " $ NumHacks);
+		GotoStep(NumHacks < MAX_HACKS ? 50 : 9);
 		break;
 
 	case 40: // players 3 and 4: player 2 leaves and comes back (step 30); this client must go on
@@ -1609,6 +1740,25 @@ static function XComGameState_Unit FindUnitWithAbility(string AbilityNames, out 
 		}
 	}
 	return none;
+}
+
+/// (dev, host) The unit can hack right now (rules cache): the automated split gives it to the first client.
+static function bool CanHackNow(XComGameState_Unit Unit)
+{
+	local array<string> Names;
+	local GameRulesCache_Unit UnitCache;
+	local AvailableAction Action;
+	local XComGameState_Ability AbilityState;
+
+	Names = SplitString(HACK_ABILITIES, ",");
+	`TACTICALRULES.GetGameRulesCache_Unit(Unit.GetReference(), UnitCache);
+	foreach UnitCache.AvailableActions(Action)
+	{
+		AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(Action.AbilityObjectRef.ObjectID));
+		if (AbilityState != none && Action.AvailableCode == 'AA_Success' && Names.Find(string(AbilityState.GetMyTemplateName())) != INDEX_NONE)
+			return true;
+	}
+	return false;
 }
 
 /// Put the 3D cursor on a floor tile 5 to 7 tiles from the unit, at least 5 tiles away from every XCOM

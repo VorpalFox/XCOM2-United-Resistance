@@ -159,6 +159,17 @@ simulated function OnCommand(string cmd, string arg)
 	super.OnCommand(cmd, arg);
 }
 
+/// The screen closes (result seen, canceled here or by the host): our hack is no longer pending.
+function HackEnded()
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (CoopMode == eURHack_ClientOwn && Spike != none && Spike.PendingClientHackUnitID == UnitState.ObjectID)
+		Spike.PendingClientHackUnitID = 0;
+	super.HackEnded();
+}
+
 //---------------------------------------------------------------------------------------
 // Host: the client's choice
 //---------------------------------------------------------------------------------------
