@@ -144,7 +144,7 @@ exec function URHost(optional int Port = 7777)
 /// Join a host. Without an address, joins 127.0.0.1 (second instance on the same PC).
 exec function URJoin(optional string Address = "127.0.0.1", optional int Port = 7777)
 {
-	GetNetSpike().Join(Address, Port);
+	GetNetSpike().StartJoin(Address $ ":" $ Port); // like the main menu's Join button (UR_Hello, retries)
 }
 
 /// Close the connection.

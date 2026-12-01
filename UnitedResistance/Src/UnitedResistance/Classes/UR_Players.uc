@@ -26,7 +26,7 @@ const ALL_SLOTS = -1;
 const ROLL_CALL_DELAY = 3.0;
 const LOADING_TIMEOUT = 150.0; // seconds a player may take to load the mission before being marked away
 
-const CMD_HELLO = "UR_Hello";       // C -> H: string player id, string name
+const CMD_HELLO = "UR_Hello";       // C -> H: string player id, string name, string connection token (repeated until answered)
 const CMD_WELCOME = "UR_Welcome";   // H -> C (all): string player id, int slot
 const CMD_REFUSED = "UR_Refused";   // H -> C (all): string player id, string reason
 const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string name, int state) per slot
@@ -56,6 +56,7 @@ static function ResetRoster()
 
 	Spike = GetSpike();
 	Spike.PlayerIds.Length = 0;
+	Spike.PlayerTokens.Length = 0;
 	Spike.PlayerNames.Length = 0;
 	Spike.PlayerStates.Length = 0;
 	Spike.PlayerStateTimes.Length = 0;
@@ -73,6 +74,7 @@ static function SetPlayer(int Slot, string PlayerId, string PlayerName, int NewS
 	if (Spike.PlayerStates.Length <= Slot)
 	{
 		Spike.PlayerIds.Length = Slot + 1;
+		Spike.PlayerTokens.Length = Slot + 1;
 		Spike.PlayerNames.Length = Slot + 1;
 		Spike.PlayerStates.Length = Slot + 1;
 		Spike.PlayerStateTimes.Length = Slot + 1;
@@ -148,13 +150,19 @@ static function bool IsPresent(int Slot)
 }
 
 /// Host: a client said hello. Accept it (new player before the mission is shared, or known player coming back), or refuse it.
-static function OnHello(string PlayerId, string PlayerName)
+static function OnHello(string PlayerId, string PlayerName, string Token)
 {
 	local UR_NetSpike Spike;
 	local int Slot;
 
 	Spike = GetSpike();
 	Slot = Spike.PlayerIds.Find(PlayerId);
+	// The same connection saying hello again (the client repeats it until answered): answer again, nothing else.
+	if (Slot > HOST_SLOT && Token != "" && Slot < Spike.PlayerTokens.Length && Spike.PlayerTokens[Slot] == Token && GetState(Slot) != STATE_EMPTY)
+	{
+		Welcome(Slot);
+		return;
+	}
 	// Same id as the host, or as a player already in the lobby (a player who left the lobby is removed by the
 	// roll call 3 s after its connection closed): two games share an id.
 	if (Slot == HOST_SLOT || (Slot != INDEX_NONE && !Spike.bRosterLocked && GetState(Slot) == STATE_LOBBY))
@@ -165,6 +173,7 @@ static function OnHello(string PlayerId, string PlayerName)
 	if (Slot != INDEX_NONE && GetState(Slot) != STATE_EMPTY)
 	{
 		Spike.PlayerNames[Slot] = PlayerName;
+		Spike.PlayerTokens[Slot] = Token;
 		if (Spike.bRosterLocked)
 		{
 			SetState(Slot, STATE_RETURNING); // UR_HostSync shares the mission again
@@ -183,6 +192,7 @@ static function OnHello(string PlayerId, string PlayerName)
 		if (GetState(Slot) == STATE_EMPTY)
 		{
 			SetPlayer(Slot, PlayerId, PlayerName, STATE_LOBBY);
+			Spike.PlayerTokens[Slot] = Token;
 			class'UR_NetSpike'.static.Say("Player " $ (Slot + 1) $ " (" $ PlayerName $ ") joined");
 			Welcome(Slot);
 			return;
@@ -329,6 +339,7 @@ static function SendHello()
 
 	AddString(class'UR_Settings'.static.GetPlayerId(), Params);
 	AddString(class'UR_NetSpike'.static.GetLocalPlayerName(), Params);
+	AddString(GetSpike().HelloToken, Params);
 	class'UR_NetSpike'.static.GetNetMgr().SendRemoteCommand(CMD_HELLO, Params);
 	`log("Players: hello sent",, 'UnitedResistance');
 }

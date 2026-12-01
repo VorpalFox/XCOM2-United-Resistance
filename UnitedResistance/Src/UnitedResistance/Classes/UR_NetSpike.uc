@@ -64,6 +64,10 @@ var int ReadyTurnIndex;               // host: history index of the XCOM turn be
 
 // Several players (see UR_Players). Parallel arrays indexed by slot (0 = host).
 var array<string> PlayerIds;
+var array<string> PlayerTokens;       // host: token of the connection each player said hello on (UR_Players.OnHello)
+var string HelloToken;                // client: drawn for each connection, sent in UR_Hello
+var float HelloElapsed;               // client: seconds since the last UR_Hello
+var bool bHostingServer;              // host: CreateServer succeeded, until Leave
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
@@ -96,10 +100,18 @@ function Host(int Port)
 
 	if (Port <= 0)
 		Port = DEFAULT_PORT;
+	// A second CreateServer fails to bind the port and leaves the game with two network drivers: the game
+	// crashed at the next connection close ("Other object in slot").
+	if (bHostingServer)
+	{
+		Say("Host: already hosting");
+		return;
+	}
 	StartListening();
 	ServerURL.Port = Port;
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	`log("Host: CreateServer on port" @ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	bHostingServer = bOk;
 	class'UR_Players'.static.ResetRoster();
 }
 
@@ -117,6 +129,8 @@ function Join(string Address, int Port)
 	StartListening();
 	LocalSlot = -1;
 	bHelloSent = false;
+	HelloElapsed = 0;
+	HelloToken = Right("0000" $ ToHex(Rand(65536)), 4) $ Right("0000" $ ToHex(Rand(65536)), 4);
 	ClientURL.Host = Address;
 	ClientURL.Port = Port;
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
@@ -133,6 +147,7 @@ function Join(string Address, int Port)
 //---------------------------------------------------------------------------------------
 
 const JOIN_RETRY_INTERVAL = 10.0;
+const HELLO_RETRY_INTERVAL = 2.0; // UR_Hello sent before the host accepted the connection is lost: repeated until answered
 const JOIN_TIMEOUT = 60.0;
 
 /// "address" or "address:port": remembered for next time, then joined (with retries, see PollJoin).
@@ -168,12 +183,25 @@ function string PollJoin(float DeltaTime)
 		return "loading";
 	if (GetNetMgr().HasClientConnection())
 	{
-		if (!bHelloSent)
+		if (LocalSlot >= 0)
+			return "connected";
+		// The connection exists at once, but a command sent before the host accepted it is lost: say hello
+		// again every 2 s until the host answers UR_Welcome or UR_Refused (the token tells it it is the same).
+		HelloElapsed += DeltaTime;
+		if (!bHelloSent || HelloElapsed >= HELLO_RETRY_INTERVAL)
 		{
 			bHelloSent = true;
-			class'UR_Players'.static.SendHello(); // the host answers UR_Welcome or UR_Refused
+			HelloElapsed = 0;
+			class'UR_Players'.static.SendHello();
 		}
-		return LocalSlot >= 0 ? "connected" : "connecting";
+		JoinElapsed += DeltaTime;
+		if (JoinElapsed >= JOIN_TIMEOUT)
+		{
+			bJoining = false;
+			Leave();
+			return "failed"; // connected but never answered (host without the mod, or not hosting a co-op game)
+		}
+		return "connecting";
 	}
 	JoinElapsed += DeltaTime;
 	JoinRetryElapsed += DeltaTime;
@@ -209,6 +237,7 @@ function Leave()
 		PC.bIgnoreNetworkMessages = true;
 	GetNetMgr().Disconnect();
 	StopListening();
+	bHostingServer = false;
 	`log("Leave: disconnected",, 'UnitedResistance');
 }
 
@@ -740,7 +769,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			return;
 		PlayerId = class'UR_Players'.static.GetString(RawParams);
 		Message = class'UR_Players'.static.GetString(RawParams);
-		class'UR_Players'.static.OnHello(PlayerId, Message);
+		class'UR_Players'.static.OnHello(PlayerId, Message, class'UR_Players'.static.GetString(RawParams));
 	}
 	else if (Command == class'UR_Players'.const.CMD_WELCOME)
 	{

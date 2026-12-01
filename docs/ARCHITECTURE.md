@@ -176,7 +176,7 @@ Point d'entrée, instancié par le jeu au démarrage (un objet par mod). Les fon
 | `var UR_NetSpike NetSpike` | L'unique instance de `UR_NetSpike`, créée à la demande. |
 | `OnPostTemplatesCreated()` | Écrit `Mod loaded - templates created.` dans le log (vérifie que le mod est chargé). |
 | `OnLoadedSavedGame()`, `InstallNewCampaign()` | Vides. |
-| `URHost`, `URJoin`, `URLeave`, `URSend`, `URPing`, `URStatus` | Connexion et tests réseau → `UR_NetSpike`. |
+| `URHost`, `URJoin`, `URLeave`, `URSend`, `URPing`, `URStatus` | Connexion et tests réseau → `UR_NetSpike`. `URJoin` passe par `StartJoin`, comme le bouton du menu (`UR_Hello`, nouvelles tentatives). |
 | `URResendHistory` | **(dev)** Hôte en mission partagée : renvoie l'historique complet à tous les clients (`UR_NetSpike.ResendFullHistory`), sans demande de chargement. Étude du multi (`docs/multiplayer_plan.md`). |
 | `URShare`, `URClientGame`, `URReplay` | Partage de mission → `UR_NetSpike`. |
 | `URUnits`, `URMove` | **(dev)** Déplacement par la console (spike 2c). |
@@ -207,7 +207,9 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 | `bRosterLocked` | hôte | La mission a été partagée : seuls les joueurs connus peuvent revenir. |
 | `LocalSlot` | les deux | Notre place : 0 chez l'hôte, donnée par l'hôte chez un client (`-1` avant). |
 | `RollCallAnswers`, `RollCallDeadline` | hôte | Appel en cours après une fermeture de connexion. |
-| `bHelloSent`, `JoinRefusal` | client | `UR_Hello` envoyé pour cette connexion ; raison d'un refus de l'hôte. |
+| `bHelloSent`, `HelloElapsed`, `HelloToken`, `JoinRefusal` | client | `UR_Hello` envoyé pour cette connexion, temps depuis le dernier envoi, jeton tiré à chaque connexion ; raison d'un refus de l'hôte. |
+| `PlayerTokens` | hôte | Par place, le jeton de la connexion sur laquelle le joueur s'est présenté. |
+| `bHostingServer` | hôte | `CreateServer` réussi, jusqu'à `Leave`. |
 | `EndTurnReadySlots` | hôte (copie chez les clients) | Places des joueurs prêts à finir le tour (section 4.12). |
 | `NumReshares` | hôte | Nombre de re-partages à des joueurs revenus (lu par le test automatique). |
 | `bRejoinPending` | client | La connexion à l'hôte a été perdue en mission : rejoindre de nouveau depuis le menu principal. |
@@ -216,7 +218,7 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 
 | Fonction | Côté | Description |
 |---|---|---|
-| `Host(Port)` | hôte | `CreateServer` sur le port, et écoute. |
+| `Host(Port)` | hôte | `CreateServer` sur le port, et écoute. Refuse s'il héberge déjà (`bHostingServer`) : un deuxième `CreateServer` n'arrive pas à prendre le port et laisse deux pilotes réseau ; le jeu a planté à la fermeture de connexion suivante (« Other object in slot »). |
 | `Join(Address, Port)` | client | Enlève les guillemets, applique les valeurs par défaut, `CreateClient` puis `ForceConnectionAttempt`. |
 | `Leave()` | les deux | `Disconnect` et arrêt de l'écoute. Au menu principal, lève d'abord `bIgnoreNetworkMessages` du contrôleur (le drapeau du jeu prévu pour ça) : sinon le jeu prend la fermeture pour une erreur, affiche « retour à l'écran titre : le profil actif a changé » et recharge le menu. `StartJoin` le remet à faux. |
 | `LogStatus()` | les deux | Rôle, connexions, état de validation. |
@@ -492,7 +494,7 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 |---|---|---|---|
 | `UR_Msg` | ↔ | string expéditeur, string texte | **(dev)** Message texte. |
 | `UR_Ping` / `UR_Pong` | ↔ | int id | **(dev)** Mesure du temps aller-retour. |
-| `UR_Hello` | C → H | string identifiant, string nom | Le client se présente (sans préfixe : il n'a pas encore de place). |
+| `UR_Hello` | C → H | string identifiant, string nom, string jeton | Le client se présente (sans préfixe : il n'a pas encore de place). La connexion existe dès `CreateClient`, mais une commande envoyée avant que l'hôte l'ait acceptée est perdue : le client répète `UR_Hello` toutes les 2 s (`HELLO_RETRY_INTERVAL`) jusqu'à la réponse, 60 s au plus. Même identifiant et même jeton : l'hôte répond de nouveau `UR_Welcome`, sans rien changer. |
 | `UR_Welcome` | H → C (tous) | string identifiant, int place | Accepté : le client dont c'est l'identifiant prend cette place. |
 | `UR_Refused` | H → C (tous) | string identifiant, string raison | Refusé : ce client (s'il n'a pas encore de place) se déconnecte et affiche la raison. Pour `REASON_DUPLICATE_ID`, il tire un nouvel identifiant et renvoie `UR_Hello`. |
 | `UR_Roster` | H → C (tous) | int nombre, puis (string nom, int état) par place | Liste des joueurs. |
