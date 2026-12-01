@@ -30,9 +30,7 @@ XCOM_Multi/
 ├── .scripts/
 │   ├── build.ps1                   point d'entrée du build (nom du mod, options)
 │   └── X2ModBuildCommon/           outil de build v1.2.1 (copie, licence MIT incluse)
-├── .vscode/
-│   ├── tasks.json                  tâches Build / Build debug / Clean / Full rebuild
-│   └── settings.json               chemins SDK et jeu de la machine (non publié)
+├── .vscode/                        non publié : tâches de build et réglages de l'éditeur
 ├── docs/
 │   ├── ARCHITECTURE.md             ce document
 │   ├── DEVELOPMENT.md              outils, chemins, méthode de test en jeu
