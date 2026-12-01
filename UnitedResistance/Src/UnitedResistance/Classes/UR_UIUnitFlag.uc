@@ -19,6 +19,7 @@ simulated function SetNames(string unitName, string unitNickName)
 	if (IsPartnerUnit())
 	{
 		OwnerTag = (CountPlayers() > 2) ? Repl(m_strPlayerTag, "%N", string(class'UR_Ownership'.static.GetOwner(StoredObjectID) + 1)) : m_strPartnerTag;
+		OwnerTag = class'UR_Players'.static.ColorForSlot(OwnerTag, class'UR_Ownership'.static.GetOwner(StoredObjectID));
 		unitNickName = (unitNickName == "") ? OwnerTag : (unitNickName @ "-" @ OwnerTag);
 	}
 	super.SetNames(unitName, unitNickName);

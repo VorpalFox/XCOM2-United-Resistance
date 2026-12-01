@@ -9,7 +9,9 @@
 //           a new XCOM turn begins (ReadyTurnIndex: history index of the turn the flags belong to).
 //           Host's button: UR_TacticalController.PerformEndTurn -> OnHostEndTurn.
 //           Client's button: UR_MPTacticalController.PerformEndTurn -> UR_EndTurn -> OnClientEndTurn.
-//           The host tells the clients who is ready (UR_TurnStatus).
+//           The host tells the clients who is ready (UR_TurnStatus), UR_TurnStatusListener shows it on screen.
+//           A player who pressed End turn is done for this turn: the host removes the action points of the
+//           soldiers it controls (ConsumeActionPoints; overwatch, a reserve point, stays).
 //---------------------------------------------------------------------------------------
 
 class UR_TurnSync extends Object;
@@ -25,8 +27,10 @@ static function bool OnHostEndTurn()
 	{
 		class'UR_NetSpike'.static.Say("End of the XCOM turn: every player is ready");
 		Reset();
+		SendStatus();
 		return true;
 	}
+	ConsumeActionPoints(class'UR_Players'.const.HOST_SLOT);
 	class'UR_NetSpike'.static.Say("You are ready to end the turn: waiting for the other players");
 	SendStatus();
 	return false;
@@ -45,8 +49,10 @@ static function string OnClientEndTurn(int Slot)
 	if (AllReady())
 	{
 		Reset();
+		SendStatus();
 		return class'UR_Actions'.static.EndTurnOnHost();
 	}
+	ConsumeActionPoints(Slot);
 	SendStatus();
 	if (!IsReady(class'UR_Players'.const.HOST_SLOT))
 	{
@@ -63,6 +69,7 @@ static function OnPlayerLeft()
 	{
 		class'UR_NetSpike'.static.Say("End of the XCOM turn: every player still there is ready");
 		Reset();
+		SendStatus();
 		class'UR_Actions'.static.EndTurnOnHost();
 	}
 }
@@ -105,7 +112,7 @@ static function OnStatusReceived(array<byte> Params)
 	Count = class'UR_Players'.static.GetInt(Params);
 	for (Idx = 0; Idx < Count; ++Idx)
 		Spike.EndTurnReadySlots.AddItem(class'UR_Players'.static.GetInt(Params));
-	if (!IsReady(Spike.LocalSlot))
+	if (Count > 0 && !IsReady(Spike.LocalSlot))
 		class'UR_NetSpike'.static.Say(Count $ " player(s) ready to end the turn: press End turn when you are done");
 }
 
@@ -120,6 +127,46 @@ static function SendStatus()
 	foreach Spike.EndTurnReadySlots(Slot)
 		class'UR_Players'.static.AddInt(Slot, Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_TURN_STATUS, Params);
+}
+
+/// Host: the player pressed End turn before the others: the soldiers it controls (the host: its own and
+/// those of absent players) lose their action points for this turn, so that it cannot play on.
+static function ConsumeActionPoints(int Slot)
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState NewGameState;
+	local XComGameState_Unit Unit;
+	local int Idx, UnitOwner;
+	local string Names;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		UnitOwner = class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID);
+		if (Units[Idx].ActionPoints.Length == 0
+			|| (UnitOwner != Slot && !(Slot == class'UR_Players'.const.HOST_SLOT && !class'UR_Players'.static.IsPresent(UnitOwner))))
+			continue;
+		if (NewGameState == none)
+			NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR: " $ class'UR_Players'.static.SlotName(Slot) $ " ended its turn");
+		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[Idx].ObjectID));
+		Unit.ActionPoints.Length = 0;
+		Names $= (Names == "" ? "" : ", ") $ Unit.GetFullName();
+	}
+	if (NewGameState == none)
+		return;
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	`log("TurnSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, action points removed: " $ Names,, 'UnitedResistance');
+}
+
+/// Host, polled by UR_TurnStatusListener: the turn ended without the button (no soldier could act any more,
+/// or the enemy turn began): forget who was ready, and tell the clients.
+static function HostPoll()
+{
+	if (GetSpike().EndTurnReadySlots.Length > 0 && CheckXComTurn() != "")
+	{
+		Reset();
+		SendStatus();
+	}
 }
 
 /// "" during the XCOM unit actions phase, else the refusal.

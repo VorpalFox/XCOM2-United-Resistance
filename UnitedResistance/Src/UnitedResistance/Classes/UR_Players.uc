@@ -433,6 +433,24 @@ static function bool IsHostCommand(string Command)
 		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL;
 }
 
+/// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.
+static function string SlotHtmlColor(int Slot)
+{
+	switch (Slot)
+	{
+	case 0: return "3A6EE8";
+	case 1: return "FDCE2B";
+	case 2: return "53B45E";
+	default: return "B46BE8";
+	}
+}
+
+/// Text in the player's colour (HTML, for Flash text fields).
+static function string ColorForSlot(string Text, int Slot)
+{
+	return "<font color='#" $ SlotHtmlColor(Slot) $ "'>" $ Text $ "</font>";
+}
+
 /// "the host" / "player 2" (for messages).
 static function string SlotName(int Slot)
 {

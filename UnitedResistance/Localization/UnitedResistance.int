@@ -22,3 +22,9 @@ m_strPlayers="Co-op: %COUNT player(s) joined. Start when everybody is there"
 m_strStart="START CO-OP"
 m_strWaiting="Co-op: waiting for players to join (port 7777)"
 m_strSharing="Co-op: sharing the mission"
+
+[UR_TurnStatusListener]
+m_strWaitingFor="Turn ended: waiting for %NAMES"
+m_strReady="Ready to end the turn: %NAMES"
+m_strHost="the host"
+m_strPlayer="player %N"

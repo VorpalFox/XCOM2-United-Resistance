@@ -135,9 +135,9 @@ Vue d'ensemble :
 | `UR_AutosaveMgr` | `XComAutosaveMgr` | hôte + client (n'agit que chez l'hôte en session) | une mission | Sauvegarde rapide F5 chez l'hôte pendant une session |
 | `UR_Ownership` | `Object` (statique) | hôte + client | — | Chantier 2 : table de propriété des soldats, répartition, envoi |
 | `UR_TacticalController` | `XComTacticalController` | hôte (tout jeu solo, n'agit qu'en session) | une mission | L'hôte ne sélectionne que ses soldats |
-| `UR_UIUnitFlag` | `UIUnitFlag` | hôte + client | un drapeau d'unité | Repère « PARTENAIRE » sur les soldats de l'autre joueur |
+| `UR_UIUnitFlag` | `UIUnitFlag` | hôte + client | un drapeau d'unité | Repère « PARTENAIRE » / « JOUEUR n » sur les soldats des autres joueurs, à la couleur du joueur |
 | `UR_TurnSync` | `Object` (statique) | hôte + client | — | Chantier 3 : le tour XCOM se termine quand les deux joueurs sont prêts |
-| `UR_ShellListener`, `UR_SkirmishListener`, `UR_HostTacticalListener` | `UIScreenListener` | hôte + client | toute la partie | Chantier 4 : menus (mention du mod, Rejoindre, Héberger, partage automatique) |
+| `UR_ShellListener`, `UR_SkirmishListener`, `UR_HostTacticalListener`, `UR_TurnStatusListener` | `UIScreenListener` | hôte + client | toute la partie | Chantier 4 : menus (mention du mod, Rejoindre, Héberger, partage automatique) |
 | `UR_Settings` | `Object` (config) | hôte + client | — | Dernière adresse saisie, identifiant de joueur |
 | `UR_Players` | `Object` (statique) | hôte + client | — | Plusieurs joueurs : liste des joueurs et places, adressage des commandes, appel après une fermeture |
 | `UR_AbilityRules` | `Object` (statique) | hôte | — | Règle du piratage qui retrouve `UR_UIHackingScreen` |
@@ -377,8 +377,8 @@ Remplace `UIHackingScreen` (`ModClassOverrides`). Un piratage se joue en deux te
 |---|---|---|
 | `eURHack_Normal` | hors session, ou l'hôte qui pirate avec son propre soldat | Inchangé. |
 | `eURHack_ClientOwn` | client, piratage lancé par ce client (`PendingClientHackUnitID`) | Le joueur choisit et peut annuler. `InitiateHack` envoie `UR_HackChoice` au lieu de soumettre ; `OnCancel` envoie `UR_HackCancel` et ferme. L'écran attend (`PollHostResult`) la frame `FinalizeHack` de l'hôte pour cette unité et affiche **son** tirage (`ShowHostResult`, même affichage que la fin de `InitiateHack`). Le joueur ferme l'écran, comme en solo. À la fermeture (`HackEnded`, aussi après une annulation), `PendingClientHackUnitID` est remis à 0. |
-| `eURHack_ClientSpectator` | client, piratage lancé par l'hôte | Aucune entrée, aucun lancement automatique. Affiche le résultat de l'hôte dès que sa frame arrive, puis se ferme (2,5 s). Si l'hôte annule (`CancelHack`), se ferme. |
-| `eURHack_HostRemote` | hôte, piratage lancé par le client (`PendingRemoteHackUnitID`) | Clavier et souris de l'hôte ignorés. À l'arrivée de `UR_HackChoice` (`HostApplyClientChoice`, ou après l'ouverture si le choix est arrivé avant : `PendingRemoteHackOption`), applique l'option et lance le `InitiateHack` d'origine : la règle lit donc le choix du client sur cet écran. Se ferme seul (2 s). `UR_HackCancel` lance l'annulation d'origine. |
+| `eURHack_ClientSpectator` | client, piratage lancé par l'hôte | Boutons Pirater et Annuler cachés (`OnInit`, `CanCancel`). Aucune entrée, aucun lancement automatique. Affiche le résultat de l'hôte dès que sa frame arrive, puis se ferme (2,5 s). Si l'hôte annule (`CancelHack`), se ferme. |
+| `eURHack_HostRemote` | hôte, piratage lancé par le client (`PendingRemoteHackUnitID`) | Boutons Pirater et Annuler cachés (`OnInit`, `CanCancel`), clavier et souris de l'hôte ignorés. À l'arrivée de `UR_HackChoice` (`HostApplyClientChoice`, ou après l'ouverture si le choix est arrivé avant : `PendingRemoteHackOption`), applique l'option et lance le `InitiateHack` d'origine : la règle lit donc le choix du client sur cet écran. Se ferme seul (2 s). `UR_HackCancel` lance l'annulation d'origine. |
 
 **Attention, `GetScreen`** : `ScreenStack.GetScreen(Classe)` ne trouve que la classe **exacte**. La règle du jeu `X2Ability_DefaultAbilitySet.FinalizeHackAbility_BuildGameState` y cherche `UIHackingScreen` : avec `UR_UIHackingScreen` elle ne trouverait rien, et le piratage réussirait toujours avec la plus petite récompense. `UR_AbilityRules.FinalizeHackAbility_BuildGameState` est une copie qui utilise `GetFirstInstanceOf` ; `PatchAbilityRules` la met au démarrage dans les 8 modèles concernés (`FinalizeHack`, les 3 piratages du mode Défi, `FinalizeSKULLJACK`, `FinalizeSKULLMINE`, `FinalizeIntrusion`, `FinalizeHaywire`).
 
@@ -401,13 +401,13 @@ Quel joueur contrôle quel soldat XCOM. La table vit dans `UR_NetSpike` (`OwnedU
 | Application chez le client | `UR_MPTacticalController.Visualizer_SelectUnit` refuse les soldats XCOM de l'hôte ; `UR_ClientRuleset.EnsureSelectedUnit` ne garde et ne choisit que des soldats du client (si le replay sélectionne un soldat de l'hôte, il en choisit un à lui). |
 
 | `UR_Ownership.AssignNewUnits()`, `FindObtainingOwner(Unité)` | Hôte, dans `UR_HostSync.Tick` juste avant chaque envoi de frames : une unité XCOM absente de la table (contrôle mental, VIP escorté, soldat apparu…) va au propriétaire du soldat XCOM dont la dernière capacité la visait (cible principale ou multi-cible, 200 dernières frames), sinon à l'hôte. La table modifiée est renvoyée **avant** les frames qui montrent l'unité. Non testé en jeu (aucun cas dans la sauvegarde de test). |
-| `UR_UIUnitFlag` | Remplace `UIUnitFlag`. En session (ou pendant le chargement du client), `SetNames` ajoute au surnom des soldats de l'autre joueur le repère localisé `m_strPartnerTag` (« PARTENAIRE » / « PARTNER », `Localization/UnitedResistance.fra` / `.int`). `RefreshAll()` réécrit les noms de tous les drapeaux quand la table change (hôte : après la répartition et après une nouvelle unité ; client : à la réception de la table). |
+| `UR_UIUnitFlag` | Remplace `UIUnitFlag`. En session (ou pendant le chargement du client), `SetNames` ajoute au surnom des soldats de l'autre joueur le repère localisé `m_strPartnerTag` (« PARTENAIRE » / « PARTNER », `Localization/UnitedResistance.fra` / `.int`), écrit à la couleur du propriétaire (`UR_Players.ColorForSlot`, balise HTML `<font>` : hôte bleu foncé, joueur 2 jaune, joueur 3 vert, joueur 4 violet). `RefreshAll()` réécrit les noms de tous les drapeaux quand la table change (hôte : après la répartition et après une nouvelle unité ; client : à la réception de la table). |
 
 À venir : écran de répartition avant le combat (avec le chantier 4).
 
 ### 4.12 `UR_TurnSync` (chantier 3 : tour XCOM simultané)
 
-Tous les joueurs jouent le tour XCOM en même temps ; le tour ne se termine que quand **tous** (l'hôte et les clients synchronisés ; un joueur qui charge ou absent ne compte pas) ont appuyé sur Fin de tour. Quand plus aucun soldat XCOM ne peut agir, le jeu termine le tour tout seul, comme en solo (inchangé). Un joueur prêt ne peut pas encore annuler.
+Tous les joueurs jouent le tour XCOM en même temps ; le tour ne se termine que quand **tous** (l'hôte et les clients synchronisés ; un joueur qui charge ou absent ne compte pas) ont appuyé sur Fin de tour. Quand plus aucun soldat XCOM ne peut agir, le jeu termine le tour tout seul, comme en solo (inchangé). Un joueur prêt ne peut pas annuler : quand il appuie avant les autres, l'hôte retire les points d'action des soldats qu'il contrôle (`ConsumeActionPoints`), il ne peut donc plus jouer ce tour.
 
 | Élément | Description |
 |---|---|
@@ -415,13 +415,15 @@ Tous les joueurs jouent le tour XCOM en même temps ; le tour ne se termine que 
 | `OnHostEndTurn()` | Hôte, appelée par `UR_TacticalController.PerformEndTurn` (bouton de l'hôte, en session, pendant le tour XCOM). Marque l'hôte prêt ; si tout le monde l'est, le tour se termine normalement, sinon l'hôte est prévenu et `UR_TurnStatus` part aux clients. |
 | `OnClientEndTurn(Place)` | Hôte, à la réception de `UR_EndTurn`. Marque le joueur prêt ; si tout le monde l'est, termine le tour (`UR_Actions.EndTurnOnHost`), sinon répond `OK: ready, waiting for the host to end its turn` (l'hôte n'est pas prêt) ou `… waiting for the other players …`. |
 | `OnPlayerLeft()` | Hôte, quand un joueur part : si tous ceux qui restent sont prêts, le tour se termine. |
+| `ConsumeActionPoints(Place)` | Hôte : le joueur est prêt avant les autres. Ses soldats (pour l'hôte : les siens et ceux des joueurs absents) perdent leurs points d'action par un état de jeu (`XComGameStateContext_ChangeContainer`), envoyé aux clients comme les autres frames. Les points de réserve (overwatch posé) restent. Quand les derniers soldats n'ont plus rien, le jeu termine le tour tout seul, comme en solo. |
+| `HostPoll()` | Hôte, appelée par `UR_TurnStatusListener` : si le tour s'est terminé sans le bouton (plus aucun soldat ne pouvait agir), oublie les prêts et prévient les clients. |
 | `AllReady()`, `IsReady(Place)`, `SetReady(Place)`, `SendStatus()` | Tests et envoi de la liste des prêts. |
-| `OnStatusReceived()` | Client : liste des prêts, message en console. |
+| `OnStatusReceived()` | Client : liste des prêts, message en console. La liste vide (renvoyée à chaque fin de tour) efface l'affichage. |
 | `ResetIfNewTurn()`, `Reset()` | Les drapeaux appartiennent à un tour : ils sont oubliés quand un nouveau tour XCOM commence, et remis à zéro quand le tour se termine. |
 | `CheckXComTurn()` | `""` pendant la phase d'actions du tour XCOM, sinon le refus. |
 | `FindTurnBegin(Après, bXCom)` | Index du dernier début de tour (XCOM ou non) dans l'historique (aussi utilisée par le test automatique). |
 
-Les messages « prêt / en attente » passent pour l'instant par la console et le log ; un affichage à l'écran viendra avec le chantier 4.
+À l'écran : `UR_TurnStatusListener` (section 4.13) affiche en haut du HUD « Prêts à finir le tour : joueur 2 » tant qu'on joue, puis « Tour terminé : en attente de l'hôte, joueur 3 » une fois prêt, chaque nom à la couleur du joueur.
 
 ### 4.13 Menus (chantier 4 : lancer sans la console)
 
@@ -432,6 +434,7 @@ Les messages « prêt / en attente » passent pour l'instant par la console et l
 | `UR_Settings` | — | Config utilisateur `XComUnitedResistance.ini` (`SaveConfig`) : `LastJoinAddress`, `CoopPlayerId` (identifiant de joueur tiré au hasard la première fois, `GetPlayerId` ; `NewPlayerId` en tire un autre). |
 | `UR_SkirmishListener` | configuration d'escarmouche (`UITLE_SkirmishModeMenu`) | Bouton « HÉBERGER (CO-OP) » au-dessus du bouton de lancement : `UR_NetSpike.Host`, `bHostCoopPending = true`, puis le même clic que le bouton du jeu (`ContinueButton.OnClickedDelegate`). |
 | `UR_HostTacticalListener` | HUD tactique de l'hôte | Si `bHostCoopPending` : affiche « Co-op : en attente de joueurs (port 7777) », puis le nombre de joueurs arrivés et un bouton « LANCER LA CO-OP » (`UR_StartCoopButton`, `FindStartButton`). Le clic (pendant le tour XCOM) appelle `UR_NetSpike.StartCoopMission` : la mission est partagée avec les joueurs arrivés et la liste est verrouillée. Plus besoin de `URShare`. Tient aussi la liste à jour avant le lancement (`UR_Players.UpdatePresence`). |
+| `UR_TurnStatusListener` | HUD tactique, hôte et clients | Ligne `UR_TurnStatusText` en haut du HUD, mise à jour toutes les 0,5 s : qui est prêt à finir le tour, ou qui on attend une fois prêt (section 4.12). Cachée quand personne n'est prêt. Chez l'hôte, appelle aussi `UR_TurnSync.HostPoll`. `GetShownText()` sert au test automatique. |
 
 Textes : `Localization/UnitedResistance.int` (anglais) et `.fra` (français, **en UTF-16** : sinon les accents sont perdus).
 

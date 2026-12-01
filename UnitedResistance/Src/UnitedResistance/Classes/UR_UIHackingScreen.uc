@@ -67,6 +67,17 @@ function ApplyPendingRemoteChoice()
 		ApplyRemoteChoice(Spike.PendingRemoteHackOption);
 }
 
+/// Flash screen ready: the player who does not hack sees no hack button (like the cancel button, CanCancel).
+simulated function OnInit()
+{
+	super.OnInit();
+	if (CoopMode == eURHack_ClientSpectator || CoopMode == eURHack_HostRemote)
+	{
+		AS_LocalizeButton("");
+		MC.ChildSetBool("hackButton", "_visible", false);
+	}
+}
+
 simulated function bool CanCancel()
 {
 	if (CoopMode == eURHack_ClientOwn)

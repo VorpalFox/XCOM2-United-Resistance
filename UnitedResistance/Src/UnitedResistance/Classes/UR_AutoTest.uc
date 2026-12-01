@@ -61,6 +61,9 @@ var int NumPassed, NumFailed;
 var int TestUnitID, OtherUnitID, AbilityIndex, ActionPointsBefore, ResultsAtStart, TurnStartIndex;
 var TTile StartTile, CursorTile;
 var bool bSawEnemyTurn;
+var float AllClientsReadyTime; // host: Elapsed when every client was ready to end the turn
+var bool bCheckedTurnWait;
+var bool bCheckedTurnText;  // client, step 11: "waiting for the host" on screen  // client, step 11: action points removed and "waiting for" shown
 var int NumClientLosses;                        // host: connections closed (clients and latecomers)
 var int Player2Losses;                          // host: times player 2 was marked away (roll call)
 var int NumLateRefusals;                        // host: players refused because the mission had started
@@ -421,11 +424,18 @@ function HostTick()
 	}
 	else if (AllClientsReady() && !class'UR_TurnSync'.static.IsReady(0) && !bHostEndedTurn)
 	{
-		// Work item 3: every client is ready; the host plays its End turn button a moment later.
-		if (WaitTime > 2)
+		// Work item 3: every client is ready; the host plays its End turn button 2 s later (the screen is updated).
+		if (AllClientsReadyTime == 0)
+			AllClientsReadyTime = Elapsed;
+		if (Elapsed - AllClientsReadyTime > 2)
 		{
 			bHostEndedTurn = true;
 			Check(class'UR_TurnSync'.static.CheckXComTurn() == "", "host: still the XCOM turn while the client waits");
+			Check(CountUnitsWithActionPoints(false) == 0, "host: the soldiers of the ready clients have no action points left ("
+				$ CountUnitsWithActionPoints(false) $ " with some)");
+			Check(CountUnitsWithActionPoints(true) > 0, "host: the host's soldiers still have their action points");
+			Check(ShowsEveryReadyClient(class'UR_TurnStatusListener'.static.GetShownText()),
+				"host: the screen says who is ready, each in its colour (" $ class'UR_TurnStatusListener'.static.GetShownText() $ ")");
 			XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).PerformEndTurn(ePlayerEndTurnType_PlayerInput);
 			Info("host: End turn pressed (every client ready)");
 			NextPhase();
@@ -656,6 +666,49 @@ function OnHostSaveLoaded(bool bWasSuccessful)
 }
 
 /// Host: every client in the mission (READY) has pressed End turn.
+/// Host: the turn status names every client ready to end the turn, in its colour.
+static function bool ShowsEveryReadyClient(string Text)
+{
+	local int Slot;
+
+	for (Slot = 1; Slot < class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().PlayerStates.Length; ++Slot)
+	{
+		if (class'UR_TurnSync'.static.IsReady(Slot) && InStr(Text, class'UR_Players'.static.SlotHtmlColor(Slot)) < 0)
+			return false;
+	}
+	return Text != "";
+}
+
+/// Host: XCOM soldiers with action points, among the host's (bHost) or the clients'.
+static function int CountUnitsWithActionPoints(bool bHost)
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx, Count;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if ((class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == class'UR_Players'.const.HOST_SLOT) == bHost && Units[Idx].ActionPoints.Length > 0)
+			++Count;
+	}
+	return Count;
+}
+
+/// XCOM soldiers controlled here with action points.
+static function int CountLocalUnitsWithActionPoints()
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx, Count;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID) && Units[Idx].ActionPoints.Length > 0)
+			++Count;
+	}
+	return Count;
+}
+
 static function bool AllClientsReady()
 {
 	local int Slot, NumReady;
@@ -1169,6 +1222,8 @@ function RunScenario()
 		ResultsAtStart = Spike.NumActionResults;
 		EnemyCameraFollows = 0;
 		bSawEnemyTurn = false;
+		bCheckedTurnWait = false;
+		bCheckedTurnText = false;
 		Check(PC.PerformEndTurn(ePlayerEndTurnType_PlayerInput), "end turn button accepted");
 		GotoStep(10);
 		break;
@@ -1191,6 +1246,22 @@ function RunScenario()
 		break;
 
 	case 11: // enemy turn, then XCOM turn again
+		// Ready before the host: our soldiers lost their action points, and the screen says who the turn waits for.
+		if (!bCheckedTurnText && WaitTime > 1)
+		{
+			bCheckedTurnText = true;
+			if (FindTurnBegin(TurnStartIndex, false) >= 0)
+				Info("end turn: the enemy turn began before the screen could be checked");
+			else
+				Check(InStr(class'UR_TurnStatusListener'.static.GetShownText(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0,
+					"end turn: the screen says the turn waits for the host, in its colour (" $ class'UR_TurnStatusListener'.static.GetShownText() $ ")");
+		}
+		// (at the latest when the enemy turn begins: the new XCOM turn gives them back)
+		if (!bCheckedTurnWait && (WaitTime > 2 || FindTurnBegin(TurnStartIndex, false) >= 0))
+		{
+			bCheckedTurnWait = true;
+			Check(CountLocalUnitsWithActionPoints() == 0, "end turn: our soldiers have no action points left (" $ CountLocalUnitsWithActionPoints() $ " with some)");
+		}
 		if (!bSawEnemyTurn && FindTurnBegin(TurnStartIndex, false) >= 0)
 		{
 			bSawEnemyTurn = true;
