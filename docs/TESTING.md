@@ -9,8 +9,10 @@ L'architecture du mod lui-même est décrite dans [ARCHITECTURE.md](ARCHITECTURE
 ## 1. Lancer le test
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-SaveFile save_UR_Test] [-TimeoutMinutes 15] [-ScreenshotDir <dossier>]
+powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveFile save_UR_Test] [-TimeoutMinutes 15] [-ScreenshotDir <dossier>]
 ```
+
+À 3 jeux : `-Clients 2 -TimeoutMinutes 25` (une boîte Sandboxie par client, voir `-BoxNames`).
 
 **Avant** :
 - compiler le mod (`build.cmd`) ;
@@ -24,18 +26,20 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-SaveFile save_UR_T
 | `-SaveFile` | `save_UR_Test` | Fichier de sauvegarde chargé par l'hôte |
 | `-TimeoutMinutes` | `15` | Au-delà, le script tue les jeux. Le chien de garde du mod se déclenche 30 s avant |
 | `-ScreenshotDir` | aucun | Si renseigné, une capture de tout l'écran toutes les `-ScreenshotSeconds` (20 s) |
-| `-GamePath`, `-BoxName`, `-SandboxRoot`, `-SandboxieStart`, `-GameArgs` | chemins de la machine de dev | Emplacements du jeu et de Sandboxie, options de lancement |
+| `-Clients` | `1` | Nombre de clients (1 à 3), un par boîte Sandboxie, lancés à 5 s d'intervalle. L'hôte attend qu'ils soient tous arrivés pour appuyer sur « LANCER LA CO-OP » |
+| `-BoxNames` | `XCOM`, `XCOM2`, `XCOM3` | Boîtes Sandboxie des clients, dans l'ordre |
+| `-GamePath`, `-SandboxBase`, `-SandboxieStart`, `-GameArgs` | chemins de la machine de dev | Emplacements du jeu et des boîtes (`C:\Sandbox\<utilisateur>`), options de lancement |
 
-**Résultat** : le script affiche, pour l'hôte puis le client, les lignes `AUTOTEST` (`PASS`, `FAIL`, `INFO`, le bilan caméra, puis `AUTOTEST RESULT : n passed, m failed`) et les échanges d'actions (`Client action`, `Host:`…). Les lignes de caméra détaillées restent dans les logs (section 3 bis).
+**Résultat** : le script affiche, pour l'hôte puis chaque client, les lignes `AUTOTEST` (`PASS`, `FAIL`, `INFO`, le bilan caméra, puis `AUTOTEST RESULT : n passed, m failed`) et les échanges d'actions (`Client action`, `Host:`…). Les lignes de caméra détaillées restent dans les logs (section 3 bis).
 
 ---
 
 ## 2. Déroulé
 
-1. **Config** : le script écrit `XComUnitedResistanceTest.ini` dans le dossier `Config` du mod déployé (rôle `host`), et le même fichier avec le rôle `client` dans la copie Sandboxie de ce dossier (`C:\Sandbox\<utilisateur>\XCOM\drive\C\…`). Sandboxie montre au client sa propre version : les deux jeux lisent le même chemin mais pas le même contenu.
-2. **Lancement** : l'hôte normalement, puis le client dans la sandbox (`Start.exe /box:XCOM`), avec les options de lancement habituelles.
-3. **Hôte** (`UR_AutoTest.HostTick`) : au menu principal, héberge comme le bouton « HÉBERGER (CO-OP) » (`URHost` + `bHostCoopPending`), puis charge la sauvegarde ; en mission, vérifie les règles (`CheckRuleOverrides`, voir ci-dessous) ; une fois le client arrivé (`UR_Hello` accepté, place 2), le test vérifie que le bouton « LANCER LA CO-OP » de `UR_HostTacticalListener` est affiché et le clique ; il vérifie ensuite que la liste des joueurs est verrouillée et que le joueur 2 charge la mission ; à la première déconnexion du client, vérifie que l'appel a marqué le joueur 2 absent et qu'il contrôle toute l'escouade, puis que la mission est re-partagée au client revenu (avec les vérifications de la répartition) ; quitte le jeu à la deuxième déconnexion (fin du test du client).
-   - **Vérification des règles** : pour quelques capacités représentatives (tirs standard, de précision et au pistolet, grenade, suppression, skulljack, Ombre-liée), le calcul de tir et les effets doivent être des classes du mod, pas les classes du jeu qu'il remplace ; le ruleset doit être `UR_HostRuleset` ; la session co-op doit être active une fois qu'on héberge. Note aussi `IsMultiPlayerGame()` avant et après l'hébergement. Une fois la mission partagée, l'hôte fait une **sauvegarde rapide (F5)**, qui doit réussir : elle écrase l'emplacement de sauvegarde rapide de l'utilisateur. Juste après, il renvoie l'historique complet au client synchronisé (`URResendHistory`, ce que fait une reconnexion à plusieurs joueurs) : le scénario du client doit continuer normalement, et le client vérifie à la fin qu'il l'a bien reçu. Il vérifie aussi que les modèles d'overwatch utilisent la visualisation du mod. Juste après le partage (chantier 2) : contrôleur `UR_TacticalController`, soldats répartis entre les deux joueurs, soldat sélectionné à l'hôte, et un soldat du client impossible à sélectionner chez l'hôte. Pendant le test, la répartition automatique donne le premier soldat au client, pour que la grenadière de la sauvegarde de test lui revienne.
+1. **Config** : le script écrit `XComUnitedResistanceTest.ini` dans le dossier `Config` du mod déployé (rôle `host`, avec `NumClients`), et le même fichier avec le rôle `client` dans la copie Sandboxie de ce dossier de chaque boîte (`C:\Sandbox\<utilisateur>\<boîte>\drive\C\…`). Sandboxie montre à chaque client sa propre version : les jeux lisent le même chemin mais pas le même contenu.
+2. **Lancement** : l'hôte normalement, puis chaque client dans sa boîte (`Start.exe /box:XCOM`, `/box:XCOM2`…), avec les options de lancement habituelles.
+3. **Hôte** (`UR_AutoTest.HostTick`) : au menu principal, héberge comme le bouton « HÉBERGER (CO-OP) » (`URHost` + `bHostCoopPending`), puis charge la sauvegarde ; en mission, vérifie les règles (`CheckRuleOverrides`, voir ci-dessous) ; une fois les `NumClients` clients arrivés (`UR_Hello` accepté, places 2 et suivantes ; 180 s au plus), le test vérifie que le bouton « LANCER LA CO-OP » de `UR_HostTacticalListener` est affiché et le clique ; il vérifie ensuite que la liste des joueurs est verrouillée et que tous les clients chargent la mission, et que chaque joueur a des soldats ; il appuie sur Fin de tour quand tous les clients sont prêts ; à la première déconnexion (le joueur 2), vérifie que l'appel l'a marqué absent et que l'hôte contrôle ses soldats, mais pas ceux des joueurs encore là, puis que la mission est re-partagée au joueur revenu (avec les vérifications de la répartition) ; quitte le jeu quand tous les clients sont partis (`NumClients + 1` fermetures : le joueur 2 en ferme deux).
+   - **Vérification des règles** : pour quelques capacités représentatives (tirs standard, de précision et au pistolet, grenade, suppression, skulljack, Ombre-liée), le calcul de tir et les effets doivent être des classes du mod, pas les classes du jeu qu'il remplace ; le ruleset doit être `UR_HostRuleset` ; la session co-op doit être active une fois qu'on héberge. Note aussi `IsMultiPlayerGame()` avant et après l'hébergement. Une fois la mission partagée, l'hôte fait une **sauvegarde rapide (F5)**, qui doit réussir : elle écrase l'emplacement de sauvegarde rapide de l'utilisateur. Elle attend que plus aucun client ne charge la mission. Juste après, il renvoie l'historique complet aux clients synchronisés (`URResendHistory`, ce que fait une reconnexion à plusieurs joueurs) : le scénario du client doit continuer normalement, et le client vérifie à la fin qu'il l'a bien reçu. Il vérifie aussi que les modèles d'overwatch utilisent la visualisation du mod. Juste après le partage (chantier 2) : contrôleur `UR_TacticalController`, soldats répartis entre les deux joueurs, soldat sélectionné à l'hôte, et un soldat du client impossible à sélectionner chez l'hôte. Pendant le test, la répartition automatique donne le premier soldat au client, pour que la grenadière de la sauvegarde de test lui revienne.
 4. **Client** (`UR_AutoTest.ClientTick`) : au menu principal, attend le bouton « Rejoindre (co-op) » (vérifié), puis rejoint comme sa boîte (`UR_NetSpike.StartJoin`, qui réessaie toutes les 10 s) ; une fois synchronisé, joue le scénario ; se déconnecte et quitte le jeu.
 5. **Fin** : le script supprime les fichiers de config de test (aussi en cas d'erreur, et les copies générées dans `Documents`), tue les jeux s'ils dépassent le délai, puis affiche les résultats.
 
@@ -45,15 +49,17 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-SaveFile save_UR_T
 
 Chaque étape passe par les fonctions qu'appelle l'interface du jeu, pas par un raccourci, et vérifie le résultat.
 
+Le joueur 2 (place 1) joue tout le scénario. Les joueurs 3 et 4 jouent un scénario court : étapes 0 à 3 (état de départ, déplacement), 9 à 11 (fin de tour, tour ennemi), puis 40 et 41 (la reconnexion du joueur 2 vue de l'autre côté), puis 13.
+
 | # | Action | Vérifications |
 |---|---|---|
 | 0 | Attendre que la mission soit stable (animations finies) | — |
-| 1 | État de départ | Le client a la place 2 (`LocalSlot = 1`). Contrôleur `UR_MPTacticalController`, entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné, et c'est un soldat du client. Les drapeaux sont des `UR_UIUnitFlag` marqués « partenaire » exactement pour les soldats de l'hôte. Le scénario n'utilise que les soldats du client |
-| 2 | Poser le curseur 3 cases à côté du soldat (`XCom3DCursor.CursorSetLocation`), puis cliquer (`PerformPath`) | L'aperçu de déplacement (`m_kPathingPawn.PathTiles`) part du soldat sélectionné ; le clic est accepté |
+| 1 | État de départ | Le client a une place de client (`LocalSlot >= 1`). Contrôleur `UR_MPTacticalController`, entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné, et c'est un soldat du client. Les drapeaux sont des `UR_UIUnitFlag` marqués « partenaire » exactement pour les soldats de l'hôte. Le scénario n'utilise que les soldats du client |
+| 2 | Poser le curseur 3 cases à côté du soldat (`XCom3DCursor.CursorSetLocation`), puis cliquer (`PerformPath`) | L'aperçu de déplacement (`m_kPathingPawn.PathTiles`) part du soldat sélectionné ; le clic est accepté. Si l'aperçu est vide (l'action d'un autre joueur rejouée à ce moment l'efface, comme en solo pendant une action), le curseur est reposé, 3 fois au plus |
 | 3 | Attendre | L'hôte exécute le déplacement, le client le rejoue (la case du soldat change dans l'historique) |
 | 4 | Sélectionner un autre soldat (`Visualizer_SelectUnit`, comme un clic) | La sélection change, l'entrée reste en `ActiveUnit_Moving` |
 | 5 | Poser le curseur près du nouveau soldat | L'aperçu part du nouveau soldat |
-| 28–29 | Chantier 2 : un soldat de l'hôte | `Visualizer_SelectUnit` le refuse chez le client ; une action envoyée à la main pour lui est refusée par l'hôte (`controlled by the host`) |
+| 28–29 | Chantier 2 : un soldat d'un autre joueur (l'hôte ou un autre client) | `Visualizer_SelectUnit` le refuse chez le client ; une action envoyée à la main pour lui est refusée par l'hôte (`is controlled by the …`) |
 | 6–7 | Cliquer deux fois sur une capacité sans cible dans la barre (`DirectConfirmAbility`) : overwatch en priorité, sinon mise à couvert, sinon n'importe laquelle | Juste après la confirmation, l'entrée est revenue en `ActiveUnit_Moving` |
 | 8 | Attendre | L'hôte répond `OK`, le soldat a perdu des points d'action |
 | 20–21 | Grenade, test négatif : un soldat qui peut lancer une grenade (`ThrowGrenade`, `LaunchGrenade`) ; le client envoie à la main (`UR_Actions.SendRawLocationAction`) une grenade visant 40 cases plus loin | L'hôte refuse : `out of range` |
@@ -65,6 +71,8 @@ Chaque étape passe par les fonctions qu'appelle l'interface du jeu, pas par un 
 | 15–18 | Si un soldat a un ennemi en vue (tir disponible avec une cible dans le cache des règles) : le sélectionner, cliquer deux fois sur le bouton de tir | L'hôte répond `OK`, l'entrée revient en `ActiveUnit_Moving`. Info : PV de la cible avant / après (un tir peut rater) |
 | 30 | Reconnexion : le client coupe sa connexion (`Leave`) et simule la notification de perte (`OnConnectionClosed`) | Contrôles coupés, reconnexion en attente. Puis, sans le test : retour au menu principal, reconnexion automatique (vérifiée au menu), re-partage par l'hôte, rechargement de la mission (4 min max) |
 | 31 | Mission rechargée et synchronisée | Le soldat sélectionné est au client, la table de propriété est revenue, les drapeaux « partenaire » sont justes |
+| 40 | Joueurs 3 et 4 : attendre que le joueur 2 parte puis revienne (400 s max) | La liste des joueurs reçue de l'hôte montre le joueur 2 absent ou en chargement, puis de nouveau prêt, après un deuxième historique complet |
+| 41 | Après le retour du joueur 2 | Deux historiques complets reçus en mission (le renvoi après la sauvegarde rapide et la reconnexion) sans interruption ; table de propriété reçue de nouveau ; le soldat sélectionné est toujours au client ; drapeaux justes |
 | 13 | Fin | Bilan caméra, `AUTOTEST RESULT`, déconnexion, sortie du jeu |
 
 Une étape impossible (aucun autre soldat ne peut agir, aucune capacité sans cible disponible, aucun ennemi en vue) est sautée avec une ligne `INFO`.

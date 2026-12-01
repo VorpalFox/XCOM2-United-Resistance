@@ -28,6 +28,13 @@ static function string GetPlayerId()
 	return NewId;
 }
 
+/// Draws a new player id (the current one is used by another game, see UR_Players.REASON_DUPLICATE_ID).
+static function string NewPlayerId()
+{
+	class'UR_Settings'.default.CoopPlayerId = "";
+	return GetPlayerId();
+}
+
 static function string GetLastJoinAddress()
 {
 	return default.LastJoinAddress != "" ? default.LastJoinAddress : "127.0.0.1";

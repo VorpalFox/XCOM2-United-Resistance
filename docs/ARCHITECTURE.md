@@ -218,7 +218,7 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 |---|---|---|
 | `Host(Port)` | hôte | `CreateServer` sur le port, et écoute. |
 | `Join(Address, Port)` | client | Enlève les guillemets, applique les valeurs par défaut, `CreateClient` puis `ForceConnectionAttempt`. |
-| `Leave()` | les deux | `Disconnect` et arrêt de l'écoute. |
+| `Leave()` | les deux | `Disconnect` et arrêt de l'écoute. Au menu principal, lève d'abord `bIgnoreNetworkMessages` du contrôleur (le drapeau du jeu prévu pour ça) : sinon le jeu prend la fermeture pour une erreur, affiche « retour à l'écran titre : le profil actif a changé » et recharge le menu. `StartJoin` le remet à faux. |
 | `LogStatus()` | les deux | Rôle, connexions, état de validation. |
 | `ShareMission(bReconnect)` | hôte | Vérifie qu'on héberge et qu'on est en mission. Premier partage : les joueurs connectés (`STATE_LOBBY`) reçoivent la mission, les soldats sont répartis entre eux et la liste est verrouillée. `bReconnect` : seuls les joueurs revenus (`STATE_RETURNING`) la reçoivent, la répartition est gardée (seules les nouvelles unités sont attribuées). Les joueurs visés passent en `STATE_LOADING`. Envoie la table, l'historique complet (`SendHistory`, à toutes les connexions), prépare `UR_HostSync` (`OnFullHistorySent`), puis `UR_LoadMission` à chaque joueur visé et la liste des joueurs. |
 | `StartCoopMission()` | hôte | Bouton « Lancer la co-op », `URShare` ou test : `bHostCoopPending = false`, puis `ShareMission`. |
@@ -427,7 +427,7 @@ Les messages « prêt / en attente » passent pour l'instant par la console et l
 |---|---|---|
 | `UR_ShellListener` | menu principal (`UIShell` et sous-classes) | Mention « United Resistance <version> chargé » en bas à gauche (`MOD_VERSION` du DLCInfo) ; bouton « Rejoindre (co-op) » inséré avant « Options » (`CreateItem`, puis son clic est rebranché sur `OnJoinClicked`) ; boîte d'adresse (`UIInputDialog`, `IP` ou `IP:port`, dernière adresse retenue) ; ligne d'état (connexion, connecté, chargement, échec). Pendant une connexion, le bouton devient « Quitter la partie co-op ». Le menu se reconstruit après coup (`ClearMenu` + `UpdateMenu`) : le bouton est remis à chaque passage du minuteur (0,5 s). |
 | `UR_NetSpike.StartJoin()`, `PollJoin()`, `IsJoiningOrConnected()` | — | La connexion elle-même : nouvelle tentative toutes les 10 s, abandon après 60 s. Dans `UR_NetSpike` (aucune référence d'écran), l'écouteur ne fait qu'afficher. |
-| `UR_Settings` | — | Config utilisateur `XComUnitedResistance.ini` (`SaveConfig`) : `LastJoinAddress`, `CoopPlayerId` (identifiant de joueur tiré au hasard la première fois, `GetPlayerId`). |
+| `UR_Settings` | — | Config utilisateur `XComUnitedResistance.ini` (`SaveConfig`) : `LastJoinAddress`, `CoopPlayerId` (identifiant de joueur tiré au hasard la première fois, `GetPlayerId` ; `NewPlayerId` en tire un autre). |
 | `UR_SkirmishListener` | configuration d'escarmouche (`UITLE_SkirmishModeMenu`) | Bouton « HÉBERGER (CO-OP) » au-dessus du bouton de lancement : `UR_NetSpike.Host`, `bHostCoopPending = true`, puis le même clic que le bouton du jeu (`ContinueButton.OnClickedDelegate`). |
 | `UR_HostTacticalListener` | HUD tactique de l'hôte | Si `bHostCoopPending` : affiche « Co-op : en attente de joueurs (port 7777) », puis le nombre de joueurs arrivés et un bouton « LANCER LA CO-OP » (`UR_StartCoopButton`, `FindStartButton`). Le clic (pendant le tour XCOM) appelle `UR_NetSpike.StartCoopMission` : la mission est partagée avec les joueurs arrivés et la liste est verrouillée. Plus besoin de `URShare`. Tient aussi la liste à jour avant le lancement (`UR_Players.UpdatePresence`). |
 
@@ -452,7 +452,7 @@ Vérifié par le test automatique (scénario du client, étapes 30-31 ; `docs/TE
 
 Jusqu'à 4 joueurs (`MAX_PLAYERS`) : l'hôte et 3 clients. Plan et choix : `docs/multiplayer_plan.md`.
 
-- **Identifiant** : chaque jeu tire une fois un identifiant (`UR_Settings.GetPlayerId`) : le jeu n'en donne pas de fiable (un client sans Steam s'appelle `SteamworksNotInitialized#<utilisateur>@<PC>`).
+- **Identifiant** : chaque jeu tire une fois un identifiant (`UR_Settings.GetPlayerId`) : le jeu n'en donne pas de fiable (un client sans Steam s'appelle `SteamworksNotInitialized#<utilisateur>@<PC>`). Deux jeux peuvent avoir le même si une config a été copiée : une boîte Sandboxie lit le `Documents` de l'hôte tant qu'elle n'a pas écrit sa propre copie. L'hôte refuse alors avec `REASON_DUPLICATE_ID`, et le client tire un nouvel identifiant et renvoie `UR_Hello` de lui-même.
 - **Places** : l'hôte attribue à chaque joueur une place (0 hôte, 1 à 3 clients). Liste dans `UR_NetSpike` (`PlayerIds`, `PlayerNames`, `PlayerStates`, indexés par place).
 - **Liste figée au lancement** : avant le partage, tout client qui se présente est accepté ; après, seul un joueur connu peut revenir, un inconnu est refusé (le jeu n'a pas de fonction pour fermer une seule connexion : c'est le mod du joueur refusé qui se déconnecte).
 
@@ -468,11 +468,11 @@ Jusqu'à 4 joueurs (`MAX_PLAYERS`) : l'hôte et 3 clients. Plan et choix : `docs
 | Fonction | Côté | Description |
 |---|---|---|
 | `ResetRoster()` | hôte | À `UR_NetSpike.Host` : seul l'hôte dans la liste, déverrouillée. |
-| `OnHello(Id, Nom)` | hôte | Accepte (nouvelle place avant le lancement, ou joueur connu → `RETURNING` après), sinon refuse (lancée, pleine, même identifiant que l'hôte). Répond `UR_Welcome` / `UR_Refused`, renvoie la liste (`UR_Roster`). |
+| `OnHello(Id, Nom)` | hôte | Accepte (nouvelle place avant le lancement, ou joueur connu → `RETURNING` après), sinon refuse (lancée, pleine, ou identifiant déjà pris : celui de l'hôte ou d'un joueur du salon, `REASON_DUPLICATE_ID`). Répond `UR_Welcome` / `UR_Refused`, renvoie la liste (`UR_Roster`). |
 | `SendHello()` | client | Dès que la connexion existe (`UR_NetSpike.PollJoin`). |
 | `ReceiveRoster()` | client | Noms et états de chaque place (repères des soldats). |
 | `StartRollCall()`, `OnPresent(Place)`, `UpdatePresence()` | hôte | Une fermeture de connexion ne donne qu'un index de connexion, sans lien avec nos places : l'hôte fait l'appel (`UR_RollCall`), les clients répondent `UR_Present`. Après `ROLL_CALL_DELAY = 3` s, un joueur qui n'a pas répondu est retiré (avant le lancement) ou absent (`OnPlayerLost`). Un joueur en train de charger ne peut pas répondre : il est surveillé par le délai de chargement. |
-| `OnPlayerLost(Place)` | hôte | `STATE_AWAY`, fin de tour (`UR_TurnSync.OnPlayerLeft`), piratage en attente annulé, drapeaux, message. |
+| `OnPlayerLost(Place)` | hôte | `STATE_AWAY`, liste des joueurs renvoyée aux autres (`SendRoster`), fin de tour (`UR_TurnSync.OnPlayerLeft`), piratage en attente annulé, drapeaux, message. |
 | `SendToHost(Cmd, Params)`, `SendToSlot(Place, Cmd, Params)`, `ReadIsForMe(Params)` | — | Adressage : une commande d'un client commence par sa place ; une commande de l'hôte par la place visée (`ALL_SLOTS = -1` : tous). Un client ignore ce qui n'est pas pour lui. |
 | `IsClientCommand(Cmd)`, `IsHostCommand(Cmd)` | — | Quelles commandes portent ce préfixe (lu par `UR_NetSpike.OnRemoteCommand`, qui ignore aussi une commande d'une place inconnue). |
 | `GetState`, `SetState`, `CountClients(État)`, `GetPlayingSlots`, `IsPresent(Place)`, `SlotName(Place)` | — | Lecture de la liste. |
@@ -494,7 +494,7 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | `UR_Ping` / `UR_Pong` | ↔ | int id | **(dev)** Mesure du temps aller-retour. |
 | `UR_Hello` | C → H | string identifiant, string nom | Le client se présente (sans préfixe : il n'a pas encore de place). |
 | `UR_Welcome` | H → C (tous) | string identifiant, int place | Accepté : le client dont c'est l'identifiant prend cette place. |
-| `UR_Refused` | H → C (tous) | string identifiant, string raison | Refusé : ce client se déconnecte et affiche la raison. |
+| `UR_Refused` | H → C (tous) | string identifiant, string raison | Refusé : ce client (s'il n'a pas encore de place) se déconnecte et affiche la raison. Pour `REASON_DUPLICATE_ID`, il tire un nouvel identifiant et renvoie `UR_Hello`. |
 | `UR_Roster` | H → C (tous) | int nombre, puis (string nom, int état) par place | Liste des joueurs. |
 | `UR_RollCall` / `UR_Present` | H → C (tous) / C → H | — | Appel après une fermeture de connexion. |
 | *(historique complet)* | H → C | — | Envoyé au partage (à toutes les connexions). |

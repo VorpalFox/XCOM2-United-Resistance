@@ -7,11 +7,13 @@
 //           ValidUntil time is not past. The host and the client get different files thanks to
 //           the Sandboxie file overlay (the client runs in a sandbox).
 //
-//           Host:   main menu -> load SaveFile -> URHost -> wait for the client -> URShare
-//                   -> quit when the client disconnects.
+//           Host:   main menu -> load SaveFile -> URHost -> wait for the NumClients clients -> Start co-op
+//                   button -> quit when every client is done.
 //           Client: main menu -> URJoin (retried) -> shared mission -> scenario: every step goes
 //                   through the same functions as the UI (cursor + PerformPath, unit selection,
 //                   ability buttons, end turn button) and checks the result -> quit.
+//                   Player 2 plays the full scenario (with the reconnection); players 3 and 4 a short
+//                   one (move, end turn, then they wait for player 2's reconnection and check they went on).
 //           Results are logged as "AUTOTEST PASS/FAIL/INFO ..." and a final "AUTOTEST RESULT" line.
 //
 //  NOTE:    lives across map changes (held by the DLCInfo): no Actor reference here.
@@ -26,6 +28,7 @@ var config string SaveFile;    // host: save to load, e.g. "save_UR_Test"
 var config string ValidUntil;  // local time "YYYYMMDDhhmm": the test mode is ignored after it
 var config string HostAddress; // client: address to join
 var config int MaxSeconds;     // watchdog: quit after this many seconds whatever happens
+var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
 const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2Camera_FrameAbility,X2Camera_FrameVisualizationActions,X2Camera_LookAtActor_AIReveal,X2Camera_LookAtActorTimed,X2Camera_LookAtActor,X2Camera_LookAtLocationTimed,X2Camera_LookAtLocation,X2Camera_LookAtEnemyHead,X2Camera_MidpointTimed,X2Camera_Midpoint,X2Camera_OTSTargeting,X2Camera_OTSReactionFireShooter,X2Camera_OTSReactionFireTarget,X2Camera_OverTheShoulder,X2Camera_MatineePodReveal,X2Camera_Matinee,X2Camera_Cinescript,X2Camera_ReflexActionReveal,X2Camera_TheLostReveal,X2Camera_RushCam,X2Camera_Fixed,X2Camera_FollowCursor";
@@ -43,6 +46,7 @@ var float QuitDelay;
 
 // Host
 var bool bLoadRequested, bHosting, bShared, bQuicksaveTested, bHostEndedTurn;
+var int NumSharedClients; // clients in the list when Start co-op was pressed
 
 // Client
 var bool bJoined, bLoggedConnectedMP, bJoinedThroughMenu;
@@ -55,6 +59,8 @@ var bool bSawEnemyTurn;
 var int NumClientLosses;                        // host: connections of the client closed
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
+var int PreviewRetries;    // client, step 2
+var bool bSawPlayer2Leave; // client of slot 2+: player 2 seen away or loading again
 var float ReconnectStart;
 var int EnemyCameraFollows; // UR_Action_CameraFollowUnit: enemy moves followed by the camera
 var int ShotTargetID, ShotTargetHPBefore;
@@ -89,6 +95,8 @@ function bool IsActive(Actor Clock)
 				MaxSeconds = 900;
 			if (HostAddress == "")
 				HostAddress = "127.0.0.1";
+			if (NumClients <= 0)
+				NumClients = 1;
 		}
 	}
 	return bActive;
@@ -311,7 +319,7 @@ function NextPhase()
 function HostTick()
 {
 	local XComGameStateNetworkManager NetMgr;
-	local int SaveID;
+	local int SaveID, NumLobby;
 
 	if (`TACTICALRULES == none)
 	{
@@ -360,70 +368,82 @@ function HostTick()
 	{
 		// Work item 4 / multiplayer: once a player joined (UR_Hello -> UR_Welcome), UR_HostTacticalListener shows
 		// the "Start co-op" button; the test presses it like the host would.
-		if (GetSpike().bHostCoopPending && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) > 0
-			&& class'UR_Players'.static.GetStateAge(1) > 2 && WaitTime > 3)
+		// With several clients, it waits for all of them (at most 180 s after the mission is ready).
+		NumLobby = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
+		if (GetSpike().bHostCoopPending && NumLobby > 0 && (NumLobby >= NumClients || WaitTime > 180)
+			&& class'UR_Players'.static.GetStateAge(NumLobby) > 2 && WaitTime > 3)
 		{
 			Check(class'UR_HostTacticalListener'.static.FindStartButton() != none && class'UR_HostTacticalListener'.static.FindStartButton().bIsVisible,
 				"host: the Start co-op button is shown once a player joined");
-			Check(GetSpike().PlayerStates.Length == 2 && GetSpike().PlayerStates[1] == class'UR_Players'.const.STATE_LOBBY,
-				"host: the client is player 2 in the list of players");
+			Check(NumLobby == NumClients && GetSpike().PlayerStates.Length == NumClients + 1,
+				"host: the " $ NumClients $ " client(s) are players 2 to " $ (NumClients + 1) $ " in the list of players (" $ NumLobby $ " joined)");
+			NumSharedClients = NumLobby;
 			class'UR_HostTacticalListener'.static.FindStartButton().OnClickedDelegate(class'UR_HostTacticalListener'.static.FindStartButton());
 		}
 		if (!GetSpike().bHostCoopPending)
 		{
 			bShared = true;
-			Check(GetSpike().bRosterLocked && class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_LOADING,
-				"host: list of players locked, player 2 loading the mission");
+			Check(GetSpike().bRosterLocked && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) == NumSharedClients,
+				"host: list of players locked, every client loading the mission");
 			Pass("host: the mission was shared by the co-op host flow (client connected: " $ NetMgr.Connections.Length $ ")");
 			Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
 			CheckHostOwnership();
 			NextPhase();
 		}
 	}
-	else if (!bQuicksaveTested && WaitTime > 10)
+	else if (!bQuicksaveTested)
 	{
+		// Once every client is in the mission (the resend must reach synchronized clients, not loading ones).
+		if (WaitTime < 10 || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0)
+			return;
 		// F5 during the session (solo rule restored by UR_AutosaveMgr). Overwrites the quicksave slot.
 		bQuicksaveTested = true;
 		Check(UR_AutosaveMgr(`AUTOSAVEMGR) != none, "rules: the autosave manager is UR_AutosaveMgr (" $ `AUTOSAVEMGR.Class.Name $ ")");
 		`AUTOSAVEMGR.DoQuicksave(OnHostQuicksave);
 		// Multiplayer study: a synchronized client receives the full history again (what a reconnection does to
 		// the other clients); the client's scenario must go on normally.
-		Info("host: full history sent again to the synchronized client");
+		Info("host: full history sent again to the synchronized clients");
 		GetSpike().ResendFullHistory();
 	}
-	else if (class'UR_TurnSync'.static.IsReady(1) && !class'UR_TurnSync'.static.IsReady(0) && !bHostEndedTurn)
+	else if (AllClientsReady() && !class'UR_TurnSync'.static.IsReady(0) && !bHostEndedTurn)
 	{
-		// Work item 3: the client is ready; the host plays its End turn button a moment later.
+		// Work item 3: every client is ready; the host plays its End turn button a moment later.
 		if (WaitTime > 2)
 		{
 			bHostEndedTurn = true;
 			Check(class'UR_TurnSync'.static.CheckXComTurn() == "", "host: still the XCOM turn while the client waits");
 			XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).PerformEndTurn(ePlayerEndTurnType_PlayerInput);
-			Info("host: End turn pressed (both players ready)");
+			Info("host: End turn pressed (every client ready)");
 			NextPhase();
 		}
 	}
 }
 
-/// Host, once the client's connection closed: the host takes the whole squad, then the client comes back
-/// (client scenario step 30), the mission is shared again; the second close is the end of the client's test.
+/// Host, once player 2's connection closed: the host takes its soldiers, then it comes back (client scenario
+/// step 30) and the mission is shared again. The test ends once every client is done (NumClients + 1 closes).
 function HostReconnectTick()
 {
 	local array<XComGameState_Unit> Units;
-	local int Idx, NumLocal;
+	local int Idx, UnitOwner, NumWrong, NumHeld;
 
 	if (!bCheckedPartnerAway && NumClientLosses == 1 && (class'UR_Players'.static.GetState(1) != class'UR_Players'.const.STATE_READY || WaitTime > 10))
 	{
 		bCheckedPartnerAway = true;
 		Check(class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_AWAY || class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_RETURNING,
 			"host: player 2 is away after its connection closed (roll call, state " $ class'UR_Players'.static.GetState(1) $ ")");
+		// The host controls its soldiers and those of the absent players, not those of the players still there.
 		class'UR_NetSpike'.static.GetXComUnits(Units);
 		for (Idx = 0; Idx < Units.Length; ++Idx)
 		{
-			if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID))
-				++NumLocal;
+			UnitOwner = class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID);
+			if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID)
+				!= (UnitOwner == class'UR_Players'.const.HOST_SLOT || !class'UR_Players'.static.IsPresent(UnitOwner)))
+				++NumWrong;
+			else if (UnitOwner == 1)
+				++NumHeld;
 		}
-		Check(NumLocal == Units.Length, "host: the host controls the whole squad while the partner is away (" $ NumLocal $ " of " $ Units.Length $ ")");
+		Check(NumWrong == 0 && NumHeld > 0, "host: the host controls player 2's soldiers while it is away, and not those of the players still there ("
+			$ NumHeld $ " held, " $ NumWrong $ " wrong, " $ Units.Length $ " soldiers)");
 	}
 	if (!bCheckedReshare && NumClientLosses == 1 && GetSpike().NumReshares > 0)
 	{
@@ -432,11 +452,11 @@ function HostReconnectTick()
 		Check(class'UR_Players'.static.IsPresent(1), "host: player 2 is back");
 		CheckHostOwnership();
 	}
-	if (NumClientLosses >= 2 || (!bCheckedReshare && WaitTime > 240))
+	if (NumClientLosses >= NumSharedClients + 1 || (!bCheckedReshare && WaitTime > 240))
 	{
 		if (!bCheckedReshare)
 			Fail("host: the client did not come back within 240 s");
-		`log("AUTOTEST host: client gone, end of the test",, 'UnitedResistance');
+		`log("AUTOTEST host: every client gone, end of the test",, 'UnitedResistance');
 		Finish();
 	}
 }
@@ -556,7 +576,8 @@ function CheckHostOwnership()
 	local XComTacticalController PC;
 	local array<XComGameState_Unit> Units;
 	local XComGameState_Unit Selected;
-	local int Idx, NumClient;
+	local array<int> Slots;
+	local int Idx, NumClient, UnitIdx, NumOwned;
 
 	PC = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	Check(UR_TacticalController(PC) != none, "host: controller is UR_TacticalController (" $ PC.Class.Name $ ")");
@@ -566,7 +587,18 @@ function CheckHostOwnership()
 		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) != class'UR_Players'.const.HOST_SLOT)
 			++NumClient;
 	}
-	Check(NumClient > 0 && NumClient < Units.Length, "host: soldiers split between host and client (" $ NumClient $ " of " $ Units.Length $ " to the client)");
+	Check(NumClient > 0 && NumClient < Units.Length, "host: soldiers split between host and clients (" $ NumClient $ " of " $ Units.Length $ " to the clients)");
+	class'UR_Players'.static.GetPlayingSlots(Slots);
+	for (Idx = 0; Idx < Slots.Length && Slots.Length <= Units.Length; ++Idx)
+	{
+		NumOwned = 0;
+		for (UnitIdx = 0; UnitIdx < Units.Length; ++UnitIdx)
+		{
+			if (class'UR_Ownership'.static.GetOwner(Units[UnitIdx].ObjectID) == Slots[Idx])
+				++NumOwned;
+		}
+		Check(NumOwned > 0, "host: " $ class'UR_Players'.static.SlotName(Slots[Idx]) $ " has soldiers (" $ NumOwned $ ")");
+	}
 	Selected = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PC.ControllingUnit.ObjectID));
 	Check(Selected == none || class'UR_Ownership'.static.IsLocallyControlled(Selected.ObjectID), "host: the selected soldier is one of the host's");
 	for (Idx = 0; Idx < Units.Length; ++Idx)
@@ -594,13 +626,29 @@ function OnHostSaveLoaded(bool bWasSuccessful)
 	}
 }
 
+/// Host: every client in the mission (READY) has pressed End turn.
+static function bool AllClientsReady()
+{
+	local int Slot, NumReady;
+
+	for (Slot = 1; Slot < GetSpike().PlayerStates.Length; ++Slot)
+	{
+		if (class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_READY)
+			continue;
+		if (!class'UR_TurnSync'.static.IsReady(Slot))
+			return false;
+		++NumReady;
+	}
+	return NumReady > 0;
+}
+
 /// From UR_NetSpike.OnConnectionClosed.
 function OnConnectionClosed()
 {
 	if (bActive && Role == "host" && bShared)
 	{
 		++NumClientLosses;
-		Info("host: the client's connection closed (" $ NumClientLosses $ ")");
+		Info("host: a client's connection closed (" $ NumClientLosses $ ")");
 		NextPhase();
 	}
 }
@@ -722,7 +770,9 @@ function RunScenario()
 		}
 		Check(class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID), "the selected soldier is one of the client's (" $ Unit.GetFullName() $ ")");
 		class'UR_Ownership'.static.LogTable("client, at the start of the scenario");
-		Check(Spike.LocalSlot == 1, "client: welcomed by the host as player 2 (slot " $ Spike.LocalSlot $ ")");
+		Check(Spike.LocalSlot >= 1, "client: welcomed by the host as player " $ (Spike.LocalSlot + 1) $ " (slot " $ Spike.LocalSlot $ ")");
+		if (Spike.LocalSlot >= 2)
+			Info("client: player " $ (Spike.LocalSlot + 1) $ ", short scenario (move, end turn, player 2's reconnection)");
 		CheckPartnerFlags(PC);
 		TestUnitID = Unit.ObjectID;
 		StartTile = Unit.TileLocation;
@@ -738,6 +788,17 @@ function RunScenario()
 		if (WaitTime < 1.0)
 			break;
 		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		// Another player's action replayed meanwhile (e.g. sent while we were loading) clears the preview, like
+		// in solo while an action plays; a player moves the mouse again. Same here, up to 3 times.
+		if (!PreviewStartsOn(PC, Unit.TileLocation) && PreviewRetries < 3)
+		{
+			++PreviewRetries;
+			Info("no movement preview yet (" $ PreviewDesc(PC) $ ", visualizer busy=" $ bBusy $ "), cursor put again");
+			if (!bBusy)
+				PointCursorNear(PC, Unit);
+			WaitTime = 0;
+			break;
+		}
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "movement preview attached to the selected soldier at mission start (" $ PreviewDesc(PC) $ ")");
 		Info("preview ends on the cursor tile: " $ PreviewEndsOn(PC, CursorTile));
 		// Click on the tile: same call as XComTacticalInput.
@@ -755,12 +816,12 @@ function RunScenario()
 		if (!SameTile(Unit.TileLocation, StartTile) && !bBusy)
 		{
 			Pass("move executed by the host and replayed (" $ Unit.GetFullName() $ ", host said: " $ Spike.LastActionResult $ ")");
-			GotoStep(4);
+			GotoStep(Spike.LocalSlot >= 2 ? 9 : 4);
 		}
 		else if (WaitTime > 30)
 		{
 			Fail("move not replayed after 30 s (host said: " $ Spike.LastActionResult $ ")");
-			GotoStep(4);
+			GotoStep(Spike.LocalSlot >= 2 ? 9 : 4);
 		}
 		break;
 
@@ -790,17 +851,17 @@ function RunScenario()
 		GotoStep(28);
 		break;
 
-	case 28: // work item 2: a soldier of the host can't be selected, and an action for it is refused by the host
+	case 28: // work item 2: a soldier of another player can't be selected, and an action for it is refused by the host
 		if (bBusy || WaitTime < 1)
 			break;
 		Unit = FindForeignUnitWithAbility(GrenadeAbilityID);
 		if (Unit == none)
 		{
-			Info("no soldier of the host can act, ownership negative tests skipped");
+			Info("no soldier of another player can act, ownership negative tests skipped");
 			GotoStep(6);
 			break;
 		}
-		Check(!PC.Visualizer_SelectUnit(Unit), "a soldier of the host can't be selected by the client (" $ Unit.GetFullName() $ ")");
+		Check(!PC.Visualizer_SelectUnit(Unit), "a soldier of another player can't be selected by the client (" $ Unit.GetFullName() $ ")");
 		ResultsAtStart = Spike.NumActionResults;
 		class'UR_Actions'.static.SendRawLocationAction(GrenadeAbilityID, Unit.ObjectID,
 			class'XComWorldData'.static.GetWorldData().GetPositionFromTileCoordinates(Unit.TileLocation));
@@ -810,12 +871,12 @@ function RunScenario()
 	case 29:
 		if (Spike.NumActionResults > ResultsAtStart)
 		{
-			Check(InStr(Spike.LastActionResult, "controlled by the host") >= 0, "action for a soldier of the host refused by the host (" $ Spike.LastActionResult $ ")");
+			Check(InStr(Spike.LastActionResult, "is controlled by the") >= 0, "action for a soldier of another player refused by the host (" $ Spike.LastActionResult $ ")");
 			GotoStep(6);
 		}
 		else if (WaitTime > 10)
 		{
-			Fail("no answer from the host to the action for one of its soldiers");
+			Fail("no answer from the host to the action for another player's soldier");
 			GotoStep(6);
 		}
 		break;
@@ -1014,7 +1075,7 @@ function RunScenario()
 		{
 			Pass("new XCOM turn started");
 			Info("enemy moves followed by the camera during the enemy turn: " $ EnemyCameraFollows);
-			GotoStep(12);
+			GotoStep(Spike.LocalSlot >= 2 ? 40 : 12);
 		}
 		else if (WaitTime > 300)
 		{
@@ -1128,8 +1189,41 @@ function RunScenario()
 		GotoStep(13);
 		break;
 
+	case 40: // players 3 and 4: player 2 leaves and comes back (step 30); this client must go on
+		if (class'UR_Players'.static.GetState(1) != class'UR_Players'.const.STATE_READY)
+		{
+			if (!bSawPlayer2Leave)
+				Info("client: player 2 is " $ (class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_AWAY ? "away" : "loading the mission again")
+					$ " (state " $ class'UR_Players'.static.GetState(1) $ ", after " $ int(WaitTime) $ " s)");
+			bSawPlayer2Leave = true;
+		}
+		else if (bSawPlayer2Leave && !bBusy && Spike.NumFullHistoriesInMission >= 2) // the reshare's history
+		{
+			Pass("client: player 2 came back (" $ int(WaitTime) $ " s)");
+			GotoStep(41);
+			break;
+		}
+		if (WaitTime > 400)
+		{
+			Fail("client: player 2 did not leave and come back within 400 s (seen away: " $ bSawPlayer2Leave $ ")");
+			GotoStep(13);
+		}
+		break;
+
+	case 41: // after player 2's reconnection
+		if (bBusy || WaitTime < 5)
+			break;
+		Check(Spike.NumFullHistoriesInMission >= 2, "client: received the full history again in the mission, at the resend and at player 2's reconnection, and went on ("
+			$ Spike.NumFullHistoriesInMission $ ")");
+		Check(Spike.OwnedUnitIDs.Length > 0, "client: ownership table received again after player 2's reconnection (" $ Spike.OwnedUnitIDs.Length $ " units)");
+		Unit = GetSelectedUnit(PC);
+		Check(Unit != none && class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID), "client: the selected soldier is still one of ours after player 2's reconnection");
+		CheckPartnerFlags(PC);
+		GotoStep(13);
+		break;
+
 	case 13: // done (after the reconnection scenario)
-		if (!bReconnectTested)
+		if (!bReconnectTested && Spike.LocalSlot == 1)
 		{
 			Check(Spike.NumFullHistoriesInMission > 0, "client: received a full history again in the mission and went on (" $ Spike.NumFullHistoriesInMission $ ")");
 			GotoStep(30);

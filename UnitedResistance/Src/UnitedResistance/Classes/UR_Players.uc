@@ -33,6 +33,10 @@ const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string nam
 const CMD_ROLL_CALL = "UR_RollCall"; // H -> C (all)
 const CMD_PRESENT = "UR_Present";   // C -> H
 
+// Refusal reason handled by the client itself: it draws a new id and says hello again. Happens when a game's
+// config was copied from another player's (a Sandboxie box reads the host's Documents until it writes its own).
+const REASON_DUPLICATE_ID = "player id already in use";
+
 // Player states (UR_NetSpike.PlayerStates)
 const STATE_EMPTY = 0;     // free slot
 const STATE_LOBBY = 1;     // connected, the mission is not shared yet
@@ -151,9 +155,11 @@ static function OnHello(string PlayerId, string PlayerName)
 
 	Spike = GetSpike();
 	Slot = Spike.PlayerIds.Find(PlayerId);
-	if (Slot == HOST_SLOT)
+	// Same id as the host, or as a player already in the lobby (a player who left the lobby is removed by the
+	// roll call 3 s after its connection closed): two games share an id.
+	if (Slot == HOST_SLOT || (Slot != INDEX_NONE && !Spike.bRosterLocked && GetState(Slot) == STATE_LOBBY))
 	{
-		Refuse(PlayerId, "same player id as the host");
+		Refuse(PlayerId, REASON_DUPLICATE_ID);
 		return;
 	}
 	if (Slot != INDEX_NONE && GetState(Slot) != STATE_EMPTY)
@@ -302,6 +308,7 @@ static function OnPlayerLost(int Slot)
 	if (Spike.PendingRemoteHackUnitID != 0 && class'UR_Ownership'.static.GetOwner(Spike.PendingRemoteHackUnitID) == Slot)
 		class'UR_UIHackingScreen'.static.HostApplyClientCancel(Spike.PendingRemoteHackUnitID); // nobody will choose the reward
 	class'UR_UIUnitFlag'.static.RefreshAll();
+	SendRoster(); // the other players learn that this one is away
 	class'UR_NetSpike'.static.Say("Player " $ (Slot + 1) $ " (" $ Spike.PlayerNames[Slot] $ ") left: you control their soldiers until they come back (they can join again)");
 	if (class'UR_NetSpike'.static.FindHostSync() != none)
 		class'UR_NetSpike'.static.FindHostSync().OnClientLost(Slot);

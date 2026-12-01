@@ -149,6 +149,8 @@ function StartJoin(string Text)
 	JoinPort = Parts.Length > 1 ? int(Parts[1]) : 0;
 	bJoining = true;
 	JoinRefusal = "";
+	if (class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController() != none)
+		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().bIgnoreNetworkMessages = false; // see Leave
 	JoinElapsed = 0;
 	JoinRetryElapsed = 0;
 	Join(JoinAddress, JoinPort);
@@ -197,6 +199,14 @@ function bool IsJoiningOrConnected()
 
 function Leave()
 {
+	local PlayerController PC;
+
+	// On the main menu, a closed connection makes the game show an error and reload the menu ("returned to
+	// the title screen because the active gamer profile changed"). Leaving is wanted here: the game's own flag
+	// silences it (reset by StartJoin). In a mission the connection loss is handled by UR_ClientRuleset.
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	if (`TACTICALRULES == none && PC != none)
+		PC.bIgnoreNetworkMessages = true;
 	GetNetMgr().Disconnect();
 	StopListening();
 	`log("Leave: disconnected",, 'UnitedResistance');
@@ -687,7 +697,7 @@ function SendPing()
 
 function OnRemoteCommand(string Command, array<byte> RawParams)
 {
-	local string Sender, Message, PlayerId;
+	local string Sender, Message, PlayerId, Reason;
 	local int PingId;
 	local array<byte> ReplyParams;
 	local float RoundTripMs;
@@ -743,13 +753,23 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == class'UR_Players'.const.CMD_REFUSED)
 	{
+		// Only for a client not welcomed yet (a welcomed one may share the id, see REASON_DUPLICATE_ID).
 		PlayerId = class'UR_Players'.static.GetString(RawParams);
-		if (PlayerId == class'UR_Settings'.static.GetPlayerId())
+		if (PlayerId == class'UR_Settings'.static.GetPlayerId() && LocalSlot < 0)
 		{
-			JoinRefusal = class'UR_Players'.static.GetString(RawParams);
-			Say("Refused by the host: " $ JoinRefusal);
-			bJoining = false;
-			Leave();
+			Reason = class'UR_Players'.static.GetString(RawParams);
+			if (Reason == class'UR_Players'.const.REASON_DUPLICATE_ID)
+			{
+				`log("Players: id " $ PlayerId $ " already in use, new id " $ class'UR_Settings'.static.NewPlayerId(),, 'UnitedResistance');
+				class'UR_Players'.static.SendHello();
+			}
+			else
+			{
+				JoinRefusal = Reason;
+				Say("Refused by the host: " $ JoinRefusal);
+				bJoining = false;
+				Leave();
+			}
 		}
 	}
 	else if (Command == class'UR_Players'.const.CMD_ROSTER)

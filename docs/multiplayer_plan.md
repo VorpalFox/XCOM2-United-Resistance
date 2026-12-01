@@ -5,7 +5,7 @@ Objectif : jusqu'à 4 joueurs (l'hôte et 3 clients) dans une mission, avec les 
 ## Principes retenus
 
 - **Liste des joueurs figée au lancement de la mission.** Avant le partage, tout client qui se présente est accepté (4 joueurs au plus). Au partage, la liste est figée. Ensuite, seul un joueur déjà dans la liste peut revenir (reconnexion). Un inconnu est refusé.
-- **Identifiant propre au mod.** Le jeu ne donne pas d'identifiant fiable : un client sans Steam (Sandboxie) s'appelle `SteamworksNotInitialized#<utilisateur>@<PC>`, le même pour deux clients du même PC. Chaque jeu tire donc une fois un identifiant au hasard et le garde dans sa config (`UR_Settings.PlayerId`, `XComUnitedResistance.ini`). L'hôte attribue à chaque joueur un **numéro de place** : 0 pour l'hôte, 1 à 3 pour les clients.
+- **Identifiant propre au mod.** Le jeu ne donne pas d'identifiant fiable : un client sans Steam (Sandboxie) s'appelle `SteamworksNotInitialized#<utilisateur>@<PC>`, le même pour deux clients du même PC. Chaque jeu tire donc une fois un identifiant au hasard et le garde dans sa config (`UR_Settings.CoopPlayerId`, `XComUnitedResistance.ini`). L'hôte attribue à chaque joueur un **numéro de place** : 0 pour l'hôte, 1 à 3 pour les clients.
 - **Pas d'expulsion par le jeu.** Le jeu n'a pas de fonction pour fermer une seule connexion. L'hôte envoie un refus au joueur inconnu, et le mod de ce joueur se déconnecte de lui-même (tous les joueurs ont le mod).
 
 ## Contraintes du transport du jeu
@@ -24,7 +24,7 @@ Objectif : jusqu'à 4 joueurs (l'hôte et 3 clients) dans une mission, avec les 
 |---|---|---|---|
 | `UR_Hello` | C → H | string identifiant, string nom | Le client se présente dès qu'il est connecté |
 | `UR_Welcome` | H → C | string identifiant, int place, liste des joueurs | Accepté (nouveau, ou reconnexion d'un joueur connu) |
-| `UR_Refused` | H → C | string identifiant, string raison | Mission déjà lancée et joueur inconnu, ou partie pleine : le client se déconnecte et affiche la raison |
+| `UR_Refused` | H → C | string identifiant, string raison | Mission déjà lancée et joueur inconnu, ou partie pleine : le client se déconnecte et affiche la raison. Identifiant déjà pris (config copiée) : le client en tire un autre et se représente |
 | `UR_RollCall` / `UR_Present` | H → C / C → H | — / int place | Qui est encore là après une fermeture |
 | commandes existantes | C → H | + int place de l'expéditeur en tête | |
 | commandes existantes | H → C | + int place du destinataire en tête (`-1` : tous) | |
@@ -43,9 +43,9 @@ Objectif : jusqu'à 4 joueurs (l'hôte et 3 clients) dans une mission, avec les 
 
 ## État (2026-12-01)
 
-Codé et vérifié à deux joueurs par le test automatique (hôte 36/36, client 38/38) : identifiant, places, liste verrouillée au lancement, adressage, appel, reconnexion par identifiant, propriété par place, fin de tour à N, diffusion retenue pendant un chargement, bouton « Lancer la co-op ». Détail : section 4.15 de [ARCHITECTURE.md](ARCHITECTURE.md). Pas encore essayé à trois jeux ou plus, ni le refus d'un inconnu.
+Codé et vérifié par le test automatique à deux joueurs (hôte 40/40, client 26/26) et **à trois** (hôte 42/42, joueur 2 26/26, joueur 3 19/19) : identifiant, places, liste verrouillée au lancement, adressage, appel, reconnexion par identifiant (le joueur 3 continue pendant celle du joueur 2), propriété par place, fin de tour à N, diffusion retenue pendant un chargement, bouton « Lancer la co-op », identifiant en double. Détail : section 4.15 de [ARCHITECTURE.md](ARCHITECTURE.md). Pas encore essayé : 4 jeux (une 3e boîte), le refus d'un inconnu après le lancement.
 
 ## Tests
 
 - Deux jeux : le test automatique existant, avec le protocole à places (une seule place client).
-- Trois jeux ou plus : il faut une deuxième boîte Sandboxie (même préréglage que `XCOM`, nom `XCOM2`), puis le script de test étendu à deux clients.
+- Trois jeux : `tools/autotest.ps1 -Clients 2` (boîtes Sandboxie `XCOM` et `XCOM2`). Quatre : `-Clients 3` avec une boîte `XCOM3`.

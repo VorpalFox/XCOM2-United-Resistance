@@ -21,7 +21,7 @@ Notes pratiques pour développer et tester United Resistance. Structure du code 
 - Ancien mod (Workshop 792693587) : copié dans `reference/old_mod/`
 - Community Highlander : `reference/X2WOTCCommunityHighlander/` (clone GitHub, commit 1cba26f du 2026-11-06)
 - Logs : `Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log`
-- Instance Sandboxie : `C:\Sandbox\<utilisateur>\XCOM\user\current\Documents\My Games\XCOM2 War of the Chosen\XComGame\` (logs et config)
+- Instances Sandboxie, une boîte par client (`XCOM`, `XCOM2`) : `C:\Sandbox\<utilisateur>\<boîte>\user\current\Documents\My Games\XCOM2 War of the Chosen\XComGame\` (logs et config)
 
 ## Compiler
 
@@ -38,7 +38,7 @@ Les 8 avertissements restants viennent des DLC du jeu, pas du mod. Pour vérifie
 - **Options de lancement** : `-allowconsole -log`. La fenêtre ouverte au démarrage est le log, en lecture seule.
 - **Console** : `ConsoleKey=Tilde` dans `XComInput.ini`, soit `ù` sur un clavier AZERTY (grande console) et `*` (une ligne).
 - **Logs réseau** : le jeu les masque. Dans `Documents\My Games\XCOM2 War of the Chosen\XComGame\Config\XComEngine.ini`, commenter les lignes `Suppress=XCom_Net`, `XCom_NetDebug`, `XCom_Online`, `DevNet` et `DevOnline`. Sur la machine de dev, elles portent le préfixe `;UnitedResistance-dev`, avec une sauvegarde `.bak-before-unsuppress`. Une config de mod est lue trop tard pour ce réglage.
-- **Deux instances sur un PC** : le jeu refuse une 2e instance, même avec `-nosteam`. Sandboxie-Plus la lance (bac à sable `XCOM`, sans Steam). Ligne de commande : `-allowconsole -log -review -noRedscreens -LANGUAGE=FRA` (le launcher ajoute la langue tout seul, pas Sandboxie). La fenêtre « Récupération de fichier » de Sandboxie peut être ignorée.
+- **Deux instances sur un PC** : le jeu refuse une 2e instance, même avec `-nosteam`. Sandboxie-Plus la lance (bac à sable `XCOM`, sans Steam). Pour un 3e jeu, une 2e boîte (`XCOM2`, mêmes réglages). Chaque boîte a sa propre config, donc son propre identifiant de joueur. Ligne de commande : `-allowconsole -log -review -noRedscreens -LANGUAGE=FRA` (le launcher ajoute la langue tout seul, pas Sandboxie). La fenêtre « Récupération de fichier » de Sandboxie peut être ignorée.
 - **Adresse IP** : toujours entre guillemets, `URJoin "192.168.1.20"`. Sans guillemets, la console ne garde que ce qui précède le premier point.
 - **Log complet** : le jeu ne l'écrit entièrement qu'en le quittant normalement.
 - **Analyse** : tout le mod écrit sur le canal `UnitedResistance` ; chercher aussi `ScriptWarning` et `Error`.
