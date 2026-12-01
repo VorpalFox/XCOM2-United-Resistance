@@ -1,0 +1,14 @@
+# Build system cache (managed by X2ModBuildCommon)
+BuildCache/
+
+# Third-party material kept locally for reference only (not redistributed)
+reference/
+
+# ModBuddy / VS user files
+*.suo
+*.v12.XCOM_suo
+bin/
+obj/
+
+# Machine-specific settings
+.vscode/settings.json

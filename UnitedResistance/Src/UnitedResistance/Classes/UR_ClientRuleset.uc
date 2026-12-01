@@ -1,0 +1,203 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_ClientRuleset.uc
+//  PURPOSE: Client-side tactical ruleset (prototype level 1, work item 1).
+//           - Inherits the MP ruleset: the MP replay visualizes the frames streamed by the host.
+//           - Once "interactive", every submission coming from the local UI (abilities, moves,
+//             end turn...) is intercepted: ability contexts are sent to the host (UR_Actions),
+//             everything else is logged and dropped. Nothing is ever executed locally, so the
+//             client history only ever contains frames from the host.
+//           See docs/proto1_client_ui_plan.md.
+//---------------------------------------------------------------------------------------
+
+class UR_ClientRuleset extends X2TacticalMPGameRuleset;
+
+var bool bInteractive; // set once the mission is loaded and the replay is running
+
+// EnsureSelectedUnit: last unit seen selected, and whether it could act then.
+var int LastSelectedUnitID;
+var bool bLastSelectedUnitCouldAct;
+
+const CONTROL_CHECK_INTERVAL = 0.25;
+
+/// True on a co-op client once the mission is synchronized with the host (used by the class overrides).
+static function bool IsCoopClientActive()
+{
+	local UR_ClientRuleset ClientRuleset;
+
+	ClientRuleset = UR_ClientRuleset(`TACTICALRULES);
+	return ClientRuleset != none && ClientRuleset.bInteractive;
+}
+
+/// Called by UR_NetSpike once the replay is running (true) or when the connection is lost (false).
+function SetInteractive(bool bEnable)
+{
+	local XComTacticalController LocalController;
+
+	bInteractive = bEnable;
+	LocalController = XComTacticalController(GetALocalPlayerController());
+	if (bEnable)
+	{
+		// The replay never runs the turn logic, so the client never gets "its" player, unit and input:
+		// check them regularly and fix them (see EnsurePlayerControl).
+		EnsurePlayerControl();
+		SetTimer(CONTROL_CHECK_INTERVAL, true, nameof(EnsurePlayerControl));
+	}
+	else
+	{
+		ClearTimer(nameof(EnsurePlayerControl));
+	}
+	`log("ClientRuleset: interactive=" $ bEnable $ " (input state=" $ (LocalController != none ? string(LocalController.GetInputState()) : "none")
+		$ ", controller=" $ (LocalController != none ? string(LocalController.Class.Name) : "none") $ ")",, 'UnitedResistance');
+	if (bEnable && UR_MPTacticalController(LocalController) == none)
+		class'UR_NetSpike'.static.Say("WARNING: the controller is not UR_MPTacticalController (class override missing, or another mod replaces it?): end turn and some UI states may not work");
+}
+
+/// Timer: keep the local player in control of the XCOM squad.
+function EnsurePlayerControl()
+{
+	local XComTacticalController LocalController;
+
+	if (!bInteractive)
+		return;
+	LocalController = XComTacticalController(GetALocalPlayerController());
+	if (LocalController == none)
+		return;
+
+	EnsureControllingPlayer(LocalController);
+	EnsureInputState(LocalController);
+	EnsureSelectedUnit(LocalController);
+}
+
+/// The controller's "controlling player" is used to cycle units (Tab, buttons) and to end the turn.
+/// When the client loads the host's history, the game picks the first non-AI player without a net id,
+/// which is not necessarily XCOM: force the XCOM player.
+function EnsureControllingPlayer(XComTacticalController LocalController)
+{
+	local XComGameState_Player PlayerState, XComPlayer;
+
+	foreach CachedHistory.IterateByClassType(class'XComGameState_Player', PlayerState)
+	{
+		if (PlayerState.TeamFlag == eTeam_XCom)
+		{
+			XComPlayer = PlayerState;
+			break;
+		}
+	}
+	if (XComPlayer == none || LocalController.ControllingPlayer.ObjectID == XComPlayer.ObjectID)
+		return;
+
+	`log("ClientRuleset: controlling player " $ LocalController.ControllingPlayer.ObjectID $ " -> XCOM player " $ XComPlayer.ObjectID,, 'UnitedResistance');
+	LocalController.SetControllingPlayer(XComPlayer);
+	LocalController.SetTeamType(eTeam_XCom);
+}
+
+/// While a replay runs, XComTacticalController.SetInputState ignores every non-forced change, so the game
+/// keeps (or puts back) the input in Multiplayer_Inactive / Cinematic, or leaves it in targeting after an
+/// ability: force it back. (UR_TacticalController already forces the UI's changes; this is the safety net.)
+function EnsureInputState(XComTacticalController LocalController)
+{
+	local name InputState;
+	local UITacticalHUD TacticalHUD;
+	local bool bStuckInTargeting;
+
+	InputState = LocalController.GetInputState();
+	if (InputState == 'UsingTargetingMethod')
+	{
+		TacticalHUD = XComPresentationLayer(LocalController.Pres).GetTacticalHUD();
+		bStuckInTargeting = TacticalHUD != none && !TacticalHUD.m_isMenuRaised && TacticalHUD.GetTargetingMethod() == none;
+	}
+	if (InputState == 'Multiplayer_Inactive' || bStuckInTargeting
+		|| (InputState == 'Cinematic' && !LocalController.m_bInCinematicMode))
+	{
+		LocalController.SetInputState('ActiveUnit_Moving', true);
+		`log("ClientRuleset: input " $ InputState $ " -> " $ LocalController.GetInputState(),, 'UnitedResistance');
+	}
+}
+
+/// Like the solo game: when no unit is selected, or the selected one has just used its last action, select
+/// the next XCOM soldier that can act (start of the mission, after the last action of a unit).
+/// A unit without actions that the player selected on purpose (click) is left selected.
+function EnsureSelectedUnit(XComTacticalController LocalController)
+{
+	local XComGameState_Unit CurrentUnit;
+	local array<XComGameState_Unit> Units;
+	local int Idx;
+	local bool bCanAct, bJustExhausted;
+
+	if (LocalController.m_bInCinematicMode || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return; // wait for the visualization to finish, like the solo game does
+
+	CurrentUnit = XComGameState_Unit(CachedHistory.GetGameStateForObjectID(LocalController.ControllingUnit.ObjectID));
+	if (CurrentUnit != none && CurrentUnit.IsAlive())
+	{
+		bCanAct = UnitHasActionsAvailable(CurrentUnit);
+		bJustExhausted = !bCanAct && CurrentUnit.ObjectID == LastSelectedUnitID && bLastSelectedUnitCouldAct;
+		LastSelectedUnitID = CurrentUnit.ObjectID;
+		bLastSelectedUnitCouldAct = bCanAct;
+		if (!bJustExhausted)
+			return;
+	}
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (Units[Idx].ObjectID != LocalController.ControllingUnit.ObjectID
+			&& UnitHasActionsAvailable(Units[Idx]) && LocalController.Visualizer_SelectUnit(Units[Idx]))
+		{
+			// Re-enter the movement state so it attaches the movement preview to the new unit (it only does
+			// that when entered with an active unit; UR_TacticalController does it too, this covers its absence).
+			LocalController.SetInputState('ActiveUnit_Moving', true);
+			`log("ClientRuleset: selected " $ Units[Idx].GetFullName(),, 'UnitedResistance');
+			return;
+		}
+	}
+}
+
+//---------------------------------------------------------------------------------------
+// Interception of every way the UI submits something
+//---------------------------------------------------------------------------------------
+
+simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool bAISpawningCode = false)
+{
+	if (!bInteractive)
+		return super.SubmitGameStateContext(Context, bAISpawningCode);
+	return class'UR_Actions'.static.HandleClientContext(Context, "SubmitGameStateContext");
+}
+
+simulated event bool SubmitGameStateContexts(array<XComGameStateContext> Contexts, bool bAISpawningCode = false, bool bGroupVisualizations = false)
+{
+	local XComGameStateContext Context;
+	local bool bAnySent;
+
+	if (!bInteractive)
+		return super.SubmitGameStateContexts(Contexts, bAISpawningCode, bGroupVisualizations);
+	foreach Contexts(Context)
+	{
+		bAnySent = class'UR_Actions'.static.HandleClientContext(Context, "SubmitGameStateContexts") || bAnySent;
+	}
+	return bAnySent;
+}
+
+function LatentSubmitGameStateContext(XComGameStateContext_Ability NewContext, optional delegate<LatentSubmitGameStateContextCallbackFn> CompletionCallback)
+{
+	if (!bInteractive)
+	{
+		super.LatentSubmitGameStateContext(NewContext, CompletionCallback);
+		return;
+	}
+	class'UR_Actions'.static.HandleClientContext(NewContext, "LatentSubmitGameStateContext");
+	// The UI waits for this callback to clean up its targeting state; there is no local game state.
+	if (CompletionCallback != none)
+		CompletionCallback(none);
+}
+
+simulated event bool SubmitGameState(XComGameState NewState)
+{
+	if (!bInteractive)
+		return super.SubmitGameState(NewState);
+
+	`log("ClientRuleset: dropped a direct game state from the UI: " $ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"),, 'UnitedResistance');
+	if (NewState != none)
+		CachedHistory.CleanupPendingGameState(NewState);
+	return false;
+}

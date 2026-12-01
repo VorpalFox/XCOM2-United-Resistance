@@ -1,0 +1,147 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    X2DownloadableContentInfo_UnitedResistance.uc
+//  PURPOSE: Mod entry point.
+//           - Logs "Mod loaded" at startup (check Launch.log).
+//           - Declares the mod's console commands (exec functions in a DLCInfo class are
+//             picked up by the game's console; needs -allowconsole).
+//---------------------------------------------------------------------------------------
+
+class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
+
+var UR_NetSpike NetSpike;
+
+static event OnLoadedSavedGame()
+{}
+
+static event InstallNewCampaign(XComGameState StartState)
+{}
+
+/// Called once all templates have been created, at game startup.
+static event OnPostTemplatesCreated()
+{
+	`log("Mod loaded - templates created.",, 'UnitedResistance');
+}
+
+//---------------------------------------------------------------------------------------
+// Console commands - technical spike, step 1 (direct-IP connection + custom messages).
+// Strings containing dots or spaces must be quoted: URJoin "192.168.1.20"
+//---------------------------------------------------------------------------------------
+
+/// Host a game: listen for a client on the given port.
+exec function URHost(optional int Port = 7777)
+{
+	GetNetSpike().Host(Port);
+}
+
+/// Join a host. Without an address, joins 127.0.0.1 (second instance on the same PC).
+exec function URJoin(optional string Address = "127.0.0.1", optional int Port = 7777)
+{
+	GetNetSpike().Join(Address, Port);
+}
+
+/// Close the connection.
+exec function URLeave()
+{
+	GetNetSpike().Leave();
+}
+
+/// Send a text message to the other side: URSend "hello there"
+exec function URSend(string Message)
+{
+	GetNetSpike().SendMessage(Message);
+}
+
+/// Send a ping; the other side answers automatically and the round trip is logged.
+exec function URPing()
+{
+	GetNetSpike().SendPing();
+}
+
+/// Log the connection state.
+exec function URStatus()
+{
+	GetNetSpike().LogStatus();
+}
+
+//---------------------------------------------------------------------------------------
+// Console commands - technical spike, step 2a (shared mission). See docs/spike2_plan.md.
+//---------------------------------------------------------------------------------------
+
+/// Host, in a tactical mission: send the mission to the connected client, which loads it.
+exec function URShare()
+{
+	GetNetSpike().ShareMission();
+}
+
+/// Client: game class used to load the shared mission. Default: XComGame.XComMPTacticalGame.
+/// Debug only: XComGameInfo.SetGameType only accepts a fixed list of game classes, any other one
+/// silently falls back to the solo XComTacticalGame (not synchronized).
+exec function URClientGame(string GameClass)
+{
+	GetNetSpike().SetClientGameClass(GameClass);
+}
+
+/// Client, in the shared mission: (re)start the replay mode by hand.
+exec function URReplay()
+{
+	GetNetSpike().StartClientReplay();
+}
+
+//---------------------------------------------------------------------------------------
+// Console commands - technical spike, step 2c (the client moves a soldier).
+//---------------------------------------------------------------------------------------
+
+/// Both sides, in mission: list the XCOM soldiers with their number.
+exec function URUnits()
+{
+	GetNetSpike().ListUnits();
+}
+
+/// Client: ask the host to move soldier <Number> by <DX>,<DY> tiles. Example: URMove 1 3 0
+exec function URMove(int Number, int DX, int DY)
+{
+	GetNetSpike().RequestMove(Number, DX, DY);
+}
+
+//---------------------------------------------------------------------------------------
+// Console commands - prototype level 1.
+//---------------------------------------------------------------------------------------
+
+/// Client: 1 = send the actions made with the normal UI to the host (default), 0 = only log them.
+exec function URForward(int Enable)
+{
+	GetNetSpike().SetForwardActions(Enable != 0);
+}
+
+//---------------------------------------------------------------------------------------
+
+function UR_NetSpike GetNetSpike()
+{
+	return FindNetSpike();
+}
+
+/// The single spike instance, held by the DLCInfo object registered with the game
+/// (so that console commands and screen listeners share the same state).
+static function UR_NetSpike FindNetSpike()
+{
+	local array<X2DownloadableContentInfo> DLCInfos;
+	local X2DownloadableContentInfo DLCInfo;
+	local X2DownloadableContentInfo_UnitedResistance OurInfo;
+
+	DLCInfos = `ONLINEEVENTMGR.GetDLCInfos(false);
+	foreach DLCInfos(DLCInfo)
+	{
+		OurInfo = X2DownloadableContentInfo_UnitedResistance(DLCInfo);
+		if (OurInfo != none)
+		{
+			if (OurInfo.NetSpike == none)
+			{
+				OurInfo.NetSpike = new class'UR_NetSpike';
+				`log("NetSpike created",, 'UnitedResistance');
+			}
+			return OurInfo.NetSpike;
+		}
+	}
+	`log("FindNetSpike: our DLCInfo was not found!",, 'UnitedResistance');
+	return none;
+}

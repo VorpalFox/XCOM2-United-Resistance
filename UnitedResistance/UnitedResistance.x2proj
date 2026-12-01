@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="12.0" DefaultTargets="Default" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Guid>c205c509-03dd-4350-9dad-a25f4f7a07a9</Guid>
+    <Name>United Resistance (WOTC Co-Op)</Name>
+    <Description>Cooperative multiplayer for XCOM 2: War of the Chosen tactical missions. Free and open source.</Description>
+    <SteamPublishID>0</SteamPublishID>
+    <AssemblyName>UnitedResistance</AssemblyName>
+    <RootNamespace>UnitedResistance</RootNamespace>
+    <ProjectGuid>{f7a11997-e3c9-47b4-a7a1-4dd776112376}</ProjectGuid>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <OutputPath>bin\Debug\</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Default' ">
+    <OutputPath>bin\Default\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Folder Include="Config\" />
+    <Folder Include="Localization\" />
+    <Folder Include="Src\" />
+    <Folder Include="Src\UnitedResistance\" />
+    <Folder Include="Src\UnitedResistance\Classes\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="ModPreview.jpg" />
+    <Content Include="Config\XComEditor.ini" />
+    <Content Include="Config\XComEngine.ini" />
+    <Content Include="Config\XComGame.ini" />
+    <Content Include="Localization\XComGame.int" />
+    <Content Include="Src\UnitedResistance\Classes\X2DownloadableContentInfo_UnitedResistance.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_NetSpike.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_HostSync.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_ClientTacticalListener.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_ClientRuleset.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_MPTacticalController.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Action_CameraFollowUnit.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Actions.uc" />
+  </ItemGroup>
+  <PropertyGroup>
+    <SolutionRoot>$(MSBuildProjectDirectory)\..\</SolutionRoot>
+    <ScriptsDir>$(SolutionRoot).scripts\</ScriptsDir>
+    <BuildCommonRoot>$(ScriptsDir)X2ModBuildCommon\</BuildCommonRoot>
+  </PropertyGroup>
+  <Import Project="$(BuildCommonRoot)XCOM2.targets" />
+</Project>

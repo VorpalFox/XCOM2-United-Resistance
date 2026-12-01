@@ -1,0 +1,630 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_NetSpike.uc
+//  PURPOSE: Technical spike.
+//           Step 1: open a direct-IP connection and exchange our own messages through
+//           XComGameStateNetworkManager's remote-command channel (as the MP lobby/chat do).
+//           Step 2a: the host, in a tactical mission, shares it; the client receives the full
+//           history and loads the same map like a saved game (LoadGame path), in replay mode.
+//           Step 2b: the host streams the new history frames after each action (UR_HostSync),
+//           the client's MP replay visualizes them.
+//           Step 2c: the client asks the host to move one of the soldiers (URUnits / URMove);
+//           the host validates and executes it, the result comes back through step 2b.
+//           See docs/spike2_plan.md.
+//
+//  NOTE:    this object lives across map changes: never keep a reference to an Actor here
+//           (it would prevent the old world from being garbage collected). Look actors up instead.
+//
+//           Driven by the console commands declared in X2DownloadableContentInfo_UnitedResistance.
+//           Everything is logged under the 'UnitedResistance' channel in Launch.log.
+//---------------------------------------------------------------------------------------
+
+class UR_NetSpike extends Object;
+
+const CMD_MSG  = "UR_Msg";
+const CMD_PING = "UR_Ping";
+const CMD_PONG = "UR_Pong";
+const CMD_LOAD_MISSION = "UR_LoadMission";
+const CMD_CLIENT_READY = "UR_ClientReady";
+const CMD_MOVE_REQUEST = "UR_MoveRequest";
+const CMD_MOVE_RESULT = "UR_MoveResult";
+const CMD_MP_HISTORY_RECEIVED = "HistoryReceived"; // sent by X2TacticalMPGameRuleset on the client after each received history
+
+const DEFAULT_PORT = 7777;
+const DEFAULT_ADDRESS = "127.0.0.1";
+
+var bool bListening;          // our remote-command delegate is registered
+var int NextPingId;
+var array<float> PingSentTimes; // indexed by ping id
+
+// Step 2a - client side
+var string ClientGameClass;           // game class used by the client to load the shared mission
+var bool bLoadMissionRequested;       // the host asked us to load its mission
+var bool bHistoryReceived;            // the host's full history has arrived
+var bool bIsSharedMissionClient;      // we loaded (or are loading) a mission shared by the host
+var bool bForwardActions;             // client: send the UI actions to the host (URForward 0 = log only)
+
+//---------------------------------------------------------------------------------------
+// Connection
+//---------------------------------------------------------------------------------------
+
+function Host(int Port)
+{
+	local URL ServerURL;
+	local string Error;
+	local bool bOk;
+
+	if (Port <= 0)
+		Port = DEFAULT_PORT;
+	StartListening();
+	ServerURL.Port = Port;
+	bOk = GetNetMgr().CreateServer(ServerURL, Error);
+	`log("Host: CreateServer on port" @ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+}
+
+function Join(string Address, int Port)
+{
+	local URL ClientURL;
+	local string Error;
+	local bool bOk;
+
+	Address = StripQuotes(Address);
+	if (Address == "")
+		Address = DEFAULT_ADDRESS;
+	if (Port <= 0)
+		Port = DEFAULT_PORT;
+	StartListening();
+	ClientURL.Host = Address;
+	ClientURL.Port = Port;
+	bOk = GetNetMgr().CreateClient(ClientURL, Error);
+	`log("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	if (bOk)
+	{
+		bOk = GetNetMgr().ForceConnectionAttempt();
+		`log("Join: ForceConnectionAttempt ->" @ (bOk ? "OK" : "FAILED"),, 'UnitedResistance');
+	}
+}
+
+function Leave()
+{
+	GetNetMgr().Disconnect();
+	StopListening();
+	`log("Leave: disconnected",, 'UnitedResistance');
+}
+
+function LogStatus()
+{
+	local XComGameStateNetworkManager NetMgr;
+	local int Idx;
+
+	NetMgr = GetNetMgr();
+	`log("Status: role=" $ GetRole() @ "listening=" $ bListening
+		@ "connections=" $ NetMgr.Connections.Length
+		@ "HasServerConnection=" $ NetMgr.HasServerConnection()
+		@ "HasClientConnection=" $ NetMgr.HasClientConnection(),, 'UnitedResistance');
+	for (Idx = 0; Idx < NetMgr.Connections.Length; ++Idx)
+	{
+		`log("Status: connection" @ NetMgr.GetConnectionInfoDebugString(Idx)
+			@ "validated=" $ NetMgr.Connections[Idx].bValidated,, 'UnitedResistance');
+	}
+}
+
+//---------------------------------------------------------------------------------------
+// Step 2a - share a tactical mission
+//---------------------------------------------------------------------------------------
+
+/// Host side, in a tactical mission: send the full history, then ask the client to load it.
+function ShareMission()
+{
+	local array<byte> Params;
+	local XComGameStateHistory History;
+
+	if (GetRole() != "host")
+	{
+		`log("Share: refused, we are not hosting a connected game (role=" $ GetRole() $ ")",, 'UnitedResistance');
+		return;
+	}
+	if (`TACTICALRULES == none)
+	{
+		`log("Share: refused, not in a tactical mission",, 'UnitedResistance');
+		return;
+	}
+
+	Params.Length = 0; // no parameters (also silences the "used before assigned" warning)
+	StartListening();
+	History = `XCOMHISTORY;
+	`log("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "')",, 'UnitedResistance');
+	GetNetMgr().SendHistory(History, `XEVENTMGR);
+	GetOrSpawnHostSync().OnFullHistorySent();
+	GetNetMgr().SendRemoteCommand(CMD_LOAD_MISSION, Params);
+	`log("Share: load request sent",, 'UnitedResistance');
+}
+
+/// Client side: called when the host's full history arrives (the native code has already replaced our history).
+function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
+{
+	`log("Received full history: " $ `XCOMHISTORY.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "'",, 'UnitedResistance');
+	if (bIsSharedMissionClient)
+		return; // already in the mission: later histories are handled by the replay (step 2b)
+	bHistoryReceived = true;
+	TryLoadSharedMission();
+}
+
+/// Client side: load the host's map once we have both its history and its load request.
+function TryLoadSharedMission()
+{
+	local string MapCommand;
+	local PlayerController PC;
+
+	if (!bLoadMissionRequested || !bHistoryReceived)
+	{
+		`log("Load mission: waiting (requested=" $ bLoadMissionRequested $ ", history=" $ bHistoryReceived $ ")",, 'UnitedResistance');
+		return;
+	}
+	bLoadMissionRequested = false;
+	bHistoryReceived = false;
+
+	if (GetPlotMapName() == "")
+	{
+		`log("Load mission: FAILED, no BattleData / plot map in the received history",, 'UnitedResistance');
+		return;
+	}
+
+	// The history has no start state on top, so XComTacticalGRI.InitBattle will take the LoadGame path,
+	// rebuilding everything from the history exactly like a saved game.
+	MapCommand = "open" @ GetPlotMapName() $ "?game=" $ ClientGameClass;
+	bIsSharedMissionClient = true;
+	`log("Load mission: '" $ MapCommand $ "'",, 'UnitedResistance');
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	PC.ConsoleCommand(MapCommand);
+}
+
+/// Client side, once the tactical map is loaded: switch the ruleset into the MP replay mode,
+/// which visualizes whatever frames the history receives. Returns true when done.
+function bool StartClientReplay()
+{
+	local XComTacticalGRI TacticalGRI;
+	local XComMPReplayMgr MPReplayMgr;
+	local name RulesState;
+
+	if (`TACTICALRULES == none)
+		return false;
+
+	RulesState = `TACTICALRULES.GetStateName();
+	if (RulesState == 'LoadTacticalGame' || RulesState == '')
+		return false; // still loading
+
+	TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
+	MPReplayMgr = TacticalGRI != none ? XComMPReplayMgr(TacticalGRI.ReplayMgr) : none;
+	`log("Client replay: ruleset=" $ `TACTICALRULES.Class.Name @ "state=" $ RulesState
+		@ "replayMgr=" $ (TacticalGRI != none ? string(TacticalGRI.ReplayMgr.Class.Name) : "none"),, 'UnitedResistance');
+
+	if (MPReplayMgr == none)
+	{
+		// Not synchronized at all: say it loudly instead of letting the player play a solo copy.
+		Say("ERROR: no MP replay manager (ruleset " $ `TACTICALRULES.Class.Name $ ", game class '" $ ClientGameClass $ "'): NOT synchronized with the host");
+		return true;
+	}
+	MPReplayMgr.ResumeReplay();
+	`log("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")",, 'UnitedResistance');
+	SendEmptyCommand(CMD_CLIENT_READY);
+	`log("Client replay: told the host we are ready",, 'UnitedResistance');
+
+	// Prototype level 1: our client ruleset gives the controls back and intercepts the actions.
+	if (UR_ClientRuleset(`TACTICALRULES) != none)
+	{
+		UR_ClientRuleset(`TACTICALRULES).SetInteractive(true);
+		Say("Synchronized with the host, your actions are sent to the host");
+	}
+	else
+	{
+		Say("WARNING: ruleset " $ `TACTICALRULES.Class.Name $ " is not UR_ClientRuleset (class override missing?), spectator only");
+	}
+	return true;
+}
+
+function SetClientGameClass(string GameClass)
+{
+	GameClass = StripQuotes(GameClass);
+	if (GameClass != "")
+		ClientGameClass = GameClass;
+	`log("Client game class: '" $ ClientGameClass $ "'",, 'UnitedResistance');
+}
+
+/// Client side: frames streamed by the host (step 2b). The MP ruleset acknowledges them by itself.
+function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
+{
+	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
+}
+
+/// Both sides. Host: the mission goes on solo, and the live sync stops until a client is ready again.
+/// Client: for now we only log it (the MP ruleset of the client handles it on its own).
+function OnConnectionClosed(int ConnectionIdx)
+{
+	`log("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length,, 'UnitedResistance');
+	if (FindHostSync() != none)
+		FindHostSync().OnClientLost();
+	// Client: stop intercepting, the base MP ruleset handles the end of the game on its own.
+	if (UR_ClientRuleset(`TACTICALRULES) != none && UR_ClientRuleset(`TACTICALRULES).bInteractive)
+	{
+		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+		Say("Connection to the host lost");
+	}
+}
+
+/// Host side: the live sync actor of the current tactical world (spawned on demand).
+static function UR_HostSync GetOrSpawnHostSync()
+{
+	local UR_HostSync Sync;
+
+	Sync = FindHostSync();
+	if (Sync == none)
+	{
+		Sync = class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_HostSync');
+		`log("HostSync spawned",, 'UnitedResistance');
+	}
+	return Sync;
+}
+
+static function UR_HostSync FindHostSync()
+{
+	local UR_HostSync Sync;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HostSync', Sync)
+	{
+		return Sync;
+	}
+	return none;
+}
+
+function SendEmptyCommand(string Command)
+{
+	local array<byte> Params;
+
+	Params.Length = 0;
+	GetNetMgr().SendRemoteCommand(Command, Params);
+}
+
+function SetForwardActions(bool bEnable)
+{
+	bForwardActions = bEnable;
+	Say("Forward client actions to the host: " $ bForwardActions);
+}
+
+static function string GetPlotMapName()
+{
+	local XComGameState_BattleData BattleData;
+
+	BattleData = XComGameState_BattleData(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
+	return BattleData != none ? BattleData.MapData.PlotMapName : "";
+}
+
+//---------------------------------------------------------------------------------------
+// Step 2c - the client asks the host to move a soldier
+//---------------------------------------------------------------------------------------
+
+/// Both sides: list the living XCOM soldiers, numbered (the number is used by URMove).
+function ListUnits()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState_Unit Unit;
+	local int Idx;
+
+	GetXComUnits(Units);
+	Say("XCOM units (" $ Units.Length $ "), use: URMove <number> <dx> <dy>");
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		Unit = Units[Idx];
+		Say("  " $ (Idx + 1) $ ". " $ Unit.GetFullName() @ "[id " $ Unit.ObjectID $ "]"
+			@ "tile (" $ Unit.TileLocation.X $ "," $ Unit.TileLocation.Y $ "," $ Unit.TileLocation.Z $ ")"
+			@ "AP=" $ Unit.NumAllActionPoints());
+	}
+}
+
+/// Client side: ask the host to move unit number UnitNumber by (DX, DY) tiles.
+function RequestMove(int UnitNumber, int DX, int DY)
+{
+	local array<XComGameState_Unit> Units;
+	local array<byte> Params;
+
+	GetXComUnits(Units);
+	if (UnitNumber < 1 || UnitNumber > Units.Length)
+	{
+		Say("Move: no unit number " $ UnitNumber $ " (see URUnits)");
+		return;
+	}
+	if (DX == 0 && DY == 0)
+	{
+		Say("Move: give a tile offset, e.g. URMove 1 3 0");
+		return;
+	}
+
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Units[UnitNumber - 1].ObjectID, Params);
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(DX, Params);
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(DY, Params);
+	GetNetMgr().SendRemoteCommand(CMD_MOVE_REQUEST, Params);
+	Say("Move: asked the host to move " $ Units[UnitNumber - 1].GetFullName() @ "by (" $ DX $ "," $ DY $ ")");
+}
+
+/// Host side: validate and execute a move request. Returns a message for the client.
+function string ExecuteMoveRequest(int UnitObjectID, int DX, int DY)
+{
+	local XComGameStateHistory History;
+	local XComGameState_Unit Unit;
+	local XComGameState_Ability AbilityState;
+	local XComWorldData World;
+	local XGUnit UnitVisualizer;
+	local GameRulesCache_Unit UnitCache;
+	local AvailableAction Action, MoveAction;
+	local TTile TargetTile, FloorTile;
+	local vector TargetPosition;
+	local array<TTile> PathTiles;
+	local bool bFoundMove;
+
+	if (`TACTICALRULES == none)
+		return "refused: the host is not in a tactical mission";
+
+	History = `XCOMHISTORY;
+	Unit = XComGameState_Unit(History.GetGameStateForObjectID(UnitObjectID));
+	if (Unit == none || Unit.GetTeam() != eTeam_XCom || !Unit.IsAlive() || Unit.GetMyTemplate().bIsCosmetic)
+		return "refused: unit " $ UnitObjectID $ " is not a living XCOM soldier";
+
+	// Target: current tile + offset, snapped to the floor.
+	World = class'XComWorldData'.static.GetWorldData();
+	TargetTile = Unit.TileLocation;
+	TargetTile.X += DX;
+	TargetTile.Y += DY;
+	TargetPosition = World.GetPositionFromTileCoordinates(TargetTile);
+	if (!World.GetFloorTileForPosition(TargetPosition, FloorTile))
+		return "refused: no floor at (" $ TargetTile.X $ "," $ TargetTile.Y $ ")";
+
+	// The ability must currently be usable (right turn, action points left...).
+	`TACTICALRULES.GetGameRulesCache_Unit(Unit.GetReference(), UnitCache);
+	foreach UnitCache.AvailableActions(Action)
+	{
+		AbilityState = XComGameState_Ability(History.GetGameStateForObjectID(Action.AbilityObjectRef.ObjectID));
+		if (AbilityState != none && AbilityState.GetMyTemplateName() == 'StandardMove')
+		{
+			MoveAction = Action;
+			bFoundMove = true;
+			break;
+		}
+	}
+	if (!bFoundMove)
+		return "refused: " $ Unit.GetFullName() $ " has no move ability";
+	if (MoveAction.AvailableCode != 'AA_Success')
+		return "refused: " $ Unit.GetFullName() $ " cannot move now (" $ MoveAction.AvailableCode $ ")";
+
+	// Path within the unit's movement range, like the UI does.
+	UnitVisualizer = XGUnit(Unit.GetVisualizer());
+	if (UnitVisualizer == none || UnitVisualizer.m_kReachableTilesCache == none
+		|| !UnitVisualizer.m_kReachableTilesCache.BuildPathToTile(FloorTile, PathTiles) || PathTiles.Length < 2)
+		return "refused: tile (" $ FloorTile.X $ "," $ FloorTile.Y $ "," $ FloorTile.Z $ ") is out of reach";
+
+	if (!class'XComGameStateContext_Ability'.static.ActivateAbility(MoveAction, , , , PathTiles))
+		return "failed: the ruleset rejected the move";
+
+	return "OK: " $ Unit.GetFullName() $ " moves to (" $ FloorTile.X $ "," $ FloorTile.Y $ "," $ FloorTile.Z $ "), " $ PathTiles.Length $ " tiles";
+}
+
+/// Living XCOM soldiers, sorted by ObjectID so that both sides number them the same way.
+static function GetXComUnits(out array<XComGameState_Unit> Units)
+{
+	local XComGameState_Unit Unit;
+	local int Idx;
+
+	Units.Length = 0;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.GetTeam() != eTeam_XCom || !Unit.IsAlive() || Unit.GetMyTemplate().bIsCosmetic)
+			continue;
+		for (Idx = 0; Idx < Units.Length && Units[Idx].ObjectID < Unit.ObjectID; ++Idx) {}
+		Units.InsertItem(Idx, Unit);
+	}
+}
+
+/// Write to the log and to the in-game console (the big one, opened with the console key).
+/// PlayerController.ClientMessage is not displayed by XCOM, so we write to the console directly.
+static function Say(string Text)
+{
+	local PlayerController PC;
+	local LocalPlayer LP;
+
+	`log(Text,, 'UnitedResistance');
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	LP = PC != none ? LocalPlayer(PC.Player) : none;
+	if (LP != none && LP.ViewportClient != none && LP.ViewportClient.ViewportConsole != none)
+		LP.ViewportClient.ViewportConsole.OutputTextLine("[UR] " $ Text);
+}
+
+//---------------------------------------------------------------------------------------
+// Messages
+//---------------------------------------------------------------------------------------
+
+function SendMessage(string Message)
+{
+	local array<byte> Params;
+
+	Message = StripQuotes(Message);
+	StartListening();
+	class'XComGameStateNetworkManager'.static.AddCommandParam_String(GetLocalName(), Params);
+	class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, Params);
+	GetNetMgr().SendRemoteCommand(CMD_MSG, Params);
+	`log("Sent message: '" $ Message $ "' (connections=" $ GetNetMgr().Connections.Length $ ")",, 'UnitedResistance');
+}
+
+function SendPing()
+{
+	local array<byte> Params;
+	local int PingId;
+
+	StartListening();
+	PingId = NextPingId++;
+	PingSentTimes[PingId] = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PingId, Params);
+	GetNetMgr().SendRemoteCommand(CMD_PING, Params);
+	`log("Sent ping #" $ PingId,, 'UnitedResistance');
+}
+
+function OnRemoteCommand(string Command, array<byte> RawParams)
+{
+	local string Sender, Message;
+	local int PingId;
+	local array<byte> ReplyParams;
+	local float RoundTripMs;
+	local int UnitObjectID, DX, DY;
+
+	if (Command == CMD_MSG)
+	{
+		Sender = class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams);
+		Message = class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams);
+		`log("Received message from '" $ Sender $ "': '" $ Message $ "'",, 'UnitedResistance');
+	}
+	else if (Command == CMD_PING)
+	{
+		PingId = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
+		`log("Received ping #" $ PingId $ ", replying",, 'UnitedResistance');
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PingId, ReplyParams);
+		GetNetMgr().SendRemoteCommand(CMD_PONG, ReplyParams);
+	}
+	else if (Command == CMD_LOAD_MISSION)
+	{
+		`log("Received load mission request",, 'UnitedResistance');
+		bLoadMissionRequested = true;
+		TryLoadSharedMission();
+	}
+	else if (Command == CMD_MOVE_REQUEST)
+	{
+		UnitObjectID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
+		DX = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
+		DY = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
+		Message = ExecuteMoveRequest(UnitObjectID, DX, DY);
+		Say("Client move request (unit " $ UnitObjectID $ ", " $ DX $ "," $ DY $ "): " $ Message);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
+		GetNetMgr().SendRemoteCommand(CMD_MOVE_RESULT, ReplyParams);
+	}
+	else if (Command == CMD_MOVE_RESULT)
+	{
+		Message = class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams);
+		Say("Host answer to our move: " $ Message);
+	}
+	else if (Command == class'UR_Actions'.const.CMD_ACTION)
+	{
+		Message = class'UR_Actions'.static.ExecuteOnHost(RawParams);
+		Say("Client action: " $ Message);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
+		GetNetMgr().SendRemoteCommand(class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+	}
+	else if (Command == class'UR_Actions'.const.CMD_END_TURN)
+	{
+		Message = class'UR_Actions'.static.EndTurnOnHost();
+		Say("Client end turn: " $ Message);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
+		GetNetMgr().SendRemoteCommand(class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+	}
+	else if (Command == class'UR_Actions'.const.CMD_ACTION_RESULT)
+	{
+		class'UR_Actions'.static.OnActionResult(class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams));
+	}
+	else if (Command == CMD_CLIENT_READY)
+	{
+		`log("Received client ready",, 'UnitedResistance');
+		if (FindHostSync() != none)
+			FindHostSync().OnClientReady();
+	}
+	else if (Command == CMD_MP_HISTORY_RECEIVED)
+	{
+		if (FindHostSync() != none)
+			FindHostSync().OnHistoryAcknowledged();
+	}
+	else if (Command == CMD_PONG)
+	{
+		PingId = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
+		if (PingId >= 0 && PingId < PingSentTimes.Length)
+		{
+			RoundTripMs = (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - PingSentTimes[PingId]) * 1000.0;
+			`log("Received pong #" $ PingId $ ", round trip" @ int(RoundTripMs) @ "ms",, 'UnitedResistance');
+		}
+		else
+		{
+			`log("Received pong #" $ PingId $ " (unknown ping id)",, 'UnitedResistance');
+		}
+	}
+	else
+	{
+		// Commands from the base game (lobby, chat...) also arrive here: log them, it is useful to learn.
+		`log("Received other remote command: '" $ Command $ "' (" $ RawParams.Length $ " bytes)",, 'UnitedResistance');
+	}
+}
+
+//---------------------------------------------------------------------------------------
+// Helpers
+//---------------------------------------------------------------------------------------
+
+function StartListening()
+{
+	if (!bListening)
+	{
+		GetNetMgr().AddReceiveRemoteCommandDelegate(OnRemoteCommand);
+		GetNetMgr().AddReceiveHistoryDelegate(OnReceiveHistory);
+		GetNetMgr().AddReceivePartialHistoryDelegate(OnReceivePartialHistory);
+		// Having at least one listener also disables the game's fallback, which sends everybody
+		// back to the main menu when a connection closes and nobody is listening.
+		GetNetMgr().AddNotifyConnectionClosedDelegate(OnConnectionClosed);
+		bListening = true;
+	}
+}
+
+function StopListening()
+{
+	if (bListening)
+	{
+		GetNetMgr().ClearReceiveRemoteCommandDelegate(OnRemoteCommand);
+		GetNetMgr().ClearReceiveHistoryDelegate(OnReceiveHistory);
+		GetNetMgr().ClearReceivePartialHistoryDelegate(OnReceivePartialHistory);
+		GetNetMgr().ClearNotifyConnectionClosedDelegate(OnConnectionClosed);
+		bListening = false;
+	}
+}
+
+/// The console passes string arguments with their surrounding quotes: remove them.
+static function string StripQuotes(string Value)
+{
+	if (Len(Value) >= 2 && Left(Value, 1) == "\"" && Right(Value, 1) == "\"")
+		return Mid(Value, 1, Len(Value) - 2);
+	return Value;
+}
+
+static function XComGameStateNetworkManager GetNetMgr()
+{
+	return class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager();
+}
+
+static function string GetRole()
+{
+	local XComGameStateNetworkManager NetMgr;
+
+	NetMgr = GetNetMgr();
+	// Verified in game: HasServerConnection() is true on the host (we are the server),
+	// HasClientConnection() is true on the client.
+	if (NetMgr.HasServerConnection())
+		return "host";
+	if (NetMgr.HasClientConnection())
+		return "client";
+	return "none";
+}
+
+static function string GetLocalName()
+{
+	local PlayerController PC;
+
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	if (PC != none && PC.PlayerReplicationInfo != none)
+		return PC.PlayerReplicationInfo.PlayerName $ " (" $ GetRole() $ ")";
+	return "unknown (" $ GetRole() $ ")";
+}
+
+defaultproperties
+{
+	ClientGameClass="XComGame.XComMPTacticalGame"
+	bForwardActions=true
+}
