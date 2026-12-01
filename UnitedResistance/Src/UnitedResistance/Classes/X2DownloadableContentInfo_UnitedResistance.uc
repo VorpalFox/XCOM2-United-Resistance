@@ -53,6 +53,20 @@ static function PatchVisualizationTemplates()
 		}
 	}
 	`log("Overwatch visualization replaced in " $ NumPatched $ " ability templates",, 'UnitedResistance');
+
+	// Sync visualizations (rebuilt on load, i.e. when the client joins): skipped in MP by the originals.
+	Template = Manager.FindAbilityTemplate('BlazingPinionsStage1'); // not BlazingPinionsStage1MP: that one is the real MP version
+	if (Template != none)
+		Template.BuildAppliedVisualizationSyncFn = class'UR_Visualizations'.static.BlazingPinionsStage1_BuildVisualizationSync;
+	Template = Manager.FindAbilityTemplate('PsiBombStage1');
+	if (Template != none)
+		Template.BuildAffectedVisualizationSyncFn = class'UR_Visualizations'.static.PsiBombStage1_BuildAffectedVisualization;
+	Template = Manager.FindAbilityTemplate('PsiDimensionalRiftStage1');
+	if (Template != none)
+		Template.BuildAffectedVisualizationSyncFn = class'UR_Visualizations'.static.DimensionalRift1_BuildAffectedVisualization;
+	Template = Manager.FindAbilityTemplate('CocoonGestationTimeStage1');
+	if (Template != none)
+		Template.BuildAffectedVisualizationSyncFn = class'UR_Visualizations'.static.Cocoon_BuildVisualizationSyncDelegate;
 }
 
 /// The StandardAim hit calcs created in defaultproperties (e.g. X2Ability.SimpleStandardAim, used by the

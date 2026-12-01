@@ -33,3 +33,16 @@ static function bool IsCoopSessionActive()
 {
 	return IsCoopClientActive() || IsCoopHostActive();
 }
+
+/// Like IsCoopSessionActive, but also true while the client loads the shared mission (before its
+/// ruleset becomes interactive). Only for the visualizations rebuilt when a game is loaded
+/// ("sync" visualizations, UR_Visualizations): the client joins a mission exactly like loading a save.
+static function bool IsCoopSessionOrLoading()
+{
+	local UR_NetSpike Spike;
+
+	if (IsCoopSessionActive())
+		return true;
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	return Spike != none && Spike.bIsSharedMissionClient && UR_ClientRuleset(`TACTICALRULES) != none;
+}

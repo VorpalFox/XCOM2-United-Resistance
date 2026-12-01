@@ -392,6 +392,7 @@ function CheckRuleOverrides()
 	CheckAbilityObjects('Shadowbind');
 	CheckOverwatchVisualization('Overwatch');
 	CheckOverwatchVisualization('PistolOverwatch');
+	CheckSyncVisualizations();
 	Check(UR_HostRuleset(`TACTICALRULES) != none, "rules: the host's ruleset is UR_HostRuleset (" $ `TACTICALRULES.Class.Name $ ")");
 	Check(class'UR_Session'.static.IsCoopSessionActive() == false, "host: no co-op session before hosting");
 }
@@ -440,6 +441,32 @@ function CheckOverwatchVisualization(name TemplateName)
 	}
 	OurFn = class'UR_Visualizations'.static.OverwatchAbility_BuildVisualization;
 	Check(Template.BuildVisualizationFn == OurFn, "rules: " $ TemplateName $ " uses the mod's overwatch visualization");
+}
+
+/// The 4 "sync" visualizations (rebuilt on load) must be the mod's copies (UR_Visualizations).
+function CheckSyncVisualizations()
+{
+	local X2AbilityTemplateManager Manager;
+	local delegate<X2AbilityTemplate.BuildVisualizationSyncDelegate> OurFn;
+	local X2AbilityTemplate Template;
+
+	Manager = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager();
+
+	OurFn = class'UR_Visualizations'.static.BlazingPinionsStage1_BuildVisualizationSync;
+	Template = Manager.FindAbilityTemplate('BlazingPinionsStage1');
+	Check(Template != none && Template.BuildAppliedVisualizationSyncFn == OurFn, "rules: BlazingPinionsStage1 uses the mod's sync visualization");
+
+	OurFn = class'UR_Visualizations'.static.PsiBombStage1_BuildAffectedVisualization;
+	Template = Manager.FindAbilityTemplate('PsiBombStage1');
+	Check(Template != none && Template.BuildAffectedVisualizationSyncFn == OurFn, "rules: PsiBombStage1 uses the mod's sync visualization");
+
+	OurFn = class'UR_Visualizations'.static.DimensionalRift1_BuildAffectedVisualization;
+	Template = Manager.FindAbilityTemplate('PsiDimensionalRiftStage1');
+	Check(Template != none && Template.BuildAffectedVisualizationSyncFn == OurFn, "rules: PsiDimensionalRiftStage1 uses the mod's sync visualization");
+
+	OurFn = class'UR_Visualizations'.static.Cocoon_BuildVisualizationSyncDelegate;
+	Template = Manager.FindAbilityTemplate('CocoonGestationTimeStage1');
+	Check(Template != none && Template.BuildAffectedVisualizationSyncFn == OurFn, "rules: CocoonGestationTimeStage1 uses the mod's sync visualization");
 }
 
 /// A base game class that the mod replaces (its instance should have been created as the mod class).
