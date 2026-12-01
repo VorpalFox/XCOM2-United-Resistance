@@ -73,6 +73,7 @@ var int PendingRemoteHackOption;      // host: the client's choice, if it arrive
 var bool bPartnerAway;                // host: the client of the shared mission left; the host controls everybody until it is back
 var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
 var bool bRejoinPending;              // client: the connection to the host was lost in a mission, join it again from the main menu
+var int NumFullHistoriesInMission;    // client: full histories received while already in the shared mission (URResendHistory)
 
 //---------------------------------------------------------------------------------------
 // Connection
@@ -246,12 +247,33 @@ function ShareMission(optional bool bReconnect)
 	`log("Share: load request sent",, 'UnitedResistance');
 }
 
+/// (dev) Host, in a shared mission: full history again to every connected client, without asking them to load.
+/// The live sync goes on (the partial sends continue from the current size).
+function ResendFullHistory()
+{
+	if (GetRole() != "host" || FindHostSync() == none)
+	{
+		Say("ResendHistory: refused, not hosting a shared mission");
+		return;
+	}
+	GetNetMgr().SendHistory(`XCOMHISTORY, `XEVENTMGR);
+	FindHostSync().LastSentNumStates = `XCOMHISTORY.GetNumGameStates();
+	FindHostSync().LastSeenNumStates = FindHostSync().LastSentNumStates;
+	Say("ResendHistory: full history sent again (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
+}
+
 /// Client side: called when the host's full history arrives (the native code has already replaced our history).
 function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	`log("Received full history: " $ `XCOMHISTORY.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "'",, 'UnitedResistance');
 	if (bIsSharedMissionClient)
-		return; // already in the mission: later histories are handled by the replay (step 2b)
+	{
+		// Already in the mission: later histories are handled by the replay (step 2b). A full one comes when the
+		// host shares the mission again (URResendHistory; with several players, someone came back).
+		++NumFullHistoriesInMission;
+		`log("Full history received while in the mission (" $ NumFullHistoriesInMission $ ")",, 'UnitedResistance');
+		return;
+	}
 	bHistoryReceived = true;
 	TryLoadSharedMission();
 }

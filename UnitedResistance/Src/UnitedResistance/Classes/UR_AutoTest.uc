@@ -374,6 +374,10 @@ function HostTick()
 		bQuicksaveTested = true;
 		Check(UR_AutosaveMgr(`AUTOSAVEMGR) != none, "rules: the autosave manager is UR_AutosaveMgr (" $ `AUTOSAVEMGR.Class.Name $ ")");
 		`AUTOSAVEMGR.DoQuicksave(OnHostQuicksave);
+		// Multiplayer study: a synchronized client receives the full history again (what a reconnection does to
+		// the other clients); the client's scenario must go on normally.
+		Info("host: full history sent again to the synchronized client");
+		GetSpike().ResendFullHistory();
 	}
 	else if (GetSpike().bClientEndTurnReady && !GetSpike().bHostEndTurnReady && !bHostEndedTurn)
 	{
@@ -1106,6 +1110,7 @@ function RunScenario()
 	case 13: // done (after the reconnection scenario)
 		if (!bReconnectTested)
 		{
+			Check(Spike.NumFullHistoriesInMission > 0, "client: received a full history again in the mission and went on (" $ Spike.NumFullHistoriesInMission $ ")");
 			GotoStep(30);
 			break;
 		}

@@ -78,6 +78,7 @@ The host's port 7777 must be reachable (same network, or port forwarded). The co
 | `URShare` | (Host, in a mission) Sends the mission to the guest, who loads it |
 | `URStatus` | Writes the connection state to the log |
 | `URLeave` | Closes the connection |
+| `URResendHistory` | (Debug, host in a mission) Sends the full history again to the guests |
 | `URSend "text"` | (Debug) Sends a message to the other game |
 | `URPing` | (Debug) Measures the round-trip time |
 | `URReplay` | (Debug, guest in a mission) Manually restarts replay mode |
@@ -100,6 +101,7 @@ The technical documentation is in French for now.
 | [JOURNAL.md](docs/JOURNAL.md) | Progress log |
 | [old_mod_analysis.md](docs/old_mod_analysis.md) | Analysis of the old Tactical Co-Op mod |
 | [wotc_mp_internals.md](docs/wotc_mp_internals.md) | How WOTC multiplayer works |
+| [multiplayer_plan.md](docs/multiplayer_plan.md) | Plan: 3 or 4 players |
 | [spike2_plan.md](docs/spike2_plan.md) | Technical spike: shared mission |
 | [proto1_client_ui_plan.md](docs/proto1_client_ui_plan.md) | Prototype: the guest plays with the normal interface |
 

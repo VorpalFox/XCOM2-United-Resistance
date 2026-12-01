@@ -148,6 +148,13 @@ exec function URJoin(optional string Address = "127.0.0.1", optional int Port = 
 }
 
 /// Close the connection.
+// (dev) Host, in a shared mission: send the full history again to the connected clients (multiplayer study:
+// a player who comes back makes every client receive the full history, see docs/JOURNAL.md)
+exec function URResendHistory()
+{
+	GetNetSpike().ResendFullHistory();
+}
+
 exec function URLeave()
 {
 	GetNetSpike().Leave();

@@ -176,6 +176,7 @@ Point d'entrée, instancié par le jeu au démarrage (un objet par mod). Les fon
 | `OnPostTemplatesCreated()` | Écrit `Mod loaded - templates created.` dans le log (vérifie que le mod est chargé). |
 | `OnLoadedSavedGame()`, `InstallNewCampaign()` | Vides. |
 | `URHost`, `URJoin`, `URLeave`, `URSend`, `URPing`, `URStatus` | Connexion et tests réseau → `UR_NetSpike`. |
+| `URResendHistory` | **(dev)** Hôte en mission partagée : renvoie l'historique complet à tous les clients (`UR_NetSpike.ResendFullHistory`), sans demande de chargement. Étude du multi (`docs/multiplayer_plan.md`). |
 | `URShare`, `URClientGame`, `URReplay` | Partage de mission → `UR_NetSpike`. |
 | `URUnits`, `URMove` | **(dev)** Déplacement par la console (spike 2c). |
 | `URForward` | **(dev)** Active/désactive l'envoi des actions du client. |
