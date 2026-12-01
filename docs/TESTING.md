@@ -48,7 +48,7 @@ Chaque étape passe par les fonctions qu'appelle l'interface du jeu, pas par un 
 | # | Action | Vérifications |
 |---|---|---|
 | 0 | Attendre que la mission soit stable (animations finies) | — |
-| 1 | État de départ | Contrôleur `UR_MPTacticalController`, entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné, et c'est un soldat du client. Le scénario n'utilise que les soldats du client |
+| 1 | État de départ | Contrôleur `UR_MPTacticalController`, entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné, et c'est un soldat du client. Les drapeaux sont des `UR_UIUnitFlag` marqués « partenaire » exactement pour les soldats de l'hôte. Le scénario n'utilise que les soldats du client |
 | 2 | Poser le curseur 3 cases à côté du soldat (`XCom3DCursor.CursorSetLocation`), puis cliquer (`PerformPath`) | L'aperçu de déplacement (`m_kPathingPawn.PathTiles`) part du soldat sélectionné ; le clic est accepté |
 | 3 | Attendre | L'hôte exécute le déplacement, le client le rejoue (la case du soldat change dans l'historique) |
 | 4 | Sélectionner un autre soldat (`Visualizer_SelectUnit`, comme un clic) | La sélection change, l'entrée reste en `ActiveUnit_Moving` |

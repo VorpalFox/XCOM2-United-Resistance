@@ -40,6 +40,61 @@ static function AssignAutomatically()
 	LogTable("automatic split");
 }
 
+/// Host, before each history send (UR_HostSync): XCOM units that are not in the table joined during the
+/// mission (mind control, escorted VIP, spawned soldier...). They go to the player whose action brought
+/// them: the latest ability that targeted the unit, if its source is an XCOM soldier; else to the host.
+/// Returns true if the table changed (the caller sends it to the client).
+static function bool AssignNewUnits()
+{
+	local UR_NetSpike Spike;
+	local array<XComGameState_Unit> Units;
+	local EUROwner NewOwner;
+	local int Idx;
+	local bool bChanged;
+
+	Spike = GetSpike();
+	if (Spike == none || Spike.OwnedUnitIDs.Length == 0)
+		return false; // no split yet (the mission was not shared)
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (Spike.OwnedUnitIDs.Find(Units[Idx].ObjectID) != INDEX_NONE)
+			continue;
+		NewOwner = FindObtainingOwner(Units[Idx].ObjectID);
+		SetOwner(Units[Idx].ObjectID, NewOwner);
+		class'UR_NetSpike'.static.Say("Ownership: " $ Units[Idx].GetFullName() $ " joined the squad, controlled by the " $ OwnerName(NewOwner));
+		bChanged = true;
+	}
+	return bChanged;
+}
+
+/// Owner of the XCOM soldier whose ability last targeted the unit (primary or multi target), else the host.
+static function EUROwner FindObtainingOwner(int UnitID)
+{
+	local XComGameStateHistory History;
+	local XComGameState GameState;
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState_Unit SourceUnit;
+	local int Idx, LastIdx, SourceID;
+
+	History = `XCOMHISTORY;
+	LastIdx = History.GetCurrentHistoryIndex();
+	for (Idx = LastIdx; Idx >= 0 && Idx > LastIdx - 200; --Idx)
+	{
+		GameState = History.GetGameStateFromHistory(Idx);
+		AbilityContext = GameState != none ? XComGameStateContext_Ability(GameState.GetContext()) : none;
+		if (AbilityContext == none)
+			continue;
+		if (AbilityContext.InputContext.PrimaryTarget.ObjectID != UnitID && AbilityContext.InputContext.MultiTargets.Find('ObjectID', UnitID) == INDEX_NONE)
+			continue;
+		SourceID = AbilityContext.InputContext.SourceObject.ObjectID;
+		SourceUnit = XComGameState_Unit(History.GetGameStateForObjectID(SourceID));
+		if (SourceID != UnitID && SourceUnit != none && SourceUnit.GetTeam() == eTeam_XCom)
+			return GetOwner(SourceID);
+	}
+	return eUROwner_Host;
+}
+
 static function SetOwner(int UnitID, EUROwner NewOwner)
 {
 	local UR_NetSpike Spike;
@@ -129,6 +184,7 @@ static function ReceiveTable(array<byte> Params)
 		SetOwner(UnitID, EUROwner(Owner));
 	}
 	LogTable("received from the host");
+	class'UR_UIUnitFlag'.static.RefreshAll(); // in mission (a unit joined the squad); nothing to do from the main menu
 }
 
 static function LogTable(string Why)

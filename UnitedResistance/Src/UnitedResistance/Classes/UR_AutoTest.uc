@@ -624,6 +624,7 @@ function RunScenario()
 		}
 		Check(class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID), "the selected soldier is one of the client's (" $ Unit.GetFullName() $ ")");
 		class'UR_Ownership'.static.LogTable("client, at the start of the scenario");
+		CheckPartnerFlags(PC);
 		TestUnitID = Unit.ObjectID;
 		StartTile = Unit.TileLocation;
 		if (!PointCursorNear(PC, Unit))
@@ -1164,6 +1165,29 @@ static function int FindSelfTargetAbility(UITacticalHUD TacticalHUD)
 		}
 	}
 	return -1;
+}
+
+/// Work item 2: unit flags are the mod's, tagged "partner" exactly for the soldiers of the other player.
+function CheckPartnerFlags(XComTacticalController PC)
+{
+	local UIUnitFlag Flag;
+	local UR_UIUnitFlag OurFlag;
+	local XComGameState_Unit Unit;
+	local int NumFlags, NumWrong, NumPartners;
+
+	foreach XComPresentationLayer(PC.Pres).m_kUnitFlagManager.m_arrFlags(Flag)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Flag.StoredObjectID));
+		if (Unit == none || Unit.GetTeam() != eTeam_XCom)
+			continue;
+		++NumFlags;
+		OurFlag = UR_UIUnitFlag(Flag);
+		if (OurFlag == none || OurFlag.IsPartnerUnit() == class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID))
+			++NumWrong;
+		else if (OurFlag.IsPartnerUnit())
+			++NumPartners;
+	}
+	Check(NumFlags > 0 && NumWrong == 0 && NumPartners > 0, "unit flags tag the partner's soldiers (" $ NumPartners $ " partners, " $ NumWrong $ " wrong, " $ NumFlags $ " XCOM flags)");
 }
 
 /// A living XCOM soldier NOT controlled by the local player with an available ability (its ID in AbilityID).

@@ -87,6 +87,13 @@ event Tick(float DeltaTime)
 	if (`TACTICALRULES == none || `TACTICALRULES.BuildingLatentGameState)
 		return; // a game state is being built on another thread
 
+	// Work item 2: units that joined the squad get an owner; the table goes before the frames that show them.
+	if (class'UR_Ownership'.static.AssignNewUnits())
+	{
+		class'UR_Ownership'.static.SendTable();
+		class'UR_UIUnitFlag'.static.RefreshAll();
+	}
+
 	++NumSends;
 	`log("HostSync: send #" $ NumSends $ ": frames" @ LastSentNumStates @ "->" @ NumStates
 		@ "(" $ (NumStates - LastSentNumStates) $ " new), ruleset state=" $ `TACTICALRULES.GetStateName(),, 'UnitedResistance');

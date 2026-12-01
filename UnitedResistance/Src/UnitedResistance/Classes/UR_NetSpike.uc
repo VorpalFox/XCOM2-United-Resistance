@@ -147,6 +147,7 @@ function ShareMission()
 	class'UR_Ownership'.static.AssignAutomatically();
 	class'UR_Ownership'.static.SendTable();
 	class'UR_TacticalController'.static.SelectOwnUnitIfNeeded();
+	class'UR_UIUnitFlag'.static.RefreshAll();
 
 	History = `XCOMHISTORY;
 	`log("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "')",, 'UnitedResistance');

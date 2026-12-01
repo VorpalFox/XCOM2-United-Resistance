@@ -74,6 +74,7 @@ Le build (`build.cmd` → `.scripts/build.ps1` → X2ModBuildCommon) copie les s
 +ModClassOverrides=(BaseGameClass="X2Action_CameraFollowUnit", ModClass="UnitedResistance.UR_Action_CameraFollowUnit")
 +ModClassOverrides=(BaseGameClass="X2Action_PlaySoundAndFlyOver", ModClass="UnitedResistance.UR_Action_PlaySoundAndFlyOver")
 +ModClassOverrides=(BaseGameClass="X2Action_ExitCover", ModClass="UnitedResistance.UR_Action_ExitCover")
++ModClassOverrides=(BaseGameClass="UIUnitFlag", ModClass="UnitedResistance.UR_UIUnitFlag")
 +ModClassOverrides=(BaseGameClass="UIHackingScreen", ModClass="UnitedResistance.UR_UIHackingScreen")
 +ModClassOverrides=(BaseGameClass="X2AbilityToHitCalc_StandardAim", ModClass="UnitedResistance.UR_AbilityToHitCalc_StandardAim")
 +ModClassOverrides=(BaseGameClass="X2AbilityToHitCalc_StasisLance", ModClass="UnitedResistance.UR_AbilityToHitCalc_StasisLance")
@@ -134,6 +135,7 @@ Vue d'ensemble :
 | `UR_AutosaveMgr` | `XComAutosaveMgr` | hôte + client (n'agit que chez l'hôte en session) | une mission | Sauvegarde rapide F5 chez l'hôte pendant une session |
 | `UR_Ownership` | `Object` (statique) | hôte + client | — | Chantier 2 : table de propriété des soldats, répartition, envoi |
 | `UR_TacticalController` | `XComTacticalController` | hôte (tout jeu solo, n'agit qu'en session) | une mission | L'hôte ne sélectionne que ses soldats |
+| `UR_UIUnitFlag` | `UIUnitFlag` | hôte + client | un drapeau d'unité | Repère « PARTENAIRE » sur les soldats de l'autre joueur |
 | `UR_Visualizations` | `Object` (statique) | hôte + client | — | Copies de fonctions de visualisation du jeu, avec le comportement solo en session (mise en overwatch) |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
 | `UR_AbilityToHitCalc_StandardAim`, `UR_AbilityToHitCalc_StasisLance` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Coup critique en flanc, skulljack, comme en solo |
@@ -374,7 +376,10 @@ Quel joueur contrôle quel soldat XCOM. La table vit dans `UR_NetSpike` (`OwnedU
 | `UR_TacticalController` | Remplace `XComTacticalController` (contrôleur du jeu solo, celui de l'hôte). En session, `Visualizer_SelectUnit` refuse les soldats XCOM du client : clic, Tab et sélection automatique passent tous par là, et le passage au soldat suivant essaie simplement le suivant. `SelectOwnUnitIfNeeded()` : après la répartition, si l'hôte avait un soldat du client sélectionné, passe au suivant. |
 | Application chez le client | `UR_MPTacticalController.Visualizer_SelectUnit` refuse les soldats XCOM de l'hôte ; `UR_ClientRuleset.EnsureSelectedUnit` ne garde et ne choisit que des soldats du client (si le replay sélectionne un soldat de l'hôte, il en choisit un à lui). |
 
-À venir : unités arrivées en cours de mission (au joueur dont l'action les a amenées), repère visuel du propriétaire, tour simultané (chantier 3 : pour l'instant, un joueur qui finit le tour le finit pour les deux).
+| `UR_Ownership.AssignNewUnits()`, `FindObtainingOwner(Unité)` | Hôte, dans `UR_HostSync.Tick` juste avant chaque envoi de frames : une unité XCOM absente de la table (contrôle mental, VIP escorté, soldat apparu…) va au propriétaire du soldat XCOM dont la dernière capacité la visait (cible principale ou multi-cible, 200 dernières frames), sinon à l'hôte. La table modifiée est renvoyée **avant** les frames qui montrent l'unité. Non testé en jeu (aucun cas dans la sauvegarde de test). |
+| `UR_UIUnitFlag` | Remplace `UIUnitFlag`. En session (ou pendant le chargement du client), `SetNames` ajoute au surnom des soldats de l'autre joueur le repère localisé `m_strPartnerTag` (« PARTENAIRE » / « PARTNER », `Localization/UnitedResistance.fra` / `.int`). `RefreshAll()` réécrit les noms de tous les drapeaux quand la table change (hôte : après la répartition et après une nouvelle unité ; client : à la réception de la table). |
+
+À venir : écran de répartition avant le combat (avec le chantier 4), tour simultané (chantier 3 : pour l'instant, un joueur qui finit le tour le finit pour les deux).
 
 ## 5. Protocole réseau
 
@@ -476,7 +481,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 | Chantier | Changement prévu |
 |---|---|
 | 1c | Fin de tour et actions spéciales (piratage…) dans `UR_Actions` / `UR_ClientRuleset`. |
-| 2 | Propriété des unités : table, répartition automatique et application faites (section 4.11) ; restent les unités arrivées en cours de mission, le repère visuel, un écran de répartition (avec le chantier 4). |
+| 2 | Propriété des unités : table, répartition automatique, application, unités arrivées en cours de mission et repère « PARTENAIRE » faits (section 4.11) ; reste un écran de répartition (avec le chantier 4). |
 | 3 | Tour XCOM simultané : l'hôte ne termine le tour que quand les deux joueurs ont fini. |
 | 4 | Lancement sans console : interface (lobby, rejoindre), probablement un `UIScreenListener` sur le menu et l'écran de mission. |
 | Plus tard | « Ombre » de l'autre joueur (case survolée) via nos propres remote commands ; découpage de `UR_NetSpike` en classes de connexion / partage / debug. |
