@@ -72,7 +72,16 @@ Le build (`build.cmd` → `.scripts/build.ps1` → X2ModBuildCommon) copie les s
 +ModClassOverrides=(BaseGameClass="X2TacticalMPGameRuleset", ModClass="UnitedResistance.UR_ClientRuleset")
 +ModClassOverrides=(BaseGameClass="XComMPTacticalController", ModClass="UnitedResistance.UR_MPTacticalController")
 +ModClassOverrides=(BaseGameClass="X2Action_CameraFollowUnit", ModClass="UnitedResistance.UR_Action_CameraFollowUnit")
++ModClassOverrides=(BaseGameClass="X2Action_PlaySoundAndFlyOver", ModClass="UnitedResistance.UR_Action_PlaySoundAndFlyOver")
++ModClassOverrides=(BaseGameClass="X2Action_ExitCover", ModClass="UnitedResistance.UR_Action_ExitCover")
++ModClassOverrides=(BaseGameClass="X2AbilityToHitCalc_StandardAim", ModClass="UnitedResistance.UR_AbilityToHitCalc_StandardAim")
++ModClassOverrides=(BaseGameClass="X2AbilityToHitCalc_StasisLance", ModClass="UnitedResistance.UR_AbilityToHitCalc_StasisLance")
++ModClassOverrides=(BaseGameClass="X2Effect_Suppression", ModClass="UnitedResistance.UR_Effect_Suppression")
++ModClassOverrides=(BaseGameClass="X2Effect_SpawnShadowbindUnit", ModClass="UnitedResistance.UR_Effect_SpawnShadowbindUnit")
++ModClassOverrides=(BaseGameClass="X2TacticalGameRuleset", ModClass="UnitedResistance.UR_HostRuleset")
 ```
+
+**Piège** : l'en-tête `[Engine.Engine]` doit rester seul sur sa ligne. Un commentaire collé derrière (`[Engine.Engine]; …`) rend la section méconnaissable, et **tous** les remplacements sont ignorés sans aucun message. C'est arrivé une fois ; le test automatique le détecte (contrôleur et ruleset du mod vérifiés des deux côtés).
 
 - `NonNativePackages` : charge notre package de script.
 - `ModClassOverrides` : chaque fois que le jeu crée un `X2TacticalMPGameRuleset` (ruleset du JcJ), il crée un `UR_ClientRuleset` à la place.
@@ -83,7 +92,11 @@ Le build (`build.cmd` → `.scripts/build.ps1` → X2ModBuildCommon) copie les s
   - **Attention** : remplacer `XComTacticalController` ne suffit pas. Le jeu JcJ crée directement sa sous-classe `XComMPTacticalController`, et un remplacement ne s'applique qu'à la classe exacte créée.
   - **Effet ailleurs** : aucun. L'hôte (jeu solo) utilise `XComTacticalController`, non remplacé. Sur le client, chaque surcharge appelle l'original sauf si le ruleset est un `UR_ClientRuleset` interactif.
   - **Compatibilité** : un autre mod qui remplace aussi cette classe entrerait en conflit (un seul remplacement par classe). Le client l'affiche en console au lancement du replay s'il le détecte.
-- Troisième `ModClassOverrides` : la caméra qui suit une unité en déplacement (`X2Action_CameraFollowUnit`) devient `UR_Action_CameraFollowUnit`. En JcJ, l'original ne suit que les déplacements des alliés dissimulés : sur le client, la caméra restait sur l'escouade pendant que les ennemis bougeaient. Voir section 4.7.
+- Remplacements « fidélité au solo » (sections 4.7 et 4.8) : `IsMultiPlayerGame()` devient vrai dès qu'une connexion existe, chez l'hôte comme chez le client (section 7). Le jeu applique alors des règles et des visuels JcJ, y compris dans la partie solo de l'hôte. Chacun de ces remplacements reprend le comportement solo seulement pendant une session co-op (`UR_Session.IsCoopSessionActive()`), et appelle l'original partout ailleurs (solo sans réseau, vrai JcJ).
+  - Visuel : `X2Action_CameraFollowUnit` → `UR_Action_CameraFollowUnit` (caméra qui suit un déplacement ; en JcJ seulement les alliés dissimulés), `X2Action_PlaySoundAndFlyOver` → `UR_Action_PlaySoundAndFlyOver` (message au-dessus d'une unité ; en JcJ seulement si l'unité est visible), `X2Action_ExitCover` → `UR_Action_ExitCover` (début d'un tir ; en JcJ ni dévoilement du brouillard de guerre ni cadrage d'un tireur ennemi caché).
+  - Gameplay : `X2AbilityToHitCalc_StandardAim` → `UR_AbilityToHitCalc_StandardAim` (coup critique en flanc), `X2AbilityToHitCalc_StasisLance` → `UR_AbilityToHitCalc_StasisLance` (skulljack), `X2Effect_Suppression` → `UR_Effect_Suppression`, `X2Effect_SpawnShadowbindUnit` → `UR_Effect_SpawnShadowbindUnit`, `X2TacticalGameRuleset` → `UR_HostRuleset` (capacités des unités apparues en cours de mission).
+  - **Limite des `ModClassOverrides`** : ils s'appliquent aux objets créés avec `Spawn` et `new` pendant le jeu, mais pas aux sous-objets déclarés dans les `defaultproperties` (exemple : `X2Ability.SimpleStandardAim`, partagé par les tirs standard). Ceux-là sont remplacés directement dans les modèles de capacités au démarrage (`X2DownloadableContentInfo_UnitedResistance.PatchStandardAimTemplates`). Le test automatique vérifie, capacité par capacité, quelle classe est réellement utilisée.
+  - **Audit** : les 33 tests `IsMultiplayerGame()` du jeu ont été passés en revue. Ceux du gameplay ne concernent que l'hôte (jeu solo). Côté client, restent à l'identique du JcJ : pas de pause ni de sauvegarde (voulu), chat JcJ, minuteur de piratage JcJ (`X2Action_Hack`, à voir avec le piratage), libellé de tour du compteur de tours, défilement de caméra autorisé pendant le tour ennemi, calcul des « observateurs locaux » de l'aperçu de déplacement (marqueurs de dissimulation).
 
 ### `Config/XComGame.ini`
 
@@ -112,6 +125,12 @@ Vue d'ensemble :
 | `UR_ClientRuleset` | `X2TacticalMPGameRuleset` | client | une mission | Intercepte les actions de l'interface du client |
 | `UR_MPTacticalController` | `XComMPTacticalController` | client | une mission | Débloque l'interface du client pendant le replay, envoie la fin de tour |
 | `UR_Action_CameraFollowUnit` | `X2Action_CameraFollowUnit` | client (et JcJ normal, sans effet) | une action de visualisation | La caméra suit les déplacements visibles, ennemis compris, comme en solo |
+| `UR_Action_PlaySoundAndFlyOver` | `X2Action_PlaySoundAndFlyOver` | client (et JcJ normal, sans effet) | une action de visualisation | Messages au-dessus des unités et caméra qui les regarde, comme en solo |
+| `UR_Action_ExitCover` | `X2Action_ExitCover` | client (et JcJ normal, sans effet) | une action de visualisation | Début d'un tir : brouillard dévoilé et cadrage, comme en solo |
+| `UR_Session` | `Object` (statique) | hôte + client | — | Dit si une session co-op est active, et de quel côté |
+| `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
+| `UR_AbilityToHitCalc_StandardAim`, `UR_AbilityToHitCalc_StasisLance` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Coup critique en flanc, skulljack, comme en solo |
+| `UR_Effect_Suppression`, `UR_Effect_SpawnShadowbindUnit` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Suppression, Ombre-liée, comme en solo |
 | `UR_Actions` | `Object` (statique) | hôte + client | — | Format réseau des actions, validation et exécution sur l'hôte |
 
 Les classes `UR_AutoTest*` ne font pas partie du fonctionnement du mod : c'est l'outil de test automatique, inactif sans son fichier de config. Elles sont décrites dans [TESTING.md](TESTING.md).
@@ -261,17 +280,34 @@ Remplace `XComMPTacticalController` partout (voir section 3). Chaque surcharge a
 | `PerformEndTurn(Type)` | Bouton Fin de tour du joueur : son de validation et `UR_Actions.RequestEndTurn`. Le chemin du JcJ (fenêtre de confirmation, puis vérification native « est-ce mon tour ? » dans `XGPlayer.EndTurn`) n'aboutit pas sur le client. Les fins de tour automatiques (minuteur) passent par l'original. |
 | `Visualizer_SelectUnit(Unité)` | Si la sélection change pendant qu'une capacité est en train d'être visée (par exemple quand une action de l'hôte déplace le focus du client), annule d'abord le ciblage (`UITacticalHUD.CancelTargetingAction`). |
 
-### 4.7 `UR_Action_CameraFollowUnit`
+### 4.7 Actions de visualisation : `UR_Action_*`
 
-Remplace `X2Action_CameraFollowUnit` (voir section 3), l'action de visualisation qui fait suivre un déplacement par la caméra.
+Chacune remplace une action de visualisation du jeu (voir section 3). Pendant une session co-op, chez l'hôte comme chez le client (`UR_Session.IsCoopSessionActive()`), elle reprend le comportement solo ; ailleurs, elle appelle l'original.
 
-| Élément | Description |
+| Classe → fonction | Description |
 |---|---|
-| `state Executing` → `ShouldCameraFrameAction()` | Sur un client co-op actif : comportement solo (`!bNewUnitSelected`), donc la caméra suit aussi les ennemis. Ailleurs : l'original (en JcJ, seulement les alliés dissimulés). Le jeu n'ajoute cette caméra qu'aux déplacements visibles du joueur local (`X2VisualizerHelpers`), comme en solo. |
+| `UR_Action_CameraFollowUnit` → `state Executing` → `ShouldCameraFrameAction()` | Comportement solo (`!bNewUnitSelected`) : la caméra suit aussi les ennemis. Original JcJ : seulement les alliés dissimulés. Le jeu n'ajoute cette caméra qu'aux déplacements visibles du joueur local (`X2VisualizerHelpers`), comme en solo. Incrémente aussi `UR_AutoTest.EnemyCameraFollows` (test automatique). |
+| `UR_Action_PlaySoundAndFlyOver` → `ShouldPlayFlyover()` | Comportement solo : toujours pour nos unités, jamais pour un ennemi dissimulé, sinon oui. Original JcJ : seulement si le pion de l'unité est visible. Cette action porte souvent une caméra `X2Camera_LookAtActorTimed` qui va regarder l'unité (exemple : cocons de Chryssalide hors de vue pendant le tour ennemi). |
+| `UR_Action_ExitCover` → `state Executing` → `ShouldRevealFOW()`, `ShouldFrameCamera()` | Comportement solo : dévoile le brouillard de guerre autour du tireur (sauf `bSkipFOWReveal`) et cadre le tir (sauf `bDoNotAddFramingCamera`). Original JcJ : jamais de dévoilement, cadrage d'un ennemi seulement s'il est visible. |
 
-Restent à l'identique du JcJ, à surveiller : `X2Action_ExitCover` ne révèle jamais le brouillard de guerre en JcJ (`ShouldRevealFOW`) et ne cadre un tir ennemi que s'il est visible.
+### 4.8 Règles de jeu : `UR_Session`, `UR_HostRuleset`, `UR_AbilityToHitCalc_*`, `UR_Effect_*`
 
-### 4.8 `UR_Actions`
+| Classe → fonction | Description |
+|---|---|
+| `UR_Session` (statique) → `IsCoopHostActive()` | Hôte : ruleset solo (pas un `X2TacticalMPGameRuleset`) et serveur réseau créé (`HasServerConnection`). |
+| `UR_Session` → `IsCoopClientActive()` | Client : `UR_ClientRuleset` interactif. |
+| `UR_Session` → `IsCoopSessionActive()` | L'un ou l'autre : utilisée par tous les remplacements « fidélité au solo ». |
+| `UR_HostRuleset` → `static InitializeUnitAbilities()` | Remplace le ruleset solo (`X2TacticalGameRuleset`, celui de l'hôte). En session, initialise les capacités d'une unité apparue en cours de mission sans le filtre « non disponible en JcJ » (évacuation, fouille, porter un soldat, capacités des Élus, des Tirailleurs, des SPARK…). Le jeu l'appelle par l'instance du ruleset (`` `TACTICALRULES.InitializeUnitAbilities``), donc la version statique de la sous-classe est utilisée. |
+| `UR_AbilityToHitCalc_StandardAim` → `GetHitChance()`, `AddModifier()` | En session, `GetHitChance` mémorise le tireur, et `AddModifier` remplace la valeur du seul modificateur « bonus de flanc » (coup critique) par la stat `eStat_FlankingCritChance` du tireur, au lieu de `MP_FLANKING_CRIT_BONUS` (30). |
+| `UR_AbilityToHitCalc_StandardAim` → `static CopyFrom()` | Copie des 13 champs d'instance d'un `X2AbilityToHitCalc_StandardAim`, pour `PatchStandardAimTemplates`. |
+| `UR_AbilityToHitCalc_StasisLance` → `GetHitChance()` | En session, version solo : la chance de base (`BASE_CHANCE`) est ajoutée. En JcJ elle ne l'est pas et la chance vaut 0 : le skulljack échoue toujours, sauf sur les cibles forcées à 100. |
+| `UR_Effect_Suppression` → `GetToHitModifiers()` | En session, version solo : −50 si le suppresseur est XCOM (`SoldierTargetAimPenalty`), −35 sinon, au lieu de −35 toujours. |
+| `UR_Effect_SpawnShadowbindUnit` → `OnSpawnComplete()` | En session, l'ombre créée par l'Ombre-liée garde ses points d'action, que la version JcJ retire au tour de son apparition. |
+| `X2DownloadableContentInfo_UnitedResistance` → `static PatchStandardAimTemplates()` | Au démarrage (`OnPostTemplatesCreated`) : chaque modèle de capacité dont le calcul de tir est exactement un `X2AbilityToHitCalc_StandardAim` reçoit une copie `UR_AbilityToHitCalc_StandardAim` (une par objet d'origine, pour garder le partage). Mesuré : 13 modèles, 4 objets. |
+
+Restent à rétablir : sauvegarde rapide (F5) chez l'hôte, caméra de l'overwatch qui se déclenche, visualisations retardées de 4 ennemis rares, cadrage des capacités ennemies cachées chez le client (`ShouldFrameAbility`, voir section 7).
+
+### 4.9 `UR_Actions`
 
 Classe purement statique : format réseau des actions du joueur, côté client et côté hôte.
 
@@ -361,6 +397,13 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 
 - **Pas de référence à un acteur dans un objet qui survit aux cartes** (`UR_NetSpike`, DLCInfo) : cela empêche le ramasse-miettes de libérer l'ancienne carte. Retrouver les acteurs avec `AllActors`.
 - **Classe de jeu** : seules les classes reconnues par `XComGameInfo.SetGameType` sont acceptées dans `?game=`. Pour modifier le comportement, remplacer une classe *utilisée* par la classe de jeu (`ModClassOverrides`), pas la classe de jeu elle-même.
+- **`IsMultiPlayerGame()` devient vrai dès qu'une connexion existe** (mesuré par le test automatique) : chez l'hôte dès `CreateServer`, chez le client dès `CreateClient`, alors que `NetMode` reste `NM_Standalone`. La fonction est native et se base sur la couche réseau : impossible de l'éviter avec notre transport, et inverser les rôles réseau ne change rien. Essayé aussi : remplacer la classe du moteur (`GameEngine=` vers une sous-classe du mod qui redéfinit `IsMultiPlayerGame`, ce que le compilateur accepte). Depuis la config du mod, la ligne est ignorée. Depuis la config de l'utilisateur, le moteur est créé avant que les paquets des mods soient trouvables (`Failed to find object 'Class UnitedResistance.UR_Engine'`) et le jeu ne démarre pas. Abandonné. Conséquence : **la partie solo de l'hôte applique certaines règles JcJ pendant qu'il héberge**. Inventaire (33 appels dans le jeu) :
+  - gameplay de l'hôte : bonus de coup critique en flanc fixe (`MP_FLANKING_CRIT_BONUS=30` au lieu de la stat `eStat_FlankingCritChance`, `X2AbilityToHitCalc_StandardAim`) ; pénalité de suppression toujours −35 (au lieu de −50 si le suppresseur est XCOM, `X2Effect_Suppression`) ; chance de base de la Lance de stase (`X2AbilityToHitCalc_StasisLance`) ; unités Ombre-liée sans points d'action au tour de leur apparition (`X2Effect_SpawnShadowbindUnit`) ; unités apparues en cours de mission privées des capacités interdites en JcJ (évacuation, fouille, porter un soldat, capacités des Élus, des Tirailleurs, des SPARK… : `X2TacticalGameRuleset.InitializeUnitAbilities`, statique) ;
+  - sauvegarde de l'hôte : autosave et sauvegarde rapide désactivées (`XComAutosaveMgr`) ; menu pause sans pause (`UIPauseMenu`) ;
+  - visuel de l'hôte **et** du client : caméras et messages filtrés comme en JcJ (`X2Action_CameraFollowUnit`, `X2Action_PlaySoundAndFlyOver`, `X2Action_ExitCover`, caméra de l'overwatch dans `X2Ability_DefaultAbilitySet`, visualisations retardées de l'Archonte, du Cyberus, de l'Avatar et du cocon de Chryssalide) ; texte de la pénalité de suppression (`X2AbilityTag`) ;
+  - réseau : `XComTacticalController.LostConnection` / `LinkStatusChange` réagissent comme en JcJ si la connexion en ligne tombe.
+  Rétablies (section 4.8, vérifiées par le test automatique) : coup critique en flanc, suppression, Lance de stase, Ombre-liée, capacités des unités apparues en cours de mission, et les visuels `CameraFollowUnit` / `PlaySoundAndFlyOver` / `ExitCover` des deux côtés. L'autosave et la sauvegarde depuis le menu pause marchent chez l'hôte (pas de test JcJ) ; la pause n'est pas faite, ce qui convient au co-op. Restent : sauvegarde rapide F5 chez l'hôte, caméra de l'overwatch, visualisations retardées de 4 ennemis rares, réactions JcJ de `XComTacticalController` à une perte de connexion en ligne.
+- **`ShouldFrameAbility` et le ruleset JcJ** : `XComGameStateContext_Ability.ShouldFrameAbility` ne cadre une capacité que si sa source est vue par le joueur local dès que le ruleset est un `X2TacticalMPGameRuleset`, ce qui est le cas de `UR_ClientRuleset`. En solo, une capacité marquée `bFrameEvenWhenUnitIsHidden` est cadrée même si l'unité est cachée : c'est la caméra que l'hôte montre sur les ennemis hors de vue pendant « Activité extraterrestre », et que le client n'a pas. Les contextes viennent de l'hôte et ne peuvent pas être remplacés : correction à trouver.
 - **`ModClassOverrides` et sous-classes** : un remplacement ne s'applique qu'à la classe exacte que le jeu crée, pas à ses sous-classes. Le jeu JcJ crée `XComMPTacticalController`, pas `XComTacticalController` : c'est la première qu'il faut remplacer. `UR_ClientRuleset.SetInteractive` vérifie la classe du contrôleur et prévient en console.
 - **Entrée pendant un replay** : `SetInputState(État)` ne fait rien tant que `bInReplay` est vrai (sauf tutoriel) ; il faut `SetInputState(État, true)`. Le jeu, lui, ne force jamais (fin d'une capacité, annulation, sélection d'un soldat) : `UR_MPTacticalController.SetInputState` force donc ces changements sur le client, et `UR_ClientRuleset.EnsureInputState` corrige ce qui aurait échappé. Entrer dans `ActiveUnit_Moving` sans soldat actif ne branche pas l'aperçu de déplacement : il faut y ré-entrer après la sélection.
 - **Joueur local** : `XGPlayer.IsRemotePlayer` considère comme local tout joueur sans identifiant réseau ; dans une partie solo chargée par le client, ce n'est pas forcément XCOM. Le client force le joueur XCOM.

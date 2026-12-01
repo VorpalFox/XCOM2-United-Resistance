@@ -113,7 +113,8 @@ foreach ($pair in @(@("HOST", $hostLog), @("CLIENT", $clientLog))) {
     Write-Host ""
     Write-Host "===== $($pair[0]) ($($pair[1])) ====="
     if (Test-Path $pair[1]) {
-        Select-String -Path $pair[1] -Pattern "AUTOTEST|Client action|Client end turn|Host: |WARNING|ERROR: " -Encoding Default |
+        # Camera lines ("AUTOTEST CAMERA t=...") are many: only their summary is printed, read the log for details.
+        Select-String -Path $pair[1] -Pattern "AUTOTEST (?!CAMERA t=)|Client action|Client end turn|Host: |WARNING|ERROR: " -Encoding Default |
             ForEach-Object { $_.Line }
     } else {
         Write-Host "(no log)"

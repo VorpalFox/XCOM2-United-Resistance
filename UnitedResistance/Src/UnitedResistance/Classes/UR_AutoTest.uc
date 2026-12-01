@@ -28,6 +28,10 @@ var config string HostAddress; // client: address to join
 var config int MaxSeconds;     // watchdog: quit after this many seconds whatever happens
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
+const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2Camera_FrameAbility,X2Camera_FrameVisualizationActions,X2Camera_LookAtActor_AIReveal,X2Camera_LookAtActorTimed,X2Camera_LookAtActor,X2Camera_LookAtLocationTimed,X2Camera_LookAtLocation,X2Camera_LookAtEnemyHead,X2Camera_MidpointTimed,X2Camera_Midpoint,X2Camera_OTSTargeting,X2Camera_OTSReactionFireShooter,X2Camera_OTSReactionFireTarget,X2Camera_OverTheShoulder,X2Camera_MatineePodReveal,X2Camera_Matinee,X2Camera_Cinescript,X2Camera_ReflexActionReveal,X2Camera_TheLostReveal,X2Camera_RushCam,X2Camera_Fixed,X2Camera_FollowCursor";
+const CAMERA_SAMPLE_INTERVAL = 0.25;
+const CAMERA_MAX_LOG_LINES = 400;
+const TILE_SIZE = 96.0;
 
 var bool bChecked;
 var bool bActive;
@@ -40,7 +44,7 @@ var float QuitDelay;
 var bool bLoadRequested, bHosting, bShared, bClientGone;
 
 // Client
-var bool bJoined;
+var bool bJoined, bLoggedConnectedMP;
 var int JoinAttempts;
 var int Step;
 var int NumPassed, NumFailed;
@@ -48,6 +52,14 @@ var int TestUnitID, OtherUnitID, AbilityIndex, ActionPointsBefore, ResultsAtStar
 var TTile StartTile, CursorTile;
 var bool bSawEnemyTurn;
 var int EnemyCameraFollows; // UR_Action_CameraFollowUnit: enemy moves followed by the camera
+var int ShotTargetID, ShotTargetHPBefore;
+
+// Camera recorder (both roles, in mission): logs "AUTOTEST CAMERA" lines to compare host and client.
+var float CamNextSample, CamLastLogTime;
+var string CamLastClasses, CamTurnTeam;
+var vector CamLastFocus;
+var int CamLastHistoryIndex, CamLogLines, CamEnemyTurnEnemyFocus;
+var bool bCamTurnIsXCom;
 
 //---------------------------------------------------------------------------------------
 // Activation
@@ -116,10 +128,162 @@ function Tick(float DeltaTime, Actor Runner)
 		return;
 	}
 
+	if (`TACTICALRULES != none)
+		RecordCamera();
+
 	if (Role == "host")
 		HostTick();
 	else
 		ClientTick();
+}
+
+//---------------------------------------------------------------------------------------
+// Camera recorder
+//---------------------------------------------------------------------------------------
+
+/// Every CAMERA_SAMPLE_INTERVAL: which camera types are on the stack, which ground point the view
+/// looks at and the closest unit to it. Logged when the camera types change, or when the focus
+/// moves by more than 4 tiles (at most once per second).
+function RecordCamera()
+{
+	local XComTacticalController PC;
+	local XComCamera Cam;
+	local array<string> Known;
+	local string Classes, Near;
+	local vector CamLoc, Dir, Focus;
+	local rotator CamRot;
+	local float FloorZ;
+	local XComGameState_Unit NearUnit;
+	local bool bClassesChanged, bFocusMoved, bValidFocus;
+	local int Idx;
+
+	if (Elapsed < CamNextSample || CamLogLines >= CAMERA_MAX_LOG_LINES)
+		return;
+	CamNextSample = Elapsed + CAMERA_SAMPLE_INTERVAL;
+
+	PC = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	Cam = PC != none ? XComCamera(PC.PlayerCamera) : none;
+	if (Cam == none || Cam.CameraStack == none)
+		return;
+
+	UpdateCameraTurn();
+
+	Known = SplitString(CAMERA_CLASSES, ",");
+	for (Idx = 0; Idx < Known.Length; ++Idx)
+	{
+		if (Cam.CameraStack.ContainsCameraOfClass(name(Known[Idx])))
+			Classes $= (Classes == "" ? "" : "+") $ Repl(Known[Idx], "X2Camera_", "");
+	}
+
+	// Ground point under the center of the view (plane at the height of the selected unit).
+	Cam.GetCameraViewPoint(CamLoc, CamRot);
+	Dir = vector(CamRot);
+	FloorZ = PC.ControllingUnitVisualizer != none ? PC.ControllingUnitVisualizer.Location.Z : 0.0;
+	bValidFocus = Dir.Z < -0.05;
+	if (bValidFocus)
+		Focus = CamLoc + Dir * ((FloorZ - CamLoc.Z) / Dir.Z);
+
+	bClassesChanged = Classes != CamLastClasses;
+	bFocusMoved = bValidFocus && VSize2D(Focus - CamLastFocus) > 4 * TILE_SIZE && Elapsed - CamLastLogTime > 1.0;
+	if (!bClassesChanged && !bFocusMoved)
+		return;
+
+	NearUnit = bValidFocus ? FindUnitNear(Focus, 6 * TILE_SIZE) : none;
+	Near = NearUnit != none ? (NearUnit.GetFullName() $ " [" $ TeamName(NearUnit.GetTeam()) $ "]") : "nobody";
+	if (!bCamTurnIsXCom && NearUnit != none && NearUnit.GetTeam() != eTeam_XCom && bFocusMoved)
+		++CamEnemyTurnEnemyFocus;
+
+	`log("AUTOTEST CAMERA t=" $ int(Elapsed) @ "frame=" $ `XCOMHISTORY.GetCurrentHistoryIndex()
+		@ "vis=" $ `XCOMVISUALIZATIONMGR.LastStateHistoryVisualized @ "turn=" $ CamTurnTeam
+		@ "cams=[" $ Classes $ "]"
+		@ "focus=" $ (bValidFocus ? ("(" $ int(Focus.X / TILE_SIZE) $ "," $ int(Focus.Y / TILE_SIZE) $ ")") : "none")
+		@ "near=" $ Near @ "ctx=" $ DescribeFrame(`XCOMVISUALIZATIONMGR.LastStateHistoryVisualized),, 'UnitedResistance');
+	++CamLogLines;
+	CamLastClasses = Classes;
+	if (bValidFocus)
+		CamLastFocus = Focus;
+	CamLastLogTime = Elapsed;
+}
+
+/// Team of the player whose turn it is (latest turn begin in the history), recomputed when the history grows.
+function UpdateCameraTurn()
+{
+	local XComGameStateHistory History;
+	local XComGameState GameState;
+	local XComGameStateContext_TacticalGameRule RuleContext;
+	local XComGameState_Player PlayerState;
+	local int Idx;
+
+	History = `XCOMHISTORY;
+	if (History.GetCurrentHistoryIndex() == CamLastHistoryIndex)
+		return;
+	CamLastHistoryIndex = History.GetCurrentHistoryIndex();
+	for (Idx = CamLastHistoryIndex; Idx >= 0; --Idx)
+	{
+		GameState = History.GetGameStateFromHistory(Idx);
+		RuleContext = GameState != none ? XComGameStateContext_TacticalGameRule(GameState.GetContext()) : none;
+		if (RuleContext != none && RuleContext.GameRuleType == eGameRule_PlayerTurnBegin)
+		{
+			PlayerState = XComGameState_Player(History.GetGameStateForObjectID(RuleContext.PlayerRef.ObjectID));
+			if (PlayerState != none)
+			{
+				CamTurnTeam = TeamName(PlayerState.TeamFlag);
+				bCamTurnIsXCom = PlayerState.TeamFlag == eTeam_XCom;
+			}
+			return;
+		}
+	}
+}
+
+/// Short description of the context of a history frame (for the camera log).
+static function string DescribeFrame(int HistoryIndex)
+{
+	local XComGameState GameState;
+
+	if (HistoryIndex < 0)
+		return "none";
+	GameState = `XCOMHISTORY.GetGameStateFromHistory(HistoryIndex);
+	if (GameState == none || GameState.GetContext() == none)
+		return "none";
+	return Left(GameState.GetContext().SummaryString(), 90);
+}
+
+/// (dev) True while an automated test runs: the visualization overrides then log their decisions.
+static function bool TraceEnabled()
+{
+	local UR_AutoTest Test;
+
+	Test = class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest();
+	return Test != none && Test.bActive;
+}
+
+static function XComGameState_Unit FindUnitNear(vector Point, float MaxDist)
+{
+	local XComGameState_Unit Unit, Best;
+	local XGUnit Visualizer;
+	local float Dist, BestDist;
+
+	BestDist = MaxDist;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (!Unit.IsAlive() || Unit.bRemovedFromPlay || Unit.GetMyTemplate().bIsCosmetic)
+			continue;
+		Visualizer = XGUnit(Unit.GetVisualizer());
+		if (Visualizer == none)
+			continue;
+		Dist = VSize2D(Visualizer.Location - Point);
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			Best = Unit;
+		}
+	}
+	return Best;
+}
+
+static function string TeamName(ETeam Team)
+{
+	return Repl(string(Team), "eTeam_", "");
 }
 
 function Quit(float Delay)
@@ -169,8 +333,12 @@ function HostTick()
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
 		{
 			bHosting = true;
+			CheckRuleOverrides();
+			Info("host: IsMultiPlayerGame before hosting = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
 			`log("AUTOTEST host: mission ready, hosting",, 'UnitedResistance');
 			GetSpike().Host(0);
+			Info("host: IsMultiPlayerGame after CreateServer = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
+			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active once hosting (solo rules restored)");
 			NextPhase();
 		}
 	}
@@ -184,6 +352,7 @@ function HostTick()
 			{
 				bShared = true;
 				`log("AUTOTEST host: client connected, sharing the mission",, 'UnitedResistance');
+				Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
 				GetSpike().ShareMission();
 				NextPhase();
 			}
@@ -198,6 +367,59 @@ function HostTick()
 		`log("AUTOTEST host: client gone, end of the test",, 'UnitedResistance');
 		Finish();
 	}
+}
+
+/// Host: the gameplay rule overrides (UR_AbilityToHitCalc_*, UR_Effect_*) must be the objects actually
+/// used by the ability templates, otherwise the solo rules are not restored.
+function CheckRuleOverrides()
+{
+	CheckAbilityObjects('StandardShot');
+	CheckAbilityObjects('SniperStandardFire');
+	CheckAbilityObjects('PistolStandardShot');
+	CheckAbilityObjects('ThrowGrenade');
+	CheckAbilityObjects('Suppression');
+	CheckAbilityObjects('SKULLJACKAbility');
+	CheckAbilityObjects('Shadowbind');
+	Check(UR_HostRuleset(`TACTICALRULES) != none, "rules: the host's ruleset is UR_HostRuleset (" $ `TACTICALRULES.Class.Name $ ")");
+	Check(class'UR_Session'.static.IsCoopSessionActive() == false, "host: no co-op session before hosting");
+}
+
+function CheckAbilityObjects(name TemplateName)
+{
+	local X2AbilityTemplate Template;
+	local X2Effect Effect;
+	local string Objects;
+	local bool bBaseClassLeft;
+
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(TemplateName);
+	if (Template == none)
+	{
+		Info("rules: no ability template " $ TemplateName);
+		return;
+	}
+	if (Template.AbilityToHitCalc != none)
+	{
+		Objects = "hit calc " $ Template.AbilityToHitCalc.Class.Name;
+		bBaseClassLeft = bBaseClassLeft || IsReplacedBaseClass(Template.AbilityToHitCalc.Class.Name);
+	}
+	foreach Template.AbilityTargetEffects(Effect)
+	{
+		Objects $= ", effect " $ Effect.Class.Name;
+		bBaseClassLeft = bBaseClassLeft || IsReplacedBaseClass(Effect.Class.Name);
+	}
+	foreach Template.AbilityMultiTargetEffects(Effect)
+	{
+		Objects $= ", multi effect " $ Effect.Class.Name;
+		bBaseClassLeft = bBaseClassLeft || IsReplacedBaseClass(Effect.Class.Name);
+	}
+	Check(!bBaseClassLeft, "rules: " $ TemplateName $ " uses the mod's classes (" $ Objects $ ")");
+}
+
+/// A base game class that the mod replaces (its instance should have been created as the mod class).
+static function bool IsReplacedBaseClass(name ClassName)
+{
+	return ClassName == 'X2AbilityToHitCalc_StandardAim' || ClassName == 'X2AbilityToHitCalc_StasisLance'
+		|| ClassName == 'X2Effect_Suppression' || ClassName == 'X2Effect_SpawnShadowbindUnit';
 }
 
 function OnHostSaveLoaded(bool bWasSuccessful)
@@ -230,7 +452,14 @@ function ClientTick()
 	{
 		// Main menu: join the host (retry until the host is up), then wait for the shared mission.
 		if (Spike.bIsSharedMissionClient)
+		{
+			if (!bLoggedConnectedMP)
+			{
+				bLoggedConnectedMP = true;
+				Info("client: IsMultiPlayerGame once connected, before loading = " $ `XENGINE.IsMultiPlayerGame());
+			}
 			return; // the mission is loading
+		}
 		if (!bJoined)
 		{
 			if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings)
@@ -238,7 +467,9 @@ function ClientTick()
 				bJoined = true;
 				++JoinAttempts;
 				`log("AUTOTEST client: joining " $ HostAddress $ " (attempt " $ JoinAttempts $ ")",, 'UnitedResistance');
+				Info("client: IsMultiPlayerGame before joining = " $ `XENGINE.IsMultiPlayerGame());
 				Spike.Join(HostAddress, 0);
+				Info("client: IsMultiPlayerGame after CreateClient = " $ `XENGINE.IsMultiPlayerGame());
 				NextPhase();
 			}
 		}
@@ -286,7 +517,9 @@ function RunScenario()
 	case 0: // let the mission settle
 		if (!bBusy && WaitTime > 4)
 		{
-			Info("scenario starts (" $ History.GetNumGameStates() $ " frames)");
+			Info("scenario starts (" $ History.GetNumGameStates() $ " frames), IsMultiPlayerGame=" $ `XENGINE.IsMultiPlayerGame()
+				$ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode $ ", local client player=" $ `TACTICALRULES.GetLocalClientPlayerObjectID()
+				$ ", controlling player=" $ PC.ControllingPlayer.ObjectID);
 			GotoStep(1);
 		}
 		break;
@@ -475,7 +708,62 @@ function RunScenario()
 			break;
 		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "new turn: movement preview attached to the selected soldier (" $ PreviewDesc(PC) $ ")");
-		GotoStep(13);
+		GotoStep(15);
+		break;
+
+	case 15: // shoot at an enemy, if a soldier has one in sight
+		if (bBusy || WaitTime < 1)
+			break;
+		Unit = FindShooter(ShotTargetID);
+		if (Unit == none)
+		{
+			Info("no soldier has an enemy in sight, shot not tested");
+			GotoStep(13);
+			break;
+		}
+		TestUnitID = Unit.ObjectID;
+		ShotTargetHPBefore = GetUnitHP(ShotTargetID);
+		if (PC.ControllingUnit.ObjectID != Unit.ObjectID)
+			PC.Visualizer_SelectUnit(Unit);
+		Info("shot: " $ Unit.GetFullName() $ " has " $ XComGameState_Unit(History.GetGameStateForObjectID(ShotTargetID)).GetFullName() $ " in sight");
+		GotoStep(16);
+		break;
+
+	case 16: // click the shot button: targeting opens on an enemy
+		if (WaitTime < 1)
+			break;
+		AbilityIndex = FindShotAbility(TacticalHUD);
+		if (!Check(AbilityIndex >= 0, "shot ability in the ability bar"))
+		{
+			GotoStep(13);
+			break;
+		}
+		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
+		GotoStep(17);
+		break;
+
+	case 17: // click again: fire
+		if (WaitTime < 2)
+			break;
+		Info("before firing: input=" $ PC.GetInputState() $ ", HUD raised=" $ TacticalHUD.m_isMenuRaised);
+		ResultsAtStart = Spike.NumActionResults;
+		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
+		GotoStep(18);
+		break;
+
+	case 18: // the host fires, the client replays the shot
+		if (Spike.NumActionResults > ResultsAtStart && !bBusy && WaitTime > 2)
+		{
+			Check(Left(Spike.LastActionResult, 2) == "OK", "shot executed by the host (" $ Spike.LastActionResult $ ")");
+			Info("target HP " $ ShotTargetHPBefore $ " -> " $ GetUnitHP(ShotTargetID) $ " (a miss is possible)");
+			Check(PC.GetInputState() == 'ActiveUnit_Moving', "input back to ActiveUnit_Moving after the shot (" $ PC.GetInputState() $ ")");
+			GotoStep(13);
+		}
+		else if (WaitTime > 30)
+		{
+			Fail("shot not replayed after 30 s (host answers=" $ (Spike.NumActionResults - ResultsAtStart) $ ", last: " $ Spike.LastActionResult $ ")");
+			GotoStep(13);
+		}
 		break;
 
 	case 13: // done
@@ -492,6 +780,8 @@ function Abort(string Reason)
 
 function Finish()
 {
+	`log("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
+		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns",, 'UnitedResistance');
 	`log("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s",, 'UnitedResistance');
 	if (Role == "client")
 		GetSpike().Leave();
@@ -639,6 +929,64 @@ static function int FindSelfTargetAbility(UITacticalHUD TacticalHUD)
 		}
 	}
 	return -1;
+}
+
+/// A living XCOM soldier whose shot ability is available with at least one target (from the rules cache).
+static function XComGameState_Unit FindShooter(out int TargetID)
+{
+	local array<XComGameState_Unit> Units;
+	local GameRulesCache_Unit UnitCache;
+	local AvailableAction Action;
+	local XComGameState_Ability AbilityState;
+	local int Idx;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		`TACTICALRULES.GetGameRulesCache_Unit(Units[Idx].GetReference(), UnitCache);
+		foreach UnitCache.AvailableActions(Action)
+		{
+			AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(Action.AbilityObjectRef.ObjectID));
+			if (AbilityState != none && IsShotAbility(AbilityState.GetMyTemplateName())
+				&& Action.AvailableCode == 'AA_Success' && Action.AvailableTargets.Length > 0)
+			{
+				TargetID = Action.AvailableTargets[0].PrimaryTarget.ObjectID;
+				return Units[Idx];
+			}
+		}
+	}
+	return none;
+}
+
+static function bool IsShotAbility(name TemplateName)
+{
+	return TemplateName == 'StandardShot' || TemplateName == 'SniperStandardFire' || TemplateName == 'PistolStandardShot';
+}
+
+/// Index in the ability bar of the selected unit's available shot ability, or -1.
+static function int FindShotAbility(UITacticalHUD TacticalHUD)
+{
+	local int Idx;
+	local X2AbilityTemplate Template;
+
+	if (TacticalHUD == none || TacticalHUD.m_kAbilityHUD == none)
+		return -1;
+	for (Idx = 0; Idx < TacticalHUD.m_kAbilityHUD.m_arrAbilities.Length; ++Idx)
+	{
+		Template = GetAbilityTemplate(TacticalHUD, Idx);
+		if (Template != none && IsShotAbility(Template.DataName)
+			&& TacticalHUD.m_kAbilityHUD.m_arrAbilities[Idx].AvailableCode == 'AA_Success')
+			return Idx;
+	}
+	return -1;
+}
+
+static function int GetUnitHP(int UnitID)
+{
+	local XComGameState_Unit Unit;
+
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	return Unit != none ? int(Unit.GetCurrentStat(eStat_HP)) : -1;
 }
 
 static function X2AbilityTemplate GetAbilityTemplate(UITacticalHUD TacticalHUD, int Idx)

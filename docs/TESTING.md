@@ -26,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-SaveFile save_UR_T
 | `-ScreenshotDir` | aucun | Si renseigné, une capture de tout l'écran toutes les `-ScreenshotSeconds` (20 s) |
 | `-GamePath`, `-BoxName`, `-SandboxRoot`, `-SandboxieStart`, `-GameArgs` | chemins de la machine de dev | Emplacements du jeu et de Sandboxie, options de lancement |
 
-**Résultat** : le script affiche, pour l'hôte puis le client, les lignes `AUTOTEST` (`PASS`, `FAIL`, `INFO`, puis `AUTOTEST RESULT : n passed, m failed`) et les échanges d'actions (`Client action`, `Host:`…).
+**Résultat** : le script affiche, pour l'hôte puis le client, les lignes `AUTOTEST` (`PASS`, `FAIL`, `INFO`, le bilan caméra, puis `AUTOTEST RESULT : n passed, m failed`) et les échanges d'actions (`Client action`, `Host:`…). Les lignes de caméra détaillées restent dans les logs (section 3 bis).
 
 ---
 
@@ -34,7 +34,8 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-SaveFile save_UR_T
 
 1. **Config** : le script écrit `XComUnitedResistanceTest.ini` dans le dossier `Config` du mod déployé (rôle `host`), et le même fichier avec le rôle `client` dans la copie Sandboxie de ce dossier (`C:\Sandbox\<utilisateur>\XCOM\drive\C\…`). Sandboxie montre au client sa propre version : les deux jeux lisent le même chemin mais pas le même contenu.
 2. **Lancement** : l'hôte normalement, puis le client dans la sandbox (`Start.exe /box:XCOM`), avec les options de lancement habituelles.
-3. **Hôte** (`UR_AutoTest.HostTick`) : au menu principal, charge la sauvegarde ; en mission, héberge (`URHost`), attend le client, partage la mission (`URShare`) ; quitte le jeu quand le client se déconnecte.
+3. **Hôte** (`UR_AutoTest.HostTick`) : au menu principal, charge la sauvegarde ; en mission, vérifie les règles (`CheckRuleOverrides`, voir ci-dessous), héberge (`URHost`), attend le client, partage la mission (`URShare`) ; quitte le jeu quand le client se déconnecte.
+   - **Vérification des règles** : pour quelques capacités représentatives (tirs standard, de précision et au pistolet, grenade, suppression, skulljack, Ombre-liée), le calcul de tir et les effets doivent être des classes du mod, pas les classes du jeu qu'il remplace ; le ruleset doit être `UR_HostRuleset` ; la session co-op doit être active une fois qu'on héberge. Note aussi `IsMultiPlayerGame()` avant et après l'hébergement.
 4. **Client** (`UR_AutoTest.ClientTick`) : au menu principal, rejoint l'hôte (`URJoin`), en réessayant toutes les 15 s tant que l'hôte n'écoute pas ; une fois synchronisé, joue le scénario ; se déconnecte et quitte le jeu.
 5. **Fin** : le script supprime les fichiers de config de test (aussi en cas d'erreur, et les copies générées dans `Documents`), tue les jeux s'ils dépassent le délai, puis affiche les résultats.
 
@@ -57,9 +58,33 @@ Chaque étape passe par les fonctions qu'appelle l'interface du jeu, pas par un 
 | 9–10 | Bouton Fin de tour (`PerformEndTurn`) | L'hôte répond `OK` |
 | 11 | Attendre (5 min max) | Un tour ennemi commence, puis un nouveau tour XCOM (`eGameRule_PlayerTurnBegin` dans l'historique). Info : nombre de déplacements ennemis suivis par la caméra |
 | 12, 14 | Nouveau tour | Entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné, l'aperçu part de lui |
-| 13 | Fin | `AUTOTEST RESULT`, déconnexion, sortie du jeu |
+| 15–18 | Si un soldat a un ennemi en vue (tir disponible avec une cible dans le cache des règles) : le sélectionner, cliquer deux fois sur le bouton de tir | L'hôte répond `OK`, l'entrée revient en `ActiveUnit_Moving`. Info : PV de la cible avant / après (un tir peut rater) |
+| 13 | Fin | Bilan caméra, `AUTOTEST RESULT`, déconnexion, sortie du jeu |
 
-Une étape impossible (aucun autre soldat ne peut agir, aucune capacité sans cible disponible) est sautée avec une ligne `INFO`.
+Une étape impossible (aucun autre soldat ne peut agir, aucune capacité sans cible disponible, aucun ennemi en vue) est sautée avec une ligne `INFO`.
+
+---
+
+## 3 bis. Enregistrement des caméras
+
+Pendant toute la mission, **sur l'hôte comme sur le client**, `UR_AutoTest.RecordCamera` regarde la caméra quatre fois par seconde et écrit une ligne `AUTOTEST CAMERA` quand :
+- les types de caméras présents sur la pile changent (`X2CameraStack.ContainsCameraOfClass` sur une liste de classes connues) ;
+- ou le point regardé se déplace de plus de 4 cases (au plus une ligne par seconde).
+
+```
+AUTOTEST CAMERA t=65 frame=113 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(21,3) near=Chrysalis [Alien]
+```
+
+| Champ | Sens |
+|---|---|
+| `t` | Secondes depuis le début du test |
+| `frame` | Index de l'historique : le même événement porte le même numéro chez l'hôte et chez le client, c'est la clé pour aligner les deux logs |
+| `turn` | Camp dont c'est le tour (dernier `eGameRule_PlayerTurnBegin`) |
+| `cams` | Types de caméras sur la pile, sans le préfixe `X2Camera_` |
+| `focus` | Case (approximative) au centre de l'écran : intersection de l'axe de la caméra avec le sol, à la hauteur du soldat sélectionné |
+| `near` | Unité la plus proche de ce point (6 cases max) et son camp |
+
+En fin de test, `AUTOTEST CAMERA SUMMARY` donne le nombre de lignes et le nombre de fois où la caméra est allée sur une unité non-XCOM pendant un tour non-XCOM : à comparer entre l'hôte et le client. Le script n'affiche que ce bilan ; le détail est dans les deux `Launch.log` (400 lignes max par jeu).
 
 ---
 
@@ -89,6 +114,8 @@ Une étape impossible (aucun autre soldat ne peut agir, aucune capacité sans ci
 | `FindSelfTargetAbility()` | Capacité de la barre disponible, sans cible (`X2AbilityTarget_Self`) et avec confirmation. |
 | `FindTurnBegin(Après, bXCom)` | Cherche dans l'historique un début de tour XCOM ou non-XCOM. |
 | `EnemyCameraFollows` | Incrémenté par `UR_Action_CameraFollowUnit` quand la caméra suit un déplacement non-XCOM. |
+| `FindShooter()`, `FindShotAbility()`, `IsShotAbility()`, `GetUnitHP()` | Étape de tir : soldat avec un tir disponible et une cible (cache des règles), bouton de tir dans la barre (`StandardShot`, `SniperStandardFire`, `PistolStandardShot`), PV de la cible. |
+| `RecordCamera()`, `UpdateCameraTurn()`, `FindUnitNear()`, `TeamName()` | Enregistrement des caméras (section 3 bis), sur l'hôte et le client. |
 
 Le mod expose aussi pour le test `UR_NetSpike.LastActionResult` et `NumActionResults` : la dernière réponse `UR_ActionResult` de l'hôte et le nombre de réponses reçues.
 

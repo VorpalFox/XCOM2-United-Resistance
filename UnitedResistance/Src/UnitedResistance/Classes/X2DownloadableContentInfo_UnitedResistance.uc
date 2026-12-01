@@ -21,6 +21,41 @@ static event InstallNewCampaign(XComGameState StartState)
 static event OnPostTemplatesCreated()
 {
 	`log("Mod loaded - templates created.",, 'UnitedResistance');
+	PatchStandardAimTemplates();
+}
+
+/// The StandardAim hit calcs created in defaultproperties (e.g. X2Ability.SimpleStandardAim, used by the
+/// standard shots) are not replaced by ModClassOverrides: swap them for UR_AbilityToHitCalc_StandardAim
+/// copies in every ability template. One copy per original object, so templates that shared an object
+/// still share one.
+static function PatchStandardAimTemplates()
+{
+	local X2AbilityTemplateManager Manager;
+	local X2DataTemplate DataTemplate;
+	local X2AbilityTemplate Template;
+	local array<X2AbilityToHitCalc_StandardAim> Originals;
+	local array<UR_AbilityToHitCalc_StandardAim> Copies;
+	local X2AbilityToHitCalc_StandardAim Original;
+	local int Idx, NumPatched;
+
+	Manager = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager();
+	foreach Manager.IterateTemplates(DataTemplate, none)
+	{
+		Template = X2AbilityTemplate(DataTemplate);
+		if (Template == none || Template.AbilityToHitCalc == none || Template.AbilityToHitCalc.Class != class'X2AbilityToHitCalc_StandardAim')
+			continue;
+		Original = X2AbilityToHitCalc_StandardAim(Template.AbilityToHitCalc);
+		Idx = Originals.Find(Original);
+		if (Idx == INDEX_NONE)
+		{
+			Originals.AddItem(Original);
+			Copies.AddItem(class'UR_AbilityToHitCalc_StandardAim'.static.CopyFrom(Original));
+			Idx = Originals.Length - 1;
+		}
+		Template.AbilityToHitCalc = Copies[Idx];
+		++NumPatched;
+	}
+	`log("StandardAim hit calcs replaced in " $ NumPatched $ " ability templates (" $ Originals.Length $ " distinct objects)",, 'UnitedResistance');
 }
 
 //---------------------------------------------------------------------------------------
