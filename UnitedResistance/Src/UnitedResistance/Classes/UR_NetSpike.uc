@@ -45,6 +45,11 @@ var bool bForwardActions;             // client: send the UI actions to the host
 var string LastActionResult;          // client: last UR_ActionResult received from the host
 var int NumActionResults;             // client: number of UR_ActionResult received (used by UR_AutoTest)
 
+// Hacking (see UR_UIHackingScreen)
+var int PendingClientHackUnitID;      // client: unit of the last hack started by this client
+var int PendingRemoteHackUnitID;      // host: unit of the hack started by the client, waiting for its choice
+var int PendingRemoteHackOption;      // host: the client's choice, if it arrived before the screen opened
+
 //---------------------------------------------------------------------------------------
 // Connection
 //---------------------------------------------------------------------------------------
@@ -524,6 +529,20 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		Say("Client end turn: " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
 		GetNetMgr().SendRemoteCommand(class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+	}
+	else if (Command == class'UR_Actions'.const.CMD_HACK_CHOICE)
+	{
+		UnitObjectID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
+		DX = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams); // reward option
+		Say("Client hack choice: unit " $ UnitObjectID $ ", reward option " $ DX);
+		if (UnitObjectID == PendingRemoteHackUnitID && !class'UR_UIHackingScreen'.static.HostApplyClientChoice(UnitObjectID, DX))
+			PendingRemoteHackOption = DX; // the hacking screen is not open yet
+	}
+	else if (Command == class'UR_Actions'.const.CMD_HACK_CANCEL)
+	{
+		UnitObjectID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
+		Say("Client hack canceled: unit " $ UnitObjectID);
+		class'UR_UIHackingScreen'.static.HostApplyClientCancel(UnitObjectID);
 	}
 	else if (Command == class'UR_Actions'.const.CMD_ACTION_RESULT)
 	{

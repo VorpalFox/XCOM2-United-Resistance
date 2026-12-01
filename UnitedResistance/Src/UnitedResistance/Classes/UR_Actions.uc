@@ -22,6 +22,8 @@ const CMD_ACTION = "UR_Action";
 const CMD_ACTION_RESULT = "UR_ActionResult";
 const CMD_END_TURN = "UR_EndTurn"; // no parameters; answered with UR_ActionResult
 const RANGE_TOLERANCE_UNITS = 144.0; // 1.5 tiles: rounding of the sent location, cursor snapping
+const CMD_HACK_CHOICE = "UR_HackChoice"; // int UnitID, int reward option (see UR_UIHackingScreen)
+const CMD_HACK_CANCEL = "UR_HackCancel"; // int UnitID
 
 //---------------------------------------------------------------------------------------
 // Client side
@@ -61,9 +63,65 @@ static function bool HandleClientContext(XComGameStateContext Context, string Vi
 		return false;
 	}
 
+	if (IsSecondStepAbility(AbilityContext.InputContext.AbilityTemplateName))
+	{
+		`log("Client action: second step of a two-step ability, not sent (the hacking screen sends UR_HackChoice)",, 'UnitedResistance');
+		return false;
+	}
+	if (IsHackAbility(AbilityContext.InputContext.AbilityTemplateName))
+		Spike.PendingClientHackUnitID = AbilityContext.InputContext.SourceObject.ObjectID; // our own hack (UR_UIHackingScreen)
+
 	Encode(AbilityContext, Params);
 	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_ACTION, Params);
 	return true;
+}
+
+/// True for the first step of a two-step ability (Hack, SKULLJACK...): it has a finalizing ability.
+static function bool IsHackAbility(name TemplateName)
+{
+	local X2AbilityTemplate Template;
+
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(TemplateName);
+	return Template != none && Template.FinalizeAbilityName != '';
+}
+
+/// Client side (UR_UIHackingScreen): the reward chosen on the hacking screen of our own hack.
+static function SendHackChoice(int UnitID, int Option)
+{
+	local array<byte> Params;
+
+	AddInt(UnitID, Params);
+	AddInt(Option, Params);
+	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_HACK_CHOICE, Params);
+	`log("Client action: hack choice sent (unit " $ UnitID $ ", reward option " $ Option $ ")",, 'UnitedResistance');
+}
+
+/// Client side (UR_UIHackingScreen): our own hack canceled on the hacking screen.
+static function SendHackCancel(int UnitID)
+{
+	local array<byte> Params;
+
+	AddInt(UnitID, Params);
+	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_HACK_CANCEL, Params);
+	`log("Client action: hack cancel sent (unit " $ UnitID $ ")",, 'UnitedResistance');
+}
+
+/// True for the second step of a two-step ability (FinalizeHack, CancelHack...): never sent as an UR_Action,
+/// the hacking screen sends UR_HackChoice / UR_HackCancel instead.
+static function bool IsSecondStepAbility(name TemplateName)
+{
+	local X2AbilityTemplateManager Manager;
+	local X2DataTemplate DataTemplate;
+	local X2AbilityTemplate Template;
+
+	Manager = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager();
+	foreach Manager.IterateTemplates(DataTemplate, none)
+	{
+		Template = X2AbilityTemplate(DataTemplate);
+		if (Template != none && (Template.FinalizeAbilityName == TemplateName || Template.CancelAbilityName == TemplateName))
+			return true;
+	}
+	return false;
 }
 
 /// (dev, automated test) Send an UR_Action built by hand, aimed at a location, bypassing the UI:
@@ -187,6 +245,7 @@ static function string ExecuteOnHost(array<byte> Params)
 	local string AbilityName, Message;
 	local int HostMultiTargets;
 	local AvailableTarget AreaTarget;
+	local UR_NetSpike Spike;
 
 	if (`TACTICALRULES == none)
 		return "refused: the host is not in a tactical mission";
@@ -288,6 +347,17 @@ static function string ExecuteOnHost(array<byte> Params)
 			`log("Host: " $ AbilityName $ " multi-targets computed by the host: " $ HostMultiTargets
 				$ " (client sent " $ MultiTargets.Length $ ")",, 'UnitedResistance');
 		}
+	}
+
+	if (IsSecondStepAbility(AbilityState.GetMyTemplateName()))
+		return "refused: " $ AbilityName $ " is chosen on the hacking screen (UR_HackChoice)";
+
+	// Two-step ability (hack...): the host's hacking screen must wait for the client's choice.
+	if (IsHackAbility(AbilityState.GetMyTemplateName()))
+	{
+		Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+		Spike.PendingRemoteHackUnitID = Unit.ObjectID;
+		Spike.PendingRemoteHackOption = 0;
 	}
 
 	// --- execute: the host builds its own context

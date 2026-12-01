@@ -74,6 +74,7 @@ Le build (`build.cmd` → `.scripts/build.ps1` → X2ModBuildCommon) copie les s
 +ModClassOverrides=(BaseGameClass="X2Action_CameraFollowUnit", ModClass="UnitedResistance.UR_Action_CameraFollowUnit")
 +ModClassOverrides=(BaseGameClass="X2Action_PlaySoundAndFlyOver", ModClass="UnitedResistance.UR_Action_PlaySoundAndFlyOver")
 +ModClassOverrides=(BaseGameClass="X2Action_ExitCover", ModClass="UnitedResistance.UR_Action_ExitCover")
++ModClassOverrides=(BaseGameClass="UIHackingScreen", ModClass="UnitedResistance.UR_UIHackingScreen")
 +ModClassOverrides=(BaseGameClass="X2AbilityToHitCalc_StandardAim", ModClass="UnitedResistance.UR_AbilityToHitCalc_StandardAim")
 +ModClassOverrides=(BaseGameClass="X2AbilityToHitCalc_StasisLance", ModClass="UnitedResistance.UR_AbilityToHitCalc_StasisLance")
 +ModClassOverrides=(BaseGameClass="X2Effect_Suppression", ModClass="UnitedResistance.UR_Effect_Suppression")
@@ -128,6 +129,7 @@ Vue d'ensemble :
 | `UR_Action_PlaySoundAndFlyOver` | `X2Action_PlaySoundAndFlyOver` | client (et JcJ normal, sans effet) | une action de visualisation | Messages au-dessus des unités et caméra qui les regarde, comme en solo |
 | `UR_Action_ExitCover` | `X2Action_ExitCover` | client (et JcJ normal, sans effet) | une action de visualisation | Début d'un tir : brouillard dévoilé et cadrage, comme en solo |
 | `UR_Session` | `Object` (statique) | hôte + client | — | Dit si une session co-op est active, et de quel côté |
+| `UR_UIHackingScreen` | `UIHackingScreen` | hôte + client | un piratage | Piratage en co-op : le joueur qui pirate choisit, l'hôte tire le résultat |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
 | `UR_AbilityToHitCalc_StandardAim`, `UR_AbilityToHitCalc_StasisLance` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Coup critique en flanc, skulljack, comme en solo |
 | `UR_Effect_Suppression`, `UR_Effect_SpawnShadowbindUnit` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Suppression, Ombre-liée, comme en solo |
@@ -325,7 +327,23 @@ Classe purement statique : format réseau des actions du joueur, côté client e
 | `CheckTargetLocationsOnHost(Capacité, Unité, Positions)` | hôte | Pour une capacité ciblée au curseur (`X2AbilityTarget_Cursor`) avec une portée : chaque position doit être à moins de `GetCursorRangeMeters` (+ `RANGE_TOLERANCE_UNITS` = 1,5 case) de l'unité. Renvoie la raison du refus, ou une chaîne vide. |
 | `SendRawLocationAction(Capacité, Source, Position)` | client | **(dev)** Envoie un `UR_Action` construit à la main (test automatique : l'hôte doit refuser une grenade hors de portée). |
 
+| `IsHackAbility(Nom)`, `IsSecondStepAbility(Nom)` | les deux | Capacités en deux temps (piratage, skulljack…) : la première a un `FinalizeAbilityName` ; la seconde est le `FinalizeAbilityName` ou le `CancelAbilityName` d'un modèle. Le client n'envoie jamais une seconde étape en `UR_Action` (l'hôte la refuse aussi) : c'est l'écran de piratage qui envoie le choix. Quand le client envoie une première étape, il retient l'unité (`UR_NetSpike.PendingClientHackUnitID`) ; quand l'hôte l'exécute, il la retient aussi (`PendingRemoteHackUnitID`). |
+| `SendHackChoice(Unité, Option)`, `SendHackCancel(Unité)` | client | Envoient `UR_HackChoice` / `UR_HackCancel` (voir `UR_UIHackingScreen`). |
+
 Limites connues : pas encore de contrôle de propriété des unités (chantier 2) ; seul le premier chemin de déplacement est transmis ; la vérification de position ne couvre que la portée (pas la visibilité exigée par certains lance-grenades, `bRestrictToSquadsightRange`).
+
+### 4.10 `UR_UIHackingScreen` (piratage)
+
+Remplace `UIHackingScreen` (`ModClassOverrides`). Un piratage se joue en deux temps : la capacité « pirater » est exécutée, sa visualisation (`X2Action_Hack`) ouvre cet écran et **attend** ; le joueur choisit une récompense, l'écran soumet `FinalizeHack`, dont la règle **lit le choix directement sur l'écran ouvert** (`X2HackRewardTemplateManager.AcquireHackRewards` via `` `SCREENSTACK.GetScreen(class'UIHackingScreen')``) puis tire le résultat. Chez un client en replay, l'écran d'origine lance le piratage tout seul après l'intro (`StartScaryComputerLoopAkEvent`) : notre ruleset aurait alors envoyé un `FinalizeHack` à l'hôte. En session co-op, l'écran s'ouvre sur les deux machines ; son mode est fixé à l'ouverture :
+
+| Mode | Où, quand | Comportement |
+|---|---|---|
+| `eURHack_Normal` | hors session, ou l'hôte qui pirate avec son propre soldat | Inchangé. |
+| `eURHack_ClientOwn` | client, piratage lancé par ce client (`PendingClientHackUnitID`) | Le joueur choisit et peut annuler. `InitiateHack` envoie `UR_HackChoice` au lieu de soumettre ; `OnCancel` envoie `UR_HackCancel` et ferme. L'écran attend (`PollHostResult`) la frame `FinalizeHack` de l'hôte pour cette unité et affiche **son** tirage (`ShowHostResult`, même affichage que la fin de `InitiateHack`). Le joueur ferme l'écran, comme en solo. |
+| `eURHack_ClientSpectator` | client, piratage lancé par l'hôte | Aucune entrée, aucun lancement automatique. Affiche le résultat de l'hôte dès que sa frame arrive, puis se ferme (2,5 s). Si l'hôte annule (`CancelHack`), se ferme. |
+| `eURHack_HostRemote` | hôte, piratage lancé par le client (`PendingRemoteHackUnitID`) | Clavier et souris de l'hôte ignorés. À l'arrivée de `UR_HackChoice` (`HostApplyClientChoice`, ou après l'ouverture si le choix est arrivé avant : `PendingRemoteHackOption`), applique l'option et lance le `InitiateHack` d'origine : la règle lit donc le choix du client sur cet écran. Se ferme seul (2 s). `UR_HackCancel` lance l'annulation d'origine. |
+
+**Non testé en jeu** pour l'instant (il faut une sauvegarde avec une cible à pirater à portée).
 
 ---
 
@@ -349,6 +367,8 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | `UR_Action` | C → H | voir ci-dessous | Action du joueur client. |
 | `UR_EndTurn` | C → H | — | Le joueur client a appuyé sur Fin de tour. |
 | `UR_ActionResult` | H → C | string | Réponse à `UR_Action` ou `UR_EndTurn` : `OK: …` / `refused: …` / `failed: …`. |
+| `UR_HackChoice` | C → H | int unité, int option de récompense | Choix fait sur l'écran de piratage du client (section 4.10). Pas de réponse : le résultat arrive par l'historique. |
+| `UR_HackCancel` | C → H | int unité | Le client annule son piratage. |
 | `UR_MoveRequest` | C → H | int ObjectID, int dx, int dy | **(dev)** Déplacement par la console. |
 | `UR_MoveResult` | H → C | string | **(dev)** Réponse. |
 
