@@ -42,7 +42,7 @@ var bool bQuitting;
 var float QuitDelay;
 
 // Host
-var bool bLoadRequested, bHosting, bShared, bClientGone;
+var bool bLoadRequested, bHosting, bShared, bClientGone, bQuicksaveTested;
 
 // Client
 var bool bJoined, bLoggedConnectedMP;
@@ -365,6 +365,13 @@ function HostTick()
 			WaitTime = 0;
 		}
 	}
+	else if (!bQuicksaveTested && WaitTime > 10)
+	{
+		// F5 during the session (solo rule restored by UR_AutosaveMgr). Overwrites the quicksave slot.
+		bQuicksaveTested = true;
+		Check(UR_AutosaveMgr(`AUTOSAVEMGR) != none, "rules: the autosave manager is UR_AutosaveMgr (" $ `AUTOSAVEMGR.Class.Name $ ")");
+		`AUTOSAVEMGR.DoQuicksave(OnHostQuicksave);
+	}
 	else if (bClientGone)
 	{
 		`log("AUTOTEST host: client gone, end of the test",, 'UnitedResistance');
@@ -440,6 +447,11 @@ static function bool IsReplacedBaseClass(name ClassName)
 {
 	return ClassName == 'X2AbilityToHitCalc_StandardAim' || ClassName == 'X2AbilityToHitCalc_StasisLance'
 		|| ClassName == 'X2Effect_Suppression' || ClassName == 'X2Effect_SpawnShadowbindUnit';
+}
+
+function OnHostQuicksave(bool bWasSuccessful)
+{
+	Check(bWasSuccessful, "host: quicksave (F5) during the co-op session");
 }
 
 function OnHostSaveLoaded(bool bWasSuccessful)

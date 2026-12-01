@@ -79,6 +79,7 @@ Le build (`build.cmd` → `.scripts/build.ps1` → X2ModBuildCommon) copie les s
 +ModClassOverrides=(BaseGameClass="X2AbilityToHitCalc_StasisLance", ModClass="UnitedResistance.UR_AbilityToHitCalc_StasisLance")
 +ModClassOverrides=(BaseGameClass="X2Effect_Suppression", ModClass="UnitedResistance.UR_Effect_Suppression")
 +ModClassOverrides=(BaseGameClass="X2Effect_SpawnShadowbindUnit", ModClass="UnitedResistance.UR_Effect_SpawnShadowbindUnit")
++ModClassOverrides=(BaseGameClass="XComAutosaveMgr", ModClass="UnitedResistance.UR_AutosaveMgr")
 +ModClassOverrides=(BaseGameClass="X2TacticalGameRuleset", ModClass="UnitedResistance.UR_HostRuleset")
 ```
 
@@ -130,6 +131,7 @@ Vue d'ensemble :
 | `UR_Action_ExitCover` | `X2Action_ExitCover` | client (et JcJ normal, sans effet) | une action de visualisation | Début d'un tir : brouillard dévoilé et cadrage, comme en solo |
 | `UR_Session` | `Object` (statique) | hôte + client | — | Dit si une session co-op est active, et de quel côté |
 | `UR_UIHackingScreen` | `UIHackingScreen` | hôte + client | un piratage | Piratage en co-op : le joueur qui pirate choisit, l'hôte tire le résultat |
+| `UR_AutosaveMgr` | `XComAutosaveMgr` | hôte + client (n'agit que chez l'hôte en session) | une mission | Sauvegarde rapide F5 chez l'hôte pendant une session |
 | `UR_Visualizations` | `Object` (statique) | hôte + client | — | Copies de fonctions de visualisation du jeu, avec le comportement solo en session (mise en overwatch) |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
 | `UR_AbilityToHitCalc_StandardAim`, `UR_AbilityToHitCalc_StasisLance` | les classes du jeu | hôte + client | tout le jeu (modèles de capacités) | Coup critique en flanc, skulljack, comme en solo |
@@ -311,7 +313,9 @@ Chacune remplace une action de visualisation du jeu (voir section 3). Pendant un
 | `UR_Visualizations` → `static OverwatchAbility_BuildVisualization()` | Copie de la visualisation de la mise en overwatch (`X2Ability_DefaultAbilitySet`) : la caméra cadre l'unité même si elle n'est pas visible du joueur local, comme en solo (en JcJ : seulement si elle est visible ; concerne surtout un ennemi caché qui se met en overwatch). Hors session, identique à l'original. |
 | `X2DownloadableContentInfo_UnitedResistance` → `static PatchVisualizationTemplates()` | Au démarrage : met cette copie dans les modèles qui utilisaient l'original, repérés par la liste `OverwatchVisualizationTemplates` (`Overwatch`, `PistolOverwatch`, `SniperRifleOverwatch`, `LongWatch`, `DarkEventAbility_Overwatch`) et par comparaison de délégué. Mesuré : 5 modèles. |
 
-Restent à rétablir : sauvegarde rapide (F5) chez l'hôte, visualisations retardées de 4 ennemis rares, cadrage des capacités ennemies cachées chez le client (`ShouldFrameAbility`, voir section 7).
+| `UR_AutosaveMgr` → `DoQuicksave()` | Remplace `XComAutosaveMgr` (`ModClassOverrides`). Chez l'hôte en session, version solo de la sauvegarde rapide F5 (sans le test JcJ). Le client ne sauvegarde jamais (sa partie est une copie de celle de l'hôte) ; le chargement rapide F9 reste bloqué en session des deux côtés (il désynchroniserait le client). |
+
+Restent à rétablir : visualisations retardées de 4 ennemis rares, cadrage des capacités ennemies cachées chez le client (`ShouldFrameAbility`, voir section 7).
 
 ### 4.9 `UR_Actions`
 
@@ -429,7 +433,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
   - sauvegarde de l'hôte : autosave et sauvegarde rapide désactivées (`XComAutosaveMgr`) ; menu pause sans pause (`UIPauseMenu`) ;
   - visuel de l'hôte **et** du client : caméras et messages filtrés comme en JcJ (`X2Action_CameraFollowUnit`, `X2Action_PlaySoundAndFlyOver`, `X2Action_ExitCover`, caméra de l'overwatch dans `X2Ability_DefaultAbilitySet`, visualisations retardées de l'Archonte, du Cyberus, de l'Avatar et du cocon de Chryssalide) ; texte de la pénalité de suppression (`X2AbilityTag`) ;
   - réseau : `XComTacticalController.LostConnection` / `LinkStatusChange` réagissent comme en JcJ si la connexion en ligne tombe.
-  Rétablies (section 4.8, vérifiées par le test automatique) : coup critique en flanc, suppression, Lance de stase, Ombre-liée, capacités des unités apparues en cours de mission, et les visuels `CameraFollowUnit` / `PlaySoundAndFlyOver` / `ExitCover` des deux côtés. L'autosave et la sauvegarde depuis le menu pause marchent chez l'hôte (pas de test JcJ) ; la pause n'est pas faite, ce qui convient au co-op. Rétablie aussi : caméra de la mise en overwatch (`UR_Visualizations`). Restent : sauvegarde rapide F5 chez l'hôte, visualisations retardées de 4 ennemis rares, réactions JcJ de `XComTacticalController` à une perte de connexion en ligne.
+  Rétablies (section 4.8, vérifiées par le test automatique) : coup critique en flanc, suppression, Lance de stase, Ombre-liée, capacités des unités apparues en cours de mission, et les visuels `CameraFollowUnit` / `PlaySoundAndFlyOver` / `ExitCover` des deux côtés. L'autosave et la sauvegarde depuis le menu pause marchent chez l'hôte (pas de test JcJ) ; la pause n'est pas faite, ce qui convient au co-op. Rétablie aussi : caméra de la mise en overwatch (`UR_Visualizations`). Rétablie aussi : sauvegarde rapide F5 chez l'hôte (`UR_AutosaveMgr`). Restent : visualisations retardées de 4 ennemis rares, réactions JcJ de `XComTacticalController` à une perte de connexion en ligne.
 - **`ShouldFrameAbility` et le ruleset JcJ** : `XComGameStateContext_Ability.ShouldFrameAbility` ne cadre une capacité que si sa source est vue par le joueur local dès que le ruleset est un `X2TacticalMPGameRuleset`, ce qui est le cas de `UR_ClientRuleset`. En solo, une capacité marquée `bFrameEvenWhenUnitIsHidden` est cadrée même si l'unité est cachée : c'est la caméra que l'hôte montre sur les ennemis hors de vue pendant « Activité extraterrestre », et que le client n'a pas. Les contextes viennent de l'hôte et ne peuvent pas être remplacés : correction à trouver.
 - **Comparer des délégués** : `Template.BuildVisualizationFn == MaVariable` ne reconnaît une fonction que si elle a été liée de la même façon. Les modèles créés dans la classe qui définit la fonction (`X2Ability_DefaultAbilitySet`) ne sont pas reconnus quand on compare avec `class'X2Ability_DefaultAbilitySet'.static.Fonction` ; ceux qui l'assignent ainsi (`LongWatch`) le sont. Pour remplacer une visualisation, compléter par une liste de noms de modèles. Comparer directement un délégué à `class'X'.static.Fonction` ne compile pas : passer par une variable `delegate<X2AbilityTemplate.BuildVisualizationDelegate>`.
 - **`ModClassOverrides` et sous-classes** : un remplacement ne s'applique qu'à la classe exacte que le jeu crée, pas à ses sous-classes. Le jeu JcJ crée `XComMPTacticalController`, pas `XComTacticalController` : c'est la première qu'il faut remplacer. `UR_ClientRuleset.SetInteractive` vérifie la classe du contrôleur et prévient en console.
