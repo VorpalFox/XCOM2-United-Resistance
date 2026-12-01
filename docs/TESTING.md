@@ -155,3 +155,11 @@ Le mod expose aussi pour le test `UR_NetSpike.LastActionResult` et `NumActionRes
 - **Souris** : si elle bouge au-dessus d'une fenêtre de jeu pendant le test, elle peut déplacer le curseur et fausser les étapes d'aperçu.
 - **Bureau à distance** : les jeux tournent dans la session de l'utilisateur ; selon la configuration, le rendu peut être limité ou bloqué quand la session est réduite ou déconnectée.
 - **Une seule sauvegarde** : toujours la même carte et la même escouade. Les cas particuliers (piratage, capacités ciblées…) demanderont d'autres scénarios ou sauvegardes.
+
+## 6. À tester à la main
+
+Ce que le test automatique ne peut pas voir (l'image), à regarder à la prochaine partie et à rayer ici une fois vu :
+
+- **Couleur du repère des drapeaux** : au survol d'un soldat d'un autre joueur, « PARTENAIRE » / « JOUEUR n » doit apparaître dans la couleur du joueur (hôte bleu foncé, joueur 2 jaune, joueur 3 vert, joueur 4 violet). Si des balises `<font color=…>` s'affichent telles quelles, le texte du drapeau n'accepte pas le HTML : retirer la couleur dans `UR_UIUnitFlag.SetNames`.
+- **Écran de piratage chez celui qui ne pirate pas** : ni bouton Pirater, ni bouton Annuler (`UR_UIHackingScreen.OnInit`, `CanCancel`).
+- **Ligne de fin de tour** : position en haut de l'écran, lisibilité des couleurs (le bleu foncé de l'hôte sur le décor), qu'elle ne masque rien d'important.
