@@ -1,5 +1,11 @@
 # United Resistance — co-op pour XCOM 2 WOTC
 
+![IM2AG](https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue)
+[![Last commit](https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance)](https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main)
+[![License: MIT](https://img.shields.io/github/license/VorpalFox/XCOM2-United-Resistance)](LICENSE)
+![XCOM 2: War of the Chosen](https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b)
+![UnrealScript](https://img.shields.io/badge/language-UnrealScript-orange)
+
 Mod gratuit et open source pour **XCOM 2: War of the Chosen** qui permet de jouer les missions tactiques **en coopération**.
 
 Le nom rappelle les factions de la Résistance qui s'allient dans WOTC. Le projet reprend l'idée du mod **« XCOM 2: Tactical Co-Op »**, qui ne fonctionne plus sur la version actuelle du jeu ni sur WOTC. Ses auteurs, injoignables aujourd'hui, sont crédités ci-dessous.
