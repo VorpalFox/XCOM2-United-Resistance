@@ -14,6 +14,8 @@
 //                   ability buttons, end turn button) and checks the result -> quit.
 //                   Player 2 plays the full scenario (with the reconnection); players 3 and 4 a short
 //                   one (move, end turn, then they wait for player 2's reconnection and check they went on).
+//           Latecomer: a client started by the script once the mission is launched: it must be refused
+//                   ("the mission has already started") and stay on the main menu, without the game's error.
 //           Results are logged as "AUTOTEST PASS/FAIL/INFO ..." and a final "AUTOTEST RESULT" line.
 //
 //  NOTE:    lives across map changes (held by the DLCInfo): no Actor reference here.
@@ -29,6 +31,7 @@ var config string ValidUntil;  // local time "YYYYMMDDhhmm": the test mode is ig
 var config string HostAddress; // client: address to join
 var config int MaxSeconds;     // watchdog: quit after this many seconds whatever happens
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
+var config int NumLatecomers;  // host: number of clients the script starts after the launch (to be refused)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
 const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2Camera_FrameAbility,X2Camera_FrameVisualizationActions,X2Camera_LookAtActor_AIReveal,X2Camera_LookAtActorTimed,X2Camera_LookAtActor,X2Camera_LookAtLocationTimed,X2Camera_LookAtLocation,X2Camera_LookAtEnemyHead,X2Camera_MidpointTimed,X2Camera_Midpoint,X2Camera_OTSTargeting,X2Camera_OTSReactionFireShooter,X2Camera_OTSReactionFireTarget,X2Camera_OverTheShoulder,X2Camera_MatineePodReveal,X2Camera_Matinee,X2Camera_Cinescript,X2Camera_ReflexActionReveal,X2Camera_TheLostReveal,X2Camera_RushCam,X2Camera_Fixed,X2Camera_FollowCursor";
@@ -56,7 +59,11 @@ var int NumPassed, NumFailed;
 var int TestUnitID, OtherUnitID, AbilityIndex, ActionPointsBefore, ResultsAtStart, TurnStartIndex;
 var TTile StartTile, CursorTile;
 var bool bSawEnemyTurn;
-var int NumClientLosses;                        // host: connections of the client closed
+var int NumClientLosses;                        // host: connections closed (clients and latecomers)
+var int Player2Losses;                          // host: times player 2 was marked away (roll call)
+var int NumLateRefusals;                        // host: players refused because the mission had started
+var float AllGoneTime;                          // host: Elapsed when every client was gone
+var float LateRefusalTime;                      // latecomer: WorldInfo.TimeSeconds at the refusal
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
 var int PreviewRetries;    // client, step 2
@@ -88,7 +95,7 @@ function bool IsActive(Actor Clock)
 		if (Role != "")
 		{
 			Now = GetNowString(Clock);
-			bActive = (Role == "host" || Role == "client") && ValidUntil != "" && Now <= ValidUntil;
+			bActive = (Role == "host" || Role == "client" || Role == "latecomer") && ValidUntil != "" && Now <= ValidUntil;
 			`log("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
 				@ "-> " $ (bActive ? "ACTIVE" : "ignored"),, 'UnitedResistance');
 			if (MaxSeconds <= 0)
@@ -347,7 +354,7 @@ function HostTick()
 	}
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
-	if (NumClientLosses > 0)
+	if (Player2Losses > 0)
 	{
 		HostReconnectTick();
 		return;
@@ -426,7 +433,7 @@ function HostReconnectTick()
 	local array<XComGameState_Unit> Units;
 	local int Idx, UnitOwner, NumWrong, NumHeld;
 
-	if (!bCheckedPartnerAway && NumClientLosses == 1 && (class'UR_Players'.static.GetState(1) != class'UR_Players'.const.STATE_READY || WaitTime > 10))
+	if (!bCheckedPartnerAway && Player2Losses == 1)
 	{
 		bCheckedPartnerAway = true;
 		Check(class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_AWAY || class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_RETURNING,
@@ -445,19 +452,30 @@ function HostReconnectTick()
 		Check(NumWrong == 0 && NumHeld > 0, "host: the host controls player 2's soldiers while it is away, and not those of the players still there ("
 			$ NumHeld $ " held, " $ NumWrong $ " wrong, " $ Units.Length $ " soldiers)");
 	}
-	if (!bCheckedReshare && NumClientLosses == 1 && GetSpike().NumReshares > 0)
+	if (!bCheckedReshare && Player2Losses == 1 && GetSpike().NumReshares > 0)
 	{
 		bCheckedReshare = true;
 		Pass("host: the mission was shared again with the reconnected client after " $ int(WaitTime) $ " s");
 		Check(class'UR_Players'.static.IsPresent(1), "host: player 2 is back");
 		CheckHostOwnership();
 	}
-	if (NumClientLosses >= NumSharedClients + 1 || (!bCheckedReshare && WaitTime > 240))
+	if (!bCheckedReshare && WaitTime > 240)
 	{
-		if (!bCheckedReshare)
-			Fail("host: the client did not come back within 240 s");
-		`log("AUTOTEST host: every client gone, end of the test",, 'UnitedResistance');
+		Fail("host: the client did not come back within 240 s");
 		Finish();
+		return;
+	}
+	// The end: every client gone (player 2 a second time), and the latecomers refused (120 s at most after that).
+	if (bCheckedReshare && Player2Losses >= 2 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AWAY) >= NumSharedClients)
+	{
+		if (AllGoneTime == 0)
+			AllGoneTime = Elapsed;
+		if (NumLateRefusals >= NumLatecomers || Elapsed - AllGoneTime > 120)
+		{
+			Check(NumLateRefusals >= NumLatecomers, "host: every latecomer was refused (" $ NumLateRefusals $ " of " $ NumLatecomers $ ")");
+			`log("AUTOTEST host: every client gone, end of the test",, 'UnitedResistance');
+			Finish();
+		}
 	}
 }
 
@@ -657,7 +675,91 @@ function OnConnectionClosed()
 function OnPlayerLost(int Slot)
 {
 	if (bActive && Role == "host")
+	{
 		Info("host: player " $ (Slot + 1) $ " marked away");
+		if (Slot == 1 && bShared)
+		{
+			++Player2Losses;
+			NextPhase();
+		}
+	}
+}
+
+/// From UR_Players.Refuse (host).
+function OnRefused(string Reason)
+{
+	if (!bActive || Role != "host")
+		return;
+	if (Reason == class'UR_Players'.const.REASON_DUPLICATE_ID)
+	{
+		Info("host: a player with an id already in use was told to draw another one");
+		return;
+	}
+	++NumLateRefusals;
+	Check(bShared && InStr(Reason, "already started") >= 0, "host: a player unknown after the launch is refused (" $ Reason $ ")");
+	Check(GetSpike().PlayerStates.Length == NumSharedClients + 1, "host: the list of players is unchanged (" $ (GetSpike().PlayerStates.Length - 1) $ " clients)");
+}
+
+//---------------------------------------------------------------------------------------
+// Latecomer (started by the script once the mission is launched)
+//---------------------------------------------------------------------------------------
+
+function LatecomerTick()
+{
+	local UR_NetSpike Spike;
+	local WorldInfo WI;
+	local UIShell Shell;
+	local UIText StatusText;
+
+	Spike = GetSpike();
+	WI = class'WorldInfo'.static.GetWorldInfo();
+	if (`TACTICALRULES != none)
+	{
+		Fail("latecomer: loaded a mission instead of being refused");
+		Finish();
+		return;
+	}
+	if (!bJoined)
+	{
+		if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings && (MainMenuHasJoinButton() || WaitTime > 30))
+		{
+			bJoined = true;
+			Check(MainMenuHasJoinButton(), "latecomer: the main menu has the co-op Join button");
+			Spike.StartJoin(HostAddress);
+			NextPhase();
+		}
+		return;
+	}
+	if (Spike.LocalSlot >= 0)
+	{
+		Fail("latecomer: welcomed as player " $ (Spike.LocalSlot + 1) $ " although the mission had started");
+		Finish();
+		return;
+	}
+	if (LateRefusalTime == 0)
+	{
+		if (Spike.JoinRefusal != "")
+		{
+			LateRefusalTime = FMax(WI.TimeSeconds, 0.01);
+			Check(InStr(Spike.JoinRefusal, "already started") >= 0, "latecomer: refused by the host (" $ Spike.JoinRefusal $ ")");
+			NextPhase();
+		}
+		else if (WaitTime > 120)
+		{
+			Fail("latecomer: no answer from the host after 120 s");
+			Finish();
+		}
+		return;
+	}
+	if (WaitTime < 5)
+		return;
+	// 5 s later: still on the same main menu (the game's error reloads it: a new world, its clock restarts).
+	Check(!Spike.bJoining && !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection(), "latecomer: disconnected, not joining any more");
+	Check(WI.TimeSeconds > LateRefusalTime + 4, "latecomer: the main menu was not reloaded by a connection error (clock " $ int(WI.TimeSeconds) $ " s)");
+	Shell = class'UR_ShellListener'.static.FindShell();
+	StatusText = Shell != none ? UIText(Shell.GetChildByName('UR_StatusText', false)) : none;
+	Check(StatusText != none && InStr(StatusText.Text, "already started") >= 0, "latecomer: the main menu shows the reason");
+	Finish();
 }
 
 //---------------------------------------------------------------------------------------
@@ -668,6 +770,11 @@ function ClientTick()
 {
 	local UR_NetSpike Spike;
 
+	if (Role == "latecomer")
+	{
+		LatecomerTick();
+		return;
+	}
 	Spike = GetSpike();
 	if (bReconnecting && Elapsed - ReconnectStart > 240)
 	{
@@ -1245,7 +1352,7 @@ function Finish()
 	`log("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
 		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns",, 'UnitedResistance');
 	`log("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s",, 'UnitedResistance');
-	if (Role == "client")
+	if (Role != "host")
 		GetSpike().Leave();
 	Quit(3);
 }

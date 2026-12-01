@@ -209,6 +209,8 @@ static function Refuse(string PlayerId, string Reason)
 	AddString(PlayerId, Params);
 	AddString(Reason, Params);
 	SendToSlot(ALL_SLOTS, CMD_REFUSED, Params);
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnRefused(Reason);
 }
 
 /// Host: names and states of every slot, to every client (unit flags, messages).

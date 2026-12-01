@@ -43,7 +43,7 @@ Objectif : jusqu'à 4 joueurs (l'hôte et 3 clients) dans une mission, avec les 
 
 ## État (2026-12-01)
 
-Codé et vérifié par le test automatique à deux joueurs (hôte 40/40, client 26/26) **à trois** (hôte 42/42, joueur 2 26/26, joueur 3 19/19) et **à quatre** (hôte 44/44, joueur 2 24/24, joueurs 3 et 4 19/19) : identifiant, places, liste verrouillée au lancement, adressage, appel, reconnexion par identifiant (le joueur 3 continue pendant celle du joueur 2), propriété par place, fin de tour à N, diffusion retenue pendant un chargement, bouton « Lancer la co-op », identifiant en double. Détail : section 4.15 de [ARCHITECTURE.md](ARCHITECTURE.md). Pas encore essayé : le refus d'un inconnu après le lancement, une partie à la main.
+Codé et vérifié par le test automatique à deux joueurs (hôte 40/40, client 26/26) **à trois** (hôte 42/42, joueur 2 26/26, joueur 3 19/19) et **à quatre** (hôte 44/44, joueur 2 24/24, joueurs 3 et 4 19/19) : identifiant, places, liste verrouillée au lancement, adressage, appel, reconnexion par identifiant (le joueur 3 continue pendant celle du joueur 2), propriété par place, fin de tour à N, diffusion retenue pendant un chargement, bouton « Lancer la co-op », identifiant en double, refus d'un inconnu arrivé après le lancement (test `-Latecomer`). Détail : section 4.15 de [ARCHITECTURE.md](ARCHITECTURE.md). Pas encore essayé : une partie à la main.
 
 ## Tests
 

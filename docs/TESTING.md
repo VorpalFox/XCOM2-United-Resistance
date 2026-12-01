@@ -27,6 +27,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-TimeoutMinutes` | `15` | Au-delà, le script tue les jeux. Le chien de garde du mod se déclenche 30 s avant |
 | `-ScreenshotDir` | aucun | Si renseigné, une capture de tout l'écran toutes les `-ScreenshotSeconds` (20 s) |
 | `-Clients` | `1` | Nombre de clients (1 à 3), un par boîte Sandboxie, lancés à 5 s d'intervalle. L'hôte attend qu'ils soient tous arrivés pour appuyer sur « LANCER LA CO-OP » |
+| `-Latecomer` | non | Un client de plus, dans la boîte suivante, lancé quand le log de l'hôte montre la liste des joueurs verrouillée : il doit être refusé (section 3 ter). Ex. `-Clients 2 -Latecomer` : `XCOM`, `XCOM2`, puis `XCOM3` en retard |
 | `-BoxNames` | `XCOM`, `XCOM2`, `XCOM3` | Boîtes Sandboxie des clients, dans l'ordre |
 | `-GamePath`, `-SandboxBase`, `-SandboxieStart`, `-GameArgs` | chemins de la machine de dev | Emplacements du jeu et des boîtes (`C:\Sandbox\<utilisateur>`), options de lancement |
 
@@ -38,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 
 1. **Config** : le script écrit `XComUnitedResistanceTest.ini` dans le dossier `Config` du mod déployé (rôle `host`, avec `NumClients`), et le même fichier avec le rôle `client` dans la copie Sandboxie de ce dossier de chaque boîte (`C:\Sandbox\<utilisateur>\<boîte>\drive\C\…`). Sandboxie montre à chaque client sa propre version : les jeux lisent le même chemin mais pas le même contenu.
 2. **Lancement** : l'hôte normalement, puis chaque client dans sa boîte (`Start.exe /box:XCOM`, `/box:XCOM2`…), avec les options de lancement habituelles.
-3. **Hôte** (`UR_AutoTest.HostTick`) : au menu principal, héberge comme le bouton « HÉBERGER (CO-OP) » (`URHost` + `bHostCoopPending`), puis charge la sauvegarde ; en mission, vérifie les règles (`CheckRuleOverrides`, voir ci-dessous) ; une fois les `NumClients` clients arrivés (`UR_Hello` accepté, places 2 et suivantes ; 180 s au plus), le test vérifie que le bouton « LANCER LA CO-OP » de `UR_HostTacticalListener` est affiché et le clique ; il vérifie ensuite que la liste des joueurs est verrouillée et que tous les clients chargent la mission, et que chaque joueur a des soldats ; il appuie sur Fin de tour quand tous les clients sont prêts ; à la première déconnexion (le joueur 2), vérifie que l'appel l'a marqué absent et que l'hôte contrôle ses soldats, mais pas ceux des joueurs encore là, puis que la mission est re-partagée au joueur revenu (avec les vérifications de la répartition) ; quitte le jeu quand tous les clients sont partis (`NumClients + 1` fermetures : le joueur 2 en ferme deux).
+3. **Hôte** (`UR_AutoTest.HostTick`) : au menu principal, héberge comme le bouton « HÉBERGER (CO-OP) » (`URHost` + `bHostCoopPending`), puis charge la sauvegarde ; en mission, vérifie les règles (`CheckRuleOverrides`, voir ci-dessous) ; une fois les `NumClients` clients arrivés (`UR_Hello` accepté, places 2 et suivantes ; 180 s au plus), le test vérifie que le bouton « LANCER LA CO-OP » de `UR_HostTacticalListener` est affiché et le clique ; il vérifie ensuite que la liste des joueurs est verrouillée et que tous les clients chargent la mission, et que chaque joueur a des soldats ; il appuie sur Fin de tour quand tous les clients sont prêts ; à la première déconnexion (le joueur 2), vérifie que l'appel l'a marqué absent et que l'hôte contrôle ses soldats, mais pas ceux des joueurs encore là, puis que la mission est re-partagée au joueur revenu (avec les vérifications de la répartition) ; quitte le jeu quand tous les clients sont partis (comptés par l'appel, place par place : le joueur 2 part deux fois) et que les retardataires (`NumLatecomers`) ont été refusés, 120 s au plus. Pour chaque refus, il vérifie la raison (« the mission has already started ») et que la liste des joueurs n'a pas changé.
    - **Vérification des règles** : pour quelques capacités représentatives (tirs standard, de précision et au pistolet, grenade, suppression, skulljack, Ombre-liée), le calcul de tir et les effets doivent être des classes du mod, pas les classes du jeu qu'il remplace ; le ruleset doit être `UR_HostRuleset` ; la session co-op doit être active une fois qu'on héberge. Note aussi `IsMultiPlayerGame()` avant et après l'hébergement. Une fois la mission partagée, l'hôte fait une **sauvegarde rapide (F5)**, qui doit réussir : elle écrase l'emplacement de sauvegarde rapide de l'utilisateur. Elle attend que plus aucun client ne charge la mission. Juste après, il renvoie l'historique complet aux clients synchronisés (`URResendHistory`, ce que fait une reconnexion à plusieurs joueurs) : le scénario du client doit continuer normalement, et le client vérifie à la fin qu'il l'a bien reçu. Il vérifie aussi que les modèles d'overwatch utilisent la visualisation du mod. Juste après le partage (chantier 2) : contrôleur `UR_TacticalController`, soldats répartis entre les deux joueurs, soldat sélectionné à l'hôte, et un soldat du client impossible à sélectionner chez l'hôte. Pendant le test, la répartition automatique donne le premier soldat au client, pour que la grenadière de la sauvegarde de test lui revienne.
 4. **Client** (`UR_AutoTest.ClientTick`) : au menu principal, attend le bouton « Rejoindre (co-op) » (vérifié), puis rejoint comme sa boîte (`UR_NetSpike.StartJoin`, qui réessaie toutes les 10 s) ; une fois synchronisé, joue le scénario ; se déconnecte et quitte le jeu.
 5. **Fin** : le script supprime les fichiers de config de test (aussi en cas d'erreur, et les copies générées dans `Documents`), tue les jeux s'ils dépassent le délai, puis affiche les résultats.
@@ -76,6 +77,18 @@ Le joueur 2 (place 1) joue tout le scénario. Les joueurs 3 et 4 jouent un scén
 | 13 | Fin | Bilan caméra, `AUTOTEST RESULT`, déconnexion, sortie du jeu |
 
 Une étape impossible (aucun autre soldat ne peut agir, aucune capacité sans cible disponible, aucun ennemi en vue) est sautée avec une ligne `INFO`.
+
+---
+
+## 3 ter. Retardataire (`-Latecomer`)
+
+Rôle `latecomer` (`UR_AutoTest.LatecomerTick`), lancé par le script une fois la mission lancée chez l'hôte. Son identifiant n'est pas dans la liste verrouillée.
+
+| Action | Vérifications |
+|---|---|
+| Au menu principal, rejoindre par le bouton « Rejoindre (co-op) » | Le bouton est là |
+| Attendre la réponse de l'hôte (120 s max) | Refusé (`UR_Refused`) avec « the mission has already started » ; jamais accueilli ni dans une mission |
+| 5 s plus tard | Déconnecté et plus en train de rejoindre ; le menu principal n'a pas été rechargé par l'erreur de connexion du jeu (horloge du monde toujours en marche) ; la raison est affichée au menu |
 
 ---
 

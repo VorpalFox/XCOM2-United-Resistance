@@ -12,6 +12,7 @@ param(
     [string]$SaveFile = "save_UR_Test",
     [int]$TimeoutMinutes = 15,
     [int]$Clients = 1,
+    [switch]$Latecomer,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -24,7 +25,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 if ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
-if ($BoxNames.Count -lt $Clients) { throw "Not enough Sandboxie boxes in -BoxNames for $Clients clients." }
+$numBoxes = $Clients + $(if ($Latecomer) { 1 } else { 0 })
+if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
 $userGameDir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "My Games\XCOM2 War of the Chosen\XComGame"
 if ($SandboxBase -eq "") { $SandboxBase = "C:\Sandbox\$env:USERNAME" }
 
@@ -36,13 +38,15 @@ $generatedInis = @(Join-Path $userGameDir "Config\$testIniName")
 
 # One entry per client. Sandboxie keeps, per box, its own copy of the user's Documents and of any file
 # written in the box: each client reads its own test config and writes its own log.
+# -Latecomer: one more client, in the next box, started once the host has launched the mission (it must be refused).
 $clientBoxes = @()
-for ($i = 0; $i -lt $Clients; $i++) {
+for ($i = 0; $i -lt $numBoxes; $i++) {
     $root = Join-Path $SandboxBase $BoxNames[$i]
     $boxUserGameDir = Join-Path $root "user\current\Documents\My Games\XCOM2 War of the Chosen\XComGame"
     $gamePathInBox = Join-Path $root ("drive\" + $GamePath.Substring(0, 1) + $GamePath.Substring(2))
     $clientBoxes += [pscustomobject]@{
         Name    = $BoxNames[$i]
+        Role    = $(if ($i -lt $Clients) { "client" } else { "latecomer" })
         TestIni = Join-Path $gamePathInBox "XComGame\Mods\UnitedResistance\Config\$testIniName"
         Log     = Join-Path $boxUserGameDir "Logs\Launch.log"
     }
@@ -64,7 +68,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
         "ValidUntil=$ValidUntil",
         "HostAddress=127.0.0.1",
         "MaxSeconds=$($TimeoutMinutes * 60 - 30)",
-        "NumClients=$Clients"
+        "NumClients=$Clients",
+        "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
 
@@ -88,13 +93,13 @@ if (-not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Sav
 $validUntil = (Get-Date).AddMinutes($TimeoutMinutes + 5).ToString("yyyyMMddHHmm")
 Remove-TestConfig
 Write-TestConfig $hostTestIni "host" $validUntil
-foreach ($box in $clientBoxes) { Write-TestConfig $box.TestIni "client" $validUntil }
+foreach ($box in $clientBoxes) { Write-TestConfig $box.TestIni $box.Role $validUntil }
 
 $hostProc = $null
 try {
     Write-Host "Starting the host..."
     $hostProc = Start-Process -FilePath $exe -ArgumentList $GameArgs -PassThru
-    foreach ($box in $clientBoxes) {
+    foreach ($box in ($clientBoxes | Where-Object { $_.Role -eq "client" })) {
         Start-Sleep -Seconds 5
         Write-Host "Starting a client in the '$($box.Name)' sandbox..."
         Start-Process -FilePath $SandboxieStart -ArgumentList "/box:$($box.Name) `"$exe`" $GameArgs" | Out-Null
@@ -103,9 +108,17 @@ try {
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $nextShot = (Get-Date).AddSeconds(60)
     $shot = 0
+    $lateBox = $clientBoxes | Where-Object { $_.Role -eq "latecomer" } | Select-Object -First 1
     Start-Sleep -Seconds 20
     while ((Get-Date) -lt $deadline) {
         if (-not (Get-Process XCom2 -ErrorAction SilentlyContinue)) { break }
+        # The latecomer starts once the host has locked the list of players (mission launched).
+        if ($null -ne $lateBox -and (Test-Path $hostLog) -and
+            (Select-String -Path $hostLog -Pattern "list of players locked" -SimpleMatch -Quiet)) {
+            Write-Host "Mission launched: starting the latecomer in the '$($lateBox.Name)' sandbox..."
+            Start-Process -FilePath $SandboxieStart -ArgumentList "/box:$($lateBox.Name) `"$exe`" $GameArgs" | Out-Null
+            $lateBox = $null
+        }
         if ($ScreenshotDir -ne "" -and (Get-Date) -ge $nextShot) {
             New-Item -ItemType Directory -Force $ScreenshotDir | Out-Null
             $shot++
@@ -126,7 +139,7 @@ finally {
 
 # --- Results ---
 $logs = @(, @("HOST", $hostLog))
-foreach ($box in $clientBoxes) { $logs += , @("CLIENT $($box.Name)", $box.Log) }
+foreach ($box in $clientBoxes) { $logs += , @("$($box.Role.ToUpper()) $($box.Name)", $box.Log) }
 foreach ($pair in $logs) {
     Write-Host ""
     Write-Host "===== $($pair[0]) ($($pair[1])) ====="
