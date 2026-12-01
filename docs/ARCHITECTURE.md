@@ -260,7 +260,7 @@ Acteur invisible (`bHidden`, `bAlwaysTick` pour continuer pendant les menus), cr
 | `ACK_TIMEOUT = 10` | Au-delà, on n'attend plus les accusés de réception. |
 | `bAwaitingAck`, `AcksExpected`, `LastSentNumStates`, `LastSeenNumStates`, `SettleTime`, `AckWaitTime`, `NumSends` | État du contrôle de flux. Un accusé par client synchronisé (ils ne disent pas de qui ils viennent : on les compte). |
 | `OnFullHistorySent()` | Mémorise la taille envoyée. |
-| `OnClientReady(Place)` | Reçu `UR_ClientReady` : le joueur passe en `STATE_READY`, liste des joueurs renvoyée, drapeaux redessinés. |
+| `OnClientReady(Place)` | Reçu `UR_ClientReady` : le joueur passe en `STATE_SYNCED`, liste des joueurs renvoyée, drapeaux redessinés. |
 | `OnClientLost(Place)` | Le joueur est parti (appel) : la mission continue ; plus d'accusé attendu s'il ne reste personne. |
 | `OnHistoryAcknowledged()` | Reçu `HistoryReceived` : un accusé de moins ; à zéro, on peut renvoyer. |
 | `CheckReconnection()`, `RESHARE_DELAY = 3` | Un joueur connu est revenu (`STATE_RETURNING`) depuis 3 s, pendant le tour XCOM (`TurnPhase_UnitActions`) et hors construction d'état : `ShareMission(true)`. |
@@ -560,6 +560,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 
 ## 7. Règles et pièges
 
+- **Valeurs d'énumération globales** : en UnrealScript, les valeurs d'une énumération de n'importe quelle classe du jeu sont visibles partout, sans tenir compte de la casse, et l'emportent sur une constante du même nom dans la classe. Notre `STATE_READY` valait ainsi 1 (`TcpLink.STATE_Ready`) à l'intérieur de `UR_Players`, mais 3 via `class'UR_Players'.const.STATE_READY` : un joueur synchronisé était compté absent. Renommée `STATE_SYNCED`. Avant de nommer une constante, chercher le nom (sans tenir compte de la casse) dans `SrcOrig`.
 - **Pas de référence à un acteur dans un objet qui survit aux cartes** (`UR_NetSpike`, DLCInfo) : cela empêche le ramasse-miettes de libérer l'ancienne carte. Retrouver les acteurs avec `AllActors`.
 - **Classe de jeu** : seules les classes reconnues par `XComGameInfo.SetGameType` sont acceptées dans `?game=`. Pour modifier le comportement, remplacer une classe *utilisée* par la classe de jeu (`ModClassOverrides`), pas la classe de jeu elle-même.
 - **`IsMultiPlayerGame()` devient vrai dès qu'une connexion existe** (mesuré par le test automatique) : chez l'hôte dès `CreateServer`, chez le client dès `CreateClient`, alors que `NetMode` reste `NM_Standalone`. La fonction est native et se base sur la couche réseau : impossible de l'éviter avec notre transport, et inverser les rôles réseau ne change rien. Essayé aussi : remplacer la classe du moteur (`GameEngine=` vers une sous-classe du mod qui redéfinit `IsMultiPlayerGame`, ce que le compilateur accepte). Depuis la config du mod, la ligne est ignorée. Depuis la config de l'utilisateur, le moteur est créé avant que les paquets des mods soient trouvables (`Failed to find object 'Class UnitedResistance.UR_Engine'`) et le jeu ne démarre pas. Abandonné. Conséquence : **la partie solo de l'hôte applique certaines règles JcJ pendant qu'il héberge**. Inventaire (33 appels dans le jeu) :

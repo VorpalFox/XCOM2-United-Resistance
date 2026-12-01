@@ -572,7 +572,8 @@ function ListUnits()
 	// Diagnosis of who controls what (the host's selection filter is UR_TacticalController.Visualizer_SelectUnit)
 	Say("  role=" $ GetRole() $ ", local player=" $ LocalSlot $ ", co-op host=" $ class'UR_Session'.static.IsCoopHostActive()
 		$ ", co-op client=" $ class'UR_Session'.static.IsCoopClientActive()
-		$ ", controller=" $ class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().Class.Name);
+		$ ", controller=" $ class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().Class.Name
+		$ ", players " $ class'UR_Players'.static.DescribeStates());
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
 		Unit = Units[Idx];

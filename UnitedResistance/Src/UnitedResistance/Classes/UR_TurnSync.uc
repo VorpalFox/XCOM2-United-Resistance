@@ -77,7 +77,7 @@ static function bool AllReady()
 	Spike = GetSpike();
 	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
 	{
-		if ((Slot == class'UR_Players'.const.HOST_SLOT || Spike.PlayerStates[Slot] == class'UR_Players'.const.STATE_READY) && !IsReady(Slot))
+		if ((Slot == class'UR_Players'.const.HOST_SLOT || Spike.PlayerStates[Slot] == class'UR_Players'.const.STATE_SYNCED) && !IsReady(Slot))
 			return false;
 	}
 	return IsReady(class'UR_Players'.const.HOST_SLOT);

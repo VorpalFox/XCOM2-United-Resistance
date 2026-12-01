@@ -37,11 +37,12 @@ const CMD_PRESENT = "UR_Present";   // C -> H
 // config was copied from another player's (a Sandboxie box reads the host's Documents until it writes its own).
 const REASON_DUPLICATE_ID = "player id already in use";
 
-// Player states (UR_NetSpike.PlayerStates)
+// Player states (UR_NetSpike.PlayerStates). Not STATE_READY: enum values are global and case-insensitive in
+// UnrealScript, and TcpLink's STATE_Ready (= 1) won over our constant inside this class.
 const STATE_EMPTY = 0;     // free slot
 const STATE_LOBBY = 1;     // connected, the mission is not shared yet
 const STATE_LOADING = 2;   // the mission was sent, waiting for UR_ClientReady
-const STATE_READY = 3;     // synchronized
+const STATE_SYNCED = 3;     // synchronized
 const STATE_AWAY = 4;      // left during the mission (soldiers controlled by the host)
 const STATE_RETURNING = 5; // came back, the host will share the mission again (UR_HostSync)
 
@@ -63,7 +64,7 @@ static function ResetRoster()
 	Spike.EndTurnReadySlots.Length = 0;
 	Spike.bRosterLocked = false;
 	Spike.LocalSlot = HOST_SLOT;
-	SetPlayer(HOST_SLOT, class'UR_Settings'.static.GetPlayerId(), class'UR_NetSpike'.static.GetLocalPlayerName(), STATE_READY);
+	SetPlayer(HOST_SLOT, class'UR_Settings'.static.GetPlayerId(), class'UR_NetSpike'.static.GetLocalPlayerName(), STATE_SYNCED);
 }
 
 static function SetPlayer(int Slot, string PlayerId, string PlayerName, int NewState)
@@ -139,6 +140,23 @@ static function GetPlayingSlots(out array<int> Slots)
 }
 
 /// True if the player of this slot plays now (host, or a client synchronized or loading).
+/// (diagnosis) "0:3 1:3 ..." slot:state for every slot.
+static function string DescribeStates()
+{
+	local UR_NetSpike Spike;
+	local string Text;
+	local int Slot;
+
+	Spike = GetSpike();
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Slot > 0)
+			Text $= " ";
+		Text $= "slot " $ Slot $ " raw=" $ Spike.PlayerStates[Slot] $ " get=" $ GetState(Slot) $ " present=" $ IsPresent(Slot);
+	}
+	return Text;
+}
+
 static function bool IsPresent(int Slot)
 {
 	local int PlayerState;
@@ -146,7 +164,7 @@ static function bool IsPresent(int Slot)
 	if (Slot == HOST_SLOT)
 		return true;
 	PlayerState = GetState(Slot);
-	return PlayerState == STATE_READY || PlayerState == STATE_LOADING;
+	return PlayerState == STATE_SYNCED || PlayerState == STATE_LOADING;
 }
 
 /// Host: a client said hello. Accept it (new player before the mission is shared, or known player coming back), or refuse it.

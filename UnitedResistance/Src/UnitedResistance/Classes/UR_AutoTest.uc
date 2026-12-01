@@ -409,6 +409,9 @@ function HostTick()
 			return;
 		// F5 during the session (solo rule restored by UR_AutosaveMgr). Overwrites the quicksave slot.
 		bQuicksaveTested = true;
+		// Every client synchronized (state READY): the host must still not select their soldiers.
+		Info("host: player states " $ class'UR_Players'.static.DescribeStates());
+		CheckHostOwnership();
 		Check(UR_AutosaveMgr(`AUTOSAVEMGR) != none, "rules: the autosave manager is UR_AutosaveMgr (" $ `AUTOSAVEMGR.Class.Name $ ")");
 		`AUTOSAVEMGR.DoQuicksave(OnHostQuicksave);
 		// Multiplayer study: a synchronized client receives the full history again (what a reconnection does to
@@ -623,11 +626,15 @@ function CheckHostOwnership()
 	}
 	Selected = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PC.ControllingUnit.ObjectID));
 	Check(Selected == none || class'UR_Ownership'.static.IsLocallyControlled(Selected.ObjectID), "host: the selected soldier is one of the host's");
+	// A soldier of a client who is there (loading or synchronized): neither controlled nor selectable by the host.
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		if (!class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID))
+		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) != class'UR_Players'.const.HOST_SLOT
+			&& (GetSpike().PlayerStates[class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID)] == class'UR_Players'.const.STATE_SYNCED
+				|| GetSpike().PlayerStates[class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID)] == class'UR_Players'.const.STATE_LOADING))
 		{
-			Check(!PC.Visualizer_SelectUnit(Units[Idx]), "host: a soldier of the client can't be selected by the host (" $ Units[Idx].GetFullName() $ ")");
+			Check(!class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID) && !PC.Visualizer_SelectUnit(Units[Idx]),
+				"host: a soldier of a client who is there can't be selected by the host (" $ Units[Idx].GetFullName() $ ", players " $ class'UR_Players'.static.DescribeStates() $ ")");
 			break;
 		}
 	}
@@ -655,7 +662,7 @@ static function bool AllClientsReady()
 
 	for (Slot = 1; Slot < GetSpike().PlayerStates.Length; ++Slot)
 	{
-		if (class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_READY)
+		if (class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_SYNCED)
 			continue;
 		if (!class'UR_TurnSync'.static.IsReady(Slot))
 			return false;
@@ -1428,7 +1435,7 @@ function RunScenario()
 		break;
 
 	case 40: // players 3 and 4: player 2 leaves and comes back (step 30); this client must go on
-		if (class'UR_Players'.static.GetState(1) != class'UR_Players'.const.STATE_READY)
+		if (class'UR_Players'.static.GetState(1) != class'UR_Players'.const.STATE_SYNCED)
 		{
 			if (!bSawPlayer2Leave)
 				Info("client: player 2 is " $ (class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_AWAY ? "away" : "loading the mission again")

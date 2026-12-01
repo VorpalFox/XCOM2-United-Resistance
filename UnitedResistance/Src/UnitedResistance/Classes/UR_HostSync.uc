@@ -37,17 +37,17 @@ function OnFullHistorySent()
 /// UR_ClientReady: the player loaded the mission and started its replay.
 function OnClientReady(int Slot)
 {
-	class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_READY);
+	class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_SYNCED);
 	class'UR_Players'.static.SendRoster();
 	class'UR_UIUnitFlag'.static.RefreshAll();
 	`log("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, live sync (history=" $ `XCOMHISTORY.GetNumGameStates() $ " frames, "
-		$ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY) $ " player(s) synchronized)",, 'UnitedResistance');
+		$ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) $ " player(s) synchronized)",, 'UnitedResistance');
 }
 
 function OnClientLost(int Slot)
 {
 	`log("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " lost after" @ NumSends @ "sends, the mission goes on",, 'UnitedResistance');
-	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY) == 0)
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == 0)
 	{
 		bAwaitingAck = false;
 		AcksExpected = 0;
@@ -74,7 +74,7 @@ event Tick(float DeltaTime)
 	class'UR_Players'.static.UpdatePresence();
 	if (CheckReconnection(DeltaTime))
 		return;
-	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY) == 0 || !`XCOMNETMANAGER.HasConnections())
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == 0 || !`XCOMNETMANAGER.HasConnections())
 		return;
 	// A player is loading the mission: hold the frames (its map is built from the full history it received; the
 	// frames sent from now on are visualized once its replay runs). The others see them when it is ready.
@@ -124,7 +124,7 @@ event Tick(float DeltaTime)
 	`XCOMNETMANAGER.SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	LastSentNumStates = NumStates;
 	bAwaitingAck = true;
-	AcksExpected = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY);
+	AcksExpected = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED);
 	AckWaitTime = 0.0;
 }
 
