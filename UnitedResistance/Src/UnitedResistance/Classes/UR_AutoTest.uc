@@ -32,6 +32,7 @@ const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2C
 const CAMERA_SAMPLE_INTERVAL = 0.25;
 const CAMERA_MAX_LOG_LINES = 400;
 const TILE_SIZE = 96.0;
+const GRENADE_ABILITIES = "ThrowGrenade,LaunchGrenade";
 
 var bool bChecked;
 var bool bActive;
@@ -53,6 +54,8 @@ var TTile StartTile, CursorTile;
 var bool bSawEnemyTurn;
 var int EnemyCameraFollows; // UR_Action_CameraFollowUnit: enemy moves followed by the camera
 var int ShotTargetID, ShotTargetHPBefore;
+var int GrenadeAbilityID;
+var name GrenadeAbilityName;
 
 // Camera recorder (both roles, in mission): logs "AUTOTEST CAMERA" lines to compare host and client.
 var float CamNextSample, CamLastLogTime;
@@ -632,11 +635,125 @@ function RunScenario()
 		if (Spike.NumActionResults > ResultsAtStart && Unit.NumAllActionPoints() < ActionPointsBefore && !bBusy)
 		{
 			Check(Left(Spike.LastActionResult, 2) == "OK", "ability executed by the host (" $ Spike.LastActionResult $ ")");
-			GotoStep(9);
+			GotoStep(20);
 		}
 		else if (WaitTime > 20)
 		{
 			Fail("ability not replayed after 20 s (host answers=" $ (Spike.NumActionResults - ResultsAtStart) $ ", last: " $ Spike.LastActionResult $ ")");
+			GotoStep(20);
+		}
+		break;
+
+	case 20: // grenade, negative test: an action aimed 40 tiles away, sent by hand, must be refused
+		if (bBusy || WaitTime < 1)
+			break;
+		Unit = FindUnitWithAbility(GRENADE_ABILITIES, GrenadeAbilityID, GrenadeAbilityName);
+		if (Unit == none)
+		{
+			Info("no soldier can throw a grenade, grenade steps skipped");
+			GotoStep(9);
+			break;
+		}
+		TestUnitID = Unit.ObjectID;
+		ResultsAtStart = Spike.NumActionResults;
+		class'UR_Actions'.static.SendRawLocationAction(GrenadeAbilityID, Unit.ObjectID,
+			class'XComWorldData'.static.GetWorldData().GetPositionFromTileCoordinates(Unit.TileLocation) + vect(3840, 0, 0));
+		GotoStep(21);
+		break;
+
+	case 21:
+		if (Spike.NumActionResults > ResultsAtStart)
+		{
+			Check(InStr(Spike.LastActionResult, "out of range") >= 0, "grenade aimed 40 tiles away refused by the host (" $ Spike.LastActionResult $ ")");
+			GotoStep(22);
+		}
+		else if (WaitTime > 10)
+		{
+			Fail("no answer from the host to the out-of-range grenade");
+			GotoStep(22);
+		}
+		break;
+
+	case 22: // grenade through the UI: select the thrower, click the grenade button
+		if (bBusy || WaitTime < 1)
+			break;
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		if (PC.ControllingUnit.ObjectID != Unit.ObjectID)
+			PC.Visualizer_SelectUnit(Unit);
+		GotoStep(23);
+		break;
+
+	case 23:
+		if (WaitTime < 1)
+			break;
+		AbilityIndex = TacticalHUD.m_kAbilityHUD.GetAbilityIndexByName(GrenadeAbilityName);
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		if (!Check(AbilityIndex >= 0, GrenadeAbilityName $ " in the ability bar of " $ Unit.GetFullName()))
+		{
+			GotoStep(9);
+			break;
+		}
+		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
+		if (!PointCursorAwayFromSquad(PC, Unit))
+		{
+			Info("no safe spot for the grenade, canceled");
+			TacticalHUD.CancelTargetingAction();
+			GotoStep(9);
+			break;
+		}
+		GotoStep(24);
+		break;
+
+	case 24: // confirm the throw
+		if (WaitTime < 2)
+			break;
+		Info("before throwing: input=" $ PC.GetInputState() $ ", HUD raised=" $ TacticalHUD.m_isMenuRaised);
+		ResultsAtStart = Spike.NumActionResults;
+		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
+		GotoStep(25);
+		break;
+
+	case 25:
+		if (Spike.NumActionResults > ResultsAtStart && !bBusy && WaitTime > 2)
+		{
+			Check(Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "units in the area") >= 0,
+				"grenade thrown through the UI, area computed by the host (" $ Spike.LastActionResult $ ")");
+			GotoStep(9);
+		}
+		else if (WaitTime > 3 && Spike.NumActionResults == ResultsAtStart)
+		{
+			// The UI aims where the mouse is when it is over the game window, not necessarily at our cursor
+			// tile: if that is near the squad, the game asks to confirm the friendly fire. Decline, close the
+			// targeting, and test the host's area computation with a throw aimed by hand at the safe tile.
+			if (CancelOpenDialog(PC))
+				Info("UI aim hit the squad (mouse over the window?): friendly fire dialog declined");
+			if (TacticalHUD.m_isMenuRaised)
+				TacticalHUD.CancelTargetingAction();
+			Info("grenade not sent by the UI, throwing it by hand at the safe tile");
+			GotoStep(26);
+		}
+		break;
+
+	case 26: // grenade aimed by hand at the safe tile, in range: the host must compute the area and throw it
+		if (bBusy || WaitTime < 1)
+			break;
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		ResultsAtStart = Spike.NumActionResults;
+		class'UR_Actions'.static.SendRawLocationAction(GrenadeAbilityID, Unit.ObjectID,
+			class'XComWorldData'.static.GetWorldData().GetPositionFromTileCoordinates(CursorTile));
+		GotoStep(27);
+		break;
+
+	case 27:
+		if (Spike.NumActionResults > ResultsAtStart && !bBusy && WaitTime > 2)
+		{
+			Check(Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "units in the area") >= 0,
+				"grenade aimed at a safe tile in range, area computed by the host (" $ Spike.LastActionResult $ ")");
+			GotoStep(9);
+		}
+		else if (WaitTime > 30)
+		{
+			Fail("grenade not executed after 30 s (host answers=" $ (Spike.NumActionResults - ResultsAtStart) $ ", last: " $ Spike.LastActionResult $ ")");
 			GotoStep(9);
 		}
 		break;
@@ -929,6 +1046,90 @@ static function int FindSelfTargetAbility(UITacticalHUD TacticalHUD)
 		}
 	}
 	return -1;
+}
+
+/// Close the dialog box shown on top, if any, as if the player clicked Cancel. Returns true if one was open.
+static function bool CancelOpenDialog(XComTacticalController PC)
+{
+	local UIDialogueBox DialogBox;
+
+	DialogBox = UIDialogueBox(PC.Pres.ScreenStack.GetScreen(class'UIDialogueBox'));
+	if (DialogBox == none || !DialogBox.ShowingDialog())
+		return false;
+	DialogBox.OnCancel();
+	return true;
+}
+
+/// A living XCOM soldier that can use one of the abilities (comma-separated template names) right now.
+static function XComGameState_Unit FindUnitWithAbility(string AbilityNames, out int AbilityID, out name AbilityName)
+{
+	local array<XComGameState_Unit> Units;
+	local array<string> Names;
+	local GameRulesCache_Unit UnitCache;
+	local AvailableAction Action;
+	local XComGameState_Ability AbilityState;
+	local int Idx;
+
+	Names = SplitString(AbilityNames, ",");
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		`TACTICALRULES.GetGameRulesCache_Unit(Units[Idx].GetReference(), UnitCache);
+		foreach UnitCache.AvailableActions(Action)
+		{
+			AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(Action.AbilityObjectRef.ObjectID));
+			if (AbilityState != none && Action.AvailableCode == 'AA_Success'
+				&& Names.Find(string(AbilityState.GetMyTemplateName())) != INDEX_NONE)
+			{
+				AbilityID = AbilityState.ObjectID;
+				AbilityName = AbilityState.GetMyTemplateName();
+				return Units[Idx];
+			}
+		}
+	}
+	return none;
+}
+
+/// Put the 3D cursor on a floor tile 5 to 7 tiles from the unit, at least 5 tiles away from every XCOM
+/// soldier (the grenade must not hurt the squad).
+function bool PointCursorAwayFromSquad(XComTacticalController PC, XComGameState_Unit Unit)
+{
+	local XComWorldData World;
+	local array<XComGameState_Unit> Squad;
+	local TTile Tile, FloorTile;
+	local vector Position;
+	local int DX, DY, Idx;
+	local bool bSafe;
+
+	World = class'XComWorldData'.static.GetWorldData();
+	class'UR_NetSpike'.static.GetXComUnits(Squad);
+	for (DX = -7; DX <= 7; ++DX)
+	{
+		for (DY = -7; DY <= 7; ++DY)
+		{
+			if (Abs(DX) + Abs(DY) < 5 || Abs(DX) + Abs(DY) > 8)
+				continue;
+			Tile = Unit.TileLocation;
+			Tile.X += DX;
+			Tile.Y += DY;
+			Position = World.GetPositionFromTileCoordinates(Tile);
+			if (!World.GetFloorTileForPosition(Position, FloorTile))
+				continue;
+			bSafe = true;
+			for (Idx = 0; Idx < Squad.Length && bSafe; ++Idx)
+			{
+				if (Abs(Squad[Idx].TileLocation.X - FloorTile.X) + Abs(Squad[Idx].TileLocation.Y - FloorTile.Y) < 5)
+					bSafe = false;
+			}
+			if (!bSafe)
+				continue;
+			CursorTile = FloorTile;
+			XCom3DCursor(PC.Pawn).CursorSetLocation(World.GetPositionFromTileCoordinates(FloorTile));
+			Info("grenade aimed at (" $ FloorTile.X $ "," $ FloorTile.Y $ "," $ FloorTile.Z $ ")");
+			return true;
+		}
+	}
+	return false;
 }
 
 /// A living XCOM soldier whose shot ability is available with at least one target (from the rules cache).

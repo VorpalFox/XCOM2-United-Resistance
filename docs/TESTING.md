@@ -55,6 +55,9 @@ Chaque étape passe par les fonctions qu'appelle l'interface du jeu, pas par un 
 | 5 | Poser le curseur près du nouveau soldat | L'aperçu part du nouveau soldat |
 | 6–7 | Cliquer deux fois sur une capacité sans cible dans la barre (`DirectConfirmAbility`) : overwatch en priorité, sinon mise à couvert, sinon n'importe laquelle | Juste après la confirmation, l'entrée est revenue en `ActiveUnit_Moving` |
 | 8 | Attendre | L'hôte répond `OK`, le soldat a perdu des points d'action |
+| 20–21 | Grenade, test négatif : un soldat qui peut lancer une grenade (`ThrowGrenade`, `LaunchGrenade`) ; le client envoie à la main (`UR_Actions.SendRawLocationAction`) une grenade visant 40 cases plus loin | L'hôte refuse : `out of range` |
+| 22–25 | Grenade par l'interface : sélection du lanceur, clic sur le bouton, curseur posé sur une case à 5–8 cases, à au moins 5 cases de chaque soldat (`PointCursorAwayFromSquad`), confirmation | L'hôte répond `OK … (N units in the area)`. Si l'interface n'envoie rien (souris au-dessus de la fenêtre qui vise ailleurs, case refusée…), la fenêtre « tir allié » éventuelle est annulée (`CancelOpenDialog`), le ciblage fermé, et on passe à 26 |
+| 26–27 | Grenade envoyée à la main sur la case sûre (à portée) | L'hôte répond `OK … (N units in the area)` : il a calculé la zone lui-même |
 | 9–10 | Bouton Fin de tour (`PerformEndTurn`) | L'hôte répond `OK` |
 | 11 | Attendre (5 min max) | Un tour ennemi commence, puis un nouveau tour XCOM (`eGameRule_PlayerTurnBegin` dans l'historique). Info : nombre de déplacements ennemis suivis par la caméra |
 | 12, 14 | Nouveau tour | Entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné, l'aperçu part de lui |

@@ -319,10 +319,13 @@ Classe purement statique : format réseau des actions du joueur, côté client e
 | `OnActionResult(Message)` | client | Affiche la réponse de l'hôte dans la console ; son d'erreur si elle ne commence pas par `OK`. |
 | `Encode(Context, Params)` | client | Voir le format en section 5. |
 | `Describe(Context)` | client | Résumé lisible pour le log. |
-| `ExecuteOnHost(Params)` | hôte | Décode, puis vérifie : la capacité existe, appartient à l'unité source, unité XCOM vivante ; l'action est dans le cache des règles (`GetGameRulesCache_Unit`) avec `AA_Success` ; la cible principale est parmi les `AvailableTargets` de l'hôte (index 0 pour une capacité visant une position, -1 sans cible). Recopie les multi-cibles du client. Appelle `ActivateAbility(...)` : **l'hôte construit son propre contexte**, avec sa propre graine aléatoire. Renvoie `OK: ...`, `refused: ...` ou `failed: ...`. |
+| `ExecuteOnHost(Params)` | hôte | Décode, puis vérifie : la capacité existe, appartient à l'unité source, unité XCOM vivante ; l'action est dans le cache des règles (`GetGameRulesCache_Unit`) avec `AA_Success` ; la cible principale est parmi les `AvailableTargets` de l'hôte (index 0 pour une capacité visant une position, -1 sans cible). Capacité visant une position (grenade, cône, ligne) : vérifie la portée (`CheckTargetLocationsOnHost`) puis **calcule lui-même** les unités touchées (`XComGameState_Ability.GatherAdditionalAbilityTargetsForLocation`, comme l'IA du jeu) ; les multi-cibles envoyées par le client ne sont que journalisées pour comparaison. Capacité visant une unité : les cibles secondaires sont celles du cache des règles de l'hôte. Appelle `ActivateAbility(...)` : **l'hôte construit son propre contexte**, avec sa propre graine aléatoire. Renvoie `OK: ...`, `refused: ...` ou `failed: ...`. |
 | `AddInt`, `GetInt`, `AddTiles`, `GetTiles` | — | Encodage via `AddCommandParam_Int` / `GetCommandParam_Int`. |
 
-Limites connues : pas encore de contrôle de propriété des unités (chantier 2) ; les multi-cibles viennent du client (à recalculer sur l'hôte) ; seul le premier chemin de déplacement est transmis.
+| `CheckTargetLocationsOnHost(Capacité, Unité, Positions)` | hôte | Pour une capacité ciblée au curseur (`X2AbilityTarget_Cursor`) avec une portée : chaque position doit être à moins de `GetCursorRangeMeters` (+ `RANGE_TOLERANCE_UNITS` = 1,5 case) de l'unité. Renvoie la raison du refus, ou une chaîne vide. |
+| `SendRawLocationAction(Capacité, Source, Position)` | client | **(dev)** Envoie un `UR_Action` construit à la main (test automatique : l'hôte doit refuser une grenade hors de portée). |
+
+Limites connues : pas encore de contrôle de propriété des unités (chantier 2) ; seul le premier chemin de déplacement est transmis ; la vérification de position ne couvre que la portée (pas la visibilité exigée par certains lance-grenades, `bRestrictToSquadsightRange`).
 
 ---
 

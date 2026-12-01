@@ -21,6 +21,7 @@ class UR_Actions extends Object;
 const CMD_ACTION = "UR_Action";
 const CMD_ACTION_RESULT = "UR_ActionResult";
 const CMD_END_TURN = "UR_EndTurn"; // no parameters; answered with UR_ActionResult
+const RANGE_TOLERANCE_UNITS = 144.0; // 1.5 tiles: rounding of the sent location, cursor snapping
 
 //---------------------------------------------------------------------------------------
 // Client side
@@ -63,6 +64,27 @@ static function bool HandleClientContext(XComGameStateContext Context, string Vi
 	Encode(AbilityContext, Params);
 	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_ACTION, Params);
 	return true;
+}
+
+/// (dev, automated test) Send an UR_Action built by hand, aimed at a location, bypassing the UI:
+/// used to check that the host refuses invalid actions.
+static function SendRawLocationAction(int AbilityID, int SourceID, vector Location)
+{
+	local array<byte> Params;
+	local array<TTile> EmptyTiles;
+
+	AddInt(AbilityID, Params);
+	AddInt(SourceID, Params);
+	AddInt(0, Params); // no primary target
+	AddInt(0, Params); // no multi-targets
+	AddInt(1, Params);
+	AddInt(Round(Location.X), Params);
+	AddInt(Round(Location.Y), Params);
+	AddInt(Round(Location.Z), Params);
+	EmptyTiles.Length = 0;
+	AddTiles(EmptyTiles, Params);
+	AddTiles(EmptyTiles, Params);
+	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_ACTION, Params);
 }
 
 /// Client side: ask the host to end the XCOM turn. Returns true if the request was sent.
@@ -162,10 +184,13 @@ static function string ExecuteOnHost(array<byte> Params)
 	local vector Location;
 	local array<TTile> PathTiles, WaypointTiles;
 	local bool bFound;
-	local string AbilityName;
+	local string AbilityName, Message;
+	local int HostMultiTargets;
+	local AvailableTarget AreaTarget;
 
 	if (`TACTICALRULES == none)
 		return "refused: the host is not in a tactical mission";
+	HostMultiTargets = -1;
 
 	// --- decode
 	AbilityID = GetInt(Params);
@@ -238,10 +263,31 @@ static function string ExecuteOnHost(array<byte> Params)
 		{
 			TargetIndex = 0; // location-based ability (grenade...)
 		}
-		// Additional targets come from the client's targeting method (e.g. grenade radius).
-		// TODO: recompute them on the host instead of trusting the client.
-		if (MultiTargets.Length > 0)
-			FoundAction.AvailableTargets[TargetIndex].AdditionalTargets = MultiTargets;
+	}
+
+	// Location-based ability (grenade, cone, line...): the host checks the range and computes the
+	// affected units itself, like the game's AI does. The client's multi-targets are only logged.
+	// For unit-targeted abilities, the additional targets are the host's own (rules cache).
+	if (TargetLocations.Length > 0)
+	{
+		Message = CheckTargetLocationsOnHost(AbilityState, Unit, TargetLocations);
+		if (Message != "")
+			return "refused: " $ AbilityName $ " " $ Message;
+		if (AbilityState.GetMyTemplate().AbilityMultiTargetStyle != none)
+		{
+			if (TargetIndex < 0)
+			{
+				FoundAction.AvailableTargets.Length = 1;
+				TargetIndex = 0;
+			}
+			AreaTarget = FoundAction.AvailableTargets[TargetIndex];
+			AreaTarget.AdditionalTargets.Length = 0;
+			AbilityState.GatherAdditionalAbilityTargetsForLocation(TargetLocations[0], AreaTarget);
+			FoundAction.AvailableTargets[TargetIndex] = AreaTarget;
+			HostMultiTargets = AreaTarget.AdditionalTargets.Length;
+			`log("Host: " $ AbilityName $ " multi-targets computed by the host: " $ HostMultiTargets
+				$ " (client sent " $ MultiTargets.Length $ ")",, 'UnitedResistance');
+		}
 	}
 
 	// --- execute: the host builds its own context
@@ -250,7 +296,36 @@ static function string ExecuteOnHost(array<byte> Params)
 
 	return "OK: " $ Unit.GetFullName() $ " uses " $ AbilityName
 		$ (PrimaryTargetID > 0 ? " on " $ PrimaryTargetID : "")
-		$ (PathTiles.Length > 0 ? " (path " $ PathTiles.Length $ " tiles)" : "");
+		$ (PathTiles.Length > 0 ? " (path " $ PathTiles.Length $ " tiles)" : "")
+		$ (HostMultiTargets >= 0 ? " (" $ HostMultiTargets $ " units in the area)" : "");
+}
+
+/// Host side: a location-targeted ability must aim within its range (the UI clamps the cursor to it).
+/// Returns "" if valid, else the reason.
+static function string CheckTargetLocationsOnHost(XComGameState_Ability AbilityState, XComGameState_Unit Unit, array<vector> TargetLocations)
+{
+	local X2AbilityTarget_Cursor CursorStyle;
+	local XComWorldData World;
+	local vector UnitPosition;
+	local float RangeUnits, Dist;
+	local int Idx;
+
+	CursorStyle = X2AbilityTarget_Cursor(AbilityState.GetMyTemplate().AbilityTargetStyle);
+	if (CursorStyle == none)
+		return ""; // not aimed with a cursor (cone, line...): no range of its own to check here
+	RangeUnits = `METERSTOUNITS(CursorStyle.GetCursorRangeMeters(AbilityState));
+	if (RangeUnits <= 0)
+		return ""; // unlimited
+	World = class'XComWorldData'.static.GetWorldData();
+	UnitPosition = World.GetPositionFromTileCoordinates(Unit.TileLocation);
+	for (Idx = 0; Idx < TargetLocations.Length; ++Idx)
+	{
+		Dist = VSize(TargetLocations[Idx] - UnitPosition);
+		if (Dist > RangeUnits + RANGE_TOLERANCE_UNITS)
+			return "out of range (" $ int(Dist / class'XComWorldData'.const.WORLD_StepSize) $ " tiles, max "
+				$ int(RangeUnits / class'XComWorldData'.const.WORLD_StepSize) $ ")";
+	}
+	return "";
 }
 
 /// Host side: the client pressed "End turn". Ends the XCOM turn, like the host's own button does.
