@@ -569,13 +569,18 @@ function ListUnits()
 
 	GetXComUnits(Units);
 	Say("XCOM units (" $ Units.Length $ "), use: URMove <number> <dx> <dy>");
+	// Diagnosis of who controls what (the host's selection filter is UR_TacticalController.Visualizer_SelectUnit)
+	Say("  role=" $ GetRole() $ ", local player=" $ LocalSlot $ ", co-op host=" $ class'UR_Session'.static.IsCoopHostActive()
+		$ ", co-op client=" $ class'UR_Session'.static.IsCoopClientActive()
+		$ ", controller=" $ class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().Class.Name);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
 		Unit = Units[Idx];
 		Say("  " $ (Idx + 1) $ ". " $ Unit.GetFullName() @ "[id " $ Unit.ObjectID $ ", "
 			$ class'UR_Ownership'.static.OwnerName(class'UR_Ownership'.static.GetOwner(Unit.ObjectID)) $ "]"
 			@ "tile (" $ Unit.TileLocation.X $ "," $ Unit.TileLocation.Y $ "," $ Unit.TileLocation.Z $ ")"
-			@ "AP=" $ Unit.NumAllActionPoints());
+			@ "AP=" $ Unit.NumAllActionPoints()
+			@ (class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID) ? "controlled here" : "not controlled here"));
 	}
 }
 

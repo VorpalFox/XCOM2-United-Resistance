@@ -18,6 +18,14 @@ simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 	{
 		return false;
 	}
+	// Diagnosis (a manual test saw the host select every soldier): the host selected a soldier of another player.
+	if (SelectedUnit != none && SelectedUnit.ObjectID != ControllingUnit.ObjectID && class'UR_Session'.static.IsCoopSessionActive()
+		&& class'UR_Ownership'.static.GetOwner(SelectedUnit.ObjectID) != class'UR_Players'.const.HOST_SLOT)
+	{
+		`log("TacticalController: the host selects " $ SelectedUnit.GetFullName() $ " of "
+			$ class'UR_Ownership'.static.OwnerName(class'UR_Ownership'.static.GetOwner(SelectedUnit.ObjectID))
+			$ " (team " $ SelectedUnit.GetTeam() $ ", held for an absent player: " $ class'UR_Ownership'.static.IsHeldForAbsentPlayer(SelectedUnit.ObjectID) $ ")",, 'UnitedResistance');
+	}
 	return super.Visualizer_SelectUnit(SelectedUnit);
 }
 
