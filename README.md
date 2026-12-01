@@ -43,6 +43,7 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | Each player controls their own soldiers | ✅ Automatic split, partner marker (pre-mission split screen to do) |
 | Simultaneous XCOM turn for both players | ✅ Turn ends when both are ready (on-screen status to do) |
 | Launch without the console (menus) | ✅ Skirmish: Host / Join buttons |
+| Disconnection / reconnection | ✅ The host takes over the whole squad; the guest rejoins automatically and gets their soldiers back |
 
 Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).
 

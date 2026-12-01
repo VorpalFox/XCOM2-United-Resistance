@@ -24,6 +24,11 @@ static function bool OnHostEndTurn()
 	Spike = GetSpike();
 	ResetIfNewTurn();
 	Spike.bHostEndTurnReady = true;
+	if (class'UR_Ownership'.static.IsPartnerAway())
+	{
+		Reset(); // the partner left: nobody to wait for
+		return true;
+	}
 	if (Spike.bClientEndTurnReady)
 	{
 		class'UR_NetSpike'.static.Say("End of the XCOM turn: both players are ready");

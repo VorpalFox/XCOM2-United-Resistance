@@ -39,6 +39,8 @@ event OnInit(UIScreen Screen)
 	if (Shell == none)
 		return;
 	LastState = "";
+	// Back from a shared mission: forget it, and join the host again if the connection was lost.
+	GetSpike().OnBackToMainMenu();
 
 	// Bottom left: a free area of the main menu (the logo is top left, the 2K button bottom right).
 	Text = Shell.Spawn(class'UIText', Shell).InitText('UR_VersionText');

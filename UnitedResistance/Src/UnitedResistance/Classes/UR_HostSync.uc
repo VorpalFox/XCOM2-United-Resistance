@@ -13,6 +13,9 @@ class UR_HostSync extends Actor;
 
 const SETTLE_DELAY = 0.25;   // seconds the history must stay unchanged before we send (groups a chain of states)
 const ACK_TIMEOUT = 10.0;    // seconds before we stop waiting for an acknowledgement and allow a new send
+const RESHARE_DELAY = 3.0;   // seconds a client must be connected before the mission is shared again
+
+var float ReconnectedTime;   // the partner left and a client is connected again since that long
 
 var bool bClientReady;       // the client loaded the mission and started its replay
 var bool bAwaitingAck;       // a partial history is on its way
@@ -61,6 +64,8 @@ event Tick(float DeltaTime)
 
 	super.Tick(DeltaTime);
 
+	if (CheckReconnection(DeltaTime))
+		return;
 	if (!bClientReady || !`XCOMNETMANAGER.HasConnections())
 		return;
 
@@ -101,6 +106,28 @@ event Tick(float DeltaTime)
 	LastSentNumStates = NumStates;
 	bAwaitingAck = true;
 	AckWaitTime = 0.0;
+}
+
+/// Disconnection: once the partner left (UR_NetSpike.bPartnerAway) and a client is connected again, share
+/// the mission again during the XCOM turn, keeping the soldiers' split. Returns true if it shared now.
+function bool CheckReconnection(float DeltaTime)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || !Spike.bPartnerAway || `XCOMNETMANAGER.Connections.Length == 0)
+	{
+		ReconnectedTime = 0;
+		return false;
+	}
+	ReconnectedTime += DeltaTime;
+	if (ReconnectedTime < RESHARE_DELAY || `TACTICALRULES == none || `TACTICALRULES.BuildingLatentGameState
+		|| `TACTICALRULES.GetStateName() != 'TurnPhase_UnitActions')
+		return false;
+	`log("HostSync: a client is connected again (" $ `XCOMNETMANAGER.Connections.Length $ " connections), sharing the mission again",, 'UnitedResistance');
+	ReconnectedTime = 0;
+	Spike.ShareMission(true);
+	return true;
 }
 
 defaultproperties

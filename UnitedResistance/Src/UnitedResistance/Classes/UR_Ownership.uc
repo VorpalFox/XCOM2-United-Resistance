@@ -135,9 +135,19 @@ static function EUROwner GetLocalOwner()
 /// True if the local player controls this unit (always true outside a co-op session).
 static function bool IsLocallyControlled(int UnitID)
 {
-	if (!class'UR_Session'.static.IsCoopSessionActive())
+	if (!class'UR_Session'.static.IsCoopSessionActive() || IsPartnerAway())
 		return true;
 	return GetOwner(UnitID) == GetLocalOwner();
+}
+
+/// Host: the client of the shared mission left (UR_NetSpike.OnPartnerLost): the host controls every unit
+/// until it is back. The table is kept, the client gets its soldiers back when it reconnects.
+static function bool IsPartnerAway()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	return Spike != none && Spike.bPartnerAway && class'UR_Session'.static.IsCoopHostActive();
 }
 
 static function string OwnerName(EUROwner Owner)

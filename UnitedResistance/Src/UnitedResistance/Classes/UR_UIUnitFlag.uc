@@ -22,7 +22,7 @@ simulated function bool IsPartnerUnit()
 {
 	local XComGameState_Unit Unit;
 
-	if (!class'UR_Session'.static.IsCoopSessionOrLoading())
+	if (!class'UR_Session'.static.IsCoopSessionOrLoading() || class'UR_Ownership'.static.IsPartnerAway())
 		return false;
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(StoredObjectID));
 	return Unit != none && Unit.GetTeam() == eTeam_XCom

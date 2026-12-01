@@ -204,3 +204,26 @@ simulated event bool SubmitGameState(XComGameState NewState)
 		CachedHistory.CleanupPendingGameState(NewState);
 	return false;
 }
+
+/// Disconnection: on a co-op client, the base MP reaction (end of the ranked game, stats, "disconnected"
+/// popup, MP menu) does not apply: UR_NetSpike.OnConnectionClosed goes back to the main menu and joins again.
+function OnNotifyConnectionClosed(int ConnectionIdx)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike != none && Spike.bIsSharedMissionClient)
+	{
+		`log("ClientRuleset: connection closed, base MP reaction skipped (co-op client)",, 'UnitedResistance');
+		return;
+	}
+	super.OnNotifyConnectionClosed(ConnectionIdx);
+}
+
+/// Timer set by UR_NetSpike.OnConnectionClosed: leave the mission (UR_MPTacticalController lets the
+/// "disconnect" command through), the main menu then joins the host again (UR_NetSpike.OnBackToMainMenu).
+function ReturnToMainMenu()
+{
+	`log("ClientRuleset: back to the main menu",, 'UnitedResistance');
+	ConsoleCommand("disconnect");
+}

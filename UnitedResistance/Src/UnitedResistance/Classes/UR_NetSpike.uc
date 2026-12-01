@@ -69,6 +69,11 @@ var int PendingClientHackUnitID;      // client: unit of the last hack started b
 var int PendingRemoteHackUnitID;      // host: unit of the hack started by the client, waiting for its choice
 var int PendingRemoteHackOption;      // host: the client's choice, if it arrived before the screen opened
 
+// Disconnection / reconnection
+var bool bPartnerAway;                // host: the client of the shared mission left; the host controls everybody until it is back
+var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
+var bool bRejoinPending;              // client: the connection to the host was lost in a mission, join it again from the main menu
+
 //---------------------------------------------------------------------------------------
 // Connection
 //---------------------------------------------------------------------------------------
@@ -196,7 +201,8 @@ function LogStatus()
 //---------------------------------------------------------------------------------------
 
 /// Host side, in a tactical mission: send the full history, then ask the client to load it.
-function ShareMission()
+/// bReconnect: the client of this mission came back (UR_HostSync): keep the split decided at the first share.
+function ShareMission(optional bool bReconnect)
 {
 	local array<byte> Params;
 	local XComGameStateHistory History;
@@ -216,7 +222,18 @@ function ShareMission()
 	StartListening();
 
 	// Work item 2: who controls which soldier, decided before the client loads the mission.
-	class'UR_Ownership'.static.AssignAutomatically();
+	if (bReconnect && OwnedUnitIDs.Length > 0)
+	{
+		class'UR_Ownership'.static.AssignNewUnits(); // units that joined the squad while the client was away
+		++NumReshares;
+		Say("Your partner is back: they control their soldiers again");
+	}
+	else
+	{
+		class'UR_Ownership'.static.AssignAutomatically();
+	}
+	bPartnerAway = false;
+	bClientEndTurnReady = false;
 	class'UR_Ownership'.static.SendTable();
 	class'UR_TacticalController'.static.SelectOwnUnitIfNeeded();
 	class'UR_UIUnitFlag'.static.RefreshAll();
@@ -326,21 +343,69 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
 }
 
-/// Both sides. Host: the mission goes on solo, and the live sync stops until a client is ready again.
-/// Client: for now we only log it (the MP ruleset of the client handles it on its own).
+/// Both sides.
+/// Host, in a shared mission: the mission goes on, the host controls the whole squad until the client is
+/// back (UR_HostSync shares the mission again when a client connects).
+/// Client, in a shared mission: stop intercepting, go back to the main menu and join the host again
+/// (UR_ClientRuleset.ReturnToMainMenu, then UR_ShellListener / OnBackToMainMenu).
 function OnConnectionClosed(int ConnectionIdx)
 {
 	`log("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length,, 'UnitedResistance');
 	if (FindHostSync() != none)
-		FindHostSync().OnClientLost();
-	// Client: stop intercepting, the base MP ruleset handles the end of the game on its own.
-	if (UR_ClientRuleset(`TACTICALRULES) != none && UR_ClientRuleset(`TACTICALRULES).bInteractive)
 	{
-		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
-		Say("Connection to the host lost");
+		FindHostSync().OnClientLost();
+		OnPartnerLost();
+	}
+	if (UR_ClientRuleset(`TACTICALRULES) != none && bIsSharedMissionClient && !bRejoinPending)
+	{
+		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
+			UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+		bRejoinPending = true;
+		Say("Connection to the host lost: back to the main menu to join again");
+		UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
 	}
 	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
 		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnConnectionClosed();
+}
+
+/// Host: the client of the shared mission left (connection closed or lost).
+function OnPartnerLost()
+{
+	if (bPartnerAway)
+		return;
+	bPartnerAway = true;
+	bClientEndTurnReady = false;
+	if (PendingRemoteHackUnitID != 0)
+		class'UR_UIHackingScreen'.static.HostApplyClientCancel(PendingRemoteHackUnitID); // nobody will choose the reward
+	class'UR_UIUnitFlag'.static.RefreshAll();
+	Say("Your partner left: you control the whole squad until they come back (they can join again)");
+}
+
+/// Client, on the main menu (UR_ShellListener): if we come back from a shared mission, forget it, and
+/// join the host again if the connection was lost (else the player left: close the connection).
+function OnBackToMainMenu()
+{
+	if (!bIsSharedMissionClient)
+		return;
+	`log("Back to the main menu from a shared mission (rejoin=" $ bRejoinPending $ ")",, 'UnitedResistance');
+	bIsSharedMissionClient = false;
+	bLoadMissionRequested = false;
+	bHistoryReceived = false;
+	bPartnerEndTurnReady = false;
+	PendingClientHackUnitID = 0;
+	Leave();
+	if (bRejoinPending)
+	{
+		bRejoinPending = false;
+		if (JoinAddress != "")
+			StartJoin(JoinAddress $ (JoinPort > 0 ? ":" $ JoinPort : ""));
+		else
+			StartJoin(class'UR_Settings'.static.GetLastJoinAddress());
+	}
+	else
+	{
+		bJoining = false;
+	}
 }
 
 /// Host side: the live sync actor of the current tactical world (spawned on demand).

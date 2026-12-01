@@ -42,7 +42,7 @@ var bool bQuitting;
 var float QuitDelay;
 
 // Host
-var bool bLoadRequested, bHosting, bShared, bClientGone, bQuicksaveTested, bHostEndedTurn;
+var bool bLoadRequested, bHosting, bShared, bQuicksaveTested, bHostEndedTurn;
 
 // Client
 var bool bJoined, bLoggedConnectedMP, bJoinedThroughMenu;
@@ -52,6 +52,10 @@ var int NumPassed, NumFailed;
 var int TestUnitID, OtherUnitID, AbilityIndex, ActionPointsBefore, ResultsAtStart, TurnStartIndex;
 var TTile StartTile, CursorTile;
 var bool bSawEnemyTurn;
+var int NumClientLosses;                        // host: connections of the client closed
+var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
+var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
+var float ReconnectStart;
 var int EnemyCameraFollows; // UR_Action_CameraFollowUnit: enemy moves followed by the camera
 var int ShotTargetID, ShotTargetHPBefore;
 var int GrenadeAbilityID;
@@ -335,6 +339,11 @@ function HostTick()
 	}
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
+	if (NumClientLosses > 0)
+	{
+		HostReconnectTick();
+		return;
+	}
 	if (!bHosting)
 	{
 		if (`TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
@@ -378,8 +387,38 @@ function HostTick()
 			NextPhase();
 		}
 	}
-	else if (bClientGone)
+}
+
+/// Host, once the client's connection closed: the host takes the whole squad, then the client comes back
+/// (client scenario step 30), the mission is shared again; the second close is the end of the client's test.
+function HostReconnectTick()
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx, NumLocal;
+
+	if (!bCheckedPartnerAway && NumClientLosses == 1)
 	{
+		bCheckedPartnerAway = true;
+		Check(class'UR_Ownership'.static.IsPartnerAway(), "host: the partner is away after the client's connection closed");
+		class'UR_NetSpike'.static.GetXComUnits(Units);
+		for (Idx = 0; Idx < Units.Length; ++Idx)
+		{
+			if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID))
+				++NumLocal;
+		}
+		Check(NumLocal == Units.Length, "host: the host controls the whole squad while the partner is away (" $ NumLocal $ " of " $ Units.Length $ ")");
+	}
+	if (!bCheckedReshare && NumClientLosses == 1 && GetSpike().NumReshares > 0)
+	{
+		bCheckedReshare = true;
+		Pass("host: the mission was shared again with the reconnected client after " $ int(WaitTime) $ " s");
+		Check(!class'UR_Ownership'.static.IsPartnerAway(), "host: the partner is back");
+		CheckHostOwnership();
+	}
+	if (NumClientLosses >= 2 || (!bCheckedReshare && WaitTime > 240))
+	{
+		if (!bCheckedReshare)
+			Fail("host: the client did not come back within 240 s");
 		`log("AUTOTEST host: client gone, end of the test",, 'UnitedResistance');
 		Finish();
 	}
@@ -542,7 +581,11 @@ function OnHostSaveLoaded(bool bWasSuccessful)
 function OnConnectionClosed()
 {
 	if (bActive && Role == "host" && bShared)
-		bClientGone = true;
+	{
+		++NumClientLosses;
+		Info("host: the client's connection closed (" $ NumClientLosses $ ")");
+		NextPhase();
+	}
 }
 
 //---------------------------------------------------------------------------------------
@@ -554,8 +597,20 @@ function ClientTick()
 	local UR_NetSpike Spike;
 
 	Spike = GetSpike();
+	if (bReconnecting && Elapsed - ReconnectStart > 240)
+	{
+		bReconnecting = false;
+		Fail("client: not synchronized again 240 s after the connection loss");
+		Finish();
+		return;
+	}
 	if (`TACTICALRULES == none)
 	{
+		if (bReconnecting && !bLoggedRejoin && Spike.bJoining)
+		{
+			bLoggedRejoin = true;
+			Pass("client: back on the main menu after the connection loss, joining the host again");
+		}
 		// Main menu: join the host (retry until the host is up), then wait for the shared mission.
 		if (Spike.bIsSharedMissionClient)
 		{
@@ -1023,7 +1078,37 @@ function RunScenario()
 		}
 		break;
 
-	case 13: // done
+	case 30: // disconnection: drop the connection like a network loss, the client must come back by itself
+		if (bBusy || WaitTime < 2)
+			break;
+		Info("reconnection: the client drops its connection");
+		bReconnecting = true;
+		ReconnectStart = Elapsed;
+		Spike.Leave(); // closes the connection (the host sees it closed); our own notification is simulated:
+		Spike.OnConnectionClosed(-1);
+		Check(Spike.bRejoinPending && !class'UR_ClientRuleset'.static.IsCoopClientActive(), "client: connection loss handled (controls off, rejoin pending)");
+		GotoStep(31);
+		break;
+
+	case 31: // runs again once the mission is loaded again and synchronized
+		if (bBusy || WaitTime < 3)
+			break;
+		bReconnecting = false;
+		bReconnectTested = true;
+		Pass("client: synchronized again with the host " $ int(Elapsed - ReconnectStart) $ " s after the connection loss");
+		Unit = GetSelectedUnit(PC);
+		Check(Unit != none && class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID), "reconnection: the selected soldier is one of the client's");
+		Check(Spike.OwnedUnitIDs.Length > 0, "reconnection: the ownership table was received again (" $ Spike.OwnedUnitIDs.Length $ " units)");
+		CheckPartnerFlags(PC);
+		GotoStep(13);
+		break;
+
+	case 13: // done (after the reconnection scenario)
+		if (!bReconnectTested)
+		{
+			GotoStep(30);
+			break;
+		}
 		Finish();
 		break;
 	}

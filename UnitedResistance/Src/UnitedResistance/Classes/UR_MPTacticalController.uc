@@ -10,6 +10,8 @@
 //             the solo game, except Multiplayer_Inactive and '' that would block the player.
 //           - PerformEndTurn: the MP end turn goes through a dialog and a native "is it my turn"
 //             check that fail on the client: ask the host directly.
+//           - NotifyDisconnect: the base class blocks the "disconnect" command (to run the MP end of game);
+//             a co-op client lets it through, to go back to the main menu (see UR_ClientRuleset).
 //           - Visualizer_SelectUnit: if the selection changes while an ability is being aimed
 //             (e.g. the host's action moved the focus), cancel the targeting first.
 //---------------------------------------------------------------------------------------
@@ -58,4 +60,17 @@ simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 		}
 	}
 	return super.Visualizer_SelectUnit(SelectedUnit);
+}
+
+event bool NotifyDisconnect(string Command)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike != none && Spike.bIsSharedMissionClient)
+	{
+		`log("MPTacticalController: '" $ Command $ "' let through (co-op client)",, 'UnitedResistance');
+		return false;
+	}
+	return super.NotifyDisconnect(Command);
 }

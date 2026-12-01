@@ -201,6 +201,9 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 | `bHistoryReceived` | client | L'historique complet est arrivé. |
 | `bIsSharedMissionClient` | client | On est (ou on va être) dans une mission partagée. Lu par `UR_ClientTacticalListener`. |
 | `bForwardActions` | client | Envoyer les actions de l'interface à l'hôte (défaut `true`). |
+| `bPartnerAway` | hôte | Le client de la mission partagée est parti : l'hôte contrôle toute l'escouade jusqu'à son retour (section 4.14). |
+| `NumReshares` | hôte | Nombre de re-partages à un client revenu (lu par le test automatique). |
+| `bRejoinPending` | client | La connexion à l'hôte a été perdue en mission : rejoindre de nouveau depuis le menu principal. |
 
 **Fonctions**
 
@@ -210,13 +213,15 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 | `Join(Address, Port)` | client | Enlève les guillemets, applique les valeurs par défaut, `CreateClient` puis `ForceConnectionAttempt`. |
 | `Leave()` | les deux | `Disconnect` et arrêt de l'écoute. |
 | `LogStatus()` | les deux | Rôle, connexions, état de validation. |
-| `ShareMission()` | hôte | Vérifie qu'on héberge et qu'on est en mission, envoie l'historique complet (`SendHistory`), prépare `UR_HostSync` (`OnFullHistorySent`), puis envoie `UR_LoadMission`. |
+| `ShareMission(bReconnect)` | hôte | Vérifie qu'on héberge et qu'on est en mission, répartit les soldats (ou, si `bReconnect`, garde la répartition et ne fait qu'ajouter les nouvelles unités), remet `bPartnerAway` à faux, envoie l'historique complet (`SendHistory`), prépare `UR_HostSync` (`OnFullHistorySent`), puis envoie `UR_LoadMission`. |
 | `OnReceiveHistory()` | client | Délégué : historique complet reçu (le code natif a déjà remplacé notre historique). Ignoré si on est déjà en mission. |
 | `TryLoadSharedMission()` | client | Attend d'avoir **et** la demande **et** l'historique (ils arrivent dans un ordre quelconque), puis `open <PlotMapName>?game=<ClientGameClass>`. |
 | `StartClientReplay()` | client | Appelée par le listener jusqu'à ce qu'elle renvoie `true`. Attend que le ruleset ait fini `LoadTacticalGame`, lance `XComMPReplayMgr.ResumeReplay()`, envoie `UR_ClientReady`, puis rend le ruleset interactif (`UR_ClientRuleset.SetInteractive(true)`). Affiche une erreur en console si le replay JcJ ou notre ruleset manque. |
 | `SetClientGameClass()` | client | **(dev)** Change `ClientGameClass`. |
 | `OnReceivePartialHistory()` | client | Délégué : écrit la taille de l'historique dans le log (le ruleset JcJ fait le reste). |
-| `OnConnectionClosed()` | les deux | Délégué : prévient `UR_HostSync` (l'hôte continue seul). Sa simple présence empêche le jeu de renvoyer au menu principal. |
+| `OnConnectionClosed()` | les deux | Délégué. Hôte en mission partagée : `UR_HostSync.OnClientLost` puis `OnPartnerLost`. Client en mission partagée : contrôles coupés, `bRejoinPending`, retour au menu principal 3 s plus tard (`UR_ClientRuleset.ReturnToMainMenu`). Sa simple présence empêche le jeu de renvoyer au menu principal. |
+| `OnPartnerLost()` | hôte | `bPartnerAway`, oubli de « client prêt » pour la fin de tour, annulation d'un piratage du client en attente de son choix, drapeaux redessinés, message en console. |
+| `OnBackToMainMenu()` | client | Appelée par `UR_ShellListener` à chaque menu principal. Au retour d'une mission partagée : oublie la mission, ferme la connexion, et si `bRejoinPending`, relance `StartJoin` avec la même adresse. |
 | `static GetOrSpawnHostSync()`, `static FindHostSync()` | hôte | Retrouve (par `AllActors`) ou crée l'acteur `UR_HostSync` de la carte actuelle. |
 | `SendEmptyCommand(Command)` | les deux | Remote command sans paramètre. |
 | `SetForwardActions(bEnable)` | client | **(dev)** `URForward`. |
@@ -247,6 +252,7 @@ Acteur invisible (`bHidden`, `bAlwaysTick` pour continuer pendant les menus), cr
 | `OnClientReady()` | Reçu `UR_ClientReady` : la diffusion commence. |
 | `OnClientLost()` | Connexion fermée : la diffusion s'arrête, la mission continue. |
 | `OnHistoryAcknowledged()` | Reçu `HistoryReceived` : on peut renvoyer. |
+| `CheckReconnection()`, `RESHARE_DELAY = 3` | Si le partenaire est parti (`bPartnerAway`) et qu'un client est connecté depuis 3 s, pendant le tour XCOM (`TurnPhase_UnitActions`) et hors construction d'état : `ShareMission(true)`. Appelée au début de `Tick`. |
 | `Tick()` | Envoie `SendPartialHistory` si : client prêt, connexion présente, aucun accusé en attente, historique plus grand qu'au dernier envoi, stable depuis `SETTLE_DELAY`, et ruleset pas en train de construire un état (`BuildingLatentGameState`). |
 
 ### 4.4 `UR_ClientTacticalListener`
@@ -291,6 +297,7 @@ Remplace `XComMPTacticalController` partout (voir section 3). Chaque surcharge a
 |---|---|
 | `SetInputState(État, bForce)` | Force (`bForce = true`) tout changement d'état demandé par l'interface, sauf `Multiplayer_Inactive` et `''`, qui bloqueraient le joueur. Sans ça, pendant le replay, l'interface ne revient jamais à `ActiveUnit_Moving` après une capacité, une annulation ou un changement de soldat : pas d'aperçu de déplacement (l'état branche l'aperçu sur le soldat actif en y **entrant**), clics restés en mode ciblage, impossible de sélectionner un soldat au clic. |
 | `PerformEndTurn(Type)` | Bouton Fin de tour du joueur : son de validation et `UR_Actions.RequestEndTurn` (le client est alors prêt, voir section 4.12). Le chemin du JcJ (fenêtre de confirmation, puis vérification native « est-ce mon tour ? » dans `XGPlayer.EndTurn`) n'aboutit pas sur le client. Les fins de tour automatiques (minuteur) passent par l'original. |
+| `NotifyDisconnect(Commande)` | L'original bloque la commande `disconnect` (pour la fin de partie JcJ). Sur un client co-op (`bIsSharedMissionClient`), on la laisse passer : c'est le retour au menu principal (section 4.14). |
 | `Visualizer_SelectUnit(Unité)` | Si la sélection change pendant qu'une capacité est en train d'être visée (par exemple quand une action de l'hôte déplace le focus du client), annule d'abord le ciblage (`UITacticalHUD.CancelTargetingAction`). |
 
 ### 4.7 Actions de visualisation : `UR_Action_*`
@@ -418,6 +425,19 @@ Textes : `Localization/UnitedResistance.int` (anglais) et `.fra` (français, **e
 
 **Règle des écouteurs d'écran** : un `UIScreenListener` est créé une fois et vit **toute la partie**. Il ne doit garder **aucune** référence à un écran, un panneau ou un acteur : sinon la carte de cet écran ne peut plus être libérée au changement de carte et le jeu plante (`World ... not cleaned up by garbage collection`). Les écouteurs du mod retrouvent l'écran à chaque appel (`ScreenStack.GetFirstInstanceOf`, `GetChildByName`) et posent leurs minuteurs sur l'écran (ils meurent avec lui). Constaté au premier essai du bouton « Rejoindre » (plantage de l'hôte et du client au chargement de la mission).
 
+### 4.14 Déconnexion et reconnexion
+
+Un joueur client qui perd la connexion (réseau, plantage, sortie) peut revenir dans la même mission ; pendant son absence, l'hôte continue seul avec toute l'escouade.
+
+| Côté | Étape | Éléments |
+|---|---|---|
+| hôte | Connexion fermée pendant la mission partagée | `UR_NetSpike.OnConnectionClosed` → `UR_HostSync.OnClientLost` (diffusion arrêtée) et `OnPartnerLost` (`bPartnerAway`). `UR_Ownership.IsPartnerAway()` : `IsLocallyControlled` est vrai pour toutes les unités, plus de repère « PARTENAIRE », et `UR_TurnSync.OnHostEndTurn` termine le tour sans attendre. La table de propriété est **gardée**. |
+| client | Connexion perdue en mission | `OnConnectionClosed` : contrôles coupés (`SetInteractive(false)`), `bRejoinPending`, puis 3 s plus tard `UR_ClientRuleset.ReturnToMainMenu` (commande `disconnect`, que `UR_MPTacticalController.NotifyDisconnect` laisse passer). `UR_ClientRuleset.OnNotifyConnectionClosed` saute la réaction JcJ du jeu (fin de partie classée, statistiques, fenêtre « déconnecté », menu JcJ). |
+| client | Menu principal | `UR_ShellListener.OnInit` → `UR_NetSpike.OnBackToMainMenu` : oublie la mission, ferme l'ancienne connexion et relance la connexion (`StartJoin`, mêmes tentatives et même délai que le bouton « Rejoindre »). Si le joueur a quitté la mission lui-même, la connexion est seulement fermée. Un client qui a planté relance le jeu et clique sur « Rejoindre ». |
+| hôte | Client de nouveau connecté | `UR_HostSync.CheckReconnection` : après 3 s, au tour XCOM, `ShareMission(true)` → table renvoyée (soldats rendus au client, unités arrivées entre-temps attribuées comme d'habitude), historique complet, `UR_LoadMission`. Le client charge la mission comme au premier partage. Si le client revient pendant le tour ennemi, le partage attend le tour XCOM. |
+
+Vérifié par le test automatique (scénario du client, étapes 30-31 ; `docs/TESTING.md`) : le client coupe sa connexion, revient au menu, se reconnecte, recharge la mission et retrouve ses soldats.
+
 ## 5. Protocole réseau
 
 Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777 par défaut).
@@ -485,7 +505,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 
 ### 6.5 Déconnexion
 
-`NotifyConnectionClosed` → `UR_NetSpike.OnConnectionClosed` → hôte : `UR_HostSync.OnClientLost`, la mission continue seule ; client : `UR_ClientRuleset.SetInteractive(false)`, plus d'interception. Connu : la liste des connexions garde une entrée, à nettoyer avant de pouvoir se reconnecter.
+`NotifyConnectionClosed` → `UR_NetSpike.OnConnectionClosed` → hôte : diffusion arrêtée, l'hôte contrôle toute l'escouade ; client : retour au menu principal et reconnexion automatique ; l'hôte re-partage la mission quand le client est de nouveau connecté (section 4.14).
 
 ---
 
@@ -509,6 +529,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 - **Console** : elle garde les guillemets des chaînes (→ `StripQuotes`), n'applique pas toujours les valeurs par défaut des paramètres optionnels (→ valeurs vérifiées dans le code), et coupe une IP sans guillemets au premier point.
 - **Affichage** : `PlayerController.ClientMessage` n'est pas affiché par XCOM ; utiliser `UR_NetSpike.Say`.
 - **Fermeture de connexion** : sans délégué `NotifyConnectionClosed`, le jeu renvoie tout le monde au menu principal.
+- **Fermeture et liste des connexions** : pendant la notification `NotifyConnectionClosed`, `Connections` contient encore l'entrée qui se ferme ; elle est retirée juste après. Ne pas en conclure qu'un client est encore là (`UR_HostSync.CheckReconnection` relit la liste à chaque tick).
 - **Rôles** : `HasServerConnection()` est vrai sur l'hôte, `HasClientConnection()` sur le client (l'inverse de ce que les noms suggèrent).
 - **Itération** : on ne peut pas faire `foreach` sur le tableau renvoyé par une fonction ; le copier dans une variable locale.
 - **Paramètres `out`** : on ne peut pas passer un élément de tableau dynamique en `out` ; passer par valeur ou par une variable locale.
