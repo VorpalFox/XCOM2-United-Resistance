@@ -8,8 +8,6 @@
 
 Mod gratuit et open source pour **XCOM 2: War of the Chosen** qui permet de jouer les missions tactiques **en coopération**.
 
-Le nom rappelle les factions de la Résistance qui s'allient dans WOTC. Le projet reprend l'idée du mod **« XCOM 2: Tactical Co-Op »**, qui ne fonctionne plus sur la version actuelle du jeu ni sur WOTC. Ses auteurs, injoignables aujourd'hui, sont crédités ci-dessous.
-
 > ⚠️ **En développement.** Pas encore jouable par le grand public : les tests se font aujourd'hui avec la console du jeu.
 
 ---
@@ -103,7 +101,7 @@ Tout est écrit dans `Launch.log` (canal `UnitedResistance`). Les messages impor
 
 ## Crédits
 
-- Auteurs du mod original **XCOM 2: Tactical Co-Op** : idée et première implémentation.
+- Inspiré par le mod **XCOM 2: Tactical Co-Op**, qui ne fonctionne plus aujourd'hui.
 - Firaxis Games : XCOM 2 et son SDK.
 - [X2ModBuildCommon](https://github.com/X2CommunityCore/X2ModBuildCommon) (X2CommunityCore) : outil de build.
 - Communauté X2WOTCCommunityHighlander.
