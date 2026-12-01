@@ -7,49 +7,45 @@
 //           client before the client loads the mission (UR_Ownership command), so both sides know it
 //           from the first screen. Later, a pre-mission screen will fill the same table.
 //
-//           Now: automatic split when the host shares the mission, one soldier out of two in ObjectID
-//           order (same order on both sides: UR_NetSpike.GetXComUnits). Units not in the table belong
-//           to the host.
+//           Now: automatic split when the host shares the mission, one soldier each in turn between the
+//           players, in ObjectID order (same order on all sides: UR_NetSpike.GetXComUnits). Owners are
+//           player slots (UR_Players: 0 = host, 1 to 3 = clients). Units not in the table belong to the host.
 //---------------------------------------------------------------------------------------
 
 class UR_Ownership extends Object;
 
-const CMD_OWNERSHIP = "UR_Ownership"; // int count, then (int ObjectID, int owner) pairs; owner: 0 host, 1 client
+const CMD_OWNERSHIP = "UR_Ownership"; // H -> C (all): int count, then (int ObjectID, int owner slot) pairs
 
-enum EUROwner
-{
-	eUROwner_Host,
-	eUROwner_Client,
-};
-
-/// Host, at URShare: automatic split, then sent to the client.
+/// Host, at the first share: automatic split between the players (UR_Players.GetPlayingSlots: the host and the
+/// clients connected so far), one soldier each in turn, in ObjectID order.
 static function AssignAutomatically()
 {
 	local UR_NetSpike Spike;
 	local array<XComGameState_Unit> Units;
-	local int Idx, FirstToClient;
+	local array<int> Slots;
+	local int Idx, FirstOffset;
 
 	Spike = GetSpike();
 	class'UR_NetSpike'.static.GetXComUnits(Units);
+	class'UR_Players'.static.GetPlayingSlots(Slots);
 	Spike.OwnedUnitIDs.Length = 0;
 	Spike.OwnedUnitOwners.Length = 0;
-	// (dev) the automated test gives the first soldier to the client, so that the test save's grenadier is the client's
-	FirstToClient = class'UR_AutoTest'.static.TraceEnabled() ? 1 : 0;
+	// (dev) the automated test gives the first soldier to the first client, so that the test save's grenadier is the client's
+	FirstOffset = (class'UR_AutoTest'.static.TraceEnabled() && Slots.Length > 1) ? 1 : 0;
 	for (Idx = 0; Idx < Units.Length; ++Idx)
-		SetOwner(Units[Idx].ObjectID, ((Idx + FirstToClient) % 2 == 0) ? eUROwner_Host : eUROwner_Client);
-	LogTable("automatic split");
+		SetOwner(Units[Idx].ObjectID, Slots[(Idx + FirstOffset) % Slots.Length]);
+	LogTable("automatic split between " $ Slots.Length $ " players");
 }
 
 /// Host, before each history send (UR_HostSync): XCOM units that are not in the table joined during the
 /// mission (mind control, escorted VIP, spawned soldier...). They go to the player whose action brought
 /// them: the latest ability that targeted the unit, if its source is an XCOM soldier; else to the host.
-/// Returns true if the table changed (the caller sends it to the client).
+/// Returns true if the table changed (the caller sends it to the clients).
 static function bool AssignNewUnits()
 {
 	local UR_NetSpike Spike;
 	local array<XComGameState_Unit> Units;
-	local EUROwner NewOwner;
-	local int Idx;
+	local int Idx, NewOwner;
 	local bool bChanged;
 
 	Spike = GetSpike();
@@ -69,7 +65,7 @@ static function bool AssignNewUnits()
 }
 
 /// Owner of the XCOM soldier whose ability last targeted the unit (primary or multi target), else the host.
-static function EUROwner FindObtainingOwner(int UnitID)
+static function int FindObtainingOwner(int UnitID)
 {
 	local XComGameStateHistory History;
 	local XComGameState GameState;
@@ -92,10 +88,10 @@ static function EUROwner FindObtainingOwner(int UnitID)
 		if (SourceID != UnitID && SourceUnit != none && SourceUnit.GetTeam() == eTeam_XCom)
 			return GetOwner(SourceID);
 	}
-	return eUROwner_Host;
+	return class'UR_Players'.const.HOST_SLOT;
 }
 
-static function SetOwner(int UnitID, EUROwner NewOwner)
+static function SetOwner(int UnitID, int NewOwner)
 {
 	local UR_NetSpike Spike;
 	local int Idx;
@@ -105,61 +101,57 @@ static function SetOwner(int UnitID, EUROwner NewOwner)
 	if (Idx == INDEX_NONE)
 	{
 		Spike.OwnedUnitIDs.AddItem(UnitID);
-		Spike.OwnedUnitOwners.AddItem(int(NewOwner));
+		Spike.OwnedUnitOwners.AddItem(NewOwner);
 	}
 	else
 	{
-		Spike.OwnedUnitOwners[Idx] = int(NewOwner);
+		Spike.OwnedUnitOwners[Idx] = NewOwner;
 	}
 }
 
-/// Owner of a unit; units not in the table belong to the host.
-static function EUROwner GetOwner(int UnitID)
+/// Owner slot of a unit (UR_Players: 0 = host); units not in the table belong to the host.
+static function int GetOwner(int UnitID)
 {
 	local UR_NetSpike Spike;
 	local int Idx;
 
 	Spike = GetSpike();
 	Idx = Spike != none ? Spike.OwnedUnitIDs.Find(UnitID) : INDEX_NONE;
-	return Idx == INDEX_NONE ? eUROwner_Host : EUROwner(Spike.OwnedUnitOwners[Idx]);
+	return Idx == INDEX_NONE ? class'UR_Players'.const.HOST_SLOT : Spike.OwnedUnitOwners[Idx];
 }
 
-/// The local player is the host when this game hosts the session, else the client.
-static function EUROwner GetLocalOwner()
+/// The local player's slot: 0 on the host, the one the host gave on a client.
+static function int GetLocalOwner()
 {
-	if (class'UR_Session'.static.IsCoopClientActive() || class'UR_NetSpike'.static.GetRole() == "client")
-		return eUROwner_Client;
-	return eUROwner_Host;
+	return GetSpike().LocalSlot;
 }
 
-/// True if the local player controls this unit (always true outside a co-op session).
+/// True if the local player controls this unit (always true outside a co-op session). The host also
+/// controls the soldiers of the players who are away.
 static function bool IsLocallyControlled(int UnitID)
 {
-	if (!class'UR_Session'.static.IsCoopSessionActive() || IsPartnerAway())
+	if (!class'UR_Session'.static.IsCoopSessionActive())
 		return true;
-	return GetOwner(UnitID) == GetLocalOwner();
+	return GetOwner(UnitID) == GetLocalOwner() || IsHeldForAbsentPlayer(UnitID);
 }
 
-/// Host: the client of the shared mission left (UR_NetSpike.OnPartnerLost): the host controls every unit
-/// until it is back. The table is kept, the client gets its soldiers back when it reconnects.
-static function bool IsPartnerAway()
+/// Host: the unit's player left the mission (UR_Players.STATE_AWAY...): the host controls it until it comes back.
+static function bool IsHeldForAbsentPlayer(int UnitID)
 {
-	local UR_NetSpike Spike;
-
-	Spike = GetSpike();
-	return Spike != none && Spike.bPartnerAway && class'UR_Session'.static.IsCoopHostActive();
+	return GetLocalOwner() == class'UR_Players'.const.HOST_SLOT && class'UR_Session'.static.IsCoopHostActive()
+		&& !class'UR_Players'.static.IsPresent(GetOwner(UnitID));
 }
 
-static function string OwnerName(EUROwner Owner)
+static function string OwnerName(int Owner)
 {
-	return Owner == eUROwner_Client ? "client" : "host";
+	return class'UR_Players'.static.SlotName(Owner);
 }
 
 //---------------------------------------------------------------------------------------
 // Network
 //---------------------------------------------------------------------------------------
 
-/// Host: send the whole table to the client.
+/// Host: send the whole table to every client.
 static function SendTable()
 {
 	local UR_NetSpike Spike;
@@ -173,7 +165,7 @@ static function SendTable()
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Spike.OwnedUnitIDs[Idx], Params);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Spike.OwnedUnitOwners[Idx], Params);
 	}
-	class'UR_NetSpike'.static.GetNetMgr().SendRemoteCommand(CMD_OWNERSHIP, Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_OWNERSHIP, Params);
 	`log("Ownership: table sent (" $ Spike.OwnedUnitIDs.Length $ " units)",, 'UnitedResistance');
 }
 
@@ -191,7 +183,7 @@ static function ReceiveTable(array<byte> Params)
 	{
 		UnitID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
 		Owner = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-		SetOwner(UnitID, EUROwner(Owner));
+		SetOwner(UnitID, Owner);
 	}
 	LogTable("received from the host");
 	class'UR_UIUnitFlag'.static.RefreshAll(); // in mission (a unit joined the squad); nothing to do from the main menu
@@ -209,7 +201,7 @@ static function LogTable(string Why)
 	{
 		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Spike.OwnedUnitIDs[Idx]));
 		Text $= (Text == "" ? "" : ", ") $ (Unit != none ? Unit.GetFullName() : string(Spike.OwnedUnitIDs[Idx]))
-			$ "=" $ OwnerName(EUROwner(Spike.OwnedUnitOwners[Idx]));
+			$ "=" $ OwnerName(Spike.OwnedUnitOwners[Idx]);
 	}
 	class'UR_NetSpike'.static.Say("Ownership (" $ Why $ "): " $ Text);
 }

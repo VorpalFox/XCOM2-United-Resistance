@@ -55,6 +55,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_SkirmishListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HostTacticalListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AbilityRules.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Players.uc" />
     <Content Include="Localization\UnitedResistance.int" />
     <Content Include="Localization\UnitedResistance.fra" />
     <Content Include="Src\UnitedResistance\Classes\UR_AutoTest.uc" />

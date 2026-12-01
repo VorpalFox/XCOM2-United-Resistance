@@ -43,7 +43,8 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | Each player controls their own soldiers | ✅ Automatic split, partner marker (pre-mission split screen to do) |
 | Simultaneous XCOM turn for both players | ✅ Turn ends when both are ready (on-screen status to do) |
 | Launch without the console (menus) | ✅ Skirmish: Host / Join buttons |
-| Disconnection / reconnection | ✅ The host takes over the whole squad; the guest rejoins automatically and gets their soldiers back |
+| Disconnection / reconnection | ✅ The host takes over the absent player's soldiers; the guest rejoins automatically and gets them back |
+| Up to 4 players | 🚧 Coded and tested with 2 players (player list locked at mission start, "Start co-op" button); 3+ players to test |
 
 Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).
 
@@ -62,10 +63,10 @@ Tools, paths and testing tips (two instances on one PC, network logs…): [docs/
 
 ## Testing a co-op mission
 
-1. **Host**: set up a Skirmish, then click **HOST (CO-OP)** instead of the start button. The mission starts and shows *waiting for a player (port 7777)*.
+1. **Host**: set up a Skirmish, then click **HOST (CO-OP)** instead of the start button. The mission starts and shows *waiting for players (port 7777)*.
 2. **Guest**: in the main menu, click **Join (co-op)** and type the host's address (`IP` or `IP:port`; the last one is remembered).
-3. As soon as the guest is connected, the host shares the mission and the guest loads it.
-4. Each player controls half of the squad (the other player's soldiers are marked **PARTNER**). The XCOM turn ends when both players have pressed End turn.
+3. Once the guests are connected (up to 3), the host clicks **START CO-OP** on the tactical HUD: the mission is shared and the guests load it.
+4. The squad is split between the players (the soldiers of another player are marked **PARTNER**, or **PLAYER n** with 3 or more players). The XCOM turn ends when every player has pressed End turn.
 
 The host's port 7777 must be reachable (same network, or port forwarded). The console commands below still work (`-allowconsole`).
 

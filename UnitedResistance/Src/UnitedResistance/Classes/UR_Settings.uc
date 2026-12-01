@@ -7,6 +7,26 @@
 class UR_Settings extends Object config(UnitedResistance);
 
 var config string LastJoinAddress; // last address typed in the "Join (co-op)" box
+var config string CoopPlayerId;        // this game's player id (UR_Players), drawn once
+
+/// This game's player id: drawn at random the first time, then kept in the config.
+static function string GetPlayerId()
+{
+	local UR_Settings Settings;
+	local string NewId;
+	local int Idx;
+
+	if (default.CoopPlayerId != "")
+		return default.CoopPlayerId;
+	for (Idx = 0; Idx < 4; ++Idx)
+		NewId $= Right("0000" $ ToHex(Rand(65536)), 4);
+	Settings = new class'UR_Settings';
+	Settings.CoopPlayerId = NewId;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.CoopPlayerId = NewId;
+	`log("Settings: new player id " $ NewId,, 'UnitedResistance');
+	return NewId;
+}
 
 static function string GetLastJoinAddress()
 {

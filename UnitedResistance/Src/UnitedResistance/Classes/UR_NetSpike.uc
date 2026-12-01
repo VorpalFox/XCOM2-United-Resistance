@@ -59,10 +59,20 @@ var int JoinPort;
 var float JoinElapsed, JoinRetryElapsed;
 
 // Work item 3: simultaneous XCOM turn (see UR_TurnSync)
-var bool bHostEndTurnReady;           // host: the host pressed End turn this XCOM turn
-var bool bClientEndTurnReady;         // host: the client pressed End turn this XCOM turn
+var array<int> EndTurnReadySlots;     // slots of the players who pressed End turn this XCOM turn (host; copy on the clients)
 var int ReadyTurnIndex;               // host: history index of the XCOM turn begin these flags belong to
-var bool bPartnerEndTurnReady;        // client: the host is ready to end the turn
+
+// Several players (see UR_Players). Parallel arrays indexed by slot (0 = host).
+var array<string> PlayerIds;
+var array<string> PlayerNames;
+var array<int> PlayerStates;          // UR_Players.STATE_*
+var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
+var bool bRosterLocked;               // host: the mission was shared, only known players can come back
+var int LocalSlot;                    // our slot: 0 on the host, given by the host on a client (-1 before)
+var array<int> RollCallAnswers;       // host: slots that answered the roll call
+var float RollCallDeadline;           // host: end of the roll call (0: none)
+var bool bHelloSent;                  // client: UR_Hello sent for this connection
+var string JoinRefusal;               // client: the host refused us (reason)
 
 // Hacking (see UR_UIHackingScreen)
 var int PendingClientHackUnitID;      // client: unit of the last hack started by this client
@@ -70,7 +80,6 @@ var int PendingRemoteHackUnitID;      // host: unit of the hack started by the c
 var int PendingRemoteHackOption;      // host: the client's choice, if it arrived before the screen opened
 
 // Disconnection / reconnection
-var bool bPartnerAway;                // host: the client of the shared mission left; the host controls everybody until it is back
 var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
 var bool bRejoinPending;              // client: the connection to the host was lost in a mission, join it again from the main menu
 var int NumFullHistoriesInMission;    // client: full histories received while already in the shared mission (URResendHistory)
@@ -91,6 +100,7 @@ function Host(int Port)
 	ServerURL.Port = Port;
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	`log("Host: CreateServer on port" @ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	class'UR_Players'.static.ResetRoster();
 }
 
 function Join(string Address, int Port)
@@ -105,6 +115,8 @@ function Join(string Address, int Port)
 	if (Port <= 0)
 		Port = DEFAULT_PORT;
 	StartListening();
+	LocalSlot = -1;
+	bHelloSent = false;
 	ClientURL.Host = Address;
 	ClientURL.Port = Port;
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
@@ -136,21 +148,31 @@ function StartJoin(string Text)
 	JoinAddress = Parts[0];
 	JoinPort = Parts.Length > 1 ? int(Parts[1]) : 0;
 	bJoining = true;
+	JoinRefusal = "";
 	JoinElapsed = 0;
 	JoinRetryElapsed = 0;
 	Join(JoinAddress, JoinPort);
 }
 
-/// Called regularly while on the main menu. Returns the state: "connecting", "connected", "loading",
-/// "failed" (just timed out) or "" (not joining).
+/// Called regularly while on the main menu. Returns the state: "connecting", "connected" (welcomed by the
+/// host), "loading", "failed" (just timed out), "refused" (by the host, see JoinRefusal) or "" (not joining).
 function string PollJoin(float DeltaTime)
 {
+	if (JoinRefusal != "")
+		return "refused";
 	if (!bJoining)
 		return "";
 	if (bIsSharedMissionClient)
 		return "loading";
 	if (GetNetMgr().HasClientConnection())
-		return "connected";
+	{
+		if (!bHelloSent)
+		{
+			bHelloSent = true;
+			class'UR_Players'.static.SendHello(); // the host answers UR_Welcome or UR_Refused
+		}
+		return LocalSlot >= 0 ? "connected" : "connecting";
+	}
 	JoinElapsed += DeltaTime;
 	JoinRetryElapsed += DeltaTime;
 	if (JoinElapsed >= JOIN_TIMEOUT)
@@ -201,12 +223,16 @@ function LogStatus()
 // Step 2a - share a tactical mission
 //---------------------------------------------------------------------------------------
 
-/// Host side, in a tactical mission: send the full history, then ask the client to load it.
-/// bReconnect: the client of this mission came back (UR_HostSync): keep the split decided at the first share.
+/// Host side, in a tactical mission: send the full history, then ask the clients to load it.
+/// First share: the players connected so far (UR_Players.STATE_LOBBY) get the mission and soldiers, and the
+/// list of players is locked. bReconnect: players who came back (STATE_RETURNING, UR_HostSync) get the
+/// mission again, the split decided at the first share is kept.
 function ShareMission(optional bool bReconnect)
 {
 	local array<byte> Params;
+	local array<int> Targets;
 	local XComGameStateHistory History;
+	local int Slot, TargetState;
 
 	if (GetRole() != "host")
 	{
@@ -218,33 +244,60 @@ function ShareMission(optional bool bReconnect)
 		`log("Share: refused, not in a tactical mission",, 'UnitedResistance');
 		return;
 	}
+	TargetState = bReconnect ? class'UR_Players'.const.STATE_RETURNING : class'UR_Players'.const.STATE_LOBBY;
+	for (Slot = 1; Slot < PlayerStates.Length; ++Slot)
+	{
+		if (PlayerStates[Slot] == TargetState)
+			Targets.AddItem(Slot);
+	}
+	if (Targets.Length == 0)
+	{
+		Say("Share: no player to share the mission with (" $ (bReconnect ? "nobody came back" : "nobody joined yet") $ ")");
+		return;
+	}
 
 	Params.Length = 0; // no parameters (also silences the "used before assigned" warning)
 	StartListening();
 
-	// Work item 2: who controls which soldier, decided before the client loads the mission.
+	// Work item 2: who controls which soldier, decided before the clients load the mission.
 	if (bReconnect && OwnedUnitIDs.Length > 0)
 	{
-		class'UR_Ownership'.static.AssignNewUnits(); // units that joined the squad while the client was away
+		class'UR_Ownership'.static.AssignNewUnits(); // units that joined the squad while the players were away
 		++NumReshares;
-		Say("Your partner is back: they control their soldiers again");
 	}
 	else
 	{
 		class'UR_Ownership'.static.AssignAutomatically();
+		bRosterLocked = true;
 	}
-	bPartnerAway = false;
-	bClientEndTurnReady = false;
+	foreach Targets(Slot)
+	{
+		class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_LOADING);
+		EndTurnReadySlots.RemoveItem(Slot);
+	}
 	class'UR_Ownership'.static.SendTable();
 	class'UR_TacticalController'.static.SelectOwnUnitIfNeeded();
 	class'UR_UIUnitFlag'.static.RefreshAll();
 
+	// SendHistory goes to every connection: the players already in the mission receive it too (harmless,
+	// checked by the automated test), but only the targets are asked to load.
 	History = `XCOMHISTORY;
-	`log("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "')",, 'UnitedResistance');
+	`log("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "') for " $ Targets.Length $ " player(s)",, 'UnitedResistance');
 	GetNetMgr().SendHistory(History, `XEVENTMGR);
 	GetOrSpawnHostSync().OnFullHistorySent();
-	GetNetMgr().SendRemoteCommand(CMD_LOAD_MISSION, Params);
+	foreach Targets(Slot)
+		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_MISSION, Params);
+	class'UR_Players'.static.SendRoster();
 	`log("Share: load request sent",, 'UnitedResistance');
+	if (bReconnect)
+		Say("Players back: they control their soldiers again once loaded");
+}
+
+/// Host, "Start co-op" button of the tactical HUD (UR_HostTacticalListener) or automated test.
+function StartCoopMission()
+{
+	bHostCoopPending = false;
+	ShareMission();
 }
 
 /// (dev) Host, in a shared mission: full history again to every connected client, without asking them to load.
@@ -314,6 +367,7 @@ function bool StartClientReplay()
 	local XComTacticalGRI TacticalGRI;
 	local XComMPReplayMgr MPReplayMgr;
 	local name RulesState;
+	local array<byte> Params;
 
 	if (`TACTICALRULES == none)
 		return false;
@@ -335,7 +389,8 @@ function bool StartClientReplay()
 	}
 	MPReplayMgr.ResumeReplay();
 	`log("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")",, 'UnitedResistance');
-	SendEmptyCommand(CMD_CLIENT_READY);
+	Params.Length = 0;
+	class'UR_Players'.static.SendToHost(CMD_CLIENT_READY, Params);
 	`log("Client replay: told the host we are ready",, 'UnitedResistance');
 
 	// Prototype level 1: our client ruleset gives the controls back and intercepts the actions.
@@ -373,11 +428,8 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 function OnConnectionClosed(int ConnectionIdx)
 {
 	`log("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length,, 'UnitedResistance');
-	if (FindHostSync() != none)
-	{
-		FindHostSync().OnClientLost();
-		OnPartnerLost();
-	}
+	if (GetRole() == "host")
+		class'UR_Players'.static.StartRollCall(); // which player left? (UR_Players.UpdatePresence)
 	if (UR_ClientRuleset(`TACTICALRULES) != none && bIsSharedMissionClient && !bRejoinPending)
 	{
 		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
@@ -390,19 +442,6 @@ function OnConnectionClosed(int ConnectionIdx)
 		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnConnectionClosed();
 }
 
-/// Host: the client of the shared mission left (connection closed or lost).
-function OnPartnerLost()
-{
-	if (bPartnerAway)
-		return;
-	bPartnerAway = true;
-	bClientEndTurnReady = false;
-	if (PendingRemoteHackUnitID != 0)
-		class'UR_UIHackingScreen'.static.HostApplyClientCancel(PendingRemoteHackUnitID); // nobody will choose the reward
-	class'UR_UIUnitFlag'.static.RefreshAll();
-	Say("Your partner left: you control the whole squad until they come back (they can join again)");
-}
-
 /// Client, on the main menu (UR_ShellListener): if we come back from a shared mission, forget it, and
 /// join the host again if the connection was lost (else the player left: close the connection).
 function OnBackToMainMenu()
@@ -413,8 +452,9 @@ function OnBackToMainMenu()
 	bIsSharedMissionClient = false;
 	bLoadMissionRequested = false;
 	bHistoryReceived = false;
-	bPartnerEndTurnReady = false;
+	EndTurnReadySlots.Length = 0;
 	PendingClientHackUnitID = 0;
+	LocalSlot = -1;
 	Leave();
 	if (bRejoinPending)
 	{
@@ -521,7 +561,7 @@ function RequestMove(int UnitNumber, int DX, int DY)
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Units[UnitNumber - 1].ObjectID, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(DX, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(DY, Params);
-	GetNetMgr().SendRemoteCommand(CMD_MOVE_REQUEST, Params);
+	class'UR_Players'.static.SendToHost(CMD_MOVE_REQUEST, Params);
 	Say("Move: asked the host to move " $ Units[UnitNumber - 1].GetFullName() @ "by (" $ DX $ "," $ DY $ ")");
 }
 
@@ -647,11 +687,29 @@ function SendPing()
 
 function OnRemoteCommand(string Command, array<byte> RawParams)
 {
-	local string Sender, Message;
+	local string Sender, Message, PlayerId;
 	local int PingId;
 	local array<byte> ReplyParams;
 	local float RoundTripMs;
-	local int UnitObjectID, DX, DY;
+	local int UnitObjectID, DX, DY, SenderSlot;
+
+	// Addressing (UR_Players): a client's command starts with its slot, a host's with the slot it is for.
+	if (class'UR_Players'.static.IsClientCommand(Command))
+	{
+		if (GetRole() != "host")
+			return;
+		SenderSlot = class'UR_Players'.static.GetInt(RawParams);
+		if (SenderSlot <= 0 || SenderSlot >= PlayerStates.Length || PlayerStates[SenderSlot] == class'UR_Players'.const.STATE_EMPTY)
+		{
+			`log("Received '" $ Command $ "' from an unknown player (slot " $ SenderSlot $ "), ignored",, 'UnitedResistance');
+			return;
+		}
+	}
+	else if (class'UR_Players'.static.IsHostCommand(Command))
+	{
+		if (GetRole() == "host" || !class'UR_Players'.static.ReadIsForMe(RawParams))
+			return;
+	}
 
 	if (Command == CMD_MSG)
 	{
@@ -666,6 +724,50 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PingId, ReplyParams);
 		GetNetMgr().SendRemoteCommand(CMD_PONG, ReplyParams);
 	}
+	else if (Command == class'UR_Players'.const.CMD_HELLO)
+	{
+		if (GetRole() != "host")
+			return;
+		PlayerId = class'UR_Players'.static.GetString(RawParams);
+		Message = class'UR_Players'.static.GetString(RawParams);
+		class'UR_Players'.static.OnHello(PlayerId, Message);
+	}
+	else if (Command == class'UR_Players'.const.CMD_WELCOME)
+	{
+		PlayerId = class'UR_Players'.static.GetString(RawParams);
+		if (PlayerId == class'UR_Settings'.static.GetPlayerId())
+		{
+			LocalSlot = class'UR_Players'.static.GetInt(RawParams);
+			Say("Welcomed by the host: you are player " $ (LocalSlot + 1));
+		}
+	}
+	else if (Command == class'UR_Players'.const.CMD_REFUSED)
+	{
+		PlayerId = class'UR_Players'.static.GetString(RawParams);
+		if (PlayerId == class'UR_Settings'.static.GetPlayerId())
+		{
+			JoinRefusal = class'UR_Players'.static.GetString(RawParams);
+			Say("Refused by the host: " $ JoinRefusal);
+			bJoining = false;
+			Leave();
+		}
+	}
+	else if (Command == class'UR_Players'.const.CMD_ROSTER)
+	{
+		class'UR_Players'.static.ReceiveRoster(RawParams);
+	}
+	else if (Command == class'UR_Players'.const.CMD_ROLL_CALL)
+	{
+		if (LocalSlot > 0)
+		{
+			ReplyParams.Length = 0;
+			class'UR_Players'.static.SendToHost(class'UR_Players'.const.CMD_PRESENT, ReplyParams);
+		}
+	}
+	else if (Command == class'UR_Players'.const.CMD_PRESENT)
+	{
+		class'UR_Players'.static.OnPresent(SenderSlot);
+	}
 	else if (Command == CMD_LOAD_MISSION)
 	{
 		`log("Received load mission request",, 'UnitedResistance');
@@ -678,9 +780,9 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		DX = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
 		DY = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
 		Message = ExecuteMoveRequest(UnitObjectID, DX, DY);
-		Say("Client move request (unit " $ UnitObjectID $ ", " $ DX $ "," $ DY $ "): " $ Message);
+		Say("Move request of " $ class'UR_Players'.static.SlotName(SenderSlot) $ " (unit " $ UnitObjectID $ ", " $ DX $ "," $ DY $ "): " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
-		GetNetMgr().SendRemoteCommand(CMD_MOVE_RESULT, ReplyParams);
+		class'UR_Players'.static.SendToSlot(SenderSlot, CMD_MOVE_RESULT, ReplyParams);
 	}
 	else if (Command == CMD_MOVE_RESULT)
 	{
@@ -689,17 +791,17 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == class'UR_Actions'.const.CMD_ACTION)
 	{
-		Message = class'UR_Actions'.static.ExecuteOnHost(RawParams);
-		Say("Client action: " $ Message);
+		Message = class'UR_Actions'.static.ExecuteOnHost(SenderSlot, RawParams);
+		Say("Action of " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
-		GetNetMgr().SendRemoteCommand(class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+		class'UR_Players'.static.SendToSlot(SenderSlot, class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
 	}
 	else if (Command == class'UR_Actions'.const.CMD_END_TURN)
 	{
-		Message = class'UR_TurnSync'.static.OnClientEndTurn();
-		Say("Client end turn: " $ Message);
+		Message = class'UR_TurnSync'.static.OnClientEndTurn(SenderSlot);
+		Say("End turn of " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
-		GetNetMgr().SendRemoteCommand(class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+		class'UR_Players'.static.SendToSlot(SenderSlot, class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
 	}
 	else if (Command == class'UR_TurnSync'.const.CMD_TURN_STATUS)
 	{
@@ -713,15 +815,17 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		UnitObjectID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
 		DX = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams); // reward option
-		Say("Client hack choice: unit " $ UnitObjectID $ ", reward option " $ DX);
-		if (UnitObjectID == PendingRemoteHackUnitID && !class'UR_UIHackingScreen'.static.HostApplyClientChoice(UnitObjectID, DX))
+		Say("Hack choice of " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": unit " $ UnitObjectID $ ", reward option " $ DX);
+		if (UnitObjectID == PendingRemoteHackUnitID && class'UR_Ownership'.static.GetOwner(UnitObjectID) == SenderSlot
+			&& !class'UR_UIHackingScreen'.static.HostApplyClientChoice(UnitObjectID, DX))
 			PendingRemoteHackOption = DX; // the hacking screen is not open yet
 	}
 	else if (Command == class'UR_Actions'.const.CMD_HACK_CANCEL)
 	{
 		UnitObjectID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
-		Say("Client hack canceled: unit " $ UnitObjectID);
-		class'UR_UIHackingScreen'.static.HostApplyClientCancel(UnitObjectID);
+		Say("Hack canceled by " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": unit " $ UnitObjectID);
+		if (class'UR_Ownership'.static.GetOwner(UnitObjectID) == SenderSlot)
+			class'UR_UIHackingScreen'.static.HostApplyClientCancel(UnitObjectID);
 	}
 	else if (Command == class'UR_Actions'.const.CMD_ACTION_RESULT)
 	{
@@ -731,9 +835,9 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == CMD_CLIENT_READY)
 	{
-		`log("Received client ready",, 'UnitedResistance');
+		`log("Received ready from " $ class'UR_Players'.static.SlotName(SenderSlot),, 'UnitedResistance');
 		if (FindHostSync() != none)
-			FindHostSync().OnClientReady();
+			FindHostSync().OnClientReady(SenderSlot);
 	}
 	else if (Command == CMD_MP_HISTORY_RECEIVED)
 	{
@@ -817,6 +921,15 @@ static function string GetRole()
 	return "none";
 }
 
+/// The local player's name (sent to the host in UR_Hello).
+static function string GetLocalPlayerName()
+{
+	local PlayerController PC;
+
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	return (PC != none && PC.PlayerReplicationInfo != none && PC.PlayerReplicationInfo.PlayerName != "") ? PC.PlayerReplicationInfo.PlayerName : "Player";
+}
+
 static function string GetLocalName()
 {
 	local PlayerController PC;
@@ -831,5 +944,6 @@ defaultproperties
 {
 	ClientGameClass="XComGame.XComMPTacticalGame"
 	ReadyTurnIndex=-2
+	LocalSlot=0
 	bForwardActions=true
 }

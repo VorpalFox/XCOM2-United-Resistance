@@ -72,7 +72,7 @@ static function bool HandleClientContext(XComGameStateContext Context, string Vi
 		Spike.PendingClientHackUnitID = AbilityContext.InputContext.SourceObject.ObjectID; // our own hack (UR_UIHackingScreen)
 
 	Encode(AbilityContext, Params);
-	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_ACTION, Params);
+	class'UR_Players'.static.SendToHost(CMD_ACTION, Params);
 	return true;
 }
 
@@ -92,7 +92,7 @@ static function SendHackChoice(int UnitID, int Option)
 
 	AddInt(UnitID, Params);
 	AddInt(Option, Params);
-	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_HACK_CHOICE, Params);
+	class'UR_Players'.static.SendToHost(CMD_HACK_CHOICE, Params);
 	`log("Client action: hack choice sent (unit " $ UnitID $ ", reward option " $ Option $ ")",, 'UnitedResistance');
 }
 
@@ -102,7 +102,7 @@ static function SendHackCancel(int UnitID)
 	local array<byte> Params;
 
 	AddInt(UnitID, Params);
-	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_HACK_CANCEL, Params);
+	class'UR_Players'.static.SendToHost(CMD_HACK_CANCEL, Params);
 	`log("Client action: hack cancel sent (unit " $ UnitID $ ")",, 'UnitedResistance');
 }
 
@@ -142,13 +142,14 @@ static function SendRawLocationAction(int AbilityID, int SourceID, vector Locati
 	EmptyTiles.Length = 0;
 	AddTiles(EmptyTiles, Params);
 	AddTiles(EmptyTiles, Params);
-	class'XComGameStateNetworkManager'.static.GetGameStateNetworkManager().SendRemoteCommand(CMD_ACTION, Params);
+	class'UR_Players'.static.SendToHost(CMD_ACTION, Params);
 }
 
 /// Client side: ask the host to end the XCOM turn. Returns true if the request was sent.
 static function bool RequestEndTurn(string Via)
 {
 	local UR_NetSpike Spike;
+	local array<byte> Params;
 
 	`log("Client action: end turn (via " $ Via $ ")",, 'UnitedResistance');
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
@@ -157,7 +158,8 @@ static function bool RequestEndTurn(string Via)
 		`log("Client action: forwarding disabled (URForward 0), dropped",, 'UnitedResistance');
 		return false;
 	}
-	Spike.SendEmptyCommand(CMD_END_TURN);
+	Params.Length = 0;
+	class'UR_Players'.static.SendToHost(CMD_END_TURN, Params);
 	return true;
 }
 
@@ -228,7 +230,7 @@ static function string Describe(XComGameStateContext_Ability Context)
 //---------------------------------------------------------------------------------------
 
 /// Decodes an UR_Action, validates it with the host's rules and executes it. Returns the answer for the client.
-static function string ExecuteOnHost(array<byte> Params)
+static function string ExecuteOnHost(int SenderSlot, array<byte> Params)
 {
 	local XComGameStateHistory History;
 	local XComGameState_Ability AbilityState;
@@ -284,8 +286,8 @@ static function string ExecuteOnHost(array<byte> Params)
 		return "refused: " $ AbilityName $ " does not belong to unit " $ SourceID;
 	if (Unit.GetTeam() != eTeam_XCom || !Unit.IsAlive())
 		return "refused: " $ Unit.GetFullName() $ " is not a living XCOM soldier";
-	if (class'UR_Ownership'.static.GetOwner(Unit.ObjectID) != eUROwner_Client)
-		return "refused: " $ Unit.GetFullName() $ " is controlled by the host";
+	if (class'UR_Ownership'.static.GetOwner(Unit.ObjectID) != SenderSlot)
+		return "refused: " $ Unit.GetFullName() $ " is controlled by the " $ class'UR_Ownership'.static.OwnerName(class'UR_Ownership'.static.GetOwner(Unit.ObjectID));
 
 	`TACTICALRULES.GetGameRulesCache_Unit(Unit.GetReference(), UnitCache);
 	foreach UnitCache.AvailableActions(Action)
@@ -426,7 +428,7 @@ static function string EndTurnOnHost()
 	EndTurnContext.SetSendGameState(true);
 	Rules.SubmitGameStateContext(EndTurnContext);
 	EndTurnContext.SetSendGameState(false);
-	return "OK: XCOM turn ended (both players ready)";
+	return "OK: XCOM turn ended (every player ready)";
 }
 
 //---------------------------------------------------------------------------------------

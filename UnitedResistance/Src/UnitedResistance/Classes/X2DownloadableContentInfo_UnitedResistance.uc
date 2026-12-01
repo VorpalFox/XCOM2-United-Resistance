@@ -185,7 +185,7 @@ exec function URStatus()
 /// Host, in a tactical mission: send the mission to the connected client, which loads it.
 exec function URShare()
 {
-	GetNetSpike().ShareMission();
+	GetNetSpike().StartCoopMission();
 }
 
 /// Client: game class used to load the shared mission. Default: XComGame.XComMPTacticalGame.

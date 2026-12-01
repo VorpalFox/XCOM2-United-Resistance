@@ -1,87 +1,125 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_TurnSync.uc
-//  PURPOSE: Work item 3: simultaneous XCOM turn. Both players play the XCOM turn at the same time;
-//           the turn ends only when BOTH have pressed End turn. The first one is "ready" and the
-//           other one is told. When no XCOM soldier can act any more, the game ends the turn by
+//  PURPOSE: Work item 3: simultaneous XCOM turn. All players play the XCOM turn at the same time;
+//           the turn ends only when ALL of them (host and synchronized clients) have pressed End turn.
+//           The others are told who is ready. When no XCOM soldier can act any more, the game ends the turn by
 //           itself like in solo (unchanged).
 //
-//           State on the host only (UR_NetSpike.bHostEndTurnReady / bClientEndTurnReady), reset when
+//           State on the host (UR_NetSpike.EndTurnReadySlots, copied to the clients), reset when
 //           a new XCOM turn begins (ReadyTurnIndex: history index of the turn the flags belong to).
 //           Host's button: UR_TacticalController.PerformEndTurn -> OnHostEndTurn.
 //           Client's button: UR_MPTacticalController.PerformEndTurn -> UR_EndTurn -> OnClientEndTurn.
-//           The host tells the client when it becomes ready (UR_TurnStatus).
+//           The host tells the clients who is ready (UR_TurnStatus).
 //---------------------------------------------------------------------------------------
 
 class UR_TurnSync extends Object;
 
-const CMD_TURN_STATUS = "UR_TurnStatus"; // H -> C: int host ready, int client ready
+const CMD_TURN_STATUS = "UR_TurnStatus"; // H -> C (all): int count, then the slots of the players ready
 
-/// Host: the host pressed End turn. Returns true if the turn ends now (both ready).
+/// Host: the host pressed End turn. Returns true if the turn ends now (everybody ready).
 static function bool OnHostEndTurn()
 {
-	local UR_NetSpike Spike;
-
-	Spike = GetSpike();
 	ResetIfNewTurn();
-	Spike.bHostEndTurnReady = true;
-	if (class'UR_Ownership'.static.IsPartnerAway())
+	SetReady(class'UR_Players'.const.HOST_SLOT);
+	if (AllReady())
 	{
-		Reset(); // the partner left: nobody to wait for
-		return true;
-	}
-	if (Spike.bClientEndTurnReady)
-	{
-		class'UR_NetSpike'.static.Say("End of the XCOM turn: both players are ready");
+		class'UR_NetSpike'.static.Say("End of the XCOM turn: every player is ready");
 		Reset();
 		return true;
 	}
-	class'UR_NetSpike'.static.Say("You are ready to end the turn: waiting for your partner");
+	class'UR_NetSpike'.static.Say("You are ready to end the turn: waiting for the other players");
 	SendStatus();
 	return false;
 }
 
-/// Host: the client pressed End turn (UR_EndTurn). Returns the answer for the client.
-static function string OnClientEndTurn()
+/// Host: a client pressed End turn (UR_EndTurn). Returns the answer for the client.
+static function string OnClientEndTurn(int Slot)
 {
-	local UR_NetSpike Spike;
 	local string Refusal;
 
 	Refusal = CheckXComTurn();
 	if (Refusal != "")
 		return Refusal;
-	Spike = GetSpike();
 	ResetIfNewTurn();
-	Spike.bClientEndTurnReady = true;
-	if (Spike.bHostEndTurnReady)
+	SetReady(Slot);
+	if (AllReady())
 	{
 		Reset();
 		return class'UR_Actions'.static.EndTurnOnHost();
 	}
-	class'UR_NetSpike'.static.Say("Your partner is ready to end the turn: press End turn when you are done");
-	return "OK: ready, waiting for the host to end its turn";
+	SendStatus();
+	if (!IsReady(class'UR_Players'.const.HOST_SLOT))
+	{
+		class'UR_NetSpike'.static.Say("The " $ class'UR_Players'.static.SlotName(Slot) $ " is ready to end the turn: press End turn when you are done");
+		return "OK: ready, waiting for the host to end its turn";
+	}
+	return "OK: ready, waiting for the other players to end their turn";
 }
 
-/// Client: the host became ready.
+/// Host: a player left (UR_Players.OnPlayerLost): if everybody still there is ready, end the turn.
+static function OnPlayerLeft()
+{
+	if (GetSpike().EndTurnReadySlots.Length > 0 && CheckXComTurn() == "" && AllReady())
+	{
+		class'UR_NetSpike'.static.Say("End of the XCOM turn: every player still there is ready");
+		Reset();
+		class'UR_Actions'.static.EndTurnOnHost();
+	}
+}
+
+/// Every player who plays now (host, synchronized clients) pressed End turn. A player loading the mission
+/// or away does not count.
+static function bool AllReady()
+{
+	local UR_NetSpike Spike;
+	local int Slot;
+
+	Spike = GetSpike();
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if ((Slot == class'UR_Players'.const.HOST_SLOT || Spike.PlayerStates[Slot] == class'UR_Players'.const.STATE_READY) && !IsReady(Slot))
+			return false;
+	}
+	return IsReady(class'UR_Players'.const.HOST_SLOT);
+}
+
+static function bool IsReady(int Slot)
+{
+	return GetSpike().EndTurnReadySlots.Find(Slot) != INDEX_NONE;
+}
+
+static function SetReady(int Slot)
+{
+	if (!IsReady(Slot))
+		GetSpike().EndTurnReadySlots.AddItem(Slot);
+}
+
+/// Client: who is ready.
 static function OnStatusReceived(array<byte> Params)
 {
-	local int HostReady, ClientReady;
+	local UR_NetSpike Spike;
+	local int Count, Idx;
 
-	HostReady = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-	ClientReady = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-	GetSpike().bPartnerEndTurnReady = HostReady != 0;
-	if (HostReady != 0 && ClientReady == 0)
-		class'UR_NetSpike'.static.Say("Your partner is ready to end the turn: press End turn when you are done");
+	Spike = GetSpike();
+	Spike.EndTurnReadySlots.Length = 0;
+	Count = class'UR_Players'.static.GetInt(Params);
+	for (Idx = 0; Idx < Count; ++Idx)
+		Spike.EndTurnReadySlots.AddItem(class'UR_Players'.static.GetInt(Params));
+	if (!IsReady(Spike.LocalSlot))
+		class'UR_NetSpike'.static.Say(Count $ " player(s) ready to end the turn: press End turn when you are done");
 }
 
 static function SendStatus()
 {
 	local UR_NetSpike Spike;
 	local array<byte> Params;
+	local int Slot;
 
 	Spike = GetSpike();
-	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Spike.bHostEndTurnReady ? 1 : 0, Params);
-	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Spike.bClientEndTurnReady ? 1 : 0, Params);
-	class'UR_NetSpike'.static.GetNetMgr().SendRemoteCommand(CMD_TURN_STATUS, Params);
+	class'UR_Players'.static.AddInt(Spike.EndTurnReadySlots.Length, Params);
+	foreach Spike.EndTurnReadySlots(Slot)
+		class'UR_Players'.static.AddInt(Slot, Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_TURN_STATUS, Params);
 }
 
 /// "" during the XCOM unit actions phase, else the refusal.
@@ -109,8 +147,7 @@ static function ResetIfNewTurn()
 	TurnIndex = FindTurnBegin(-1, true);
 	if (TurnIndex != Spike.ReadyTurnIndex)
 	{
-		Spike.bHostEndTurnReady = false;
-		Spike.bClientEndTurnReady = false;
+		Spike.EndTurnReadySlots.Length = 0;
 		Spike.ReadyTurnIndex = TurnIndex;
 	}
 }
@@ -143,8 +180,7 @@ static function Reset()
 	local UR_NetSpike Spike;
 
 	Spike = GetSpike();
-	Spike.bHostEndTurnReady = false;
-	Spike.bClientEndTurnReady = false;
+	Spike.EndTurnReadySlots.Length = 0;
 }
 
 static function UR_NetSpike GetSpike()

@@ -358,10 +358,22 @@ function HostTick()
 	}
 	else if (!bShared)
 	{
-		// Work item 4: UR_HostTacticalListener shares the mission by itself once the client is connected.
+		// Work item 4 / multiplayer: once a player joined (UR_Hello -> UR_Welcome), UR_HostTacticalListener shows
+		// the "Start co-op" button; the test presses it like the host would.
+		if (GetSpike().bHostCoopPending && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) > 0
+			&& class'UR_Players'.static.GetStateAge(1) > 2 && WaitTime > 3)
+		{
+			Check(class'UR_HostTacticalListener'.static.FindStartButton() != none && class'UR_HostTacticalListener'.static.FindStartButton().bIsVisible,
+				"host: the Start co-op button is shown once a player joined");
+			Check(GetSpike().PlayerStates.Length == 2 && GetSpike().PlayerStates[1] == class'UR_Players'.const.STATE_LOBBY,
+				"host: the client is player 2 in the list of players");
+			class'UR_HostTacticalListener'.static.FindStartButton().OnClickedDelegate(class'UR_HostTacticalListener'.static.FindStartButton());
+		}
 		if (!GetSpike().bHostCoopPending)
 		{
 			bShared = true;
+			Check(GetSpike().bRosterLocked && class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_LOADING,
+				"host: list of players locked, player 2 loading the mission");
 			Pass("host: the mission was shared by the co-op host flow (client connected: " $ NetMgr.Connections.Length $ ")");
 			Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
 			CheckHostOwnership();
@@ -379,7 +391,7 @@ function HostTick()
 		Info("host: full history sent again to the synchronized client");
 		GetSpike().ResendFullHistory();
 	}
-	else if (GetSpike().bClientEndTurnReady && !GetSpike().bHostEndTurnReady && !bHostEndedTurn)
+	else if (class'UR_TurnSync'.static.IsReady(1) && !class'UR_TurnSync'.static.IsReady(0) && !bHostEndedTurn)
 	{
 		// Work item 3: the client is ready; the host plays its End turn button a moment later.
 		if (WaitTime > 2)
@@ -400,10 +412,11 @@ function HostReconnectTick()
 	local array<XComGameState_Unit> Units;
 	local int Idx, NumLocal;
 
-	if (!bCheckedPartnerAway && NumClientLosses == 1)
+	if (!bCheckedPartnerAway && NumClientLosses == 1 && (class'UR_Players'.static.GetState(1) != class'UR_Players'.const.STATE_READY || WaitTime > 10))
 	{
 		bCheckedPartnerAway = true;
-		Check(class'UR_Ownership'.static.IsPartnerAway(), "host: the partner is away after the client's connection closed");
+		Check(class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_AWAY || class'UR_Players'.static.GetState(1) == class'UR_Players'.const.STATE_RETURNING,
+			"host: player 2 is away after its connection closed (roll call, state " $ class'UR_Players'.static.GetState(1) $ ")");
 		class'UR_NetSpike'.static.GetXComUnits(Units);
 		for (Idx = 0; Idx < Units.Length; ++Idx)
 		{
@@ -416,7 +429,7 @@ function HostReconnectTick()
 	{
 		bCheckedReshare = true;
 		Pass("host: the mission was shared again with the reconnected client after " $ int(WaitTime) $ " s");
-		Check(!class'UR_Ownership'.static.IsPartnerAway(), "host: the partner is back");
+		Check(class'UR_Players'.static.IsPresent(1), "host: player 2 is back");
 		CheckHostOwnership();
 	}
 	if (NumClientLosses >= 2 || (!bCheckedReshare && WaitTime > 240))
@@ -550,7 +563,7 @@ function CheckHostOwnership()
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == eUROwner_Client)
+		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) != class'UR_Players'.const.HOST_SLOT)
 			++NumClient;
 	}
 	Check(NumClient > 0 && NumClient < Units.Length, "host: soldiers split between host and client (" $ NumClient $ " of " $ Units.Length $ " to the client)");
@@ -590,6 +603,13 @@ function OnConnectionClosed()
 		Info("host: the client's connection closed (" $ NumClientLosses $ ")");
 		NextPhase();
 	}
+}
+
+/// From UR_Players.OnPlayerLost (host: the roll call found a player gone).
+function OnPlayerLost(int Slot)
+{
+	if (bActive && Role == "host")
+		Info("host: player " $ (Slot + 1) $ " marked away");
 }
 
 //---------------------------------------------------------------------------------------
@@ -702,6 +722,7 @@ function RunScenario()
 		}
 		Check(class'UR_Ownership'.static.IsLocallyControlled(Unit.ObjectID), "the selected soldier is one of the client's (" $ Unit.GetFullName() $ ")");
 		class'UR_Ownership'.static.LogTable("client, at the start of the scenario");
+		Check(Spike.LocalSlot == 1, "client: welcomed by the host as player 2 (slot " $ Spike.LocalSlot $ ")");
 		CheckPartnerFlags(PC);
 		TestUnitID = Unit.ObjectID;
 		StartTile = Unit.TileLocation;

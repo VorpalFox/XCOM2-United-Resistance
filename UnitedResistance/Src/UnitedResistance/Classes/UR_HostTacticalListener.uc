@@ -1,36 +1,43 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_HostTacticalListener.uc
 //  PURPOSE: Work item 4, host in a mission started with "Host (co-op)" (UR_NetSpike.bHostCoopPending):
-//           shows "waiting for a player" on the tactical HUD, and shares the mission by itself once a
-//           player is connected and the mission is ready (the same as typing URShare).
+//           shows "waiting for players" on the tactical HUD, then the number of players who joined and a
+//           "Start co-op" button: it shares the mission with them (UR_NetSpike.StartCoopMission, the same as
+//           typing URShare) and locks the list of players (see UR_Players).
 //  NOTE:    no reference to the HUD or its panels is kept (listeners live for the whole game, see
-//           UR_ShellListener): the HUD is looked up each time; ConnectedTime is a plain float.
+//           UR_ShellListener): the HUD is looked up each time; LastCount is a plain int.
 //---------------------------------------------------------------------------------------
 
 class UR_HostTacticalListener extends UIScreenListener;
 
 const POLL_INTERVAL = 0.5;
-const SHARE_DELAY = 3.0; // seconds after the connection, like a player typing URShare
 
 var localized string m_strWaiting;
+var localized string m_strPlayers;   // "%COUNT"
+var localized string m_strStart;
 var localized string m_strSharing;
 
-var float ConnectedTime;
+var int LastCount; // players shown in the status (a plain int: no screen reference)
 
 event OnInit(UIScreen Screen)
 {
 	local UR_NetSpike Spike;
 	local UIText StatusText;
+	local UIButton StartButton;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike == none || !Spike.bHostCoopPending || Spike.bIsSharedMissionClient)
 		return;
 	StatusText = Screen.Spawn(class'UIText', Screen).InitText('UR_HostStatusText');
 	StatusText.AnchorTopCenter();
-	StatusText.SetPosition(-300, 110);
-	StatusText.SetWidth(600);
-	SetStatus(m_strWaiting, eUIState_Warning);
-	ConnectedTime = 0;
+	StatusText.SetPosition(-350, 110);
+	StatusText.SetWidth(700);
+	StartButton = Screen.Spawn(class'UIButton', Screen).InitButton('UR_StartCoopButton', m_strStart, OnStartClicked);
+	StartButton.AnchorTopCenter();
+	StartButton.SetPosition(-80, 150);
+	StartButton.Hide();
+	LastCount = -1;
+	Poll();
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
 }
 
@@ -42,38 +49,66 @@ static function UITacticalHUD FindHUD()
 	return (PC != none && PC.Pres != none) ? UITacticalHUD(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UITacticalHUD')) : none;
 }
 
+/// The "Start co-op" button, once at least one player joined (also used by the automated test).
+static function UIButton FindStartButton()
+{
+	local UITacticalHUD HUD;
+
+	HUD = FindHUD();
+	return HUD != none ? UIButton(HUD.GetChildByName('UR_StartCoopButton', false)) : none;
+}
+
 function Poll()
 {
 	local UR_NetSpike Spike;
 	local UITacticalHUD HUD;
+	local UIButton StartButton;
+	local int Count;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	HUD = FindHUD();
+	StartButton = FindStartButton();
 	if (!Spike.bHostCoopPending)
 	{
+		// shared (button, URShare or automated test)
 		if (HUD != none)
+		{
 			HUD.ClearTimer(nameof(Poll), self);
+			HUD.SetTimer(8.0, false, nameof(HideStatus), self);
+		}
+		if (StartButton != none)
+			StartButton.Hide();
+		SetStatus(m_strSharing, eUIState_Good);
 		return;
 	}
-	if (`TACTICALRULES == none || `TACTICALRULES.GetStateName() != 'TurnPhase_UnitActions')
+	class'UR_Players'.static.UpdatePresence(); // players who left before the start
+	Count = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
+	if (Count == LastCount)
 		return;
-	if (class'UR_NetSpike'.static.GetNetMgr().Connections.Length == 0)
+	LastCount = Count;
+	if (Count == 0)
 	{
-		ConnectedTime = 0;
-		return;
+		SetStatus(m_strWaiting, eUIState_Warning);
+		if (StartButton != none)
+			StartButton.Hide();
 	}
-	ConnectedTime += POLL_INTERVAL;
-	if (ConnectedTime < SHARE_DELAY)
-		return;
+	else
+	{
+		SetStatus(Repl(m_strPlayers, "%COUNT", string(Count)), eUIState_Good);
+		if (StartButton != none)
+			StartButton.Show();
+	}
+}
 
-	Spike.bHostCoopPending = false;
-	if (HUD != none)
+function OnStartClicked(UIButton Button)
+{
+	if (`TACTICALRULES == none || `TACTICALRULES.GetStateName() != 'TurnPhase_UnitActions')
 	{
-		HUD.ClearTimer(nameof(Poll), self);
-		HUD.SetTimer(8.0, false, nameof(HideStatus), self);
+		class'UR_NetSpike'.static.Say("Co-op: wait for your turn to start the co-op mission");
+		return;
 	}
-	SetStatus(m_strSharing, eUIState_Good);
-	Spike.ShareMission();
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().StartCoopMission();
+	Poll();
 }
 
 function HideStatus()

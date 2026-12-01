@@ -3,26 +3,47 @@
 //  PURPOSE: Replaces UIUnitFlag, the flag above each unit (ModClassOverrides).
 //           Work item 2: during a co-op session (or while the client loads it), the soldiers controlled
 //           by the other player show a "PARTNER" tag next to their nickname, so that each player sees
-//           at a glance which soldiers are theirs. Unchanged elsewhere.
+//           at a glance which soldiers are theirs. With more than 2 players, the tag is the owner's
+//           number instead ("PLAYER 3"). Unchanged elsewhere.
 //---------------------------------------------------------------------------------------
 
 class UR_UIUnitFlag extends UIUnitFlag;
 
 var localized string m_strPartnerTag;
+var localized string m_strPlayerTag; // "PLAYER %N"
 
 simulated function SetNames(string unitName, string unitNickName)
 {
+	local string OwnerTag;
+
 	if (IsPartnerUnit())
-		unitNickName = (unitNickName == "") ? m_strPartnerTag : (unitNickName @ "-" @ m_strPartnerTag);
+	{
+		OwnerTag = (CountPlayers() > 2) ? Repl(m_strPlayerTag, "%N", string(class'UR_Ownership'.static.GetOwner(StoredObjectID) + 1)) : m_strPartnerTag;
+		unitNickName = (unitNickName == "") ? OwnerTag : (unitNickName @ "-" @ OwnerTag);
+	}
 	super.SetNames(unitName, unitNickName);
 }
 
-/// True if this flag's unit is an XCOM soldier controlled by the other player.
+static function int CountPlayers()
+{
+	local UR_NetSpike Spike;
+	local int Slot, Count;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Spike.PlayerStates[Slot] != class'UR_Players'.const.STATE_EMPTY)
+			++Count;
+	}
+	return Count;
+}
+
+/// True if this flag's unit is an XCOM soldier controlled by another player (not one the host holds for an absent player).
 simulated function bool IsPartnerUnit()
 {
 	local XComGameState_Unit Unit;
 
-	if (!class'UR_Session'.static.IsCoopSessionOrLoading() || class'UR_Ownership'.static.IsPartnerAway())
+	if (!class'UR_Session'.static.IsCoopSessionOrLoading() || class'UR_Ownership'.static.IsHeldForAbsentPlayer(StoredObjectID))
 		return false;
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(StoredObjectID));
 	return Unit != none && Unit.GetTeam() == eTeam_XCom

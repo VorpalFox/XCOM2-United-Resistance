@@ -4,57 +4,64 @@
 //           grown and the ruleset is idle, send the new frames to the client (partial history).
 //           The client's MP replay manager visualizes them as they arrive.
 //
-//           Flow control: we only send once the client said it is ready (replay started), and
-//           we wait for its acknowledgement (the MP ruleset answers "HistoryReceived" by itself)
-//           before sending again.
+//           Flow control: we only send once a client said it is ready (replay started), never while
+//           another one is loading, and we wait for the acknowledgements (the MP ruleset answers
+//           "HistoryReceived" by itself, one per synchronized client) before sending again.
+//           Several players: see UR_Players.
 //---------------------------------------------------------------------------------------
 
 class UR_HostSync extends Actor;
 
 const SETTLE_DELAY = 0.25;   // seconds the history must stay unchanged before we send (groups a chain of states)
-const ACK_TIMEOUT = 10.0;    // seconds before we stop waiting for an acknowledgement and allow a new send
-const RESHARE_DELAY = 3.0;   // seconds a client must be connected before the mission is shared again
+const ACK_TIMEOUT = 10.0;    // seconds before we stop waiting for the acknowledgements and allow a new send
+const RESHARE_DELAY = 3.0;   // seconds after a player came back before the mission is shared again
 
-var float ReconnectedTime;   // the partner left and a client is connected again since that long
-
-var bool bClientReady;       // the client loaded the mission and started its replay
 var bool bAwaitingAck;       // a partial history is on its way
+var int AcksExpected;        // acknowledgements still expected (one per synchronized client; they carry no sender)
 var int LastSentNumStates;   // history size at the last send
 var int LastSeenNumStates;   // history size at the last tick
 var float SettleTime;        // time since the history last changed
-var float AckWaitTime;       // time spent waiting for the acknowledgement
+var float AckWaitTime;       // time spent waiting for the acknowledgements
 var int NumSends;
+var float ReturningTime;     // a player came back (UR_Players.STATE_RETURNING) since that long
+var bool bLoggedHold;
 
-/// Called when the full history has just been sent to the client.
+/// Called when the full history has just been sent.
 function OnFullHistorySent()
 {
 	LastSentNumStates = `XCOMHISTORY.GetNumGameStates();
 	LastSeenNumStates = LastSentNumStates;
-	bClientReady = false;
-	bAwaitingAck = false;
-	`log("HostSync: full history sent (" $ LastSentNumStates $ " frames), waiting for the client to be ready",, 'UnitedResistance');
+	`log("HostSync: full history sent (" $ LastSentNumStates $ " frames), waiting for the players to be ready",, 'UnitedResistance');
 }
 
-function OnClientReady()
+/// UR_ClientReady: the player loaded the mission and started its replay.
+function OnClientReady(int Slot)
 {
-	bClientReady = true;
-	`log("HostSync: client ready, live sync started (history=" $ `XCOMHISTORY.GetNumGameStates() $ " frames)",, 'UnitedResistance');
+	class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_READY);
+	class'UR_Players'.static.SendRoster();
+	class'UR_UIUnitFlag'.static.RefreshAll();
+	`log("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, live sync (history=" $ `XCOMHISTORY.GetNumGameStates() $ " frames, "
+		$ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY) $ " player(s) synchronized)",, 'UnitedResistance');
 }
 
-function OnClientLost()
+function OnClientLost(int Slot)
 {
-	if (bClientReady)
-		`log("HostSync: client lost after" @ NumSends @ "sends, live sync stopped, the mission goes on solo",, 'UnitedResistance');
-	bClientReady = false;
-	bAwaitingAck = false;
+	`log("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " lost after" @ NumSends @ "sends, the mission goes on",, 'UnitedResistance');
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY) == 0)
+	{
+		bAwaitingAck = false;
+		AcksExpected = 0;
+	}
 }
 
 function OnHistoryAcknowledged()
 {
-	if (bAwaitingAck)
+	if (AcksExpected > 0)
+		--AcksExpected;
+	if (bAwaitingAck && AcksExpected == 0)
 	{
 		bAwaitingAck = false;
-		`log("HostSync: client acknowledged send #" $ NumSends $ " after" @ int(AckWaitTime * 1000.0) @ "ms",, 'UnitedResistance');
+		`log("HostSync: send #" $ NumSends $ " acknowledged after" @ int(AckWaitTime * 1000.0) @ "ms",, 'UnitedResistance');
 	}
 }
 
@@ -64,18 +71,30 @@ event Tick(float DeltaTime)
 
 	super.Tick(DeltaTime);
 
+	class'UR_Players'.static.UpdatePresence();
 	if (CheckReconnection(DeltaTime))
 		return;
-	if (!bClientReady || !`XCOMNETMANAGER.HasConnections())
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY) == 0 || !`XCOMNETMANAGER.HasConnections())
 		return;
+	// A player is loading the mission: hold the frames (its map is built from the full history it received; the
+	// frames sent from now on are visualized once its replay runs). The others see them when it is ready.
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0)
+	{
+		if (!bLoggedHold)
+			`log("HostSync: a player is loading the mission, live sync on hold",, 'UnitedResistance');
+		bLoggedHold = true;
+		return;
+	}
+	bLoggedHold = false;
 
 	if (bAwaitingAck)
 	{
 		AckWaitTime += DeltaTime;
 		if (AckWaitTime < ACK_TIMEOUT)
 			return;
-		`log("HostSync: no acknowledgement after" @ int(ACK_TIMEOUT) $ "s, allowing a new send",, 'UnitedResistance');
+		`log("HostSync: " $ AcksExpected $ " acknowledgement(s) missing after" @ int(ACK_TIMEOUT) $ "s, allowing a new send",, 'UnitedResistance');
 		bAwaitingAck = false;
+		AcksExpected = 0;
 	}
 
 	NumStates = `XCOMHISTORY.GetNumGameStates();
@@ -105,28 +124,26 @@ event Tick(float DeltaTime)
 	`XCOMNETMANAGER.SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	LastSentNumStates = NumStates;
 	bAwaitingAck = true;
+	AcksExpected = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_READY);
 	AckWaitTime = 0.0;
 }
 
-/// Disconnection: once the partner left (UR_NetSpike.bPartnerAway) and a client is connected again, share
-/// the mission again during the XCOM turn, keeping the soldiers' split. Returns true if it shared now.
+/// Reconnection: a known player said hello again (UR_Players.OnHello, STATE_RETURNING): share the mission
+/// again during the XCOM turn, keeping the soldiers' split. Returns true if it shared now.
 function bool CheckReconnection(float DeltaTime)
 {
-	local UR_NetSpike Spike;
-
-	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike == none || !Spike.bPartnerAway || `XCOMNETMANAGER.Connections.Length == 0)
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_RETURNING) == 0)
 	{
-		ReconnectedTime = 0;
+		ReturningTime = 0;
 		return false;
 	}
-	ReconnectedTime += DeltaTime;
-	if (ReconnectedTime < RESHARE_DELAY || `TACTICALRULES == none || `TACTICALRULES.BuildingLatentGameState
+	ReturningTime += DeltaTime;
+	if (ReturningTime < RESHARE_DELAY || `TACTICALRULES == none || `TACTICALRULES.BuildingLatentGameState
 		|| `TACTICALRULES.GetStateName() != 'TurnPhase_UnitActions')
 		return false;
-	`log("HostSync: a client is connected again (" $ `XCOMNETMANAGER.Connections.Length $ " connections), sharing the mission again",, 'UnitedResistance');
-	ReconnectedTime = 0;
-	Spike.ShareMission(true);
+	`log("HostSync: player(s) back, sharing the mission again",, 'UnitedResistance');
+	ReturningTime = 0;
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ShareMission(true);
 	return true;
 }
 

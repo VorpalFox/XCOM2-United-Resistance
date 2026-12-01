@@ -23,7 +23,8 @@ var localized string m_strJoin;
 var localized string m_strLeave;
 var localized string m_strJoinTitle;
 var localized string m_strConnecting;    // "%ADDRESS"
-var localized string m_strConnected;
+var localized string m_strConnected;    // "%N": our player number
+var localized string m_strRefused;      // "%REASON"
 var localized string m_strLoading;
 var localized string m_strFailed;        // "%ADDRESS"
 var localized string m_strLeft;
@@ -164,7 +165,11 @@ function Poll()
 		SetStatus(Repl(m_strConnecting, "%ADDRESS", Spike.JoinAddress), eUIState_Warning);
 		break;
 	case "connected":
-		SetStatus(m_strConnected, eUIState_Good);
+		SetStatus(Repl(m_strConnected, "%N", string(Spike.LocalSlot + 1)), eUIState_Good);
+		break;
+	case "refused":
+		SetStatus(Repl(m_strRefused, "%REASON", Spike.JoinRefusal), eUIState_Bad);
+		EnsureJoinButton();
 		break;
 	case "loading":
 		SetStatus(m_strLoading, eUIState_Good);

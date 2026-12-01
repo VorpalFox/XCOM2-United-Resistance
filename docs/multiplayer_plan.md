@@ -34,12 +34,16 @@ Objectif : jusqu'à 4 joueurs (l'hôte et 3 clients) dans une mission, avec les 
 | Partie | Aujourd'hui (2 joueurs) | Avec N joueurs |
 |---|---|---|
 | Propriété | `EUROwner` hôte / client | Place du joueur (0 à 3). Répartition automatique : chacun son tour, dans l'ordre des places |
-| Repère sur les soldats | « PARTENAIRE » | Nom du joueur qui contrôle le soldat |
+| Repère sur les soldats | « PARTENAIRE » | « PARTENAIRE » à deux, « JOUEUR n » au-delà (les noms des clients sans Steam ne sont pas lisibles) |
 | Absence | `bPartnerAway` | Présence par place ; l'hôte contrôle les soldats des absents |
 | Fin de tour | hôte prêt + client prêt | Tous les joueurs présents prêts |
-| Diffusion | un client prêt, un accusé | Clients prêts comptés, un accusé par client prêt |
+| Diffusion | un client prêt, un accusé | Clients prêts comptés, un accusé par client prêt ; envois retenus pendant qu'un joueur charge la mission (les autres voient les actions avec ce retard) |
 | Piratage | un choix en attente | Inchangé : le choix en attente est lié au soldat, donc à son propriétaire |
 | Lancement | Partage 3 s après la connexion du client | Bouton « Lancer la co-op (N joueurs) » sur le HUD de l'hôte ; le test automatique l'appuie |
+
+## État (2026-12-01)
+
+Codé et vérifié à deux joueurs par le test automatique (hôte 36/36, client 38/38) : identifiant, places, liste verrouillée au lancement, adressage, appel, reconnexion par identifiant, propriété par place, fin de tour à N, diffusion retenue pendant un chargement, bouton « Lancer la co-op ». Détail : section 4.15 de [ARCHITECTURE.md](ARCHITECTURE.md). Pas encore essayé à trois jeux ou plus, ni le refus d'un inconnu.
 
 ## Tests
 

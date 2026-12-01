@@ -138,7 +138,8 @@ Vue d'ensemble :
 | `UR_UIUnitFlag` | `UIUnitFlag` | hôte + client | un drapeau d'unité | Repère « PARTENAIRE » sur les soldats de l'autre joueur |
 | `UR_TurnSync` | `Object` (statique) | hôte + client | — | Chantier 3 : le tour XCOM se termine quand les deux joueurs sont prêts |
 | `UR_ShellListener`, `UR_SkirmishListener`, `UR_HostTacticalListener` | `UIScreenListener` | hôte + client | toute la partie | Chantier 4 : menus (mention du mod, Rejoindre, Héberger, partage automatique) |
-| `UR_Settings` | `Object` (config) | client | — | Dernière adresse saisie |
+| `UR_Settings` | `Object` (config) | hôte + client | — | Dernière adresse saisie, identifiant de joueur |
+| `UR_Players` | `Object` (statique) | hôte + client | — | Plusieurs joueurs : liste des joueurs et places, adressage des commandes, appel après une fermeture |
 | `UR_AbilityRules` | `Object` (statique) | hôte | — | Règle du piratage qui retrouve `UR_UIHackingScreen` |
 | `UR_Visualizations` | `Object` (statique) | hôte + client | — | Copies de fonctions de visualisation du jeu, avec le comportement solo en session (mise en overwatch) |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo |
@@ -202,8 +203,13 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 | `bHistoryReceived` | client | L'historique complet est arrivé. |
 | `bIsSharedMissionClient` | client | On est (ou on va être) dans une mission partagée. Lu par `UR_ClientTacticalListener`. |
 | `bForwardActions` | client | Envoyer les actions de l'interface à l'hôte (défaut `true`). |
-| `bPartnerAway` | hôte | Le client de la mission partagée est parti : l'hôte contrôle toute l'escouade jusqu'à son retour (section 4.14). |
-| `NumReshares` | hôte | Nombre de re-partages à un client revenu (lu par le test automatique). |
+| `PlayerIds`, `PlayerNames`, `PlayerStates`, `PlayerStateTimes` | hôte (noms et états copiés chez les clients) | Liste des joueurs, indexée par place (section 4.15). |
+| `bRosterLocked` | hôte | La mission a été partagée : seuls les joueurs connus peuvent revenir. |
+| `LocalSlot` | les deux | Notre place : 0 chez l'hôte, donnée par l'hôte chez un client (`-1` avant). |
+| `RollCallAnswers`, `RollCallDeadline` | hôte | Appel en cours après une fermeture de connexion. |
+| `bHelloSent`, `JoinRefusal` | client | `UR_Hello` envoyé pour cette connexion ; raison d'un refus de l'hôte. |
+| `EndTurnReadySlots` | hôte (copie chez les clients) | Places des joueurs prêts à finir le tour (section 4.12). |
+| `NumReshares` | hôte | Nombre de re-partages à des joueurs revenus (lu par le test automatique). |
 | `bRejoinPending` | client | La connexion à l'hôte a été perdue en mission : rejoindre de nouveau depuis le menu principal. |
 
 **Fonctions**
@@ -214,14 +220,15 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 | `Join(Address, Port)` | client | Enlève les guillemets, applique les valeurs par défaut, `CreateClient` puis `ForceConnectionAttempt`. |
 | `Leave()` | les deux | `Disconnect` et arrêt de l'écoute. |
 | `LogStatus()` | les deux | Rôle, connexions, état de validation. |
-| `ShareMission(bReconnect)` | hôte | Vérifie qu'on héberge et qu'on est en mission, répartit les soldats (ou, si `bReconnect`, garde la répartition et ne fait qu'ajouter les nouvelles unités), remet `bPartnerAway` à faux, envoie l'historique complet (`SendHistory`), prépare `UR_HostSync` (`OnFullHistorySent`), puis envoie `UR_LoadMission`. |
+| `ShareMission(bReconnect)` | hôte | Vérifie qu'on héberge et qu'on est en mission. Premier partage : les joueurs connectés (`STATE_LOBBY`) reçoivent la mission, les soldats sont répartis entre eux et la liste est verrouillée. `bReconnect` : seuls les joueurs revenus (`STATE_RETURNING`) la reçoivent, la répartition est gardée (seules les nouvelles unités sont attribuées). Les joueurs visés passent en `STATE_LOADING`. Envoie la table, l'historique complet (`SendHistory`, à toutes les connexions), prépare `UR_HostSync` (`OnFullHistorySent`), puis `UR_LoadMission` à chaque joueur visé et la liste des joueurs. |
+| `StartCoopMission()` | hôte | Bouton « Lancer la co-op », `URShare` ou test : `bHostCoopPending = false`, puis `ShareMission`. |
+| `ResendFullHistory()` | hôte | **(dev)** `URResendHistory`. |
 | `OnReceiveHistory()` | client | Délégué : historique complet reçu (le code natif a déjà remplacé notre historique). Ignoré si on est déjà en mission. |
 | `TryLoadSharedMission()` | client | Attend d'avoir **et** la demande **et** l'historique (ils arrivent dans un ordre quelconque), puis `open <PlotMapName>?game=<ClientGameClass>`. |
 | `StartClientReplay()` | client | Appelée par le listener jusqu'à ce qu'elle renvoie `true`. Attend que le ruleset ait fini `LoadTacticalGame`, lance `XComMPReplayMgr.ResumeReplay()`, envoie `UR_ClientReady`, puis rend le ruleset interactif (`UR_ClientRuleset.SetInteractive(true)`). Affiche une erreur en console si le replay JcJ ou notre ruleset manque. |
 | `SetClientGameClass()` | client | **(dev)** Change `ClientGameClass`. |
 | `OnReceivePartialHistory()` | client | Délégué : écrit la taille de l'historique dans le log (le ruleset JcJ fait le reste). |
-| `OnConnectionClosed()` | les deux | Délégué. Hôte en mission partagée : `UR_HostSync.OnClientLost` puis `OnPartnerLost`. Client en mission partagée : contrôles coupés, `bRejoinPending`, retour au menu principal 3 s plus tard (`UR_ClientRuleset.ReturnToMainMenu`). Sa simple présence empêche le jeu de renvoyer au menu principal. |
-| `OnPartnerLost()` | hôte | `bPartnerAway`, oubli de « client prêt » pour la fin de tour, annulation d'un piratage du client en attente de son choix, drapeaux redessinés, message en console. |
+| `OnConnectionClosed()` | les deux | Délégué. Hôte : appel des joueurs (`UR_Players.StartRollCall`). Client en mission partagée : contrôles coupés, `bRejoinPending`, retour au menu principal 3 s plus tard (`UR_ClientRuleset.ReturnToMainMenu`). Sa simple présence empêche le jeu de renvoyer au menu principal. |
 | `OnBackToMainMenu()` | client | Appelée par `UR_ShellListener` à chaque menu principal. Au retour d'une mission partagée : oublie la mission, ferme la connexion, et si `bRejoinPending`, relance `StartJoin` avec la même adresse. |
 | `static GetOrSpawnHostSync()`, `static FindHostSync()` | hôte | Retrouve (par `AllActors`) ou crée l'acteur `UR_HostSync` de la carte actuelle. |
 | `SendEmptyCommand(Command)` | les deux | Remote command sans paramètre. |
@@ -239,22 +246,23 @@ Objet central, hérité du spike technique. **Survit aux changements de carte** 
 | `static GetNetMgr()` | — | `XComGameStateNetworkManager`. |
 | `static GetRole()` | — | `"host"` si `HasServerConnection()`, `"client"` si `HasClientConnection()`, sinon `"none"`. |
 | `static GetLocalName()` | — | Nom du joueur local et rôle. |
+| `static GetLocalPlayerName()` | — | Nom du joueur local (envoyé dans `UR_Hello`). |
 
 ### 4.3 `UR_HostSync`
 
-Acteur invisible (`bHidden`, `bAlwaysTick` pour continuer pendant les menus), créé par `ShareMission` dans la carte de l'hôte. Il disparaît avec la carte.
+Acteur invisible (`bHidden`, `bAlwaysTick` pour continuer pendant les menus), créé par `ShareMission` dans la carte de l'hôte. Il disparaît avec la carte. Il diffuse à toutes les connexions (le jeu n'envoie pas à une seule) ; le code natif suit pour chaque connexion où elle en est.
 
 | Élément | Description |
 |---|---|
 | `SETTLE_DELAY = 0.25` | L'historique doit rester stable 0,25 s avant un envoi (regroupe une chaîne de frames). |
-| `ACK_TIMEOUT = 10` | Au-delà, on n'attend plus l'accusé de réception. |
-| `bClientReady`, `bAwaitingAck`, `LastSentNumStates`, `LastSeenNumStates`, `SettleTime`, `AckWaitTime`, `NumSends` | État du contrôle de flux. |
-| `OnFullHistorySent()` | Mémorise la taille envoyée, attend que le client soit prêt. |
-| `OnClientReady()` | Reçu `UR_ClientReady` : la diffusion commence. |
-| `OnClientLost()` | Connexion fermée : la diffusion s'arrête, la mission continue. |
-| `OnHistoryAcknowledged()` | Reçu `HistoryReceived` : on peut renvoyer. |
-| `CheckReconnection()`, `RESHARE_DELAY = 3` | Si le partenaire est parti (`bPartnerAway`) et qu'un client est connecté depuis 3 s, pendant le tour XCOM (`TurnPhase_UnitActions`) et hors construction d'état : `ShareMission(true)`. Appelée au début de `Tick`. |
-| `Tick()` | Envoie `SendPartialHistory` si : client prêt, connexion présente, aucun accusé en attente, historique plus grand qu'au dernier envoi, stable depuis `SETTLE_DELAY`, et ruleset pas en train de construire un état (`BuildingLatentGameState`). |
+| `ACK_TIMEOUT = 10` | Au-delà, on n'attend plus les accusés de réception. |
+| `bAwaitingAck`, `AcksExpected`, `LastSentNumStates`, `LastSeenNumStates`, `SettleTime`, `AckWaitTime`, `NumSends` | État du contrôle de flux. Un accusé par client synchronisé (ils ne disent pas de qui ils viennent : on les compte). |
+| `OnFullHistorySent()` | Mémorise la taille envoyée. |
+| `OnClientReady(Place)` | Reçu `UR_ClientReady` : le joueur passe en `STATE_READY`, liste des joueurs renvoyée, drapeaux redessinés. |
+| `OnClientLost(Place)` | Le joueur est parti (appel) : la mission continue ; plus d'accusé attendu s'il ne reste personne. |
+| `OnHistoryAcknowledged()` | Reçu `HistoryReceived` : un accusé de moins ; à zéro, on peut renvoyer. |
+| `CheckReconnection()`, `RESHARE_DELAY = 3` | Un joueur connu est revenu (`STATE_RETURNING`) depuis 3 s, pendant le tour XCOM (`TurnPhase_UnitActions`) et hors construction d'état : `ShareMission(true)`. |
+| `Tick()` | `UR_Players.UpdatePresence` (fin de l'appel, délais de chargement), `CheckReconnection`, puis envoie `SendPartialHistory` si : au moins un client synchronisé, **aucun client en train de charger** (sinon les frames sont retenues : sa carte est construite à partir de l'historique complet reçu, et les frames envoyées ensuite sont visualisées une fois son replay lancé ; les autres les voient avec ce retard), aucun accusé en attente, historique plus grand qu'au dernier envoi, stable depuis `SETTLE_DELAY`, et ruleset pas en train de construire un état. |
 
 ### 4.4 `UR_ClientTacticalListener`
 
@@ -378,12 +386,12 @@ Remplace `UIHackingScreen` (`ModClassOverrides`). Un piratage se joue en deux te
 
 ### 4.11 `UR_Ownership`, `UR_TacticalController` (chantier 2 : propriété des unités)
 
-Quel joueur contrôle quel soldat XCOM. La table vit dans `UR_NetSpike` (`OwnedUnitIDs`, `OwnedUnitOwners` : tableaux parallèles, propriétaire `EUROwner` en int), survit aux changements de carte, et utilise les ObjectID des unités, identiques des deux côtés. L'hôte la décide **avant** que le client charge la mission, et l'envoie (`UR_Ownership`) avant `UR_LoadMission` : plus tard, un écran de répartition avant le combat remplira la même table. Une unité absente de la table appartient à l'hôte.
+Quel joueur contrôle quel soldat XCOM. La table vit dans `UR_NetSpike` (`OwnedUnitIDs`, `OwnedUnitOwners` : tableaux parallèles, propriétaire = place du joueur, section 4.15), survit aux changements de carte, et utilise les ObjectID des unités, identiques des deux côtés. L'hôte la décide **avant** que le client charge la mission, et l'envoie (`UR_Ownership`) avant `UR_LoadMission` : plus tard, un écran de répartition avant le combat remplira la même table. Une unité absente de la table appartient à l'hôte.
 
 | Élément | Description |
 |---|---|
-| `UR_Ownership.AssignAutomatically()` | Hôte, dans `ShareMission` : un soldat sur deux, dans l'ordre des ObjectID (`GetXComUnits`), le premier à l'hôte. Pendant le test automatique, le premier va au client (pour que la grenadière de la sauvegarde de test soit au client). |
-| `SetOwner`, `GetOwner`, `GetLocalOwner`, `IsLocallyControlled(Unité)` | Lecture / écriture de la table ; joueur local (client si `IsCoopClientActive` ou rôle réseau `client`) ; vrai hors session. |
+| `UR_Ownership.AssignAutomatically()` | Hôte, au premier partage : un soldat chacun son tour entre les joueurs (`UR_Players.GetPlayingSlots` : l'hôte et les clients connectés), dans l'ordre des ObjectID (`GetXComUnits`), le premier à l'hôte. Pendant le test automatique, le premier va au premier client (pour que la grenadière de la sauvegarde de test soit au client). Le propriétaire est une **place** (0 hôte, 1 à 3 clients). |
+| `SetOwner`, `GetOwner`, `GetLocalOwner`, `IsLocallyControlled(Unité)`, `IsHeldForAbsentPlayer(Unité)` | Lecture / écriture de la table ; joueur local (`UR_NetSpike.LocalSlot`) ; vrai hors session. L'hôte contrôle aussi les soldats des joueurs absents (`IsHeldForAbsentPlayer` : leur joueur n'est ni synchronisé ni en train de charger). |
 | `SendTable()` / `ReceiveTable()` | Commande `UR_Ownership` : nombre, puis paires (ObjectID, propriétaire). Le client remplace sa table. |
 | `LogTable(Pourquoi)` | Écrit la table (log et console). `URUnits` affiche aussi le propriétaire. |
 | Application chez l'hôte | `UR_Actions.ExecuteOnHost` refuse une action du client sur une unité qui n'est pas au client (`refused: … is controlled by the host`). |
@@ -397,15 +405,16 @@ Quel joueur contrôle quel soldat XCOM. La table vit dans `UR_NetSpike` (`OwnedU
 
 ### 4.12 `UR_TurnSync` (chantier 3 : tour XCOM simultané)
 
-Les deux joueurs jouent le tour XCOM en même temps ; le tour ne se termine que quand **les deux** ont appuyé sur Fin de tour. Quand plus aucun soldat XCOM ne peut agir, le jeu termine le tour tout seul, comme en solo (inchangé). Un joueur prêt ne peut pas encore annuler.
+Tous les joueurs jouent le tour XCOM en même temps ; le tour ne se termine que quand **tous** (l'hôte et les clients synchronisés ; un joueur qui charge ou absent ne compte pas) ont appuyé sur Fin de tour. Quand plus aucun soldat XCOM ne peut agir, le jeu termine le tour tout seul, comme en solo (inchangé). Un joueur prêt ne peut pas encore annuler.
 
 | Élément | Description |
 |---|---|
-| `UR_NetSpike.bHostEndTurnReady`, `bClientEndTurnReady`, `ReadyTurnIndex` | Hôte : qui est prêt, et pour quel tour (index du dernier début de tour XCOM dans l'historique). |
-| `UR_NetSpike.bPartnerEndTurnReady` | Client : l'hôte est prêt. |
-| `OnHostEndTurn()` | Hôte, appelée par `UR_TacticalController.PerformEndTurn` (bouton de l'hôte, en session, pendant le tour XCOM). Marque l'hôte prêt ; si le client l'est déjà, le tour se termine normalement, sinon l'hôte est prévenu et `UR_TurnStatus` part au client. |
-| `OnClientEndTurn()` | Hôte, à la réception de `UR_EndTurn`. Marque le client prêt ; si l'hôte l'est déjà, termine le tour (`UR_Actions.EndTurnOnHost`), sinon répond `OK: ready, waiting for the host to end its turn` et prévient l'hôte. |
-| `OnStatusReceived()` | Client : l'hôte est prêt, message en console. |
+| `UR_NetSpike.EndTurnReadySlots`, `ReadyTurnIndex` | Hôte : places des joueurs prêts, et pour quel tour (index du dernier début de tour XCOM dans l'historique). Copie chez les clients. |
+| `OnHostEndTurn()` | Hôte, appelée par `UR_TacticalController.PerformEndTurn` (bouton de l'hôte, en session, pendant le tour XCOM). Marque l'hôte prêt ; si tout le monde l'est, le tour se termine normalement, sinon l'hôte est prévenu et `UR_TurnStatus` part aux clients. |
+| `OnClientEndTurn(Place)` | Hôte, à la réception de `UR_EndTurn`. Marque le joueur prêt ; si tout le monde l'est, termine le tour (`UR_Actions.EndTurnOnHost`), sinon répond `OK: ready, waiting for the host to end its turn` (l'hôte n'est pas prêt) ou `… waiting for the other players …`. |
+| `OnPlayerLeft()` | Hôte, quand un joueur part : si tous ceux qui restent sont prêts, le tour se termine. |
+| `AllReady()`, `IsReady(Place)`, `SetReady(Place)`, `SendStatus()` | Tests et envoi de la liste des prêts. |
+| `OnStatusReceived()` | Client : liste des prêts, message en console. |
 | `ResetIfNewTurn()`, `Reset()` | Les drapeaux appartiennent à un tour : ils sont oubliés quand un nouveau tour XCOM commence, et remis à zéro quand le tour se termine. |
 | `CheckXComTurn()` | `""` pendant la phase d'actions du tour XCOM, sinon le refus. |
 | `FindTurnBegin(Après, bXCom)` | Index du dernier début de tour (XCOM ou non) dans l'historique (aussi utilisée par le test automatique). |
@@ -418,9 +427,9 @@ Les messages « prêt / en attente » passent pour l'instant par la console et l
 |---|---|---|
 | `UR_ShellListener` | menu principal (`UIShell` et sous-classes) | Mention « United Resistance <version> chargé » en bas à gauche (`MOD_VERSION` du DLCInfo) ; bouton « Rejoindre (co-op) » inséré avant « Options » (`CreateItem`, puis son clic est rebranché sur `OnJoinClicked`) ; boîte d'adresse (`UIInputDialog`, `IP` ou `IP:port`, dernière adresse retenue) ; ligne d'état (connexion, connecté, chargement, échec). Pendant une connexion, le bouton devient « Quitter la partie co-op ». Le menu se reconstruit après coup (`ClearMenu` + `UpdateMenu`) : le bouton est remis à chaque passage du minuteur (0,5 s). |
 | `UR_NetSpike.StartJoin()`, `PollJoin()`, `IsJoiningOrConnected()` | — | La connexion elle-même : nouvelle tentative toutes les 10 s, abandon après 60 s. Dans `UR_NetSpike` (aucune référence d'écran), l'écouteur ne fait qu'afficher. |
-| `UR_Settings` | — | Config utilisateur `XComUnitedResistance.ini` (`SaveConfig`) : `LastJoinAddress`. |
+| `UR_Settings` | — | Config utilisateur `XComUnitedResistance.ini` (`SaveConfig`) : `LastJoinAddress`, `CoopPlayerId` (identifiant de joueur tiré au hasard la première fois, `GetPlayerId`). |
 | `UR_SkirmishListener` | configuration d'escarmouche (`UITLE_SkirmishModeMenu`) | Bouton « HÉBERGER (CO-OP) » au-dessus du bouton de lancement : `UR_NetSpike.Host`, `bHostCoopPending = true`, puis le même clic que le bouton du jeu (`ContinueButton.OnClickedDelegate`). |
-| `UR_HostTacticalListener` | HUD tactique de l'hôte | Si `bHostCoopPending` : affiche « Co-op : en attente d'un joueur (port 7777) » ; dès qu'un client est connecté et la mission prête (`TurnPhase_UnitActions`), attend 3 s et appelle `ShareMission` (plus besoin de `URShare`). |
+| `UR_HostTacticalListener` | HUD tactique de l'hôte | Si `bHostCoopPending` : affiche « Co-op : en attente de joueurs (port 7777) », puis le nombre de joueurs arrivés et un bouton « LANCER LA CO-OP » (`UR_StartCoopButton`, `FindStartButton`). Le clic (pendant le tour XCOM) appelle `UR_NetSpike.StartCoopMission` : la mission est partagée avec les joueurs arrivés et la liste est verrouillée. Plus besoin de `URShare`. Tient aussi la liste à jour avant le lancement (`UR_Players.UpdatePresence`). |
 
 Textes : `Localization/UnitedResistance.int` (anglais) et `.fra` (français, **en UTF-16** : sinon les accents sont perdus).
 
@@ -432,12 +441,43 @@ Un joueur client qui perd la connexion (réseau, plantage, sortie) peut revenir 
 
 | Côté | Étape | Éléments |
 |---|---|---|
-| hôte | Connexion fermée pendant la mission partagée | `UR_NetSpike.OnConnectionClosed` → `UR_HostSync.OnClientLost` (diffusion arrêtée) et `OnPartnerLost` (`bPartnerAway`). `UR_Ownership.IsPartnerAway()` : `IsLocallyControlled` est vrai pour toutes les unités, plus de repère « PARTENAIRE », et `UR_TurnSync.OnHostEndTurn` termine le tour sans attendre. La table de propriété est **gardée**. |
+| hôte | Connexion fermée | `UR_NetSpike.OnConnectionClosed` → appel (`UR_Players.StartRollCall`, section 4.15). Un joueur de la mission qui ne répond pas passe en `STATE_AWAY` (`UR_Players.OnPlayerLost`) : l'hôte contrôle ses soldats (`IsHeldForAbsentPlayer`), sans repère, il ne compte plus pour la fin de tour (si tous les autres sont prêts, le tour se termine), son piratage en attente est annulé. La table de propriété est **gardée**. |
 | client | Connexion perdue en mission | `OnConnectionClosed` : contrôles coupés (`SetInteractive(false)`), `bRejoinPending`, puis 3 s plus tard `UR_ClientRuleset.ReturnToMainMenu` (commande `disconnect`, que `UR_MPTacticalController.NotifyDisconnect` laisse passer). `UR_ClientRuleset.OnNotifyConnectionClosed` saute la réaction JcJ du jeu (fin de partie classée, statistiques, fenêtre « déconnecté », menu JcJ). |
 | client | Menu principal | `UR_ShellListener.OnInit` → `UR_NetSpike.OnBackToMainMenu` : oublie la mission, ferme l'ancienne connexion et relance la connexion (`StartJoin`, mêmes tentatives et même délai que le bouton « Rejoindre »). Si le joueur a quitté la mission lui-même, la connexion est seulement fermée. Un client qui a planté relance le jeu et clique sur « Rejoindre ». |
-| hôte | Client de nouveau connecté | `UR_HostSync.CheckReconnection` : après 3 s, au tour XCOM, `ShareMission(true)` → table renvoyée (soldats rendus au client, unités arrivées entre-temps attribuées comme d'habitude), historique complet, `UR_LoadMission`. Le client charge la mission comme au premier partage. Si le client revient pendant le tour ennemi, le partage attend le tour XCOM. |
+| hôte | Joueur connu de nouveau connecté | Son `UR_Hello` porte un identifiant de la liste : `STATE_RETURNING`. `UR_HostSync.CheckReconnection` : après 3 s, au tour XCOM, `ShareMission(true)` → table renvoyée (soldats rendus, unités arrivées entre-temps attribuées comme d'habitude), historique complet, `UR_LoadMission` pour lui seul. Il charge la mission comme au premier partage ; pendant ce temps la diffusion est retenue (section 4.3). Si le joueur revient pendant le tour ennemi, le partage attend le tour XCOM. Un **inconnu** est refusé (`UR_Refused`). |
 
 Vérifié par le test automatique (scénario du client, étapes 30-31 ; `docs/TESTING.md`) : le client coupe sa connexion, revient au menu, se reconnecte, recharge la mission et retrouve ses soldats.
+
+### 4.15 `UR_Players` (plusieurs joueurs)
+
+Jusqu'à 4 joueurs (`MAX_PLAYERS`) : l'hôte et 3 clients. Plan et choix : `docs/multiplayer_plan.md`.
+
+- **Identifiant** : chaque jeu tire une fois un identifiant (`UR_Settings.GetPlayerId`) : le jeu n'en donne pas de fiable (un client sans Steam s'appelle `SteamworksNotInitialized#<utilisateur>@<PC>`).
+- **Places** : l'hôte attribue à chaque joueur une place (0 hôte, 1 à 3 clients). Liste dans `UR_NetSpike` (`PlayerIds`, `PlayerNames`, `PlayerStates`, indexés par place).
+- **Liste figée au lancement** : avant le partage, tout client qui se présente est accepté ; après, seul un joueur connu peut revenir, un inconnu est refusé (le jeu n'a pas de fonction pour fermer une seule connexion : c'est le mod du joueur refusé qui se déconnecte).
+
+| États (`STATE_*`) | Sens |
+|---|---|
+| `EMPTY` | Place libre. |
+| `LOBBY` | Connecté, mission pas encore partagée. |
+| `LOADING` | Mission envoyée, `UR_ClientReady` attendu (au plus `LOADING_TIMEOUT = 150` s, sinon absent). |
+| `READY` | Synchronisé. |
+| `AWAY` | Parti pendant la mission (soldats tenus par l'hôte). |
+| `RETURNING` | Revenu, l'hôte va re-partager la mission. |
+
+| Fonction | Côté | Description |
+|---|---|---|
+| `ResetRoster()` | hôte | À `UR_NetSpike.Host` : seul l'hôte dans la liste, déverrouillée. |
+| `OnHello(Id, Nom)` | hôte | Accepte (nouvelle place avant le lancement, ou joueur connu → `RETURNING` après), sinon refuse (lancée, pleine, même identifiant que l'hôte). Répond `UR_Welcome` / `UR_Refused`, renvoie la liste (`UR_Roster`). |
+| `SendHello()` | client | Dès que la connexion existe (`UR_NetSpike.PollJoin`). |
+| `ReceiveRoster()` | client | Noms et états de chaque place (repères des soldats). |
+| `StartRollCall()`, `OnPresent(Place)`, `UpdatePresence()` | hôte | Une fermeture de connexion ne donne qu'un index de connexion, sans lien avec nos places : l'hôte fait l'appel (`UR_RollCall`), les clients répondent `UR_Present`. Après `ROLL_CALL_DELAY = 3` s, un joueur qui n'a pas répondu est retiré (avant le lancement) ou absent (`OnPlayerLost`). Un joueur en train de charger ne peut pas répondre : il est surveillé par le délai de chargement. |
+| `OnPlayerLost(Place)` | hôte | `STATE_AWAY`, fin de tour (`UR_TurnSync.OnPlayerLeft`), piratage en attente annulé, drapeaux, message. |
+| `SendToHost(Cmd, Params)`, `SendToSlot(Place, Cmd, Params)`, `ReadIsForMe(Params)` | — | Adressage : une commande d'un client commence par sa place ; une commande de l'hôte par la place visée (`ALL_SLOTS = -1` : tous). Un client ignore ce qui n'est pas pour lui. |
+| `IsClientCommand(Cmd)`, `IsHostCommand(Cmd)` | — | Quelles commandes portent ce préfixe (lu par `UR_NetSpike.OnRemoteCommand`, qui ignore aussi une commande d'une place inconnue). |
+| `GetState`, `SetState`, `CountClients(État)`, `GetPlayingSlots`, `IsPresent(Place)`, `SlotName(Place)` | — | Lecture de la liste. |
+
+Repère sur les soldats (`UR_UIUnitFlag`) : « PARTENAIRE » à deux joueurs, « JOUEUR n » au-delà.
 
 ## 5. Protocole réseau
 
@@ -446,13 +486,19 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 - **Remote commands** : `SendRemoteCommand(Nom, Octets)`, reçues par `OnRemoteCommand`. Paramètres encodés avec `AddCommandParam_Int/String`, lus dans le même ordre.
 - **Historique** : `SendHistory` (complet) et `SendPartialHistory` (frames nouvelles), reçus nativement par le client.
 - **Pas d'ordre garanti** entre remote commands et historique : le client attend les deux quand il en a besoin.
+- **Tout est envoyé à toutes les connexions.** Adressage (section 4.15) : les commandes C → H commencent par un int, la place de l'expéditeur ; les commandes H → C par un int, la place visée (`-1` : tous). Les paramètres ci-dessous viennent après ce préfixe. Exceptions sans préfixe : `UR_Msg`, `UR_Ping` / `UR_Pong`, `UR_Hello` et `HistoryReceived` (envoyé par le jeu).
 
 | Commande | Sens | Paramètres | Effet |
 |---|---|---|---|
 | `UR_Msg` | ↔ | string expéditeur, string texte | **(dev)** Message texte. |
 | `UR_Ping` / `UR_Pong` | ↔ | int id | **(dev)** Mesure du temps aller-retour. |
-| *(historique complet)* | H → C | — | Envoyé par `URShare`. |
-| `UR_LoadMission` | H → C | — | Le client charge la carte de l'historique reçu. |
+| `UR_Hello` | C → H | string identifiant, string nom | Le client se présente (sans préfixe : il n'a pas encore de place). |
+| `UR_Welcome` | H → C (tous) | string identifiant, int place | Accepté : le client dont c'est l'identifiant prend cette place. |
+| `UR_Refused` | H → C (tous) | string identifiant, string raison | Refusé : ce client se déconnecte et affiche la raison. |
+| `UR_Roster` | H → C (tous) | int nombre, puis (string nom, int état) par place | Liste des joueurs. |
+| `UR_RollCall` / `UR_Present` | H → C (tous) / C → H | — | Appel après une fermeture de connexion. |
+| *(historique complet)* | H → C | — | Envoyé au partage (à toutes les connexions). |
+| `UR_LoadMission` | H → C (un joueur) | — | Le client charge la carte de l'historique reçu. |
 | `UR_ClientReady` | C → H | — | Replay du client lancé : l'hôte commence la diffusion. |
 | *(historique partiel)* | H → C | — | Nouvelles frames, visualisées par le replay. |
 | `HistoryReceived` | C → H | — | Envoyé **par le jeu** (ruleset JcJ) après chaque historique reçu ; sert d'accusé de réception. |
@@ -461,8 +507,8 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | `UR_ActionResult` | H → C | string | Réponse à `UR_Action` ou `UR_EndTurn` : `OK: …` / `refused: …` / `failed: …`. |
 | `UR_HackChoice` | C → H | int unité, int option de récompense | Choix fait sur l'écran de piratage du client (section 4.10). Pas de réponse : le résultat arrive par l'historique. |
 | `UR_HackCancel` | C → H | int unité | Le client annule son piratage. |
-| `UR_TurnStatus` | H → C | int hôte prêt, int client prêt | Chantier 3 : l'hôte est prêt à finir le tour. |
-| `UR_Ownership` | H → C | int nombre, puis (int ObjectID, int propriétaire : 0 hôte, 1 client) | Table de propriété des soldats (section 4.11), envoyée au partage avant `UR_LoadMission`. |
+| `UR_TurnStatus` | H → C (tous) | int nombre, puis les places des joueurs prêts | Chantier 3 : qui est prêt à finir le tour. |
+| `UR_Ownership` | H → C (tous) | int nombre, puis (int ObjectID, int place du propriétaire) | Table de propriété des soldats (section 4.11), envoyée au partage avant `UR_LoadMission`. |
 | `UR_MoveRequest` | C → H | int ObjectID, int dx, int dy | **(dev)** Déplacement par la console. |
 | `UR_MoveResult` | H → C | string | **(dev)** Réponse. |
 
@@ -506,7 +552,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 
 ### 6.5 Déconnexion
 
-`NotifyConnectionClosed` → `UR_NetSpike.OnConnectionClosed` → hôte : diffusion arrêtée, l'hôte contrôle toute l'escouade ; client : retour au menu principal et reconnexion automatique ; l'hôte re-partage la mission quand le client est de nouveau connecté (section 4.14).
+`NotifyConnectionClosed` → `UR_NetSpike.OnConnectionClosed` → hôte : appel, les absents perdent leurs soldats au profit de l'hôte ; client : retour au menu principal et reconnexion automatique ; l'hôte re-partage la mission au joueur revenu (section 4.14).
 
 ---
 
@@ -530,7 +576,7 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 - **Console** : elle garde les guillemets des chaînes (→ `StripQuotes`), n'applique pas toujours les valeurs par défaut des paramètres optionnels (→ valeurs vérifiées dans le code), et coupe une IP sans guillemets au premier point.
 - **Affichage** : `PlayerController.ClientMessage` n'est pas affiché par XCOM ; utiliser `UR_NetSpike.Say`.
 - **Fermeture de connexion** : sans délégué `NotifyConnectionClosed`, le jeu renvoie tout le monde au menu principal.
-- **Fermeture et liste des connexions** : pendant la notification `NotifyConnectionClosed`, `Connections` contient encore l'entrée qui se ferme ; elle est retirée juste après. Ne pas en conclure qu'un client est encore là (`UR_HostSync.CheckReconnection` relit la liste à chaque tick).
+- **Fermeture et liste des connexions** : pendant la notification `NotifyConnectionClosed`, `Connections` contient encore l'entrée qui se ferme ; elle est retirée juste après. Ne pas en conclure qu'un client est encore là. De toute façon, l'index de connexion ne dit pas quel joueur est parti : d'où l'appel (section 4.15).
 - **Rôles** : `HasServerConnection()` est vrai sur l'hôte, `HasClientConnection()` sur le client (l'inverse de ce que les noms suggèrent).
 - **Itération** : on ne peut pas faire `foreach` sur le tableau renvoyé par une fonction ; le copier dans une variable locale.
 - **Paramètres `out`** : on ne peut pas passer un élément de tableau dynamique en `out` ; passer par valeur ou par une variable locale.
@@ -546,4 +592,5 @@ NbPointsPassage, (X, Y, Z) × NbPointsPassage
 | 2 | Propriété des unités : table, répartition automatique, application, unités arrivées en cours de mission et repère « PARTENAIRE » faits (section 4.11) ; reste un écran de répartition (avec le chantier 4). |
 | 3 | Tour XCOM simultané : fait (section 4.12) ; restent l'affichage à l'écran de l'état « prêt » et l'annulation. |
 | 4 | Lancement sans console : fait pour l'escarmouche (section 4.13) ; restent l'affichage à l'écran des messages du tour simultané, un écran de répartition des soldats, la recherche de parties (Steam). |
+| Multi | Jusqu'à 4 joueurs : fait et vérifié à deux (section 4.15) ; reste l'essai à trois jeux ou plus. |
 | Plus tard | « Ombre » de l'autre joueur (case survolée) via nos propres remote commands ; découpage de `UR_NetSpike` en classes de connexion / partage / debug. |
