@@ -10,5 +10,5 @@ reference/
 bin/
 obj/
 
-# Machine-specific settings
-.vscode/settings.json
+# Editor settings
+.vscode/

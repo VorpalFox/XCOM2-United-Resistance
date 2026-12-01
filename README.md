@@ -1,4 +1,4 @@
-# United Resistance — co-op pour XCOM 2 WOTC
+# United Resistance — co-op for XCOM 2 WOTC
 
 ![IM2AG](https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue)
 [![Last commit](https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance)](https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main)
@@ -6,108 +6,110 @@
 [![XCOM 2: War of the Chosen](https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b)](https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/)
 ![UnrealScript](https://img.shields.io/badge/language-UnrealScript-orange)
 
-Mod gratuit et open source pour **XCOM 2: War of the Chosen** qui permet de jouer les missions tactiques **en coopération**.
+A free and open-source mod for **XCOM 2: War of the Chosen** that lets you play tactical missions **in co-op**.
 
-> ⚠️ **En développement.** Pas encore jouable par le grand public : les tests se font aujourd'hui avec la console du jeu.
+> ⚠️ **Work in progress.** Not playable by the public yet: testing is currently done through the game console.
 
 ---
 
-## Objectif
+## Goal
 
-Deux joueurs (plus, à terme) contrôlent ensemble l'escouade XCOM pendant une mission tactique.
+Two players (more later) control the XCOM squad together during a tactical mission.
 
-| Niveau | Contenu | Statut |
+| Level | Content | Status |
 |---|---|---|
-| **1** | Co-op sur une mission isolée (Escarmouche, Challenge) | 🚧 En cours |
-| **2** | Co-op lancé depuis une campagne : l'hôte gère l'Avenger, l'invité rejoint pour les missions | Prévu |
-| **3** | Co-op stratégique complet (deux joueurs sur l'Avenger) | ❌ Hors périmètre |
+| **1** | Co-op on a standalone mission (Skirmish, Challenge) | 🚧 In progress |
+| **2** | Co-op launched from a campaign: the host manages the Avenger, the guest joins for missions | Planned |
+| **3** | Full strategy-layer co-op (two players on the Avenger) | ❌ Out of scope |
 
-## Comment ça marche
+## How it works
 
-- **L'hôte fait autorité.** Il joue la mission normalement, avec les règles, l'IA et l'aléatoire du jeu.
-- **L'invité rejoint la mission comme on charge une sauvegarde** : il reçoit l'historique de la partie de l'hôte, puis chaque nouvelle action, qu'il voit jouer en temps réel.
-- **Les actions de l'invité passent par l'hôte** : l'invité utilise l'interface normale, son clic est envoyé à l'hôte, qui le vérifie et l'exécute.
-- Uniquement du **UnrealScript** et la couche réseau du multijoueur du jeu : pas de code natif, pas de dépendance à d'autres mods.
+- **The host is authoritative.** They play the mission normally, with the game's own rules, AI and randomness.
+- **The guest joins the mission like loading a save**: they receive the host's game history, then every new action, which they watch play out in real time.
+- **The guest's actions go through the host**: the guest uses the normal interface; their click is sent to the host, which validates and executes it.
+- **UnrealScript only**, on top of the game's multiplayer network layer: no native code, no dependency on other mods.
 
-Détails techniques complets : **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in French).
 
-## État actuel
+## Current status
 
-| Étape | Statut |
+| Step | Status |
 |---|---|
-| Connexion IP directe entre deux jeux | ✅ |
-| L'invité charge la mission de l'hôte | ✅ |
-| L'invité voit en direct tout ce qui se passe chez l'hôte (actions, tour ennemi) | ✅ |
-| L'invité agit avec l'interface normale (déplacement, tir, capacités) | ✅ Déplacement, capacités, changement de soldat |
-| Fin de tour, piratage et autres cas particuliers | 🚧 Fin de tour corrigée, à retester |
-| Chaque joueur contrôle ses propres soldats | À faire |
-| Tour XCOM simultané pour les deux joueurs | À faire |
-| Lancement sans console (menus) | À faire |
+| Direct IP connection between two games | ✅ |
+| The guest loads the host's mission | ✅ |
+| The guest sees everything happening on the host live (actions, enemy turn) | ✅ |
+| The guest acts with the normal interface (move, shoot, abilities) | ✅ Move, abilities, unit switching |
+| End turn, hacking and other special cases | 🚧 End turn fixed, to be retested |
+| Each player controls their own soldiers | To do |
+| Simultaneous XCOM turn for both players | To do |
+| Launch without the console (menus) | To do |
 
-Historique détaillé : [docs/JOURNAL.md](docs/JOURNAL.md).
+Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).
 
 ---
 
-## Compiler et installer
+## Build and install
 
-Prérequis : XCOM 2 + War of the Chosen, et le **XCOM 2 War of the Chosen SDK** (Steam > Bibliothèque > Outils).
+Requirements: XCOM 2 + War of the Chosen, and the **XCOM 2 War of the Chosen SDK** (Steam > Library > Tools).
 
-1. Vérifier les chemins du SDK et du jeu dans `build.cmd`.
-2. Lancer `build.cmd`. Le mod est compilé et déployé dans `…\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance\`.
-3. Activer **United Resistance (WOTC Co-Op)** dans l'« Original Mod Launcher » de 2K.
-4. Lancer le jeu avec les options `-allowconsole -log`.
+1. Check the SDK and game paths in `build.cmd`.
+2. Run `build.cmd`. The mod is compiled and deployed to `…\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance\`.
+3. Enable **United Resistance (WOTC Co-Op)** in 2K's "Original Mod Launcher".
+4. Launch the game with the `-allowconsole -log` options.
 
-Outils, chemins et astuces de test (deux instances sur un PC, logs réseau…) : [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Tools, paths and testing tips (two instances on one PC, network logs…): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in French).
 
-## Tester une mission en co-op
+## Testing a co-op mission
 
-1. **Hôte** : lancer une Escarmouche, puis dans la console (`ù` sur AZERTY) : `URHost`.
-2. **Invité** : au menu principal, `URJoin "adresse.ip.de.l.hote"` (sans adresse : `127.0.0.1`).
-3. **Hôte** : `URShare`. L'invité charge la mission et affiche `[UR] Synchronized with the host` dans sa console.
-4. L'invité joue avec la souris, comme en solo.
+1. **Host**: start a Skirmish, then in the console (`~`, or `ù` on AZERTY keyboards): `URHost`.
+2. **Guest**: from the main menu, `URJoin "host.ip.address"` (no address: `127.0.0.1`).
+3. **Host**: `URShare`. The guest loads the mission and shows `[UR] Synchronized with the host` in their console.
+4. The guest plays with the mouse, just like in single player.
 
-## Commandes console
+## Console commands
 
-| Commande | Effet |
+| Command | Effect |
 |---|---|
-| `URHost [port]` | Héberge : écoute sur le port (7777 par défaut) |
-| `URJoin ["adresse"] [port]` | Rejoint un hôte. L'adresse **entre guillemets** ; sans adresse : `127.0.0.1` |
-| `URShare` | (Hôte, en mission) Envoie la mission à l'invité, qui la charge |
-| `URStatus` | Écrit l'état des connexions dans le log |
-| `URLeave` | Coupe la connexion |
-| `URSend "texte"` | (Debug) Envoie un message à l'autre jeu |
-| `URPing` | (Debug) Mesure le temps aller-retour |
-| `URReplay` | (Debug, invité en mission) Relance à la main le mode replay |
-| `URUnits` | (Debug, en mission) Liste les soldats XCOM numérotés, avec leur case et leurs points d'action |
-| `URMove n dx dy` | (Debug, invité) Demande à l'hôte de déplacer le soldat n de dx, dy cases |
-| `URForward 0/1` | (Debug, invité) 1 (défaut) : les actions de l'interface partent chez l'hôte. 0 : elles sont seulement journalisées |
-| `URClientGame "classe"` | (Debug, invité) Classe de jeu de la mission partagée. Défaut : `XComGame.XComMPTacticalGame`, la seule qui fonctionne |
+| `URHost [port]` | Hosts: listens on the port (default 7777) |
+| `URJoin ["address"] [port]` | Joins a host. The address must be **in quotes**; no address: `127.0.0.1` |
+| `URShare` | (Host, in a mission) Sends the mission to the guest, who loads it |
+| `URStatus` | Writes the connection state to the log |
+| `URLeave` | Closes the connection |
+| `URSend "text"` | (Debug) Sends a message to the other game |
+| `URPing` | (Debug) Measures the round-trip time |
+| `URReplay` | (Debug, guest in a mission) Manually restarts replay mode |
+| `URUnits` | (Debug, in a mission) Lists the numbered XCOM soldiers with their tile and action points |
+| `URMove n dx dy` | (Debug, guest) Asks the host to move soldier n by dx, dy tiles |
+| `URForward 0/1` | (Debug, guest) 1 (default): interface actions are sent to the host. 0: they are only logged |
+| `URClientGame "class"` | (Debug, guest) Game class for the shared mission. Default: `XComGame.XComMPTacticalGame`, the only one that works |
 
-Tout est écrit dans `Launch.log` (canal `UnitedResistance`). Les messages importants s'affichent aussi dans la console, préfixés `[UR]`.
+Everything is written to `Launch.log` (`UnitedResistance` channel). Important messages are also shown in the console, prefixed with `[UR]`.
 
 ## Documentation
 
-| Document | Contenu |
+The technical documentation is in French for now.
+
+| Document | Content |
 |---|---|
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Structure complète du mod : fichiers, classes, protocole réseau, flux, règles |
-| [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Outils, chemins, compilation, méthode de test |
-| [JOURNAL.md](docs/JOURNAL.md) | Journal d'avancement |
-| [old_mod_analysis.md](docs/old_mod_analysis.md) | Analyse de l'ancien mod Tactical Co-Op |
-| [wotc_mp_internals.md](docs/wotc_mp_internals.md) | Fonctionnement du multijoueur de WOTC |
-| [spike2_plan.md](docs/spike2_plan.md) | Spike technique : mission partagée |
-| [proto1_client_ui_plan.md](docs/proto1_client_ui_plan.md) | Prototype : l'invité joue avec l'interface normale |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Complete mod structure: files, classes, network protocol, flows, rules |
+| [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Tools, paths, building, testing method |
+| [JOURNAL.md](docs/JOURNAL.md) | Progress log |
+| [old_mod_analysis.md](docs/old_mod_analysis.md) | Analysis of the old Tactical Co-Op mod |
+| [wotc_mp_internals.md](docs/wotc_mp_internals.md) | How WOTC multiplayer works |
+| [spike2_plan.md](docs/spike2_plan.md) | Technical spike: shared mission |
+| [proto1_client_ui_plan.md](docs/proto1_client_ui_plan.md) | Prototype: the guest plays with the normal interface |
 
 ---
 
-## Crédits
+## Credits
 
-- Inspiré par le mod **XCOM 2: Tactical Co-Op**, qui ne fonctionne plus aujourd'hui.
-- Firaxis Games : XCOM 2 et son SDK.
-- [X2ModBuildCommon](https://github.com/X2CommunityCore/X2ModBuildCommon) (X2CommunityCore) : outil de build.
-- Communauté X2WOTCCommunityHighlander.
+- Inspired by the **XCOM 2: Tactical Co-Op** mod, which no longer works today.
+- Firaxis Games: XCOM 2 and its SDK.
+- [X2ModBuildCommon](https://github.com/X2CommunityCore/X2ModBuildCommon) (X2CommunityCore): build tool.
+- The X2WOTCCommunityHighlander community.
 
-## Licence
+## License
 
-[MIT](LICENSE) : libre d'utiliser, modifier et republier le code, en gardant la mention de l'auteur et de la licence.
+[MIT](LICENSE): you are free to use, modify and redistribute the code, as long as you keep the author and license notice.
 
-XCOM 2 et ses contenus appartiennent à Firaxis Games et 2K ; ce dépôt ne contient que le code du mod. X2ModBuildCommon (`.scripts/X2ModBuildCommon/`) garde sa propre licence MIT.
+XCOM 2 and its content belong to Firaxis Games and 2K; this repository only contains the mod's code. X2ModBuildCommon (`.scripts/X2ModBuildCommon/`) keeps its own MIT license.
