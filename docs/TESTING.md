@@ -1,0 +1,102 @@
+# United Resistance : test automatique
+
+Outil de développement : il joue une session co-op complète sans intervention, avec l'hôte et le client sur le même PC, puis affiche les résultats des deux logs. Il ne fait pas partie du mod livré : sans son fichier de config, tout le code de test est inactif.
+
+L'architecture du mod lui-même est décrite dans [ARCHITECTURE.md](ARCHITECTURE.md), les outils et le test à la main dans [DEVELOPMENT.md](DEVELOPMENT.md).
+
+---
+
+## 1. Lancer le test
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-SaveFile save_UR_Test] [-TimeoutMinutes 15] [-ScreenshotDir <dossier>]
+```
+
+**Avant** :
+- compiler le mod (`build.cmd`) ;
+- Steam lancé, les deux jeux fermés ;
+- une sauvegarde tactique faite au début d'un tour XCOM, dans le dossier `SaveData` de l'hôte. Par défaut `save_UR_Test` : une Escarmouche sauvegardée au tour 1, de préférence sans épée magnétique (le modèle `MagSword` a déjà fait crasher le client au chargement).
+
+**Options du script** :
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `-SaveFile` | `save_UR_Test` | Fichier de sauvegarde chargé par l'hôte |
+| `-TimeoutMinutes` | `15` | Au-delà, le script tue les jeux. Le chien de garde du mod se déclenche 30 s avant |
+| `-ScreenshotDir` | aucun | Si renseigné, une capture de tout l'écran toutes les `-ScreenshotSeconds` (20 s) |
+| `-GamePath`, `-BoxName`, `-SandboxRoot`, `-SandboxieStart`, `-GameArgs` | chemins de la machine de dev | Emplacements du jeu et de Sandboxie, options de lancement |
+
+**Résultat** : le script affiche, pour l'hôte puis le client, les lignes `AUTOTEST` (`PASS`, `FAIL`, `INFO`, puis `AUTOTEST RESULT : n passed, m failed`) et les échanges d'actions (`Client action`, `Host:`…).
+
+---
+
+## 2. Déroulé
+
+1. **Config** : le script écrit `XComUnitedResistanceTest.ini` dans le dossier `Config` du mod déployé (rôle `host`), et le même fichier avec le rôle `client` dans la copie Sandboxie de ce dossier (`C:\Sandbox\<utilisateur>\XCOM\drive\C\…`). Sandboxie montre au client sa propre version : les deux jeux lisent le même chemin mais pas le même contenu.
+2. **Lancement** : l'hôte normalement, puis le client dans la sandbox (`Start.exe /box:XCOM`), avec les options de lancement habituelles.
+3. **Hôte** (`UR_AutoTest.HostTick`) : au menu principal, charge la sauvegarde ; en mission, héberge (`URHost`), attend le client, partage la mission (`URShare`) ; quitte le jeu quand le client se déconnecte.
+4. **Client** (`UR_AutoTest.ClientTick`) : au menu principal, rejoint l'hôte (`URJoin`), en réessayant toutes les 15 s tant que l'hôte n'écoute pas ; une fois synchronisé, joue le scénario ; se déconnecte et quitte le jeu.
+5. **Fin** : le script supprime les fichiers de config de test (aussi en cas d'erreur, et les copies générées dans `Documents`), tue les jeux s'ils dépassent le délai, puis affiche les résultats.
+
+---
+
+## 3. Scénario du client
+
+Chaque étape passe par les fonctions qu'appelle l'interface du jeu, pas par un raccourci, et vérifie le résultat.
+
+| # | Action | Vérifications |
+|---|---|---|
+| 0 | Attendre que la mission soit stable (animations finies) | — |
+| 1 | État de départ | Contrôleur `UR_MPTacticalController`, entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné |
+| 2 | Poser le curseur 3 cases à côté du soldat (`XCom3DCursor.CursorSetLocation`), puis cliquer (`PerformPath`) | L'aperçu de déplacement (`m_kPathingPawn.PathTiles`) part du soldat sélectionné ; le clic est accepté |
+| 3 | Attendre | L'hôte exécute le déplacement, le client le rejoue (la case du soldat change dans l'historique) |
+| 4 | Sélectionner un autre soldat (`Visualizer_SelectUnit`, comme un clic) | La sélection change, l'entrée reste en `ActiveUnit_Moving` |
+| 5 | Poser le curseur près du nouveau soldat | L'aperçu part du nouveau soldat |
+| 6–7 | Cliquer deux fois sur une capacité sans cible dans la barre (`DirectConfirmAbility`) : overwatch en priorité, sinon mise à couvert, sinon n'importe laquelle | Juste après la confirmation, l'entrée est revenue en `ActiveUnit_Moving` |
+| 8 | Attendre | L'hôte répond `OK`, le soldat a perdu des points d'action |
+| 9–10 | Bouton Fin de tour (`PerformEndTurn`) | L'hôte répond `OK` |
+| 11 | Attendre (5 min max) | Un tour ennemi commence, puis un nouveau tour XCOM (`eGameRule_PlayerTurnBegin` dans l'historique). Info : nombre de déplacements ennemis suivis par la caméra |
+| 12, 14 | Nouveau tour | Entrée en `ActiveUnit_Moving`, un soldat qui peut agir est sélectionné, l'aperçu part de lui |
+| 13 | Fin | `AUTOTEST RESULT`, déconnexion, sortie du jeu |
+
+Une étape impossible (aucun autre soldat ne peut agir, aucune capacité sans cible disponible) est sautée avec une ligne `INFO`.
+
+---
+
+## 4. Code
+
+| Fichier | Rôle |
+|---|---|
+| `tools/autotest.ps1` | Script décrit en section 2 |
+| `UR_AutoTest.uc` | `Object` (config `UnitedResistanceTest`) qui vit tout le jeu, détenu par le DLCInfo comme `UR_NetSpike`. Lit la config, déroule l'hôte ou le client, le scénario et les vérifications |
+| `UR_AutoTestRunner.uc` | `Actor` sans rendu, un par carte : appelle `UR_AutoTest.Tick` à chaque image |
+| `UR_AutoTestListener.uc` | `UIScreenListener` sur tous les écrans : si le test est actif et que la carte n'a pas de runner, en crée un |
+
+### `UR_AutoTest`
+
+| Élément | Description |
+|---|---|
+| `Role`, `SaveFile`, `ValidUntil`, `HostAddress`, `MaxSeconds` | Config écrite par le script. `ValidUntil` est l'heure locale `AAAAMMJJhhmm` au-delà de laquelle le fichier est ignoré, même s'il traîne. |
+| `IsActive(Horloge)` | Lit la config une fois : actif seulement si `Role` vaut `host` ou `client` et que `ValidUntil` n'est pas dépassé. |
+| `Tick(DeltaTime, Runner)` | Chien de garde `MaxSeconds`, puis `HostTick` ou `ClientTick`. À la fin, quitte le jeu (`exit`) après un court délai. |
+| `HostTick()`, `OnHostSaveLoaded()` | Chargement par `ONLINEEVENTMGR.LoadGame(SaveNameToID(SaveFile))`, puis `UR_NetSpike.Host` en `TurnPhase_UnitActions`, `ShareMission` une fois la connexion validée. |
+| `OnConnectionClosed()` | Appelée par `UR_NetSpike.OnConnectionClosed` : côté hôte, fin du test. |
+| `ClientTick()` | `UR_NetSpike.Join` avec réessais, puis `RunScenario` dès que `UR_ClientRuleset.IsCoopClientActive()`. |
+| `RunScenario()` | Le scénario de la section 3, une étape par valeur de `Step`, avec un temps d'attente par étape (`WaitTime`). |
+| `Check`, `Pass`, `Fail`, `Info` | Écrivent `AUTOTEST PASS/FAIL/INFO` et comptent les résultats. |
+| `PointCursorNear()` | Trouve une case atteignable à 3 cases (`m_kReachableTilesCache.BuildPathToTile`) et y pose le curseur. |
+| `PreviewStartsOn()`, `PreviewEndsOn()` | Comparent `m_kPathingPawn.PathTiles` à une case. |
+| `FindSelfTargetAbility()` | Capacité de la barre disponible, sans cible (`X2AbilityTarget_Self`) et avec confirmation. |
+| `FindTurnBegin(Après, bXCom)` | Cherche dans l'historique un début de tour XCOM ou non-XCOM. |
+| `EnemyCameraFollows` | Incrémenté par `UR_Action_CameraFollowUnit` quand la caméra suit un déplacement non-XCOM. |
+
+Le mod expose aussi pour le test `UR_NetSpike.LastActionResult` et `NumActionResults` : la dernière réponse `UR_ActionResult` de l'hôte et le nombre de réponses reçues.
+
+---
+
+## 5. Limites
+
+- **Visuel et ressenti** : le test vérifie des états du jeu, pas l'image. Les captures (`-ScreenshotDir`) aident, mais les animations et la fluidité restent à tester à la main.
+- **Souris** : si elle bouge au-dessus d'une fenêtre de jeu pendant le test, elle peut déplacer le curseur et fausser les étapes d'aperçu.
+- **Bureau à distance** : les jeux tournent dans la session de l'utilisateur ; selon la configuration, le rendu peut être limité ou bloqué quand la session est réduite ou déconnectée.
+- **Une seule sauvegarde** : toujours la même carte et la même escouade. Les cas particuliers (piratage, capacités ciblées…) demanderont d'autres scénarios ou sauvegardes.

@@ -15,8 +15,18 @@ simulated state Executing
 {
 	function bool ShouldCameraFrameAction()
 	{
+		local XComGameState_Unit UnitState;
+		local UR_AutoTest Test;
+
 		if (class'UR_ClientRuleset'.static.IsCoopClientActive())
+		{
+			// (dev) count the enemy moves the camera follows, for the automated test
+			UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityToFrame.InputContext.SourceObject.ObjectID));
+			Test = class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest();
+			if (!bNewUnitSelected && UnitState != none && UnitState.GetTeam() != eTeam_XCom && Test != none && Test.bActive)
+				++Test.EnemyCameraFollows;
 			return !bNewUnitSelected; // solo behaviour
+		}
 		return super.ShouldCameraFrameAction();
 	}
 }

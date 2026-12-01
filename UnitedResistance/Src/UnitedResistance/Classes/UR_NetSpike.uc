@@ -42,6 +42,8 @@ var bool bLoadMissionRequested;       // the host asked us to load its mission
 var bool bHistoryReceived;            // the host's full history has arrived
 var bool bIsSharedMissionClient;      // we loaded (or are loading) a mission shared by the host
 var bool bForwardActions;             // client: send the UI actions to the host (URForward 0 = log only)
+var string LastActionResult;          // client: last UR_ActionResult received from the host
+var int NumActionResults;             // client: number of UR_ActionResult received (used by UR_AutoTest)
 
 //---------------------------------------------------------------------------------------
 // Connection
@@ -249,6 +251,8 @@ function OnConnectionClosed(int ConnectionIdx)
 		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
 		Say("Connection to the host lost");
 	}
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnConnectionClosed();
 }
 
 /// Host side: the live sync actor of the current tactical world (spawned on demand).
@@ -523,7 +527,9 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == class'UR_Actions'.const.CMD_ACTION_RESULT)
 	{
-		class'UR_Actions'.static.OnActionResult(class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams));
+		LastActionResult = class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams);
+		++NumActionResults;
+		class'UR_Actions'.static.OnActionResult(LastActionResult);
 	}
 	else if (Command == CMD_CLIENT_READY)
 	{

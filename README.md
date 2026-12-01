@@ -39,7 +39,7 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | The guest loads the host's mission | ✅ |
 | The guest sees everything happening on the host live (actions, enemy turn) | ✅ |
 | The guest acts with the normal interface (move, shoot, abilities) | ✅ Move, abilities, unit switching |
-| End turn, hacking and other special cases | 🚧 End turn fixed, to be retested |
+| End turn, hacking and other special cases | 🚧 End turn ✅, hacking and others to do |
 | Each player controls their own soldiers | To do |
 | Simultaneous XCOM turn for both players | To do |
 | Launch without the console (menus) | To do |
@@ -93,6 +93,7 @@ The technical documentation is in French for now.
 |---|---|
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Complete mod structure: files, classes, network protocol, flows, rules |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Tools, paths, building, testing method |
+| [TESTING.md](docs/TESTING.md) | Automated co-op test (development tool) |
 | [JOURNAL.md](docs/JOURNAL.md) | Progress log |
 | [old_mod_analysis.md](docs/old_mod_analysis.md) | Analysis of the old Tactical Co-Op mod |
 | [wotc_mp_internals.md](docs/wotc_mp_internals.md) | How WOTC multiplayer works |

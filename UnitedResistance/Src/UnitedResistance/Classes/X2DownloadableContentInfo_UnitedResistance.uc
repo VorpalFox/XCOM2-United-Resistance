@@ -9,6 +9,7 @@
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
 var UR_NetSpike NetSpike;
+var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
 
 static event OnLoadedSavedGame()
 {}
@@ -143,5 +144,26 @@ static function UR_NetSpike FindNetSpike()
 		}
 	}
 	`log("FindNetSpike: our DLCInfo was not found!",, 'UnitedResistance');
+	return none;
+}
+
+/// (dev) The single automated test object (reads its config when created).
+static function UR_AutoTest FindAutoTest()
+{
+	local array<X2DownloadableContentInfo> DLCInfos;
+	local X2DownloadableContentInfo DLCInfo;
+	local X2DownloadableContentInfo_UnitedResistance OurInfo;
+
+	DLCInfos = `ONLINEEVENTMGR.GetDLCInfos(false);
+	foreach DLCInfos(DLCInfo)
+	{
+		OurInfo = X2DownloadableContentInfo_UnitedResistance(DLCInfo);
+		if (OurInfo != none)
+		{
+			if (OurInfo.AutoTest == none)
+				OurInfo.AutoTest = new class'UR_AutoTest';
+			return OurInfo.AutoTest;
+		}
+	}
 	return none;
 }

@@ -43,6 +43,10 @@ Les 8 avertissements restants viennent des DLC du jeu, pas du mod. Pour vérifie
 - **Log complet** : le jeu ne l'écrit entièrement qu'en le quittant normalement.
 - **Analyse** : tout le mod écrit sur le canal `UnitedResistance` ; chercher aussi `ScriptWarning` et `Error`.
 
+## Test automatique
+
+`tools/autotest.ps1` joue une session co-op complète sans intervention (hôte + client sur ce PC) et affiche les résultats : voir [TESTING.md](TESTING.md).
+
 ## Démarche suivie
 
 1. ✅ Récupérer l'ancien mod (sources `.uc` incluses, avec une copie modifiée du package `XComGame` vanilla).

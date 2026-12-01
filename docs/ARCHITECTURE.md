@@ -35,6 +35,7 @@ XCOM_Multi/
 │   ├── ARCHITECTURE.md             ce document
 │   ├── DEVELOPMENT.md              outils, chemins, méthode de test en jeu
 │   ├── JOURNAL.md                  journal d'avancement détaillé
+│   ├── TESTING.md                  test automatique (outil de dev, séparé du mod)
 │   ├── old_mod_analysis.md         analyse de l'ancien mod Tactical Co-Op
 │   ├── wotc_mp_internals.md        fonctionnement du multijoueur de WOTC
 │   ├── spike2_plan.md              spike, étape 2 : mission partagée
@@ -49,6 +50,8 @@ XCOM_Multi/
 │   ├── Localization/
 │   │   └── XComGame.int            textes localisés (vide pour l'instant)
 │   └── Src/UnitedResistance/Classes/   code UnrealScript (voir section 4)
+├── tools/
+│   └── autotest.ps1                (dev) test co-op automatique, voir TESTING.md
 ├── reference/                      non publié : ancien mod, sources du Highlander
 └── BuildCache/                     non publié : cache du build
 ```
@@ -110,6 +113,8 @@ Vue d'ensemble :
 | `UR_MPTacticalController` | `XComMPTacticalController` | client | une mission | Débloque l'interface du client pendant le replay, envoie la fin de tour |
 | `UR_Action_CameraFollowUnit` | `X2Action_CameraFollowUnit` | client (et JcJ normal, sans effet) | une action de visualisation | La caméra suit les déplacements visibles, ennemis compris, comme en solo |
 | `UR_Actions` | `Object` (statique) | hôte + client | — | Format réseau des actions, validation et exécution sur l'hôte |
+
+Les classes `UR_AutoTest*` ne font pas partie du fonctionnement du mod : c'est l'outil de test automatique, inactif sans son fichier de config. Elles sont décrites dans [TESTING.md](TESTING.md).
 
 ```
  CLIENT                                              HÔTE

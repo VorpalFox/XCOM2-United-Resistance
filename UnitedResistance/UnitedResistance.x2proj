@@ -35,6 +35,9 @@
     <Content Include="Src\UnitedResistance\Classes\UR_ClientRuleset.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_MPTacticalController.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Action_CameraFollowUnit.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_AutoTest.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_AutoTestRunner.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_AutoTestListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Actions.uc" />
   </ItemGroup>
   <PropertyGroup>
