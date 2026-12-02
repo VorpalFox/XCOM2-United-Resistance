@@ -2160,8 +2160,9 @@ function ClientMissionEndTick()
 	case 2: // on the main menu, in the session again (the client joins the host's restarted server by itself)
 		if (class'UR_ShellListener'.static.FindBox() == none || WaitTime < 3)
 			return;
-		if ((Spike.LocalSlot <= 0 || !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection()) && WaitTime < 90)
-			return;
+		if ((Spike.LocalSlot <= 0 || !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection()
+			|| class'UR_ShellListener'.static.GetShownRoster() == "") && WaitTime < 90)
+			return; // joining again, then the box shows the players (a moment after the welcome)
 		Check(class'UR_NetSpike'.static.GetNetMgr().HasClientConnection() && Spike.LocalSlot > 0 && !Spike.bIsSharedMissionClient,
 			"mission end: back on the main menu, still connected as player " $ (Spike.LocalSlot + 1));
 		Check(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none
