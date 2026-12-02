@@ -154,6 +154,19 @@ function EnsureSelectedUnit(XComTacticalController LocalController)
 			return;
 		}
 	}
+	// None of ours can act: still show one of ours rather than a soldier of the host (e.g. selected by the replay
+	// after a reconnection, while our soldiers have already acted or died).
+	if (CurrentUnit == none || !CurrentUnit.IsAlive())
+	{
+		for (Idx = 0; Idx < Units.Length; ++Idx)
+		{
+			if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID) && LocalController.Visualizer_SelectUnit(Units[Idx]))
+			{
+				`log("ClientRuleset: selected " $ Units[Idx].GetFullName() $ " (none of ours can act)",, 'UnitedResistance');
+				return;
+			}
+		}
+	}
 }
 
 //---------------------------------------------------------------------------------------
