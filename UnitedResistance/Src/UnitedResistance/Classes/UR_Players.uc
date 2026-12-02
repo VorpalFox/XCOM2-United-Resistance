@@ -27,6 +27,7 @@ const HOST_SLOT = 0;
 const ALL_SLOTS = -1;
 const ROLL_CALL_DELAY = 3.0;
 const LOADING_TIMEOUT = 150.0; // seconds a player may take to load the mission before being marked away
+const ENDING_TIMEOUT = 120.0;  // seconds a player may take to come back to the main menu after a mission
 
 const CMD_HELLO = "UR_Hello";       // C -> H: string player id, string name, string connection token (repeated until answered)
 const CMD_WELCOME = "UR_Welcome";   // H -> C (all): string player id, int slot
@@ -198,9 +199,20 @@ static function OnHello(string PlayerId, string PlayerName, string Token)
 		return;
 	}
 	SlotState = GetState(Slot);
+	// A player of the mission that just ended, back on the main menu (its connection closed with the host's
+	// server, UR_NetSpike.RestartServer): the same player, in the session again.
+	if (Slot > HOST_SLOT && SlotState == STATE_ENDING)
+	{
+		Spike.PlayerNames[Slot] = PlayerName;
+		Spike.PlayerTokens[Slot] = Token;
+		SetState(Slot, STATE_LOBBY);
+		`log("Players: player " $ (Slot + 1) $ " is back on the main menu after the mission",, 'UnitedResistance');
+		Welcome(Slot);
+		return;
+	}
 	// Same id as the host, or as a player connected on the main menu (a player who left is removed by the roll
 	// call 3 s after its connection closed): two games share an id.
-	if (Slot == HOST_SLOT || (Slot != INDEX_NONE && (SlotState == STATE_LOBBY || SlotState == STATE_ENDING)))
+	if (Slot == HOST_SLOT || (Slot != INDEX_NONE && SlotState == STATE_LOBBY))
 	{
 		Refuse(PlayerId, REASON_DUPLICATE_ID);
 		return;
@@ -295,7 +307,13 @@ static function UpdatePresence()
 	for (Slot = HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
 	{
 		PlayerState = Spike.PlayerStates[Slot];
-		if (PlayerState == STATE_LOADING && GetStateAge(Slot) > LOADING_TIMEOUT)
+		if (PlayerState == STATE_ENDING && GetStateAge(Slot) > ENDING_TIMEOUT)
+		{
+			class'UR_NetSpike'.static.Say("Player " $ (Slot + 1) $ " (" $ Spike.PlayerNames[Slot] $ ") did not come back after the mission");
+			SetState(Slot, STATE_EMPTY);
+			bChanged = true;
+		}
+		else if (PlayerState == STATE_LOADING && GetStateAge(Slot) > LOADING_TIMEOUT)
 		{
 			`log("Players: player " $ (Slot + 1) $ " did not finish loading the mission",, 'UnitedResistance');
 			OnPlayerLost(Slot);
@@ -308,10 +326,11 @@ static function UpdatePresence()
 		for (Slot = HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
 		{
 			PlayerState = Spike.PlayerStates[Slot];
-			// a player loading the map cannot answer (its game is busy): it is checked by the loading timeout
-			if (Spike.RollCallAnswers.Find(Slot) != INDEX_NONE || PlayerState == STATE_LOADING || PlayerState == STATE_EMPTY || PlayerState == STATE_AWAY)
+			// a player loading the map or coming back from the mission is checked by its own delay
+			if (Spike.RollCallAnswers.Find(Slot) != INDEX_NONE || PlayerState == STATE_LOADING || PlayerState == STATE_EMPTY || PlayerState == STATE_AWAY
+				|| PlayerState == STATE_ENDING)
 				continue;
-			if (PlayerState == STATE_LOBBY || PlayerState == STATE_ENDING || `TACTICALRULES == none)
+			if (PlayerState == STATE_LOBBY || `TACTICALRULES == none)
 			{
 				// not in a mission: no soldiers to keep for this player
 				class'UR_NetSpike'.static.Say("Player " $ (Slot + 1) $ " (" $ Spike.PlayerNames[Slot] $ ") left");

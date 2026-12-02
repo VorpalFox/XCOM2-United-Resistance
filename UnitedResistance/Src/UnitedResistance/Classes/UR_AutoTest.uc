@@ -35,6 +35,7 @@ var config string HostAddress; // client: address to join
 var config int MaxSeconds;     // watchdog: quit after this many seconds whatever happens
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
+var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
@@ -59,6 +60,7 @@ var int NumSharedClients; // clients loading the mission at its first share
 var float AllSyncedTime;  // host: Elapsed when every client was synchronized
 var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
 var float CoopTime;
+var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
 var float NoSoldierSince; // client: Elapsed since when it waits for a soldier from the host
 
 // Client
@@ -343,6 +345,11 @@ function HostTick()
 	local XComGameStateNetworkManager NetMgr;
 	local int SaveID, NumLobby;
 
+	if (MissionEnd && bShared)
+	{
+		HostMissionEndTick();
+		return;
+	}
 	if (`TACTICALRULES == none)
 	{
 		// Main menu: host with the HOST button of the co-op box (UR_ShellListener), wait for the clients to join the
@@ -1057,6 +1064,11 @@ function ClientTick()
 		LatecomerTick();
 		return;
 	}
+	if (MissionEnd && MEStep > 0)
+	{
+		ClientMissionEndTick();
+		return;
+	}
 	Spike = GetSpike();
 	if (bReconnecting && Elapsed - ReconnectStart > 240)
 	{
@@ -1134,6 +1146,13 @@ function ClientTick()
 	if (!class'UR_ClientRuleset'.static.IsCoopClientActive())
 	{
 		WaitTime = 0; // not synchronized yet
+		return;
+	}
+	if (MissionEnd)
+	{
+		Pass("mission end: client synchronized in the first mission");
+		MEStep = 1;
+		WaitTime = 0;
 		return;
 	}
 	RunScenario();
@@ -1860,6 +1879,175 @@ function CheckClientCoopScreen()
 	}
 	Check(Units.Length > 0 && NumWrong == 0, "client: the Co-op screen shows the owner of each soldier in its colour (" $ NumWrong $ " wrong of " $ Units.Length $ ")");
 	Check(NumButtons == 0, "client: the Co-op screen is read only (" $ NumButtons $ " soldier buttons)");
+}
+
+//---------------------------------------------------------------------------------------
+// -MissionEnd: the host leaves the shared mission and plays another one
+//---------------------------------------------------------------------------------------
+
+/// Host, once the first mission is shared: every client synchronized, the host leaves the mission like a player
+/// (pause menu, Exit: UIPauseMenu.Disconnect), the clients come back to the main menu and stay in the session,
+/// then the host loads the save again and the second mission is shared with them.
+function HostMissionEndTick()
+{
+	local int SaveID;
+
+	switch (MEStep)
+	{
+	case 0:
+		if (`TACTICALRULES == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients)
+		{
+			if (WaitTime > 300)
+			{
+				Fail("mission end: the clients were not synchronized in the first mission after 300 s");
+				Finish();
+			}
+			return;
+		}
+		if (WaitTime < 5)
+			return;
+		Pass("mission end: every client synchronized in the first mission (" $ class'UR_Players'.static.DescribeStates() $ ")");
+		if (class'UR_UIWaitPlayers'.static.FindScreen() != none)
+			class'UR_UIWaitPlayers'.static.FindScreen().CloseScreen();
+		XComPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres).UIPauseMenu();
+		MEStep = 1;
+		NextPhase();
+		return;
+	case 1:
+		if (WaitTime < 1.5)
+			return;
+		if (!Check(class'UR_PauseMenuListener'.static.FindMenu() != none, "mission end: the host's pause menu is open"))
+		{
+			Finish();
+			return;
+		}
+		Info("mission end: the host leaves the mission (pause menu, Exit)");
+		class'UR_PauseMenuListener'.static.FindMenu().Disconnect();
+		MEStep = 2;
+		NextPhase();
+		return;
+	case 2:
+		if (`TACTICALRULES != none || class'UR_ShellListener'.static.FindBox() == none)
+		{
+			if (WaitTime > 120)
+			{
+				Fail("mission end: the host is not back on the main menu after 120 s");
+				Finish();
+			}
+			return;
+		}
+		Check(GetSpike().bHostingServer && !GetSpike().bOwnershipSet, "mission end: back on the main menu, the host still hosts the session, the soldiers forgotten");
+		MEStep = 3;
+		NextPhase();
+		return;
+	case 3:
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) < NumClients)
+		{
+			if (WaitTime > 180)
+			{
+				Fail("mission end: the clients did not come back to the main menu in the session (" $ class'UR_Players'.static.DescribeStates() $ ")");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: every client is back on the main menu, still in the session, after " $ int(WaitTime) $ " s");
+		Check(ShowsEverySlot(class'UR_ShellListener'.static.GetShownRoster(), NumClients + 1), "mission end: the host's box still lists the players ("
+			$ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+		SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
+		Info("mission end: the host loads the save again");
+		`ONLINEEVENTMGR.LoadGame(SaveID, OnHostSaveLoaded);
+		MEStep = 4;
+		NextPhase();
+		return;
+	case 4:
+		if (`TACTICALRULES == none || !GetSpike().bOwnershipSet)
+		{
+			if (WaitTime > 240)
+			{
+				Fail("mission end: the second mission was not shared after 240 s");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: the second mission was shared automatically");
+		MEStep = 5;
+		NextPhase();
+		return;
+	case 5:
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients)
+		{
+			if (WaitTime > 300)
+			{
+				Fail("mission end: the clients were not synchronized in the second mission after 300 s");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: every client synchronized in the second mission");
+		MEStep = 6;
+		NextPhase();
+		return;
+	case 6:
+		if (WaitTime > 15)
+			Finish();
+		return;
+	}
+}
+
+/// Client, once synchronized in the first mission (MEStep 1): back on the main menu when the host leaves it, still
+/// in the session, then in the second mission.
+function ClientMissionEndTick()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	switch (MEStep)
+	{
+	case 1: // in the first mission, until the host leaves it
+		if (`TACTICALRULES != none)
+		{
+			if (WaitTime > 240)
+			{
+				Fail("mission end: still in the first mission after 240 s");
+				Finish();
+			}
+			return;
+		}
+		MEStep = 2;
+		NextPhase();
+		return;
+	case 2: // on the main menu, in the session again (the client joins the host's restarted server by itself)
+		if (class'UR_ShellListener'.static.FindBox() == none || WaitTime < 3)
+			return;
+		if ((Spike.LocalSlot <= 0 || !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection()) && WaitTime < 90)
+			return;
+		Check(class'UR_NetSpike'.static.GetNetMgr().HasClientConnection() && Spike.LocalSlot > 0 && !Spike.bIsSharedMissionClient,
+			"mission end: back on the main menu, still connected as player " $ (Spike.LocalSlot + 1));
+		Check(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none
+			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), class'UR_Players'.static.SlotHtmlColor(Spike.LocalSlot)) >= 0,
+			"mission end: the box shows the session (LEAVE, players: " $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+		MEStep = 3;
+		NextPhase();
+		return;
+	case 3: // the second mission
+		if (!class'UR_ClientRuleset'.static.IsCoopClientActive())
+		{
+			if (WaitTime > 400)
+			{
+				Fail("mission end: not synchronized in the second mission after 400 s");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: synchronized in the second mission, shared by the host by itself");
+		MEStep = 4;
+		NextPhase();
+		return;
+	case 4:
+		if (WaitTime > 8)
+			Finish();
+		return;
+	}
 }
 
 function Abort(string Reason)

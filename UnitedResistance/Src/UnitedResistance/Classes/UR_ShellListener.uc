@@ -53,8 +53,8 @@ event OnInit(UIScreen Screen)
 	// Back from a shared mission: forget it (client: stay in the session, or join the host again if the connection
 	// was lost; host: the players go back to the main menu too).
 	Spike.OnBackToMainMenu();
-	if (Spike.bHostingServer)
-		class'UR_Players'.static.EndSharedMission();
+	if (Spike.bHostingServer && class'UR_Players'.static.EndSharedMission())
+		Spike.RestartServer(); // leaving the mission shut our server down
 	CreateBox(Shell);
 	LastSignature = "";
 	Shell.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the screen

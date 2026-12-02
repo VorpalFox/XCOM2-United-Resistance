@@ -29,6 +29,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-Clients` | `1` | Nombre de clients (1 à 3), un par boîte Sandboxie, lancés à 5 s d'intervalle. L'hôte attend qu'ils soient tous dans sa session, au menu principal, pour charger la sauvegarde |
 | `-Latecomer` | non | Un client de plus, dans la boîte suivante, lancé quand le log de l'hôte montre le premier partage de la mission : il rejoint pendant la mission et doit la recevoir (section 3 ter). Ex. `-Clients 2 -Latecomer` : `XCOM`, `XCOM2`, puis `XCOM3` en retard |
 | `-HostInMission` | non | L'hôte charge d'abord la sauvegarde, puis héberge depuis la mission comme `URHost` tapé à la console, au lieu du bouton HÉBERGER : les clients rejoignent pendant la mission et la reçoivent à leur arrivée. Le client du test rejoint de nouveau s'il a abandonné (60 s) pendant que l'hôte chargeait |
+| `-MissionEnd` | non | Fin de mission (section 3 quater) à la place du scénario : l'hôte quitte la première mission par le menu pause, les clients reviennent au menu dans la session, puis l'hôte recharge la sauvegarde et la deuxième mission leur est partagée |
 | `-BoxNames` | `XCOM`, `XCOM2`, `XCOM3` | Boîtes Sandboxie des clients, dans l'ordre |
 | `-GamePath`, `-SandboxBase`, `-SandboxieStart`, `-GameArgs` | chemins de la machine de dev | Emplacements du jeu et des boîtes (`C:\Sandbox\<utilisateur>`), options de lancement |
 
@@ -94,6 +95,18 @@ Rôle `latecomer` (`UR_AutoTest.LatecomerTick`), lancé par le script une fois l
 | 10 s plus tard | Accueilli avec une place après celles des clients du départ ; aucun soldat à lui (l'hôte ne lui en a pas donné) ; puis il quitte le jeu |
 
 ---
+
+## 3 quater. Fin de mission (`-MissionEnd`)
+
+`UR_AutoTest.HostMissionEndTick` / `ClientMissionEndTick`, à la place du scénario, une fois la première mission partagée :
+
+| Côté | Action | Vérifications |
+|---|---|---|
+| hôte | Tous les clients synchronisés, 5 s ; menu pause, « Quitter » (`UIPauseMenu.Disconnect`, comme le joueur) | Le menu pause est ouvert |
+| hôte | Retour au menu principal | Il héberge toujours la session (serveur relancé, `RestartServer`), soldats oubliés |
+| client | Retour au menu (connexion perdue, il rejoint de lui-même) | Connecté, même place ; la boîte montre la session (QUITTER, joueurs) |
+| hôte | Tous les clients revenus (`STATE_LOBBY`, 180 s max) ; recharge la sauvegarde | La boîte liste toujours les joueurs ; la deuxième mission est partagée toute seule ; tous les clients s'y synchronisent |
+| client | Deuxième mission | Synchronisé, puis fin du test |
 
 ## 3 bis. Enregistrement des caméras
 
@@ -168,6 +181,6 @@ Ce que le test automatique ne peut pas voir (l'image), à regarder à la prochai
 - **Partage automatique** : depuis la session, lancer une escarmouche normalement, puis aussi charger une sauvegarde : la mission part toute seule vers les joueurs ; l'écran « EN ATTENTE DES JOUEURS » bloque l'hôte jusqu'à leur arrivée ; « JOUER SANS ATTENDRE » le ferme.
 - **Écran Co-op** (menu pause, entrée « Co-op » à la fin) : lisible (fond, noms, couleurs) ; chez l'hôte, un clic sur un soldat le donne au joueur suivant, sans clic qui « traverse » vers la carte ; le client peut jouer ce soldat tout de suite et l'hôte ne le peut plus ; chez le client, l'écran est en lecture seule. Échap et RETOUR le ferment. La touche Entrée sur l'entrée « Co-op » ne fait rien (connu).
 - **Rejoindre pendant une mission** : un joueur qui rejoint une session dont l'hôte est déjà en mission la reçoit ; chez l'hôte, la ligne « Co-op : Joueur n charge la mission » pendant son chargement.
-- **Fin de mission** : l'hôte quitte la mission (menu pause, Quitter) : les clients reviennent au menu principal **en restant dans la session** (la boîte les montre connectés), puis reçoivent la mission suivante. Pas encore vérifié du tout.
+- **Fin de mission** : vérifiée par le test `-MissionEnd` quand l'hôte quitte par le menu pause. À voir à la main : la fin normale d'une escarmouche (écran de fin, puis menu), et l'hôte qui charge une autre sauvegarde depuis la mission.
 - **Caméra du client** : pendant le tour ennemi, la caméra doit aller sur les ennemis hors de vue comme chez l'hôte (« Activité extraterrestre »), sans à-coups ni double cadrage.
 - **Ligne de fin de tour** : position en haut de l'écran, lisibilité des couleurs (le bleu foncé de l'hôte sur le décor), qu'elle ne masque rien d'important.

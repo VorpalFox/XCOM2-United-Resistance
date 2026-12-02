@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -14,6 +14,7 @@ param(
     [int]$Clients = 1,
     [switch]$Latecomer,
     [switch]$HostInMission,
+    [switch]$MissionEnd,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -71,7 +72,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
         "MaxSeconds=$($TimeoutMinutes * 60 - 30)",
         "NumClients=$Clients",
         "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })",
-        "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })"
+        "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
+        "MissionEnd=$(if ($MissionEnd) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
 

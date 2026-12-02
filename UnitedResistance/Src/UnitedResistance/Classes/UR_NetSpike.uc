@@ -55,6 +55,7 @@ var bool bWaitForPlayers;             // host: the wait screen should be shown u
 var float AutoShareElapsed;           // host: seconds a player has been waiting for the mission
 var int NumLateJoins;                 // host: players who got the mission while it was already shared (automated test)
 var bool bMissionEnded;               // client: the host left the shared mission (UR_MissionEnd), back to the main menu
+var int HostPort;                     // host: port of the session (RestartServer)
 var string LastSessionMessage;        // why the session ended or failed, shown on the main menu box ("" if none)
 
 // Work item 4: joining from the main menu (UR_ShellListener only displays this state). No Actor here.
@@ -130,6 +131,7 @@ function bool Host(int Port)
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	`log("Host: CreateServer on port" @ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
 	bHostingServer = bOk;
+	HostPort = Port;
 	bWaitForPlayers = false;
 	LastSessionMessage = bOk ? "" : "port " $ Port $ ": " $ Error;
 	if (!bOk)
@@ -292,6 +294,31 @@ function Leave()
 		bOwnershipSet = false;
 	}
 	`log("Leave: disconnected",, 'UnitedResistance');
+}
+
+/// Host, back on the main menu after a shared mission: leaving a mission (pause menu Exit, end of the mission) goes
+/// through the game's "disconnect" command, which also shuts our server down (the players' connections close and
+/// nobody can connect any more). Start it again on the same port, keeping the session (players, slots): the players
+/// come back to the main menu by themselves and join again (UR_Players.OnHello: STATE_ENDING -> LOBBY).
+function RestartServer()
+{
+	local URL ServerURL;
+	local string Error;
+	local bool bOk;
+
+	if (!bHostingServer)
+		return;
+	GetNetMgr().Disconnect(); // whatever is left of the old server (a second CreateServer on a live one crashed the game)
+	StopListening();
+	StartListening();
+	ServerURL.Port = HostPort > 0 ? HostPort : DEFAULT_PORT;
+	bOk = GetNetMgr().CreateServer(ServerURL, Error);
+	`log("Host: server restarted after the mission on port" @ ServerURL.Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	if (!bOk)
+	{
+		LastSessionMessage = "port " $ ServerURL.Port $ ": " $ Error;
+		Leave();
+	}
 }
 
 /// Main menu box "Leave": the host ends its session, a client leaves the host's one (or stops joining).
