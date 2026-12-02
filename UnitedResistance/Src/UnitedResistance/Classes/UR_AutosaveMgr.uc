@@ -2,12 +2,23 @@
 //  FILE:    UR_AutosaveMgr.uc
 //  PURPOSE: Replaces XComAutosaveMgr (ModClassOverrides; spawned by XComGameReplicationInfo).
 //           DoQuicksave (F5) refuses to save when IsMultiPlayerGame() is true, which it is while
-//           the host hosts a co-op session (see UR_Session). Solo rule on the host during a session.
+//           the host hosts a co-op session (see UR_Session). Solo rule on the host during the whole session
+//           (missions, and the Avenger in a campaign). DoQuickload (F9) uses private functions of the base
+//           class: not restored.
 //           Unchanged elsewhere: the client never quicksaves (its game is a copy of the host's), and
 //           DoQuickload (F9) stays blocked in a session (loading would desynchronize the client).
 //---------------------------------------------------------------------------------------
 
 class UR_AutosaveMgr extends XComAutosaveMgr;
+
+/// The host of a co-op session, anywhere but in a mission shared by another host.
+static function bool IsHostingSession()
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	return Spike != none && Spike.bHostingServer && !Spike.bIsSharedMissionClient;
+}
 
 function DoQuicksave(delegate<XComOnlineEventMgr.WriteSaveGameComplete> QuicksaveCompleteCallback = none)
 {
@@ -19,7 +30,7 @@ function DoQuicksave(delegate<XComOnlineEventMgr.WriteSaveGameComplete> Quicksav
 	local bool bIsIronman;
 	local XComGameState_CampaignSettings CampaignSettingsStateObject;
 
-	if (!class'UR_Session'.static.IsCoopHostActive())
+	if (!IsHostingSession())
 	{
 		super.DoQuicksave(QuicksaveCompleteCallback);
 		return;

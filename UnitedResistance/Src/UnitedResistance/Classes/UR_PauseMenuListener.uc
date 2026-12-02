@@ -19,7 +19,16 @@ event OnInit(UIScreen Screen)
 	local UIPauseMenu Menu;
 
 	Menu = UIPauseMenu(Screen);
-	if (Menu == none || !class'UR_Session'.static.IsCoopSessionActive())
+	if (Menu == none)
+		return;
+	// Out of a mission (the Avenger in a campaign), the host's menu pauses like in solo: the game skips its pause
+	// while IsMultiPlayerGame() is true, and the geoscape's time would go on. UIPauseMenu.OnRemoved unpauses.
+	if (`TACTICALRULES == none && class'UR_AutosaveMgr'.static.IsHostingSession() && !Menu.IsA('UIShellStrategy'))
+	{
+		Menu.PC.SetPause(true);
+		`log("Pause menu: paused (host out of a mission)",, 'UnitedResistance');
+	}
+	if (!class'UR_Session'.static.IsCoopSessionActive())
 		return;
 	// After the game built its list (BuildMenu, from its OnInit).
 	Menu.SetTimer(0.05, false, nameof(AddCoopItem), self);

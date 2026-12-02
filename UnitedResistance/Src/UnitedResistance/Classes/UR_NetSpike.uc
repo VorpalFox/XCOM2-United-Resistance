@@ -366,6 +366,45 @@ static function bool IsSteamId(string Text)
 	return true;
 }
 
+/// Host, on a new map out of a mission (main menu: UR_ShellListener; the Avenger: UR_StrategyListener): the mission
+/// shared before is over (UR_Players.EndSharedMission). Leaving it may have shut our server down: the pause menu's
+/// Exit and the end of a skirmish go through "disconnect", which does (measured); the return to the Avenger goes
+/// through "servertravel", not measured yet. With nobody in the session, restart the server at once (nobody to drop);
+/// else call the roll: a player who answers proves the server alive, no answer at all means it is dead
+/// (UR_ServerProbe restarts it).
+function OnHostLeftMission()
+{
+	local UR_ServerProbe Probe;
+
+	if (!bHostingServer)
+		return;
+	class'UR_Players'.static.EndSharedMission();
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) + class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_ENDING) == 0)
+	{
+		RestartServer();
+		return;
+	}
+	class'UR_Players'.static.StartRollCall();
+	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
+		return; // already probing on this map
+	class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_ServerProbe');
+	`log("Host: back out of the mission, roll call to see if the server survived",, 'UnitedResistance');
+}
+
+/// UR_ServerProbe, after the roll call of OnHostLeftMission.
+function OnServerProbeDone()
+{
+	if (!bHostingServer)
+		return;
+	if (RollCallAnswers.Length > 0)
+	{
+		`log("Host: " $ RollCallAnswers.Length $ " player(s) answered, the server survived the map change",, 'UnitedResistance');
+		return;
+	}
+	`log("Host: nobody answered the roll call, the server did not survive the map change",, 'UnitedResistance');
+	RestartServer();
+}
+
 /// Main menu box "Leave": the host ends its session, a client leaves the host's one (or stops joining).
 function LeaveSession()
 {
@@ -705,6 +744,8 @@ function OnBackToMainMenu()
 	PendingClientHackUnitID = 0;
 	OwnedUnitIDs.Length = 0;
 	OwnedUnitOwners.Length = 0;
+	if (bMissionEnded && !GetNetMgr().HasClientConnection())
+		bRejoinPending = true; // the host ended the mission and its server went down with it: join it again
 	if (bMissionEnded && !bRejoinPending && GetNetMgr().HasClientConnection() && LocalSlot > 0)
 	{
 		bMissionEnded = false;
