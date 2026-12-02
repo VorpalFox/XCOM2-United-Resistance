@@ -8,7 +8,7 @@ Publication en **« Amis uniquement »** depuis le compte Steam de l'auteur, ave
 2. Lancer ModBuddy (Steam → Outils → *XCOM 2 War of the Chosen SDK*), ouvrir `UnitedResistance.XCOM_sln`.
 3. **Tools → Publish** : compile (identifiant de build compris) et envoie.
 4. Commiter `UnitedResistance/UnitedResistance.x2proj` : ModBuddy y a écrit le numéro Workshop (`<SteamPublishID>`), sans lequel chaque publication créerait un nouvel objet.
-5. Page du mod (Workshop → Vos fichiers) : visibilité **Amis uniquement** (un premier envoi est caché), coller la description ci-dessous.
+5. Page du mod (Workshop → Vos fichiers) : visibilité **Amis uniquement** (un premier envoi est caché), titre **United Resistance (WOTC Co-Op)**, coller la description ci-dessous. Le projet s'appelle `UnitedResistance` (sans espaces ni parenthèses : ModBuddy cherche le mod dans un dossier de ce nom), c'est donc le titre envoyé par défaut.
 
 ## Mise à jour
 

@@ -2,7 +2,7 @@
 <Project ToolsVersion="12.0" DefaultTargets="Default" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Guid>c205c509-03dd-4350-9dad-a25f4f7a07a9</Guid>
-    <Name>United Resistance (WOTC Co-Op)</Name>
+    <Name>UnitedResistance</Name>
     <Description>Cooperative multiplayer for XCOM 2: War of the Chosen tactical missions. Free and open source.</Description>
     <SteamPublishID>0</SteamPublishID>
     <AssemblyName>UnitedResistance</AssemblyName>

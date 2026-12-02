@@ -56,7 +56,7 @@ Requirements: XCOM 2 + War of the Chosen, and the **XCOM 2 War of the Chosen SDK
 
 1. Check the SDK and game paths in `build.cmd`.
 2. Run `build.cmd`. The mod is compiled and deployed to `…\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance\`.
-3. Enable **United Resistance (WOTC Co-Op)** in 2K's "Original Mod Launcher".
+3. Enable **UnitedResistance** in 2K's "Original Mod Launcher".
 4. Launch the game. The main menu shows a **United Resistance** box at the top right: if it is missing, the mod is not active.
 
 Tools, paths and testing tips (two instances on one PC, network logs…): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in French).
