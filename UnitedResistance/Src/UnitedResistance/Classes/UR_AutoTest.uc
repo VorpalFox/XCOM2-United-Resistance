@@ -31,6 +31,7 @@ var config string ValidUntil;  // local time "YYYYMMDDhhmm": the test mode is ig
 var config string HostAddress; // client: address to join
 var config int MaxSeconds;     // watchdog: quit after this many seconds whatever happens
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
+var config bool HostInMission; // host: load the save first, then host from the mission (URHost, UR_NetSpike.HostCoop)
 var config int NumLatecomers;  // host: number of clients the script starts after the launch (to be refused)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
@@ -345,9 +346,12 @@ function HostTick()
 		{
 			bLoadRequested = true;
 			Info("host: IsMultiPlayerGame before hosting = " $ `XENGINE.IsMultiPlayerGame());
-			GetSpike().Host(0);
-			GetSpike().bHostCoopPending = true;
-			Info("host: IsMultiPlayerGame after CreateServer = " $ `XENGINE.IsMultiPlayerGame());
+			if (!HostInMission)
+			{
+				GetSpike().Host(0);
+				GetSpike().bHostCoopPending = true;
+				Info("host: IsMultiPlayerGame after CreateServer = " $ `XENGINE.IsMultiPlayerGame());
+			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			`log("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")",, 'UnitedResistance');
 			if (SaveID < 0)
@@ -374,7 +378,13 @@ function HostTick()
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
 		{
 			bHosting = true;
-			`log("AUTOTEST host: mission ready (hosting since the main menu)",, 'UnitedResistance');
+			if (HostInMission)
+			{
+				// Like URHost typed in a mission loaded from a save: the mission waits for the players.
+				GetSpike().HostCoop(0);
+				Check(GetSpike().bHostingServer && GetSpike().bHostCoopPending, "host: URHost in the mission hosts it and waits for the players");
+			}
+			`log("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")",, 'UnitedResistance');
 			CheckRuleOverrides();
 			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active in the mission (solo rules restored)");
 			NextPhase();
@@ -979,6 +989,14 @@ function ClientTick()
 				Spike.StartJoin(HostAddress);
 				NextPhase();
 			}
+		}
+		else if (bJoinedThroughMenu && !Spike.bJoining && Spike.LocalSlot < 0 && Spike.JoinRefusal == ""
+			&& !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+		{
+			// the join gave up (60 s: the host was still loading its save, -HostInMission): join again
+			`log("AUTOTEST client: the join gave up, joining again",, 'UnitedResistance');
+			bJoined = false;
+			WaitTime = 0;
 		}
 		else if (!bJoinedThroughMenu && WaitTime > 15 && !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
 		{

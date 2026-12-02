@@ -122,6 +122,19 @@ function Host(int Port)
 	class'UR_Players'.static.ResetRoster();
 }
 
+/// URHost: hosts; in a tactical mission not shared yet (a save, later the campaign), the mission then waits for
+/// the players like one started with "Host (co-op)" (UR_HostTacticalListener: status, Start co-op button;
+/// UR_SoldiersListener: soldiers panel).
+function HostCoop(int Port)
+{
+	Host(Port);
+	if (bHostingServer && `TACTICALRULES != none && FindHostSync() == none && !bIsSharedMissionClient)
+	{
+		bHostCoopPending = true;
+		Say("Hosting this mission: the players can join, then press START CO-OP");
+	}
+}
+
 function Join(string Address, int Port)
 {
 	local URL ClientURL;

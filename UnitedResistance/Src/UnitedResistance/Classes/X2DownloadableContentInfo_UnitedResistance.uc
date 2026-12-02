@@ -141,7 +141,7 @@ static function PatchStandardAimTemplates()
 /// Host a game: listen for a client on the given port.
 exec function URHost(optional int Port = 7777)
 {
-	GetNetSpike().Host(Port);
+	GetNetSpike().HostCoop(Port); // in a mission not shared yet: waiting status, soldiers panel, Start co-op button
 }
 
 /// Join a host. Without an address, joins 127.0.0.1 (second instance on the same PC).

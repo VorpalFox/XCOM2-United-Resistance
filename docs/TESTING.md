@@ -28,6 +28,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-ScreenshotDir` | aucun | Si renseigné, une capture de tout l'écran toutes les `-ScreenshotSeconds` (20 s) |
 | `-Clients` | `1` | Nombre de clients (1 à 3), un par boîte Sandboxie, lancés à 5 s d'intervalle. L'hôte attend qu'ils soient tous arrivés pour appuyer sur « LANCER LA CO-OP » |
 | `-Latecomer` | non | Un client de plus, dans la boîte suivante, lancé quand le log de l'hôte montre la liste des joueurs verrouillée : il doit être refusé (section 3 ter). Ex. `-Clients 2 -Latecomer` : `XCOM`, `XCOM2`, puis `XCOM3` en retard |
+| `-HostInMission` | non | L'hôte charge d'abord la sauvegarde, puis héberge depuis la mission comme `URHost` tapé à la console (`UR_NetSpike.HostCoop`) au lieu du bouton « HÉBERGER (CO-OP) ». Le client du test rejoint de nouveau s'il a abandonné (60 s) pendant que l'hôte chargeait |
 | `-BoxNames` | `XCOM`, `XCOM2`, `XCOM3` | Boîtes Sandboxie des clients, dans l'ordre |
 | `-GamePath`, `-SandboxBase`, `-SandboxieStart`, `-GameArgs` | chemins de la machine de dev | Emplacements du jeu et des boîtes (`C:\Sandbox\<utilisateur>`), options de lancement |
 
@@ -163,6 +164,7 @@ Ce que le test automatique ne peut pas voir (l'image), à regarder à la prochai
 - **Couleur du repère des drapeaux** : au survol d'un soldat d'un autre joueur, « PARTENAIRE » / « JOUEUR n » doit apparaître dans la couleur du joueur (hôte bleu foncé, joueur 2 jaune, joueur 3 vert, joueur 4 violet). Si des balises `<font color=…>` s'affichent telles quelles, le texte du drapeau n'accepte pas le HTML : retirer la couleur dans `UR_UIUnitFlag.SetNames`.
 - **Écran de piratage chez celui qui ne pirate pas** : ni bouton Pirater, ni bouton Annuler (`UR_UIHackingScreen.OnInit`, `CanCancel`).
 - **Panneau des soldats (hôte)** : bouton « SOLDATS CO-OP » sous « LANCER LA CO-OP », panneau lisible (fond, noms, couleurs), clic qui fait tourner le joueur, pas de clic qui « traverse » le panneau vers la carte. Pendant la mission : donner un soldat à un client, vérifier que le client peut le jouer tout de suite et que l'hôte ne le peut plus.
+- **Héberger depuis une sauvegarde** : charger une sauvegarde de mission, taper `URHost` une fois : la ligne d'attente, « SOLDATS CO-OP » puis « LANCER LA CO-OP » doivent apparaître comme en escarmouche (sans `URShare`).
 - **Salon côté client** : au menu principal, une fois connecté, la ligne « Dans la partie : Hôte, Joueur 2 (vous)… » en couleurs, mise à jour quand un autre joueur arrive ou part.
 - **Ligne d'état de l'hôte** : « Co-op : Hôte, Joueur 2… Attribuez les soldats… » en couleurs.
 - **Caméra du client** : pendant le tour ennemi, la caméra doit aller sur les ennemis hors de vue comme chez l'hôte (« Activité extraterrestre »), sans à-coups ni double cadrage.

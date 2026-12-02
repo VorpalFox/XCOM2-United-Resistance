@@ -74,9 +74,9 @@ The host's port 7777 must be reachable (same network, or port forwarded). The co
 
 | Command | Effect |
 |---|---|
-| `URHost [port]` | Hosts: listens on the port (default 7777) |
+| `URHost [port]` | Hosts: listens on the port (default 7777). In a mission (e.g. loaded from a save), the mission then waits for the players like one started with "Host (co-op)": list of players, soldiers panel, "Start co-op" button |
 | `URJoin ["address"] [port]` | Joins a host. The address must be **in quotes**; no address: `127.0.0.1` |
-| `URShare` | (Host, in a mission) Sends the mission to the guest, who loads it |
+| `URShare` | (Host, in a mission) Sends the mission to the guests, who load it (same as the "Start co-op" button) |
 | `URStatus` | Writes the connection state to the log |
 | `URLeave` | Closes the connection |
 | `URResendHistory` | (Debug, host in a mission) Sends the full history again to the guests |

@@ -17,17 +17,29 @@ var localized string m_strPlayers;   // "%PLAYERS"
 var localized string m_strStart;
 var localized string m_strSharing;
 
+var bool bUIShown;     // status and button created on the HUD
 var string LastRoster; // players shown in the status (a plain string: no screen reference)
 
 event OnInit(UIScreen Screen)
 {
 	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || Spike.bIsSharedMissionClient)
+		return;
+	// The status appears once the mission waits for players: at once after "Host (co-op)", or later after URHost
+	// typed in the mission (UR_NetSpike.HostCoop).
+	bUIShown = false;
+	LastRoster = "-";
+	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
+	Poll();
+}
+
+function CreateUI(UIScreen Screen)
+{
 	local UIText StatusText;
 	local UIButton StartButton;
 
-	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike == none || !Spike.bHostCoopPending || Spike.bIsSharedMissionClient)
-		return;
 	StatusText = Screen.Spawn(class'UIText', Screen).InitText('UR_HostStatusText');
 	StatusText.AnchorTopCenter();
 	StatusText.SetPosition(-350, 110);
@@ -36,9 +48,7 @@ event OnInit(UIScreen Screen)
 	StartButton.AnchorTopCenter();
 	StartButton.SetPosition(-80, 150);
 	StartButton.Hide();
-	LastRoster = "-";
-	Poll();
-	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
+	bUIShown = true;
 }
 
 static function UITacticalHUD FindHUD()
@@ -68,6 +78,12 @@ function Poll()
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	HUD = FindHUD();
+	if (!bUIShown)
+	{
+		if (!Spike.bHostCoopPending || HUD == none)
+			return; // not waiting for players (yet)
+		CreateUI(HUD);
+	}
 	StartButton = FindStartButton();
 	if (!Spike.bHostCoopPending)
 	{
