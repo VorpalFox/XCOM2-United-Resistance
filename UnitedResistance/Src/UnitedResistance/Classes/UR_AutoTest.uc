@@ -37,6 +37,7 @@ var config int NumClients;     // host: number of clients to wait for before pre
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
+var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
@@ -1927,6 +1928,16 @@ function HostMissionEndTick()
 			Finish();
 			return;
 		}
+		if (CampaignEnd)
+		{
+			// Like winning the mission (the game's EndBattle cheat): the end-of-mission screen, then the Avenger.
+			Info("mission end: the host wins the campaign mission (EndBattle)");
+			class'UR_PauseMenuListener'.static.FindMenu().OnUCancel();
+			`TACTICALRULES.EndBattle(XGBattle_SP(`BATTLE).GetHumanPlayer());
+			MEStep = 20;
+			NextPhase();
+			return;
+		}
 		if (LoadInMission)
 		{
 			// Like Load in the pause menu: a save loaded from the mission (the same one: the test only has it).
@@ -1940,6 +1951,59 @@ function HostMissionEndTick()
 		Info("mission end: the host leaves the mission (pause menu, Exit)");
 		class'UR_PauseMenuListener'.static.FindMenu().Disconnect();
 		MEStep = 2;
+		NextPhase();
+		return;
+	case 20: // -CampaignEnd: the end-of-mission screen, validated like the Enter key
+		if (MissionSummaryScreen() == none)
+		{
+			if (WaitTime > 180)
+			{
+				Fail("mission end: no end-of-mission screen 180 s after the victory");
+				Finish();
+			}
+			return;
+		}
+		if (WaitTime < 5)
+			return;
+		Pass("mission end: the end-of-mission screen is shown");
+		MissionSummaryScreen().CloseScreenTakePhoto();
+		MEStep = 21;
+		NextPhase();
+		return;
+	case 21: // back on the Avenger
+		if (XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres) == none)
+		{
+			if (MissionSummaryScreen() != none && WaitTime > 20)
+			{
+				MissionSummaryScreen().CloseScreenTakePhoto(); // the photo may have kept it open
+				WaitTime = 0;
+			}
+			if (WaitTime > 300)
+			{
+				Fail("mission end: not back on the Avenger 300 s after the end-of-mission screen");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: the host is back on the Avenger after " $ int(WaitTime) $ " s");
+		Check(GetSpike().bHostingServer && !GetSpike().bOwnershipSet, "mission end: on the Avenger, the host still hosts the session, the soldiers forgotten");
+		MEStep = 22;
+		NextPhase();
+		return;
+	case 22: // the clients came back to the main menu, in the session
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) < NumClients)
+		{
+			if (WaitTime > 180)
+			{
+				Fail("mission end: the clients did not come back to the main menu in the session (" $ class'UR_Players'.static.DescribeStates() $ ")");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: every client is back on the main menu, still in the session, " $ int(WaitTime) $ " s after the host reached the Avenger");
+		Info("mission end: the return to the Avenger " $ (GetSpike().NumServerProbesAlive > 0 ? "kept the host's server (players answered the roll call)"
+			: (GetSpike().NumServerRestarts > 0 ? "shut the host's server down (restarted, " $ GetSpike().NumServerRestarts $ " restart(s))" : "left no trace (neither answer nor restart)")));
+		MEStep = 6;
 		NextPhase();
 		return;
 	case 10: // -LoadInMission: the new mission is there, the shared one is over
@@ -2024,6 +2088,15 @@ function HostMissionEndTick()
 	}
 }
 
+/// The game's end-of-mission screen, if shown.
+static function UIMissionSummary MissionSummaryScreen()
+{
+	local XComPlayerController PC;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return (PC != none && PC.Pres != none) ? UIMissionSummary(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMissionSummary')) : none;
+}
+
 /// Client, once synchronized in the first mission (MEStep 1): back on the main menu when the host leaves it, still
 /// in the session, then in the second mission.
 function ClientMissionEndTick()
@@ -2056,7 +2129,7 @@ function ClientMissionEndTick()
 		Check(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none
 			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), class'UR_Players'.static.SlotHtmlColor(Spike.LocalSlot)) >= 0,
 			"mission end: the box shows the session (LEAVE, players: " $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
-		MEStep = 3;
+		MEStep = CampaignEnd ? 4 : 3; // -CampaignEnd: the next mission would start from the Avenger (not automated)
 		NextPhase();
 		return;
 	case 3: // the second mission

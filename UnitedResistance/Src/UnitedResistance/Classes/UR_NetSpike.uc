@@ -56,6 +56,8 @@ var float AutoShareElapsed;           // host: seconds a player has been waiting
 var int NumLateJoins;                 // host: players who got the mission while it was already shared (automated test)
 var bool bMissionEnded;               // client: the host left the shared mission (UR_MissionEnd), back to the main menu
 var int HostPort;                     // host: port of the session (RestartServer)
+var int NumServerRestarts;            // host: RestartServer calls (automated test)
+var int NumServerProbesAlive;         // host: map changes the server survived, players answering (automated test)
 var string LastSessionMessage;        // why the session ended or failed, shown on the main menu box ("" if none)
 
 // Work item 4: joining from the main menu (UR_ShellListener only displays this state). No Actor here.
@@ -315,6 +317,7 @@ function RestartServer()
 	StartListening();
 	ServerURL.Port = HostPort > 0 ? HostPort : DEFAULT_PORT;
 	AddSteamSockets(ServerURL);
+	++NumServerRestarts;
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	`log("Host: server restarted after the mission on port" @ ServerURL.Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
 	if (!bOk)
@@ -403,6 +406,7 @@ function OnServerProbeDone()
 	if (RollCallAnswers.Length > 0)
 	{
 		`log("Host: " $ RollCallAnswers.Length $ " player(s) answered, the server survived the map change",, 'UnitedResistance');
+		++NumServerProbesAlive;
 		return;
 	}
 	`log("Host: nobody answered the roll call, the server did not survive the map change",, 'UnitedResistance');
