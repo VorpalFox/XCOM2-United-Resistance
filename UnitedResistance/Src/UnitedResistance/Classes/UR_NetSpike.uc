@@ -67,7 +67,14 @@ var array<string> PlayerIds;
 var array<string> PlayerTokens;       // host: token of the connection each player said hello on (UR_Players.OnHello)
 var string HelloToken;                // client: drawn for each connection, sent in UR_Hello
 var float HelloElapsed;               // client: seconds since the last UR_Hello
-var bool bHostingServer;              // host: CreateServer succeeded, until Leave
+var bool bHostingServer;
+var bool bOwnershipSet;               // host: the table of UR_Ownership is complete (first share done)
+var int NumTablesSent;                // host: UR_Ownership tables sent (automated test)
+// Framing of the abilities of units the client does not see (UR_Visualizations.WrapFramingTemplates): original
+// visualization of each wrapped ability template, found by name.
+var array<name> FramingTemplateNames;
+var array<UR_VisualizationHolder> FramingHolders;
+var int NumFramingLookAts;            // client: look-ats added by UR_Visualizations.AddSoloSourceLookAt              // host: CreateServer succeeded, until Leave
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
@@ -299,14 +306,14 @@ function ShareMission(optional bool bReconnect)
 	StartListening();
 
 	// Work item 2: who controls which soldier, decided before the clients load the mission.
-	if (bReconnect && OwnedUnitIDs.Length > 0)
+	if (bReconnect && bOwnershipSet)
 	{
 		class'UR_Ownership'.static.AssignNewUnits(); // units that joined the squad while the players were away
 		++NumReshares;
 	}
 	else
 	{
-		class'UR_Ownership'.static.AssignAutomatically();
+		class'UR_Ownership'.static.FinalizeAtShare();
 		bRosterLocked = true;
 	}
 	foreach Targets(Slot)

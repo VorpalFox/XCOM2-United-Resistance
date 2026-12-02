@@ -3,6 +3,7 @@ m_strPlayerTag="PLAYER %N"
 m_strPartnerTag="PARTNER"
 
 [UR_ShellListener]
+m_strRoster="In the game: %PLAYERS"
 m_strRefused="Refused by the host: %REASON"
 m_strModLoaded="United Resistance %VERSION loaded (co-op)"
 m_strJoin="Join (co-op)"
@@ -18,7 +19,7 @@ m_strLeft="Left the co-op game"
 m_strHost="HOST (CO-OP)"
 
 [UR_HostTacticalListener]
-m_strPlayers="Co-op: %COUNT player(s) joined. Start when everybody is there"
+m_strPlayers="Co-op: %PLAYERS. Give the soldiers (CO-OP SOLDIERS), then start when everybody is there"
 m_strStart="START CO-OP"
 m_strWaiting="Co-op: waiting for players to join (port 7777)"
 m_strSharing="Co-op: sharing the mission"
@@ -28,3 +29,13 @@ m_strWaitingFor="Turn ended: waiting for %NAMES"
 m_strReady="Ready to end the turn: %NAMES"
 m_strHost="the host"
 m_strPlayer="player %N"
+
+[UR_Players]
+m_strHost="Host"
+m_strPlayer="Player %N"
+m_strYou="(you)"
+m_strAway="(away)"
+
+[UR_SoldiersListener]
+m_strButton="CO-OP SOLDIERS"
+m_strTitle="Click a soldier to give it to the next player"

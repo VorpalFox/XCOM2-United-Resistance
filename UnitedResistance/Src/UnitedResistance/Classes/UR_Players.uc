@@ -33,6 +33,12 @@ const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string nam
 const CMD_ROLL_CALL = "UR_RollCall"; // H -> C (all)
 const CMD_PRESENT = "UR_Present";   // C -> H
 
+// Names of the players on screen (lobby lists, soldiers panel): "Host", "Player 2"..., each in its colour.
+var localized string m_strHost;
+var localized string m_strPlayer;  // "%N"
+var localized string m_strYou;     // after the local player's name
+var localized string m_strAway;    // after an absent player's name
+
 // Refusal reason handled by the client itself: it draws a new id and says hello again. Happens when a game's
 // config was copied from another player's (a Sandboxie box reads the host's Documents until it writes its own).
 const REASON_DUPLICATE_ID = "player id already in use";
@@ -64,6 +70,10 @@ static function ResetRoster()
 	Spike.EndTurnReadySlots.Length = 0;
 	Spike.bRosterLocked = false;
 	Spike.LocalSlot = HOST_SLOT;
+	// a new game: no soldier given yet (the soldiers panel fills the table, UR_Ownership)
+	Spike.OwnedUnitIDs.Length = 0;
+	Spike.OwnedUnitOwners.Length = 0;
+	Spike.bOwnershipSet = false;
 	SetPlayer(HOST_SLOT, class'UR_Settings'.static.GetPlayerId(), class'UR_NetSpike'.static.GetLocalPlayerName(), STATE_SYNCED);
 }
 
@@ -139,7 +149,6 @@ static function GetPlayingSlots(out array<int> Slots)
 	}
 }
 
-/// True if the player of this slot plays now (host, or a client synchronized or loading).
 /// (diagnosis) "0:3 1:3 ..." slot:state for every slot.
 static function string DescribeStates()
 {
@@ -157,6 +166,7 @@ static function string DescribeStates()
 	return Text;
 }
 
+/// True if the player of this slot plays now (host, or a client synchronized or loading).
 static function bool IsPresent(int Slot)
 {
 	local int PlayerState;
@@ -449,6 +459,33 @@ static function string SlotHtmlColor(int Slot)
 static function string ColorForSlot(string Text, int Slot)
 {
 	return "<font color='#" $ SlotHtmlColor(Slot) $ "'>" $ Text $ "</font>";
+}
+
+/// "Host" / "Player 2" in the player's colour (screens).
+static function string ColoredSlotLabel(int Slot)
+{
+	return ColorForSlot(Slot == HOST_SLOT ? default.m_strHost : Repl(default.m_strPlayer, "%N", string(Slot + 1)), Slot);
+}
+
+/// The players in the game, for the lobby lists: "Host, Player 2 (you), Player 3 (away)".
+static function string RosterText(int LocalSlot)
+{
+	local UR_NetSpike Spike;
+	local string Text;
+	local int Slot;
+
+	Spike = GetSpike();
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Spike.PlayerStates[Slot] == STATE_EMPTY)
+			continue;
+		Text $= (Text == "" ? "" : ", ") $ ColoredSlotLabel(Slot);
+		if (Slot == LocalSlot)
+			Text @= default.m_strYou;
+		else if (Spike.PlayerStates[Slot] == STATE_AWAY)
+			Text @= default.m_strAway;
+	}
+	return Text;
 }
 
 /// "the host" / "player 2" (for messages).

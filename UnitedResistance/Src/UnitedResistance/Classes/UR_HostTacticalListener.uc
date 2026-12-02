@@ -1,8 +1,8 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_HostTacticalListener.uc
 //  PURPOSE: Work item 4, host in a mission started with "Host (co-op)" (UR_NetSpike.bHostCoopPending):
-//           shows "waiting for players" on the tactical HUD, then the number of players who joined and a
-//           "Start co-op" button: it shares the mission with them (UR_NetSpike.StartCoopMission, the same as
+//           shows "waiting for players" on the tactical HUD, then the players who joined (each in its colour) and a
+//           "Start co-op" button (the soldiers are given with the soldiers panel, UR_SoldiersListener): it shares the mission with them (UR_NetSpike.StartCoopMission, the same as
 //           typing URShare) and locks the list of players (see UR_Players).
 //  NOTE:    no reference to the HUD or its panels is kept (listeners live for the whole game, see
 //           UR_ShellListener): the HUD is looked up each time; LastCount is a plain int.
@@ -13,11 +13,11 @@ class UR_HostTacticalListener extends UIScreenListener;
 const POLL_INTERVAL = 0.5;
 
 var localized string m_strWaiting;
-var localized string m_strPlayers;   // "%COUNT"
+var localized string m_strPlayers;   // "%PLAYERS"
 var localized string m_strStart;
 var localized string m_strSharing;
 
-var int LastCount; // players shown in the status (a plain int: no screen reference)
+var string LastRoster; // players shown in the status (a plain string: no screen reference)
 
 event OnInit(UIScreen Screen)
 {
@@ -36,7 +36,7 @@ event OnInit(UIScreen Screen)
 	StartButton.AnchorTopCenter();
 	StartButton.SetPosition(-80, 150);
 	StartButton.Hide();
-	LastCount = -1;
+	LastRoster = "-";
 	Poll();
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
 }
@@ -64,6 +64,7 @@ function Poll()
 	local UITacticalHUD HUD;
 	local UIButton StartButton;
 	local int Count;
+	local string Roster;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	HUD = FindHUD();
@@ -83,9 +84,10 @@ function Poll()
 	}
 	class'UR_Players'.static.UpdatePresence(); // players who left before the start
 	Count = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
-	if (Count == LastCount)
+	Roster = class'UR_Players'.static.RosterText(class'UR_Players'.const.HOST_SLOT);
+	if (Roster == LastRoster)
 		return;
-	LastCount = Count;
+	LastRoster = Roster;
 	if (Count == 0)
 	{
 		SetStatus(m_strWaiting, eUIState_Warning);
@@ -94,7 +96,7 @@ function Poll()
 	}
 	else
 	{
-		SetStatus(Repl(m_strPlayers, "%COUNT", string(Count)), eUIState_Good);
+		SetStatus(Repl(m_strPlayers, "%PLAYERS", Roster), eUIState_Good);
 		if (StartButton != none)
 			StartButton.Show();
 	}

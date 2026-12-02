@@ -55,6 +55,8 @@ var int NumSharedClients; // clients in the list when Start co-op was pressed
 
 // Client
 var bool bJoined, bLoggedConnectedMP, bJoinedThroughMenu;
+var bool bCheckedMenuRoster;   // client: the main menu listed the players
+var bool bCheckedReassign;     // host: a soldier given to a client and back during the mission
 var int JoinAttempts;
 var int Step;
 var int NumPassed, NumFailed;
@@ -392,6 +394,7 @@ function HostTick()
 			Check(NumLobby == NumClients && GetSpike().PlayerStates.Length == NumClients + 1,
 				"host: the " $ NumClients $ " client(s) are players 2 to " $ (NumClients + 1) $ " in the list of players (" $ NumLobby $ " joined)");
 			NumSharedClients = NumLobby;
+			AssignWithSoldiersPanel();
 			class'UR_HostTacticalListener'.static.FindStartButton().OnClickedDelegate(class'UR_HostTacticalListener'.static.FindStartButton());
 		}
 		if (!GetSpike().bHostCoopPending)
@@ -412,6 +415,7 @@ function HostTick()
 			return;
 		// F5 during the session (solo rule restored by UR_AutosaveMgr). Overwrites the quicksave slot.
 		bQuicksaveTested = true;
+		CheckReassignDuringMission();
 		// Every client synchronized (state READY): the host must still not select their soldiers.
 		Info("host: player states " $ class'UR_Players'.static.DescribeStates());
 		CheckHostOwnership();
@@ -510,6 +514,7 @@ function CheckRuleOverrides()
 	CheckOverwatchVisualization('Overwatch');
 	CheckOverwatchVisualization('PistolOverwatch');
 	CheckSyncVisualizations();
+	CheckFramingWrapper();
 	CheckFinalizeHackRule('FinalizeHack');
 	CheckFinalizeHackRule('FinalizeIntrusion');
 	Check(UR_HostRuleset(`TACTICALRULES) != none, "rules: the host's ruleset is UR_HostRuleset (" $ `TACTICALRULES.Class.Name $ ")");
@@ -550,6 +555,7 @@ function CheckOverwatchVisualization(name TemplateName)
 {
 	local X2AbilityTemplate Template;
 	local delegate<X2AbilityTemplate.BuildVisualizationDelegate> OurFn;
+	local int Idx;
 
 	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(TemplateName);
 	if (Template == none)
@@ -558,7 +564,22 @@ function CheckOverwatchVisualization(name TemplateName)
 		return;
 	}
 	OurFn = class'UR_Visualizations'.static.OverwatchAbility_BuildVisualization;
-	Check(Template.BuildVisualizationFn == OurFn, "rules: " $ TemplateName $ " uses the mod's overwatch visualization");
+	// wrapped by the framing wrapper (UR_Visualizations.WrapFramingTemplates): the original it keeps
+	Idx = GetSpike().FramingTemplateNames.Find(TemplateName);
+	Check(Idx != INDEX_NONE ? GetSpike().FramingHolders[Idx].OriginalIsOverwatchCopy() : Template.BuildVisualizationFn == OurFn,
+		"rules: " $ TemplateName $ " uses the mod's overwatch visualization");
+}
+
+/// Framing of the abilities of units the client does not see: visualizations wrapped (UR_Visualizations).
+function CheckFramingWrapper()
+{
+	local X2AbilityTemplate Template;
+	local delegate<X2AbilityTemplate.BuildVisualizationDelegate> WrapperFn;
+
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate('StandardShot');
+	WrapperFn = class'UR_Visualizations'.static.CoopFraming_BuildVisualization;
+	Check(GetSpike().FramingTemplateNames.Length > 100 && Template != none && Template.BuildVisualizationFn == WrapperFn,
+		"rules: ability visualizations wrapped for the client's framing (" $ GetSpike().FramingTemplateNames.Length $ " templates, StandardShot included)");
 }
 
 /// The hack reward rule must be the mod's copy (it finds UR_UIHackingScreen, see UR_AbilityRules).
@@ -603,6 +624,72 @@ static function bool IsReplacedBaseClass(name ClassName)
 {
 	return ClassName == 'X2AbilityToHitCalc_StandardAim' || ClassName == 'X2AbilityToHitCalc_StasisLance'
 		|| ClassName == 'X2Effect_Suppression' || ClassName == 'X2Effect_SpawnShadowbindUnit';
+}
+
+/// Host, before Start co-op: the soldiers panel opened by itself when the first player joined; the test gives the
+/// soldiers with it (clicks, like the host would), following ComputeAutomaticSplit.
+function AssignWithSoldiersPanel()
+{
+	local array<int> UnitIDs, Owners;
+	local UIButton Button;
+	local int Idx, Clicks, NumWrong;
+	local string Texts;
+
+	Check(class'UR_SoldiersListener'.static.FindToggleButton() != none && class'UR_SoldiersListener'.static.FindToggleButton().bIsVisible,
+		"host: the CO-OP SOLDIERS button is shown while hosting");
+	Check(class'UR_SoldiersListener'.static.FindPanel() != none, "host: the soldiers panel opened by itself once a player joined");
+	class'UR_Ownership'.static.ComputeAutomaticSplit(UnitIDs, Owners);
+	for (Idx = 0; Idx < UnitIDs.Length; ++Idx)
+	{
+		for (Clicks = 0; Clicks < 5 && class'UR_Ownership'.static.GetOwner(UnitIDs[Idx]) != Owners[Idx]; ++Clicks)
+		{
+			Button = class'UR_SoldiersListener'.static.FindSoldierButton(UnitIDs[Idx]);
+			if (Button == none)
+				break;
+			Button.OnClickedDelegate(Button);
+		}
+		if (class'UR_Ownership'.static.GetOwner(UnitIDs[Idx]) != Owners[Idx]
+			|| InStr(class'UR_SoldiersListener'.static.GetOwnerText(UnitIDs[Idx]), class'UR_Players'.static.SlotHtmlColor(Owners[Idx])) < 0)
+			++NumWrong;
+		Texts $= (Texts == "" ? "" : ", ") $ UnitIDs[Idx] $ "=" $ Owners[Idx];
+	}
+	Check(UnitIDs.Length > 0 && NumWrong == 0, "host: soldiers given with the panel, owner shown in the player's colour (" $ Texts $ ", " $ NumWrong $ " wrong)");
+}
+
+/// Host, every client synchronized: the panel also works during the mission. A host soldier is given to player 2
+/// (no longer controlled by the host, table sent), then back to the host.
+function CheckReassignDuringMission()
+{
+	local array<XComGameState_Unit> Units;
+	local UIButton Button;
+	local int Idx, UnitID, NumSentBefore, Clicks;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length && UnitID == 0; ++Idx)
+	{
+		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == class'UR_Players'.const.HOST_SLOT)
+			UnitID = Units[Idx].ObjectID;
+	}
+	if (UnitID == 0)
+	{
+		Info("host: no soldier of the host, reassignment during the mission not tested");
+		return;
+	}
+	if (class'UR_SoldiersListener'.static.FindPanel() == none)
+		class'UR_SoldiersListener'.static.FindToggleButton().OnClickedDelegate(class'UR_SoldiersListener'.static.FindToggleButton());
+	Button = class'UR_SoldiersListener'.static.FindSoldierButton(UnitID);
+	if (!Check(Button != none, "host: the soldiers panel opens during the mission"))
+		return;
+	NumSentBefore = GetSpike().NumTablesSent;
+	Button.OnClickedDelegate(Button);
+	Check(class'UR_Ownership'.static.GetOwner(UnitID) == 1 && !class'UR_Ownership'.static.IsLocallyControlled(UnitID),
+		"host: during the mission, a click gives the host's soldier to player 2 (no longer controlled by the host)");
+	for (Clicks = 0; Clicks < 4 && class'UR_Ownership'.static.GetOwner(UnitID) != class'UR_Players'.const.HOST_SLOT; ++Clicks)
+		class'UR_SoldiersListener'.static.FindSoldierButton(UnitID).OnClickedDelegate(class'UR_SoldiersListener'.static.FindSoldierButton(UnitID));
+	Check(class'UR_Ownership'.static.GetOwner(UnitID) == class'UR_Players'.const.HOST_SLOT && GetSpike().NumTablesSent > NumSentBefore,
+		"host: given back to the host, the table sent to the players at each change (" $ (GetSpike().NumTablesSent - NumSentBefore) $ " sends)");
+	class'UR_SoldiersListener'.static.FindToggleButton().OnClickedDelegate(class'UR_SoldiersListener'.static.FindToggleButton());
+	Check(class'UR_SoldiersListener'.static.FindPanel() == none, "host: the CO-OP SOLDIERS button closes the panel");
 }
 
 /// Host, right after sharing: work item 2.
@@ -854,9 +941,23 @@ function ClientTick()
 			bLoggedRejoin = true;
 			Pass("client: back on the main menu after the connection loss, joining the host again");
 		}
+		// Lobby: once welcomed, the main menu lists the players, ours and the host's in their colours.
+		if (!bCheckedMenuRoster && !bReconnecting && Spike.LocalSlot >= 0
+			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), class'UR_Players'.static.SlotHtmlColor(Spike.LocalSlot)) >= 0
+			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0)
+		{
+			bCheckedMenuRoster = true;
+			Pass("client: the main menu lists the players (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+		}
 		// Main menu: join the host (retry until the host is up), then wait for the shared mission.
 		if (Spike.bIsSharedMissionClient)
 		{
+			if (!bCheckedMenuRoster && !bReconnecting)
+			{
+				bCheckedMenuRoster = true;
+				Fail("client: the main menu did not list the players before the mission was shared ("
+					$ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+			}
 			if (!bLoggedConnectedMP)
 			{
 				bLoggedConnectedMP = true;
@@ -1560,6 +1661,8 @@ function Finish()
 {
 	`log("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
 		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns",, 'UnitedResistance');
+	if (Role == "client")
+		Info("framing: cameras added on the source of abilities the MP rule did not frame: " $ GetSpike().NumFramingLookAts);
 	`log("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s",, 'UnitedResistance');
 	if (Role != "host")
 		GetSpike().Leave();

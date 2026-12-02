@@ -39,12 +39,12 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | The guest loads the host's mission | ✅ |
 | The guest sees everything happening on the host live (actions, enemy turn) | ✅ |
 | The guest acts with the normal interface (move, shoot, abilities) | ✅ Move, abilities, unit switching |
-| End turn, grenades and other special cases | ✅ End turn, area abilities; 🚧 hacking coded, to be tested |
-| Each player controls their own soldiers | ✅ Automatic split, partner marker (pre-mission split screen to do) |
-| Simultaneous XCOM turn for both players | ✅ Turn ends when both are ready (on-screen status to do) |
-| Launch without the console (menus) | ✅ Skirmish: Host / Join buttons |
+| End turn, grenades and other special cases | ✅ End turn, area abilities, hacking |
+| Each player controls their own soldiers | ✅ The host gives the soldiers with a panel in the mission (before the start and during it), coloured player marker; campaign squad screen to do |
+| Simultaneous XCOM turn for both players | ✅ Turn ends when everybody is ready; a ready player's soldiers are done; on-screen status |
+| Launch without the console (menus) | ✅ Skirmish: Host / Join buttons, list of the players on both sides |
 | Disconnection / reconnection | ✅ The host takes over the absent player's soldiers; the guest rejoins automatically and gets them back |
-| Up to 4 players | 🚧 Coded, automated test passes with 2, 3 and 4 players (player list locked at mission start, "Start co-op" button); manual play to test |
+| Up to 4 players | ✅ Automated test with 2, 3 and 4 players, manual play with 2 (player list locked at mission start, "Start co-op" button) |
 
 Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).
 
@@ -83,7 +83,7 @@ The host's port 7777 must be reachable (same network, or port forwarded). The co
 | `URSend "text"` | (Debug) Sends a message to the other game |
 | `URPing` | (Debug) Measures the round-trip time |
 | `URReplay` | (Debug, guest in a mission) Manually restarts replay mode |
-| `URUnits` | (Debug, in a mission) Lists the numbered XCOM soldiers with their tile and action points |
+| `URUnits` | (Debug, in a mission) Lists the numbered XCOM soldiers with their tile, action points, owner and who controls them |
 | `URMove n dx dy` | (Debug, guest) Asks the host to move soldier n by dx, dy tiles |
 | `URForward 0/1` | (Debug, guest) 1 (default): interface actions are sent to the host. 0: they are only logged |
 | `URClientGame "class"` | (Debug, guest) Game class for the shared mission. Default: `XComGame.XComMPTacticalGame`, the only one that works |

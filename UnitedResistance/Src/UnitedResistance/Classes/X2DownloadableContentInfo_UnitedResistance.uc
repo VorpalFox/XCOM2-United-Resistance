@@ -81,6 +81,9 @@ static function PatchVisualizationTemplates()
 	}
 	`log("Overwatch visualization replaced in " $ NumPatched $ " ability templates",, 'UnitedResistance');
 
+	// Framing of the abilities of units the client does not see (after the overwatch copies: they are wrapped too).
+	`log("Framing: visualization wrapped in " $ class'UR_Visualizations'.static.WrapFramingTemplates() $ " ability templates",, 'UnitedResistance');
+
 	// Sync visualizations (rebuilt on load, i.e. when the client joins): skipped in MP by the originals.
 	Template = Manager.FindAbilityTemplate('BlazingPinionsStage1'); // not BlazingPinionsStage1MP: that one is the real MP version
 	if (Template != none)

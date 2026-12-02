@@ -244,3 +244,138 @@ static simulated function OverwatchAbility_BuildVisualization(XComGameState Visu
 		RemoveCameraAction.CameraTagToRemove = 'OverwatchCamera';
 	}
 }
+
+//---------------------------------------------------------------------------------------
+// Framing of abilities on the client.
+// Before an ability, the solo game frames its source unit (XComGameStateContext_Ability.InsertSourceUnitLookAtAction,
+// private) when ShouldFrameAbility() says so: for an AI unit, if it is visible or if the ability has
+// bFrameEvenWhenUnitIsHidden ("alien activity" cameras on enemies out of sight). ShouldFrameAbility() also refuses
+// as soon as the ruleset is the MP one (the client's UR_ClientRuleset) and the source or a target is not visible
+// to the local player. The contexts come from the host's history and cannot be replaced: the abilities'
+// visualization functions are wrapped instead, and the wrapper adds the look-at the solo game would have added.
+//---------------------------------------------------------------------------------------
+
+/// At startup (DLCInfo.PatchVisualizationTemplates): wrap the visualization of every ability that can be framed.
+static function int WrapFramingTemplates()
+{
+	local X2AbilityTemplateManager Manager;
+	local X2DataTemplate DataTemplate;
+	local X2AbilityTemplate Template;
+	local UR_VisualizationHolder Holder;
+	local UR_NetSpike Spike;
+	local int NumWrapped;
+
+	// The originals are kept in UR_NetSpike (lives for the whole game, held by our DLCInfo).
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none)
+		return 0;
+	Manager = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager();
+	foreach Manager.IterateTemplates(DataTemplate, none)
+	{
+		Template = X2AbilityTemplate(DataTemplate);
+		if (Template == none || Template.BuildVisualizationFn == none || Template.FrameAbilityCameraType == eCameraFraming_Never
+			|| Spike.FramingTemplateNames.Find(Template.DataName) != INDEX_NONE)
+			continue;
+		Holder = new class'UR_VisualizationHolder';
+		Holder.OriginalFn = Template.BuildVisualizationFn;
+		Spike.FramingTemplateNames.AddItem(Template.DataName);
+		Spike.FramingHolders.AddItem(Holder);
+		Template.BuildVisualizationFn = CoopFraming_BuildVisualization;
+		++NumWrapped;
+	}
+	return NumWrapped;
+}
+
+/// The wrapper: the original visualization, then (client, co-op) the solo game's look-at at the source if the
+/// MP rule removed it.
+static simulated function CoopFraming_BuildVisualization(XComGameState VisualizeGameState)
+{
+	local XComGameStateContext_Ability Context;
+	local UR_NetSpike Spike;
+	local int Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Context = XComGameStateContext_Ability(VisualizeGameState.GetContext());
+	Idx = (Context != none && Spike != none) ? Spike.FramingTemplateNames.Find(Context.InputContext.AbilityTemplateName) : INDEX_NONE;
+	if (Idx == INDEX_NONE)
+	{
+		`log("CoopFraming: no original visualization for " $ (Context != none ? string(Context.InputContext.AbilityTemplateName) : "?"),, 'UnitedResistance');
+		return;
+	}
+	Spike.FramingHolders[Idx].CallOriginal(VisualizeGameState);
+	if (class'UR_Session'.static.IsCoopClientActive())
+		AddSoloSourceLookAt(Context, VisualizeGameState);
+}
+
+/// Copy of XComGameStateContext_Ability.ShouldFrameAbility without its MP block (visibility to the local player).
+static simulated function bool ShouldFrameAbilitySolo(XComGameStateContext_Ability Context)
+{
+	local XComGameState_Ability AbilityState;
+	local XComGameState_Unit SourceUnitState;
+	local X2AbilityTemplate AbilityTemplate;
+
+	if (Context.ShouldImmediateSelectNextTarget())
+		return false;
+	AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(Context.InputContext.AbilityRef.ObjectID));
+	SourceUnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Context.InputContext.SourceObject.ObjectID));
+	if (AbilityState == none || SourceUnitState == none)
+		return false;
+	AbilityTemplate = AbilityState.GetMyTemplate();
+	if (Context.InputContext.MovementPaths.Length > 0 && Context.MovementPathVisible())
+		return false;
+	if (class'XComTacticalGRI'.static.GetReactionFireSequencer().IsReactionFire(Context))
+		return false;
+	switch (AbilityTemplate.FrameAbilityCameraType)
+	{
+	case eCameraFraming_Never:
+		return false;
+	case eCameraFraming_IfNotNeutral:
+		if (SourceUnitState.GetTeam() == eTeam_Neutral)
+			return false;
+		break;
+	}
+	return true;
+}
+
+/// Like XComGameStateContext_Ability.InsertSourceUnitLookAtAction, when the solo game would frame the source and
+/// the MP rule did not (otherwise the game already added it). Inserted right after the start of the tree being built.
+static simulated function AddSoloSourceLookAt(XComGameStateContext_Ability Context, XComGameState VisualizeGameState)
+{
+	local XComGameStateVisualizationMgr VisualizationMgr;
+	local X2AbilityTemplate AbilityTemplate;
+	local XComGameState_Unit SourceUnitState;
+	local XGUnit UnitVisualizer;
+	local VisualizationActionMetadata ActionMetadata;
+	local X2Action_CameraLookAt LookAtAction;
+
+	VisualizationMgr = `XCOMVISUALIZATIONMGR;
+	AbilityTemplate = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(Context.InputContext.AbilityTemplateName);
+	SourceUnitState = XComGameState_Unit(VisualizeGameState.GetGameStateForObjectID(Context.InputContext.SourceObject.ObjectID));
+	if (AbilityTemplate == none || SourceUnitState == none || SourceUnitState.IsPlayerControlled())
+		return;
+	// the game adds its bookends (the look-at among them) only to a visualization that shows something
+	if (VisualizationMgr.BuildVisTree == none || (VisualizationMgr.BuildVisTree.ChildActions.Length == 0 && !AbilityTemplate.bShowActivation
+		&& !AbilityTemplate.bShowPostActivation && AbilityTemplate.ActivationSpeech == ''))
+		return;
+	if (Context.ShouldFrameAbility() || !ShouldFrameAbilitySolo(Context))
+		return; // the game frames it itself, or the solo game would not either
+	UnitVisualizer = XGUnit(SourceUnitState.GetVisualizer());
+	if (UnitVisualizer == none || !(UnitVisualizer.IsVisible() || AbilityTemplate.bFrameEvenWhenUnitIsHidden))
+		return;
+
+	ActionMetadata.StateObjectRef = Context.InputContext.SourceObject;
+	ActionMetadata.VisualizeActor = UnitVisualizer;
+	LookAtAction = X2Action_CameraLookAt(class'X2Action_CameraLookAt'.static.AddToVisualizationTree(ActionMetadata, Context, true, VisualizationMgr.BuildVisTree));
+	LookAtAction.LookAtActor = UnitVisualizer;
+	LookAtAction.BlockUntilActorOnScreen = true;
+	LookAtAction.BlockUntilFinished = !(UnitVisualizer.TargetingCamera != none && UnitVisualizer.TargetingCamera.IsA('X2Camera_OTSTargeting'));
+	LookAtAction.UseTether = false;
+	if (Context.InputContext.TargetLocations.Length == 0 && Context.InputContext.MultiTargets.Length == 0
+		&& (Context.InputContext.PrimaryTarget.ObjectID <= 0 || Context.InputContext.PrimaryTarget.ObjectID == Context.InputContext.SourceObject.ObjectID))
+		LookAtAction.LookAtDuration = class'X2Action_CameraLookAt'.default.SelfTargetLookAtDuration;
+	else
+		LookAtAction.LookAtDuration = class'X2Action_CameraLookAt'.default.MultiTargetLookAtDuration;
+	++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumFramingLookAts;
+	`log("CoopFraming: camera on " $ SourceUnitState.GetFullName() $ " for " $ Context.InputContext.AbilityTemplateName
+		$ " (visible: " $ UnitVisualizer.IsVisible() $ ", " $ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumFramingLookAts $ " so far)",, 'UnitedResistance');
+}

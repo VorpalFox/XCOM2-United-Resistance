@@ -5,42 +5,121 @@
 //           The table lives in UR_NetSpike (survives map changes; unit ObjectIDs are the same on both
 //           sides since the client's history is the host's). The host decides it and sends it to the
 //           client before the client loads the mission (UR_Ownership command), so both sides know it
-//           from the first screen. Later, a pre-mission screen will fill the same table.
+//           from the first screen.
 //
-//           Now: automatic split when the host shares the mission, one soldier each in turn between the
-//           players, in ObjectID order (same order on all sides: UR_NetSpike.GetXComUnits). Owners are
-//           player slots (UR_Players: 0 = host, 1 to 3 = clients). Units not in the table belong to the host.
+//           The host gives the soldiers with the soldiers panel (UR_SoldiersListener), before the launch and
+//           during the mission. A soldier given to nobody stays the host's. At the first share the table is
+//           completed (FinalizeAtShare: every XCOM unit listed, so that AssignNewUnits only sees real new
+//           units). Owners are player slots (UR_Players: 0 = host, 1 to 3 = clients). Units not in the table
+//           belong to the host. ComputeAutomaticSplit is only used by the automated test (through the panel).
 //---------------------------------------------------------------------------------------
 
 class UR_Ownership extends Object;
 
 const CMD_OWNERSHIP = "UR_Ownership"; // H -> C (all): int count, then (int ObjectID, int owner slot) pairs
 
-/// Host, at the first share: automatic split between the players (UR_Players.GetPlayingSlots: the host and the
-/// clients connected so far), one soldier each in turn, in ObjectID order.
-static function AssignAutomatically()
+/// (automated test) The split the test makes with the soldiers panel: one soldier each in turn between the players
+/// (UR_Players.GetPlayingSlots), in ObjectID order, the first one to the first client (the test save's grenadier),
+/// and the soldiers that can hack right now to the first client too (hacking save).
+static function ComputeAutomaticSplit(out array<int> UnitIDs, out array<int> Owners)
 {
-	local UR_NetSpike Spike;
 	local array<XComGameState_Unit> Units;
 	local array<int> Slots;
 	local int Idx, FirstOffset;
 
-	Spike = GetSpike();
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	class'UR_Players'.static.GetPlayingSlots(Slots);
+	UnitIDs.Length = 0;
+	Owners.Length = 0;
+	FirstOffset = Slots.Length > 1 ? 1 : 0;
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		UnitIDs.AddItem(Units[Idx].ObjectID);
+		Owners.AddItem(Slots[(Idx + FirstOffset) % Slots.Length]);
+		if (FirstOffset > 0 && class'UR_AutoTest'.static.CanHackNow(Units[Idx]))
+			Owners[Idx] = Slots[1];
+	}
+}
+
+/// Host, at the first share: the table chosen with the soldiers panel, completed. Every XCOM unit is listed;
+/// a unit given to a player who is not in the game (left before the launch) or to nobody goes to the host;
+/// entries of units that are not in this mission (previous mission) are dropped.
+static function FinalizeAtShare()
+{
+	local UR_NetSpike Spike;
+	local array<XComGameState_Unit> Units;
+	local array<int> Owners;
+	local int Idx, UnitOwner;
+
+	Spike = GetSpike();
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		UnitOwner = GetOwner(Units[Idx].ObjectID);
+		if (!IsAssignableSlot(UnitOwner))
+			UnitOwner = class'UR_Players'.const.HOST_SLOT;
+		Owners.AddItem(UnitOwner);
+	}
 	Spike.OwnedUnitIDs.Length = 0;
 	Spike.OwnedUnitOwners.Length = 0;
-	// (dev) the automated test gives the first soldier to the first client, so that the test save's grenadier is the client's
-	FirstOffset = (class'UR_AutoTest'.static.TraceEnabled() && Slots.Length > 1) ? 1 : 0;
 	for (Idx = 0; Idx < Units.Length; ++Idx)
-		SetOwner(Units[Idx].ObjectID, Slots[(Idx + FirstOffset) % Slots.Length]);
-	// (dev) and the soldiers that can hack right now (hacking save) go to the first client too
-	for (Idx = 0; Idx < Units.Length && FirstOffset > 0; ++Idx)
+		SetOwner(Units[Idx].ObjectID, Owners[Idx]);
+	Spike.bOwnershipSet = true;
+	LogTable("chosen by the host (soldiers panel), at the launch");
+}
+
+/// Host: the slots a soldier can be given to: the host, and the clients in the lobby, loading, synchronized or
+/// coming back (not the absent ones: the host holds their soldiers anyway).
+static function GetAssignableSlots(out array<int> Slots)
+{
+	local UR_NetSpike Spike;
+	local int Slot;
+
+	Spike = GetSpike();
+	Slots.Length = 0;
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
 	{
-		if (class'UR_AutoTest'.static.CanHackNow(Units[Idx]))
-			SetOwner(Units[Idx].ObjectID, Slots[1]);
+		if (IsAssignableSlot(Slot))
+			Slots.AddItem(Slot);
 	}
-	LogTable("automatic split between " $ Slots.Length $ " players");
+}
+
+static function bool IsAssignableSlot(int Slot)
+{
+	local int SlotState;
+
+	if (Slot == class'UR_Players'.const.HOST_SLOT)
+		return true;
+	SlotState = class'UR_Players'.static.GetState(Slot);
+	return SlotState == class'UR_Players'.const.STATE_LOBBY || SlotState == class'UR_Players'.const.STATE_LOADING
+		|| SlotState == class'UR_Players'.const.STATE_SYNCED || SlotState == class'UR_Players'.const.STATE_RETURNING;
+}
+
+/// Host, soldiers panel: give the unit to the next player (host, player 2, player 3... and back to the host).
+static function CycleOwner(int UnitID)
+{
+	local array<int> Slots;
+	local int Idx;
+
+	GetAssignableSlots(Slots);
+	Idx = Slots.Find(GetOwner(UnitID));
+	GiveTo(UnitID, Slots[(Idx + 1) % Slots.Length]); // not found (-1): the host, first of the list
+}
+
+/// Host: the unit now belongs to this player. During the mission, the players learn it at once.
+static function GiveTo(int UnitID, int NewOwner)
+{
+	local XComGameState_Unit Unit;
+
+	SetOwner(UnitID, NewOwner);
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	`log("Ownership: " $ (Unit != none ? Unit.GetFullName() : string(UnitID)) $ " given to " $ OwnerName(NewOwner),, 'UnitedResistance');
+	if (GetSpike().bOwnershipSet)
+	{
+		SendTable();
+		class'UR_UIUnitFlag'.static.RefreshAll();
+		class'UR_TacticalController'.static.SelectOwnUnitIfNeeded();
+	}
 }
 
 /// Host, before each history send (UR_HostSync): XCOM units that are not in the table joined during the
@@ -55,7 +134,7 @@ static function bool AssignNewUnits()
 	local bool bChanged;
 
 	Spike = GetSpike();
-	if (Spike == none || Spike.OwnedUnitIDs.Length == 0)
+	if (Spike == none || !Spike.bOwnershipSet)
 		return false; // no split yet (the mission was not shared)
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
@@ -172,6 +251,7 @@ static function SendTable()
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Spike.OwnedUnitOwners[Idx], Params);
 	}
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_OWNERSHIP, Params);
+	++Spike.NumTablesSent;
 	`log("Ownership: table sent (" $ Spike.OwnedUnitIDs.Length $ " units)",, 'UnitedResistance');
 }
 

@@ -29,7 +29,10 @@ var localized string m_strLoading;
 var localized string m_strFailed;        // "%ADDRESS"
 var localized string m_strLeft;
 
+var localized string m_strRoster;    // "%PLAYERS"
+
 var string LastState; // last join state displayed (a plain string: no screen reference)
+var string LastRoster; // last list of players displayed
 
 event OnInit(UIScreen Screen)
 {
@@ -55,6 +58,13 @@ event OnInit(UIScreen Screen)
 	Text.AnchorBottomLeft();
 	Text.SetPosition(20, -95);
 	Text.SetWidth(900);
+
+	// Lobby: the players in the host's game, once connected (UR_Roster from the host).
+	Text = Shell.Spawn(class'UIText', Shell).InitText('UR_RosterText');
+	Text.AnchorBottomLeft();
+	Text.SetPosition(20, -130);
+	Text.SetWidth(900);
+	LastRoster = "";
 
 	EnsureJoinButton();
 	Shell.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the screen
@@ -156,6 +166,7 @@ function Poll()
 
 	Spike = GetSpike();
 	JoinState = Spike.PollJoin(POLL_INTERVAL);
+	UpdateRoster(Spike);
 	if (JoinState == LastState || JoinState == "")
 		return;
 	LastState = JoinState;
@@ -179,6 +190,36 @@ function Poll()
 		EnsureJoinButton();
 		break;
 	}
+}
+
+/// The players in the host's game, each in its colour, "(you)" after ours; hidden when not connected.
+function UpdateRoster(UR_NetSpike Spike)
+{
+	local UIShell Shell;
+	local UIText RosterText;
+	local string Roster;
+
+	Roster = (Spike.LocalSlot >= 0 && class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+		? Repl(m_strRoster, "%PLAYERS", class'UR_Players'.static.RosterText(Spike.LocalSlot)) : "";
+	if (Roster == LastRoster)
+		return;
+	LastRoster = Roster;
+	Shell = FindShell();
+	RosterText = Shell != none ? UIText(Shell.GetChildByName('UR_RosterText', false)) : none;
+	if (RosterText != none)
+		RosterText.SetText(Roster == "" ? "" : class'UIUtilities_Text'.static.GetColoredText(Roster, eUIState_Normal, 20));
+	`log("Shell: " $ (Roster == "" ? "(no list of players)" : Roster),, 'UnitedResistance');
+}
+
+/// (automated test) The list of players shown on the main menu ("" if none).
+static function string GetShownRoster()
+{
+	local UIShell Shell;
+	local UIText RosterText;
+
+	Shell = FindShell();
+	RosterText = Shell != none ? UIText(Shell.GetChildByName('UR_RosterText', false)) : none;
+	return RosterText != none ? RosterText.Text : "";
 }
 
 function SetStatus(string Text, EUIState TextState)
