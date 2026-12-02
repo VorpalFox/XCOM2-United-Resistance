@@ -67,7 +67,7 @@ function OnHistoryAcknowledged()
 
 event Tick(float DeltaTime)
 {
-	local int NumStates;
+	local int NumStates, QueuedBefore;
 
 	super.Tick(DeltaTime);
 
@@ -119,7 +119,11 @@ event Tick(float DeltaTime)
 	++NumSends;
 	`log("HostSync: send #" $ NumSends $ ": frames" @ LastSentNumStates @ "->" @ NumStates
 		@ "(" $ (NumStates - LastSentNumStates) $ " new), ruleset state=" $ `TACTICALRULES.GetStateName(),, 'UnitedResistance');
+	QueuedBefore = `XCOMNETMANAGER.OutGameData.Length;
 	`XCOMNETMANAGER.SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
+	// A big partial history (campaign) is paced like the full one (UR_HistorySender); a small one goes at once.
+	if (`XCOMNETMANAGER.OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED || class'UR_NetSpike'.static.GetOrSpawnHistorySender().IsSending())
+		class'UR_NetSpike'.static.GetOrSpawnHistorySender().TakeOver(QueuedBefore);
 	LastSentNumStates = NumStates;
 	bAwaitingAck = true;
 	AcksExpected = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED);

@@ -27,6 +27,7 @@
     <Content Include="Config\XComEditor.ini" />
     <Content Include="Config\XComEngine.ini" />
     <Content Include="Config\XComGame.ini" />
+    <Content Include="Src\UnitedResistance\Classes\UR_HistorySender.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ServerProbe.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyMarker.uc" />

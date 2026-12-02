@@ -63,7 +63,9 @@ var float AllSyncedTime;  // host: Elapsed when every client was synchronized
 var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
 var float CoopTime;
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
-var float NoSoldierSince; // client: Elapsed since when it waits for a soldier from the host
+var float NoSoldierSince;
+var float NetLogTime;     // last LogNetTransfer line (Elapsed)
+var bool bNetQueuesBusy;  // the network manager had pending game data at the last check // client: Elapsed since when it waits for a soldier from the host
 
 // Client
 var bool bJoined, bLoggedConnectedMP, bJoinedThroughMenu;
@@ -172,6 +174,7 @@ function Tick(float DeltaTime, Actor Runner)
 
 	if (`TACTICALRULES != none)
 		RecordCamera();
+	LogNetTransfer();
 
 	if (Role == "host")
 		HostTick();
@@ -2086,6 +2089,41 @@ function HostMissionEndTick()
 			Finish();
 		return;
 	}
+}
+
+/// (diagnosis) Every 10 s while the game's network manager has data in its queues (a full history being sent or
+/// received...): what each queued item is and how far it got (bunches), and the connections' history positions.
+function LogNetTransfer()
+{
+	local XComGameStateNetworkManager NetMgr;
+	local string Text;
+	local int Idx;
+
+	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
+	if (NetMgr.InGameData.Length == 0 && NetMgr.OutGameData.Length == 0)
+	{
+		if (bNetQueuesBusy)
+			Info("net: queues empty again");
+		bNetQueuesBusy = false;
+		return;
+	}
+	if (bNetQueuesBusy && Elapsed - NetLogTime < 10)
+		return;
+	bNetQueuesBusy = true;
+	NetLogTime = Elapsed;
+	Text = "net: in " $ NetMgr.InGameData.Length $ ", out " $ NetMgr.OutGameData.Length $ ", since last send " $ NetMgr.TimeSinceLastNetworkSend $ " s;";
+	for (Idx = 0; Idx < NetMgr.OutGameData.Length && Idx < 4; ++Idx)
+		Text @= "OUT[" $ Idx $ "] type " $ NetMgr.OutGameData[Idx].GameDataType $ " state " $ NetMgr.OutGameData[Idx].PendingState
+			$ " bunch " $ NetMgr.OutGameData[Idx].BunchOffset $ "/" $ NetMgr.OutGameData[Idx].TotalBunches $ " raw " $ NetMgr.OutGameData[Idx].GameStateRaw.Length
+			$ " conn " $ NetMgr.OutGameData[Idx].ConnectionIndex $ " tick " $ NetMgr.OutGameData[Idx].LastUpdateTick $ ";";
+	for (Idx = 0; Idx < NetMgr.InGameData.Length && Idx < 4; ++Idx)
+		Text @= "IN[" $ Idx $ "] type " $ NetMgr.InGameData[Idx].GameDataType $ " state " $ NetMgr.InGameData[Idx].PendingState
+			$ " bunch " $ NetMgr.InGameData[Idx].BunchOffset $ "/" $ NetMgr.InGameData[Idx].TotalBunches $ " raw " $ NetMgr.InGameData[Idx].GameStateRaw.Length
+			$ " tick " $ NetMgr.InGameData[Idx].LastUpdateTick $ ";";
+	for (Idx = 0; Idx < NetMgr.Connections.Length; ++Idx)
+		Text @= "CONN[" $ Idx $ "] send " $ NetMgr.Connections[Idx].CurrentSendHistoryIndex $ " recv " $ NetMgr.Connections[Idx].CurrentRecvHistoryIndex
+			$ " full " $ NetMgr.Connections[Idx].bHasFullHistory $ ";";
+	Info(Text);
 }
 
 /// The game's end-of-mission screen, if shown.

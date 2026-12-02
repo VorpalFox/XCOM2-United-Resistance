@@ -547,7 +547,7 @@ function ShareMission()
 	// checked by the automated test), but only the targets are asked to load.
 	History = `XCOMHISTORY;
 	`log("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "') for " $ Targets.Length $ " player(s)",, 'UnitedResistance');
-	GetNetMgr().SendHistory(History, `XEVENTMGR);
+	SendHistoryThrottled(History);
 	GetOrSpawnHostSync().OnFullHistorySent();
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_MISSION, Params);
@@ -563,6 +563,29 @@ function StopWaitingForPlayers()
 	bWaitForPlayers = false;
 }
 
+/// Host: the game's SendHistory, paced. SendHistory cuts the history into pieces of 608 bytes and hands them all to the
+/// network at once, without flow control: a campaign's history (7 MB, 12 000 pieces) was lost but for 51 pieces and
+/// the client waited forever (measured). The pieces wait in the manager's OutGameData queue, readable from script: they
+/// are taken out at once and given back at a steady rate by UR_HistorySender. A skirmish's history (200 KB) goes the same
+/// way in about a second.
+function SendHistoryThrottled(XComGameStateHistory History)
+{
+	local int QueuedBefore;
+
+	QueuedBefore = GetNetMgr().OutGameData.Length;
+	GetNetMgr().SendHistory(History, `XEVENTMGR);
+	GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+}
+
+static function UR_HistorySender GetOrSpawnHistorySender()
+{
+	local UR_HistorySender Sender;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HistorySender', Sender)
+		return Sender;
+	return class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_HistorySender');
+}
+
 /// (dev) Host, in a shared mission: full history again to every connected client, without asking them to load.
 /// The live sync goes on (the partial sends continue from the current size).
 function ResendFullHistory()
@@ -572,7 +595,7 @@ function ResendFullHistory()
 		Say("ResendHistory: refused, not hosting a shared mission");
 		return;
 	}
-	GetNetMgr().SendHistory(`XCOMHISTORY, `XEVENTMGR);
+	SendHistoryThrottled(`XCOMHISTORY);
 	FindHostSync().LastSentNumStates = `XCOMHISTORY.GetNumGameStates();
 	FindHostSync().LastSeenNumStates = FindHostSync().LastSentNumStates;
 	Say("ResendHistory: full history sent again (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
