@@ -1,34 +1,25 @@
 # Publier sur le Steam Workshop (version de test)
 
-But : publier le mod en **« Amis uniquement »** pour qu'un ami n'ait qu'à s'abonner, et le mettre à jour après chaque correction. La publication se fait depuis le compte Steam de l'auteur, avec ModBuddy (le SDK). Source : *XCOM2 SDK QuickStart_FR.pdf*, section « Mise en ligne sur Steam Workshop ».
+Publication en **« Amis uniquement »** depuis le compte Steam de l'auteur, avec ModBuddy (guide du SDK : *XCOM2 SDK QuickStart_FR.pdf*, « Mise en ligne sur Steam Workshop »).
 
-## 1. Une seule fois : avant la première publication
+## Première publication
 
-1. **Accord du Workshop** : dans Steam, Communauté → Workshop → Vos fichiers → *Consulter la convention*, et l'accepter. Sans ça, l'envoi échoue.
-2. **ModBuddy** : Steam → Bibliothèque → Outils → *XCOM 2 War of the Chosen SDK* → Jouer. Au premier lancement, vérifier les chemins (Tools → Options, voir le guide du SDK).
-3. Ouvrir la solution `UnitedResistance.XCOM_sln` (à la racine du dépôt).
-4. Vérifier que le dépôt est **commité** (`git status` propre) : l'identifiant de build envoyé sera alors le commit seul (`f9b9938`), sinon il porte la date (`f9b9938-20261202-1530`). Les deux marchent, mais un identifiant de commit permet de savoir exactement quel code tourne chez l'ami.
+1. Steam : Communauté → Workshop → Vos fichiers → *Consulter la convention*, l'accepter.
+2. Lancer ModBuddy (Steam → Outils → *XCOM 2 War of the Chosen SDK*), ouvrir `UnitedResistance.XCOM_sln`.
+3. **Tools → Publish** : compile (identifiant de build compris) et envoie.
+4. Commiter `UnitedResistance/UnitedResistance.x2proj` : ModBuddy y a écrit le numéro Workshop (`<SteamPublishID>`), sans lequel chaque publication créerait un nouvel objet.
+5. Page du mod (Workshop → Vos fichiers) : visibilité **Amis uniquement** (un premier envoi est caché), coller la description ci-dessous.
 
-## 2. Publier
+## Mise à jour
 
-1. Dans ModBuddy : **Tools → Publish**. ModBuddy compile le mod (même script que `build.cmd`, identifiant de build compris) puis l'envoie ; la fenêtre de sortie montre la compilation et l'envoi.
-2. La première fois, ModBuddy crée l'objet Workshop et écrit son numéro dans `UnitedResistance/UnitedResistance.x2proj` (`<SteamPublishID>`) et dans le fichier `.XComMod` du mod. **Commiter `UnitedResistance.x2proj`** : c'est grâce à ce numéro que les publications suivantes mettent à jour le même objet au lieu d'en créer un nouveau.
-3. Ouvrir la page du mod sur le Workshop (Steam → Communauté → Workshop → Vos fichiers). Un premier envoi est **caché** par défaut :
-   - **Visibilité** : choisir **Amis uniquement** (ou laisser *Caché* et donner le lien à l'ami) ;
-   - **Description** : coller le texte de la section 5 (modifiable ensuite sur la page, les publications suivantes ne l'écrasent pas forcément : vérifier) ;
-   - l'image d'aperçu vient de `UnitedResistance/ModPreview.jpg`.
+Commiter, puis **Tools → Publish**. L'ami redémarre Steam ou le jeu.
 
-## 3. Mettre à jour
+## À savoir
 
-Après une correction : commiter, puis **Tools → Publish** de nouveau (même objet Workshop grâce au `SteamPublishID`). L'ami doit **redémarrer Steam ou le jeu** pour recevoir la mise à jour ; vérifier ensuite que les deux boîtes du menu affichent le même identifiant de build.
+- Ne pas s'abonner à sa propre version : deux copies du mod actives entrent en conflit. L'hôte joue avec sa version compilée.
+- Les deux boîtes du menu doivent afficher le même identifiant de build, sinon l'hôte refuse l'ami.
 
-## 4. Chez l'hôte (l'auteur) : une seule copie du mod
-
-L'hôte joue avec sa version compilée (`build.cmd` l'installe dans `XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance`). **Ne pas s'abonner** à sa propre version Workshop : deux copies du même mod actives en même temps entrent en conflit.
-
-Avant une partie : l'identifiant de build affiché dans la boîte du menu doit être le même chez l'hôte et chez l'ami. Sinon l'hôte refuse l'ami (« different version of the mod ») : republier, ou recompiler la même version.
-
-## 5. Description pour la page Workshop (BBCode Steam)
+## Description Workshop (BBCode)
 
 ```
 [h1]United Resistance - XCOM 2 WOTC co-op (TEST VERSION)[/h1]
