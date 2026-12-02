@@ -40,11 +40,11 @@ Full technical details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (in Fre
 | The guest sees everything happening on the host live (actions, enemy turn) | ✅ |
 | The guest acts with the normal interface (move, shoot, abilities) | ✅ Move, abilities, unit switching |
 | End turn, grenades and other special cases | ✅ End turn, area abilities, hacking |
-| Each player controls their own soldiers | ✅ The host gives the soldiers with a panel in the mission (before the start and during it), coloured player marker; campaign squad screen to do |
+| Each player controls their own soldiers | ✅ Every soldier is the host's at the start; the host gives them from the pause menu's Co-op screen, during the mission; coloured player marker; campaign squad screen to do |
 | Simultaneous XCOM turn for both players | ✅ Turn ends when everybody is ready; a ready player's soldiers are done; on-screen status |
-| Launch without the console (menus) | ✅ Skirmish: Host / Join buttons, list of the players on both sides |
+| Launch without the console (menus) | ✅ Co-op session on the main menu (Host / Join / Leave, list of the players); the host then plays a skirmish or a save normally, the mission is shared by itself |
 | Disconnection / reconnection | ✅ The host takes over the absent player's soldiers; the guest rejoins automatically and gets them back |
-| Up to 4 players | ✅ Automated test with 2, 3 and 4 players, manual play with 2 (player list locked at mission start, "Start co-op" button) |
+| Up to 4 players | ✅ Automated test with 2, 3 and 4 players, manual play with 2; a player can also join during a mission |
 
 Detailed history: [docs/JOURNAL.md](docs/JOURNAL.md) (in French).
 
@@ -57,16 +57,17 @@ Requirements: XCOM 2 + War of the Chosen, and the **XCOM 2 War of the Chosen SDK
 1. Check the SDK and game paths in `build.cmd`.
 2. Run `build.cmd`. The mod is compiled and deployed to `…\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance\`.
 3. Enable **United Resistance (WOTC Co-Op)** in 2K's "Original Mod Launcher".
-4. Launch the game. The main menu shows **United Resistance … loaded** at the bottom left: if it is missing, the mod is not active.
+4. Launch the game. The main menu shows a **United Resistance** box at the top right: if it is missing, the mod is not active.
 
 Tools, paths and testing tips (two instances on one PC, network logs…): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in French).
 
 ## Testing a co-op mission
 
-1. **Host**: set up a Skirmish, then click **HOST (CO-OP)** instead of the start button. The mission starts and shows *waiting for players (port 7777)*.
-2. **Guest**: in the main menu, click **Join (co-op)** and type the host's address (`IP` or `IP:port`; the last one is remembered).
-3. Once the guests are connected (up to 3), the host clicks **START CO-OP** on the tactical HUD: the mission is shared and the guests load it.
-4. The squad is split between the players (the soldiers of another player are marked **PARTNER**, or **PLAYER n** with 3 or more players). The XCOM turn ends when every player has pressed End turn.
+1. **Host**: in the main menu's co-op box (top right), click **HOST**. The box shows the players of the session.
+2. **Guests** (up to 3): click **JOIN** and type the host's address (`IP` or `IP:port`; the last one is remembered).
+3. The host starts a Skirmish or loads a save the normal way: the mission is shared with the guests by itself, and the host waits until they have loaded it (or clicks **PLAY WITHOUT WAITING**). A guest can also join later, during the mission.
+4. Every soldier is the host's at first: the host gives them from the pause menu, **Co-op** entry (a click on a soldier gives it to the next player). The soldiers of another player are marked **PARTNER**, or **PLAYER n** with 3 or more players. The XCOM turn ends when every player has pressed End turn.
+5. **LEAVE** in the box ends the session (host) or leaves it (guest).
 
 The host's port 7777 must be reachable (same network, or port forwarded). The console commands below still work (`-allowconsole`).
 
@@ -74,11 +75,11 @@ The host's port 7777 must be reachable (same network, or port forwarded). The co
 
 | Command | Effect |
 |---|---|
-| `URHost [port]` | Hosts: listens on the port (default 7777). In a mission (e.g. loaded from a save), the mission then waits for the players like one started with "Host (co-op)": list of players, soldiers panel, "Start co-op" button |
+| `URHost [port]` | Opens a co-op session like the HOST button: listens on the port (default 7777). Also works in a mission (e.g. loaded from a save): it is shared with the players as they join |
 | `URJoin ["address"] [port]` | Joins a host. The address must be **in quotes**; no address: `127.0.0.1` |
-| `URShare` | (Host, in a mission) Sends the mission to the guests, who load it (same as the "Start co-op" button) |
+| `URShare` | (Debug, host in a mission) Sends the mission now to the guests not in it (normally automatic) |
 | `URStatus` | Writes the connection state to the log |
-| `URLeave` | Closes the connection |
+| `URLeave` | Leaves the co-op session, like the LEAVE button |
 | `URResendHistory` | (Debug, host in a mission) Sends the full history again to the guests |
 | `URSend "text"` | (Debug) Sends a message to the other game |
 | `URPing` | (Debug) Measures the round-trip time |

@@ -39,7 +39,7 @@ $generatedInis = @(Join-Path $userGameDir "Config\$testIniName")
 
 # One entry per client. Sandboxie keeps, per box, its own copy of the user's Documents and of any file
 # written in the box: each client reads its own test config and writes its own log.
-# -Latecomer: one more client, in the next box, started once the host has launched the mission (it must be refused).
+# -Latecomer: one more client, in the next box, started once the host has shared the mission (it joins it during the mission).
 $clientBoxes = @()
 for ($i = 0; $i -lt $numBoxes; $i++) {
     $root = Join-Path $SandboxBase $BoxNames[$i]
@@ -114,9 +114,9 @@ try {
     Start-Sleep -Seconds 20
     while ((Get-Date) -lt $deadline) {
         if (-not (Get-Process XCom2 -ErrorAction SilentlyContinue)) { break }
-        # The latecomer starts once the host has locked the list of players (mission launched).
+        # The latecomer starts once the host has shared the mission.
         if ($null -ne $lateBox -and (Test-Path $hostLog) -and
-            (Select-String -Path $hostLog -Pattern "list of players locked" -SimpleMatch -Quiet)) {
+            (Select-String -Path $hostLog -Pattern "shared automatically" -SimpleMatch -Quiet)) {
             Write-Host "Mission launched: starting the latecomer in the '$($lateBox.Name)' sandbox..."
             Start-Process -FilePath $SandboxieStart -ArgumentList "/box:$($lateBox.Name) `"$exe`" $GameArgs" | Out-Null
             $lateBox = $null

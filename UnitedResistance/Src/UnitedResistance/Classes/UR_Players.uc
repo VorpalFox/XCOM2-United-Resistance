@@ -6,8 +6,10 @@
 //           Each game has its own player id, drawn once and kept in its config (UR_Settings.CoopPlayerId): the
 //           game gives no reliable one (a client without Steam is "SteamworksNotInitialized#user@PC").
 //           The host gives each player a slot: 0 for the host, 1 to 3 for the clients.
-//           The list (in UR_NetSpike: PlayerIds, PlayerNames, PlayerStates, indexed by slot) is open until the
-//           host shares the mission, then locked: only a known player can come back.
+//           The list (in UR_NetSpike: PlayerIds, PlayerNames, PlayerStates, indexed by slot) is the co-op session:
+//           it lives from "Host" on the main menu until the host leaves. A player can join at any time (main menu
+//           or during a mission: the host then shares the mission with it, UR_NetSpike.HostAutoShare); a player
+//           who leaves a mission keeps its slot (and its soldiers) until the mission ends.
 //
 //           Addressing: the game's remote commands do not say which connection they come from, and every send
 //           goes to every connection. So a client's command starts with its slot (SendToHost), and the host's
@@ -32,12 +34,15 @@ const CMD_REFUSED = "UR_Refused";   // H -> C (all): string player id, string re
 const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string name, int state) per slot
 const CMD_ROLL_CALL = "UR_RollCall"; // H -> C (all)
 const CMD_PRESENT = "UR_Present";   // C -> H
+const CMD_MISSION_END = "UR_MissionEnd"; // H -> C (all): the host left the mission, back to the main menu (session kept)
+const CMD_IN_MENU = "UR_InMenu";    // C -> H: back on the main menu after a mission, ready for the next one
 
 // Names of the players on screen (lobby lists, soldiers panel): "Host", "Player 2"..., each in its colour.
 var localized string m_strHost;
 var localized string m_strPlayer;  // "%N"
 var localized string m_strYou;     // after the local player's name
 var localized string m_strAway;    // after an absent player's name
+var localized string m_strLoadingTag; // after the name of a player loading the mission
 
 // Refusal reason handled by the client itself: it draws a new id and says hello again. Happens when a game's
 // config was copied from another player's (a Sandboxie box reads the host's Documents until it writes its own).
@@ -46,11 +51,12 @@ const REASON_DUPLICATE_ID = "player id already in use";
 // Player states (UR_NetSpike.PlayerStates). Not STATE_READY: enum values are global and case-insensitive in
 // UnrealScript, and TcpLink's STATE_Ready (= 1) won over our constant inside this class.
 const STATE_EMPTY = 0;     // free slot
-const STATE_LOBBY = 1;     // connected, the mission is not shared yet
+const STATE_LOBBY = 1;     // connected, not in the host's mission (main menu; in a mission, the host shares it soon)
 const STATE_LOADING = 2;   // the mission was sent, waiting for UR_ClientReady
 const STATE_SYNCED = 3;     // synchronized
 const STATE_AWAY = 4;      // left during the mission (soldiers controlled by the host)
-const STATE_RETURNING = 5; // came back, the host will share the mission again (UR_HostSync)
+const STATE_RETURNING = 5; // came back, the host will share the mission again (UR_NetSpike.HostAutoShare)
+const STATE_ENDING = 6;    // the host left the mission, this player goes back to the main menu (then UR_InMenu: LOBBY)
 
 //---------------------------------------------------------------------------------------
 // Roster (host)
@@ -68,7 +74,6 @@ static function ResetRoster()
 	Spike.PlayerStates.Length = 0;
 	Spike.PlayerStateTimes.Length = 0;
 	Spike.EndTurnReadySlots.Length = 0;
-	Spike.bRosterLocked = false;
 	Spike.LocalSlot = HOST_SLOT;
 	// a new game: no soldier given yet (the soldiers panel fills the table, UR_Ownership)
 	Spike.OwnedUnitIDs.Length = 0;
@@ -177,11 +182,12 @@ static function bool IsPresent(int Slot)
 	return PlayerState == STATE_SYNCED || PlayerState == STATE_LOADING;
 }
 
-/// Host: a client said hello. Accept it (new player before the mission is shared, or known player coming back), or refuse it.
+/// Host: a client said hello. Accept it (new player, or known player coming back), or refuse it (game full,
+/// id already in use).
 static function OnHello(string PlayerId, string PlayerName, string Token)
 {
 	local UR_NetSpike Spike;
-	local int Slot;
+	local int Slot, SlotState;
 
 	Spike = GetSpike();
 	Slot = Spike.PlayerIds.Find(PlayerId);
@@ -191,28 +197,22 @@ static function OnHello(string PlayerId, string PlayerName, string Token)
 		Welcome(Slot);
 		return;
 	}
-	// Same id as the host, or as a player already in the lobby (a player who left the lobby is removed by the
-	// roll call 3 s after its connection closed): two games share an id.
-	if (Slot == HOST_SLOT || (Slot != INDEX_NONE && !Spike.bRosterLocked && GetState(Slot) == STATE_LOBBY))
+	SlotState = GetState(Slot);
+	// Same id as the host, or as a player connected on the main menu (a player who left is removed by the roll
+	// call 3 s after its connection closed): two games share an id.
+	if (Slot == HOST_SLOT || (Slot != INDEX_NONE && (SlotState == STATE_LOBBY || SlotState == STATE_ENDING)))
 	{
 		Refuse(PlayerId, REASON_DUPLICATE_ID);
 		return;
 	}
-	if (Slot != INDEX_NONE && GetState(Slot) != STATE_EMPTY)
+	if (Slot != INDEX_NONE && SlotState != STATE_EMPTY)
 	{
+		// A player of the current mission (away, or whose connection closed just now) is back.
 		Spike.PlayerNames[Slot] = PlayerName;
 		Spike.PlayerTokens[Slot] = Token;
-		if (Spike.bRosterLocked)
-		{
-			SetState(Slot, STATE_RETURNING); // UR_HostSync shares the mission again
-			class'UR_NetSpike'.static.Say("Player " $ (Slot + 1) $ " (" $ PlayerName $ ") is back, the mission will be shared again");
-		}
+		SetState(Slot, STATE_RETURNING); // UR_NetSpike.HostAutoShare shares the mission again
+		class'UR_NetSpike'.static.Say("Player " $ (Slot + 1) $ " (" $ PlayerName $ ") is back, the mission will be shared again");
 		Welcome(Slot);
-		return;
-	}
-	if (Spike.bRosterLocked)
-	{
-		Refuse(PlayerId, "the mission has already started");
 		return;
 	}
 	for (Slot = HOST_SLOT + 1; Slot < MAX_PLAYERS; ++Slot)
@@ -311,8 +311,9 @@ static function UpdatePresence()
 			// a player loading the map cannot answer (its game is busy): it is checked by the loading timeout
 			if (Spike.RollCallAnswers.Find(Slot) != INDEX_NONE || PlayerState == STATE_LOADING || PlayerState == STATE_EMPTY || PlayerState == STATE_AWAY)
 				continue;
-			if (PlayerState == STATE_LOBBY)
+			if (PlayerState == STATE_LOBBY || PlayerState == STATE_ENDING || `TACTICALRULES == none)
 			{
+				// not in a mission: no soldiers to keep for this player
 				class'UR_NetSpike'.static.Say("Player " $ (Slot + 1) $ " (" $ Spike.PlayerNames[Slot] $ ") left");
 				SetState(Slot, STATE_EMPTY);
 			}
@@ -334,6 +335,51 @@ static function OnPresent(int Slot)
 	Spike = GetSpike();
 	if (Spike.RollCallAnswers.Find(Slot) == INDEX_NONE)
 		Spike.RollCallAnswers.AddItem(Slot);
+}
+
+/// Host: the shared mission is over (the host left it: main menu, another mission). The players still connected go
+/// back to the main menu and stay in the session (STATE_ENDING until they say UR_InMenu); the absent ones are
+/// removed; the soldiers and the turn flags are forgotten. Returns true if there was a shared mission.
+static function bool EndSharedMission()
+{
+	local UR_NetSpike Spike;
+	local array<byte> Params;
+	local int Slot, PlayerState;
+
+	Spike = GetSpike();
+	if (Spike == none || !Spike.bOwnershipSet)
+		return false;
+	Spike.bOwnershipSet = false;
+	Spike.OwnedUnitIDs.Length = 0;
+	Spike.OwnedUnitOwners.Length = 0;
+	Spike.EndTurnReadySlots.Length = 0;
+	Spike.PendingRemoteHackUnitID = 0;
+	Spike.bWaitForPlayers = false;
+	for (Slot = HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		PlayerState = Spike.PlayerStates[Slot];
+		if (PlayerState == STATE_AWAY)
+			SetState(Slot, STATE_EMPTY);
+		else if (PlayerState == STATE_LOADING || PlayerState == STATE_SYNCED)
+			SetState(Slot, STATE_ENDING);
+		else if (PlayerState == STATE_RETURNING)
+			SetState(Slot, STATE_LOBBY); // it is on the main menu, joining again
+	}
+	Params.Length = 0;
+	SendToSlot(ALL_SLOTS, CMD_MISSION_END, Params);
+	SendRoster();
+	class'UR_NetSpike'.static.Say("Co-op: the shared mission is over, the players go back to the main menu");
+	return true;
+}
+
+/// Host: UR_InMenu, a player is back on the main menu after the mission.
+static function OnBackInMenu(int Slot)
+{
+	if (GetState(Slot) != STATE_ENDING)
+		return;
+	SetState(Slot, STATE_LOBBY);
+	SendRoster();
+	`log("Players: player " $ (Slot + 1) $ " is back on the main menu",, 'UnitedResistance');
 }
 
 /// Host: a player of the mission left: the host controls its soldiers until it is back.
@@ -431,7 +477,7 @@ static function bool IsClientCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION || Command == class'UR_Actions'.const.CMD_END_TURN
 		|| Command == class'UR_Actions'.const.CMD_HACK_CHOICE || Command == class'UR_Actions'.const.CMD_HACK_CANCEL
 		|| Command == class'UR_NetSpike'.const.CMD_CLIENT_READY || Command == class'UR_NetSpike'.const.CMD_MOVE_REQUEST
-		|| Command == CMD_PRESENT;
+		|| Command == CMD_PRESENT || Command == CMD_IN_MENU;
 }
 
 /// Commands sent by the host (prefixed with the slot they are for).
@@ -440,7 +486,7 @@ static function bool IsHostCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION_RESULT || Command == class'UR_NetSpike'.const.CMD_LOAD_MISSION
 		|| Command == class'UR_NetSpike'.const.CMD_MOVE_RESULT || Command == class'UR_TurnSync'.const.CMD_TURN_STATUS
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
-		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL;
+		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.
@@ -484,6 +530,30 @@ static function string RosterText(int LocalSlot)
 			Text @= default.m_strYou;
 		else if (Spike.PlayerStates[Slot] == STATE_AWAY)
 			Text @= default.m_strAway;
+	}
+	return Text;
+}
+
+/// The players of the session, one per line (main menu box, Co-op screen): "Host (you)", "Player 2 (loading)"...
+static function string RosterLines(int LocalSlot)
+{
+	local UR_NetSpike Spike;
+	local string Text, Line;
+	local int Slot;
+
+	Spike = GetSpike();
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Spike.PlayerStates[Slot] == STATE_EMPTY)
+			continue;
+		Line = ColoredSlotLabel(Slot);
+		if (Slot == LocalSlot)
+			Line @= default.m_strYou;
+		else if (Spike.PlayerStates[Slot] == STATE_AWAY)
+			Line @= default.m_strAway;
+		else if (Spike.PlayerStates[Slot] == STATE_LOADING || Spike.PlayerStates[Slot] == STATE_RETURNING)
+			Line @= default.m_strLoadingTag;
+		Text $= (Text == "" ? "" : "<br/>") $ Line; // HTML text fields
 	}
 	return Text;
 }

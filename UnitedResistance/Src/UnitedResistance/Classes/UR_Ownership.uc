@@ -7,11 +7,11 @@
 //           client before the client loads the mission (UR_Ownership command), so both sides know it
 //           from the first screen.
 //
-//           The host gives the soldiers with the soldiers panel (UR_SoldiersListener), before the launch and
-//           during the mission. A soldier given to nobody stays the host's. At the first share the table is
-//           completed (FinalizeAtShare: every XCOM unit listed, so that AssignNewUnits only sees real new
-//           units). Owners are player slots (UR_Players: 0 = host, 1 to 3 = clients). Units not in the table
-//           belong to the host. ComputeAutomaticSplit is only used by the automated test (through the panel).
+//           At the first share of a mission every soldier is the host's (FinalizeAtShare: every XCOM unit listed,
+//           so that AssignNewUnits only sees real new units); the host then gives them with the Co-op screen of
+//           the pause menu (UR_UICoopScreen), the players learn it at once. Owners are player slots (UR_Players:
+//           0 = host, 1 to 3 = clients). Units not in the table belong to the host. ComputeAutomaticSplit is only
+//           used by the automated test (through the Co-op screen).
 //---------------------------------------------------------------------------------------
 
 class UR_Ownership extends Object;
@@ -41,9 +41,9 @@ static function ComputeAutomaticSplit(out array<int> UnitIDs, out array<int> Own
 	}
 }
 
-/// Host, at the first share: the table chosen with the soldiers panel, completed. Every XCOM unit is listed;
-/// a unit given to a player who is not in the game (left before the launch) or to nobody goes to the host;
-/// entries of units that are not in this mission (previous mission) are dropped.
+/// Host, at the first share of a mission: every XCOM unit is listed, the host's (the table is empty then:
+/// UR_Players.ResetRoster / EndSharedMission; a unit already given to a player who is still there keeps it, e.g.
+/// URShare typed again); entries of units that are not in this mission are dropped.
 static function FinalizeAtShare()
 {
 	local UR_NetSpike Spike;
@@ -65,7 +65,7 @@ static function FinalizeAtShare()
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 		SetOwner(Units[Idx].ObjectID, Owners[Idx]);
 	Spike.bOwnershipSet = true;
-	LogTable("chosen by the host (soldiers panel), at the launch");
+	LogTable("first share of the mission");
 }
 
 /// Host: the slots a soldier can be given to: the host, and the clients in the lobby, loading, synchronized or
@@ -95,7 +95,7 @@ static function bool IsAssignableSlot(int Slot)
 		|| SlotState == class'UR_Players'.const.STATE_SYNCED || SlotState == class'UR_Players'.const.STATE_RETURNING;
 }
 
-/// Host, soldiers panel: give the unit to the next player (host, player 2, player 3... and back to the host).
+/// Host, Co-op screen: give the unit to the next player (host, player 2, player 3... and back to the host).
 static function CycleOwner(int UnitID)
 {
 	local array<int> Slots;

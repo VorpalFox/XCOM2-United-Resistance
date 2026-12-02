@@ -1,0 +1,253 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_UICoopScreen.uc
+//  PURPOSE: The "Co-op" screen, opened from the pause menu during a co-op mission (UR_PauseMenuListener): who is
+//           in the session, and which player controls which soldier. On the host, a click on a soldier gives it to
+//           the next player (host, player 2, player 3... back to the host, UR_Ownership.CycleOwner): the players
+//           learn it at once. On a client, the same lists, read only.
+//           Every soldier is the host's when a mission is shared (UR_Ownership.FinalizeAtShare).
+//           Rebuilt when what it shows changes (players arriving, leaving, soldiers given).
+//---------------------------------------------------------------------------------------
+
+class UR_UICoopScreen extends UIScreen;
+
+const PANEL_WIDTH = 640;
+const ROW_HEIGHT = 34;
+const NAME_WIDTH = 320;
+const POLL_INTERVAL = 0.5;
+
+var localized string m_strTitle;
+var localized string m_strPlayers;
+var localized string m_strSoldiers;
+var localized string m_strHostHelp;
+var localized string m_strClientHelp;
+var localized string m_strBack;
+
+var string LastSignature;
+
+simulated function InitScreen(XComPlayerController InitController, UIMovie InitMovie, optional name InitName)
+{
+	super.InitScreen(InitController, InitMovie, InitName);
+	Rebuild();
+	SetTimer(POLL_INTERVAL, true, nameof(Poll));
+}
+
+static function bool IsHost()
+{
+	return class'UR_Session'.static.IsCoopHostActive();
+}
+
+function Poll()
+{
+	if (!class'UR_Session'.static.IsCoopSessionActive())
+	{
+		CloseScreen(); // the session ended meanwhile
+		return;
+	}
+	if (ComputeSignature() != LastSignature)
+		Rebuild();
+}
+
+/// The soldiers, their owners and the players.
+static function string ComputeSignature()
+{
+	local UR_NetSpike Spike;
+	local array<XComGameState_Unit> Units;
+	local string Text;
+	local int Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+		Text $= Units[Idx].ObjectID $ ":" $ class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) $ " ";
+	Text $= "/";
+	for (Idx = 0; Idx < Spike.PlayerStates.Length; ++Idx)
+		Text $= " " $ Spike.PlayerStates[Idx];
+	return Text;
+}
+
+function Rebuild()
+{
+	local UR_NetSpike Spike;
+	local UIPanel Panel;
+	local UIBGBox Background;
+	local UIText Text;
+	local UIButton Button;
+	local array<XComGameState_Unit> Units;
+	local int Idx, NumPlayers, RowY, PanelHeight;
+	local bool bHost;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	bHost = IsHost();
+	Panel = GetChildByName('UR_CoopPanel', false);
+	if (Panel != none)
+		Panel.Remove();
+	LastSignature = ComputeSignature();
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Spike.PlayerStates.Length; ++Idx)
+	{
+		if (Spike.PlayerStates[Idx] != class'UR_Players'.const.STATE_EMPTY)
+			++NumPlayers;
+	}
+	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60;
+
+	Panel = Spawn(class'UIPanel', self).InitPanel('UR_CoopPanel');
+	Panel.AnchorCenter();
+	Panel.SetPosition(-PANEL_WIDTH / 2, -PanelHeight / 2);
+	Panel.SetSize(PANEL_WIDTH, PanelHeight);
+	Background = Spawn(class'UIBGBox', Panel).InitBG('UR_CoopBG', 0, 0, PANEL_WIDTH, PanelHeight);
+	Background.SetAlpha(92);
+
+	Text = Spawn(class'UIText', Panel).InitText('UR_CoopTitle');
+	Text.SetPosition(20, 12);
+	Text.SetWidth(PANEL_WIDTH - 40);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strTitle, eUIState_Header, 28));
+
+	// Players
+	RowY = 56;
+	Text = Spawn(class'UIText', Panel).InitText('UR_CoopPlayersTitle');
+	Text.SetPosition(20, RowY);
+	Text.SetWidth(PANEL_WIDTH - 40);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strPlayers, eUIState_Normal, 20));
+	RowY += 30;
+	Text = Spawn(class'UIText', Panel).InitText('UR_CoopPlayers');
+	Text.SetPosition(36, RowY);
+	Text.SetSize(PANEL_WIDTH - 56, NumPlayers * 28 + 8);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(class'UR_Players'.static.RosterLines(Spike.LocalSlot), eUIState_Normal, 22));
+	RowY += NumPlayers * 28 + 20;
+
+	// Soldiers
+	Text = Spawn(class'UIText', Panel).InitText('UR_CoopSoldiersTitle');
+	Text.SetPosition(20, RowY);
+	Text.SetWidth(PANEL_WIDTH - 40);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strSoldiers @ "-" @ (bHost ? m_strHostHelp : m_strClientHelp), eUIState_Normal, 20));
+	RowY += 36;
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (bHost)
+		{
+			Button = Spawn(class'UIButton', Panel).InitButton(name("UR_Soldier_" $ Units[Idx].ObjectID), Units[Idx].GetFullName(), OnSoldierClicked);
+			Button.SetPosition(20, RowY + Idx * ROW_HEIGHT);
+			Button.SetWidth(NAME_WIDTH);
+		}
+		else
+		{
+			Text = Spawn(class'UIText', Panel).InitText(name("UR_SoldierName_" $ Units[Idx].ObjectID));
+			Text.SetPosition(36, RowY + 2 + Idx * ROW_HEIGHT);
+			Text.SetWidth(NAME_WIDTH);
+			Text.SetText(class'UIUtilities_Text'.static.GetColoredText(Units[Idx].GetFullName(), eUIState_Normal, 22));
+		}
+		Text = Spawn(class'UIText', Panel).InitText(name("UR_SoldierOwner_" $ Units[Idx].ObjectID));
+		Text.SetPosition(NAME_WIDTH + 50, RowY + 2 + Idx * ROW_HEIGHT);
+		Text.SetWidth(PANEL_WIDTH - NAME_WIDTH - 70);
+		Text.SetText(OwnerText(Units[Idx].ObjectID));
+	}
+
+	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
+	Button.SetPosition(20, PanelHeight - 48);
+}
+
+static function string OwnerText(int UnitID)
+{
+	return class'UIUtilities_Text'.static.GetColoredText(class'UR_Players'.static.ColoredSlotLabel(class'UR_Ownership'.static.GetOwner(UnitID)), eUIState_Normal, 22);
+}
+
+function OnSoldierClicked(UIButton Button)
+{
+	local int UnitID;
+	local UIText Text;
+
+	if (!IsHost())
+		return;
+	UnitID = int(Mid(string(Button.MCName), Len("UR_Soldier_")));
+	if (UnitID <= 0)
+		return;
+	class'UR_Ownership'.static.CycleOwner(UnitID);
+	// Update the owner in place (removing the clicked button from its own click would be unsafe).
+	Text = FindOwnerText(UnitID);
+	if (Text != none)
+		Text.SetText(OwnerText(UnitID));
+	LastSignature = ComputeSignature();
+}
+
+function OnBackClicked(UIButton Button)
+{
+	CloseScreen();
+}
+
+simulated function bool OnUnrealCommand(int cmd, int arg)
+{
+	if (!CheckInputIsReleaseOrDirectionRepeat(cmd, arg))
+		return true;
+	switch (cmd)
+	{
+	case class'UIUtilities_Input'.const.FXS_BUTTON_B:
+	case class'UIUtilities_Input'.const.FXS_KEY_ESCAPE:
+	case class'UIUtilities_Input'.const.FXS_R_MOUSE_DOWN:
+		CloseScreen();
+		return true;
+	}
+	return super.OnUnrealCommand(cmd, arg);
+}
+
+//---------------------------------------------------------------------------------------
+// Opening, and (automated test) lookups
+//---------------------------------------------------------------------------------------
+
+static function UR_UICoopScreen Open()
+{
+	local XComPlayerController LocalPC;
+	local UR_UICoopScreen CoopScreen;
+
+	LocalPC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (LocalPC == none || LocalPC.Pres == none)
+		return none;
+	CoopScreen = FindScreen();
+	if (CoopScreen != none)
+		return CoopScreen;
+	CoopScreen = LocalPC.Pres.Spawn(class'UR_UICoopScreen', LocalPC.Pres);
+	LocalPC.Pres.ScreenStack.Push(CoopScreen);
+	`log("Co-op screen opened",, 'UnitedResistance');
+	return CoopScreen;
+}
+
+static function UR_UICoopScreen FindScreen()
+{
+	local XComPlayerController LocalPC;
+
+	LocalPC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return (LocalPC != none && LocalPC.Pres != none) ? UR_UICoopScreen(LocalPC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UICoopScreen')) : none;
+}
+
+function UIPanel FindPanel()
+{
+	return GetChildByName('UR_CoopPanel', false);
+}
+
+function UIButton FindSoldierButton(int UnitID)
+{
+	return FindPanel() != none ? UIButton(FindPanel().GetChildByName(name("UR_Soldier_" $ UnitID), false)) : none;
+}
+
+function UIText FindOwnerText(int UnitID)
+{
+	return FindPanel() != none ? UIText(FindPanel().GetChildByName(name("UR_SoldierOwner_" $ UnitID), false)) : none;
+}
+
+function string GetOwnerShown(int UnitID)
+{
+	return FindOwnerText(UnitID) != none ? FindOwnerText(UnitID).Text : "";
+}
+
+function string GetPlayersShown()
+{
+	local UIText Text;
+
+	Text = FindPanel() != none ? UIText(FindPanel().GetChildByName('UR_CoopPlayers', false)) : none;
+	return Text != none ? Text.Text : "";
+}
+
+defaultproperties
+{
+	InputState = eInputState_Consume
+	bConsumeMouseEvents = true
+}

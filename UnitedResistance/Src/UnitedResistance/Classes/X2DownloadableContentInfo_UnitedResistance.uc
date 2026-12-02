@@ -138,10 +138,11 @@ static function PatchStandardAimTemplates()
 // Strings containing dots or spaces must be quoted: URJoin "192.168.1.20"
 //---------------------------------------------------------------------------------------
 
-/// Host a game: listen for a client on the given port.
+/// Host a co-op session (like the main menu's Host button): listen on the given port. Also works in a mission (a
+/// save, later the campaign): it is shared with the players as soon as they join.
 exec function URHost(optional int Port = 7777)
 {
-	GetNetSpike().HostCoop(Port); // in a mission not shared yet: waiting status, soldiers panel, Start co-op button
+	GetNetSpike().Host(Port);
 }
 
 /// Join a host. Without an address, joins 127.0.0.1 (second instance on the same PC).
@@ -160,7 +161,7 @@ exec function URResendHistory()
 
 exec function URLeave()
 {
-	GetNetSpike().Leave();
+	GetNetSpike().LeaveSession();
 }
 
 /// Send a text message to the other side: URSend "hello there"
@@ -185,10 +186,10 @@ exec function URStatus()
 // Console commands - technical spike, step 2a (shared mission). See docs/spike2_plan.md.
 //---------------------------------------------------------------------------------------
 
-/// Host, in a tactical mission: send the mission to the connected client, which loads it.
+/// (dev) Host, in a tactical mission: share it now with the players not in it (normally automatic).
 exec function URShare()
 {
-	GetNetSpike().StartCoopMission();
+	GetNetSpike().ShareMission();
 }
 
 /// Client: game class used to load the shared mission. Default: XComGame.XComMPTacticalGame.

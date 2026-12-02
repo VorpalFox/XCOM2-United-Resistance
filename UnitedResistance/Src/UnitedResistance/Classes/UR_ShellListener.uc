@@ -1,79 +1,64 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_ShellListener.uc
-//  PURPOSE: Work item 4 (launch without the console), main menu (UIShell / UIFinalShell):
-//           - a "United Resistance <version> loaded" line, to see at once if the mod is missing;
-//           - a "Join (co-op)" button (before Options): asks for the host's address (direct IP, the
-//             last one is remembered) and shows the connection state; while joining or connected,
-//             the button becomes "Leave the co-op game".
+//  PURPOSE: The co-op session on the main menu (UIShell / UIFinalShell): a box at the top right.
+//           - Out of a session: "United Resistance <version>", HOST and JOIN buttons (JOIN asks for the host's
+//             address: direct IP, the last one is remembered), and why the last session ended, if it did.
+//           - In a session: host or connected (or connecting, loading), the players, a LEAVE button.
+//           The session is not tied to a mission: once in it, the host starts a skirmish or loads a save the
+//           normal way, and the mission is shared with the players by itself (UR_NetSpike.HostAutoShare).
 //           The join itself (retries, timeout) is in UR_NetSpike (StartJoin / PollJoin).
 //
 //  NOTE:    screen listeners live for the whole game: this one must NOT keep a reference to the menu
 //           screen or to its panels, otherwise the main menu's world cannot be freed when a mission
 //           loads, and the game crashes ("World ... not cleaned up by garbage collection"). The screen
 //           and our panels are looked up each time (FindShell, GetChildByName).
-//           The host starts the shared mission by itself once connected (UR_HostTacticalListener).
 //---------------------------------------------------------------------------------------
 
 class UR_ShellListener extends UIScreenListener;
 
 const POLL_INTERVAL = 0.5;
+const BOX_WIDTH = 400;
+const LINE_HEIGHT = 26;
 
-var localized string m_strModLoaded;     // "United Resistance %VERSION loaded"
+var localized string m_strModName;       // "United Resistance %VERSION"
+var localized string m_strHost;
 var localized string m_strJoin;
 var localized string m_strLeave;
 var localized string m_strJoinTitle;
+var localized string m_strHosting;       // "%PORT"
+var localized string m_strHostHelp;
 var localized string m_strConnecting;    // "%ADDRESS"
-var localized string m_strConnected;    // "%N": our player number
-var localized string m_strRefused;      // "%REASON"
+var localized string m_strConnected;     // "%ADDRESS", "%N": our player number
+var localized string m_strClientHelp;
 var localized string m_strLoading;
+var localized string m_strPlayers;
+var localized string m_strRefused;       // "%REASON"
 var localized string m_strFailed;        // "%ADDRESS"
+var localized string m_strHostFailed;    // "%ERROR"
+var localized string m_strClosed;
 var localized string m_strLeft;
 
-var localized string m_strRoster;    // "%PLAYERS"
-
-var string LastState; // last join state displayed (a plain string: no screen reference)
-var string LastRoster; // last list of players displayed
+var string LastSignature; // what the box shows (a plain string: no screen reference)
+var string LastMessage;   // out of a session: why the last one ended ("" if none)
 
 event OnInit(UIScreen Screen)
 {
 	local UIShell Shell;
-	local UIText Text;
+	local UR_NetSpike Spike;
 
 	Shell = UIShell(Screen);
 	if (Shell == none)
 		return;
-	LastState = "";
-	// Back from a shared mission: forget it, and join the host again if the connection was lost.
-	GetSpike().OnBackToMainMenu();
-
-	// Bottom left: a free area of the main menu (the logo is top left, the 2K button bottom right).
-	Text = Shell.Spawn(class'UIText', Shell).InitText('UR_VersionText');
-	Text.AnchorBottomLeft();
-	Text.SetPosition(20, -60);
-	Text.SetWidth(900);
-	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(
-		Repl(m_strModLoaded, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION), eUIState_Good, 20));
-
-	Text = Shell.Spawn(class'UIText', Shell).InitText('UR_StatusText');
-	Text.AnchorBottomLeft();
-	Text.SetPosition(20, -95);
-	Text.SetWidth(900);
-
-	// Lobby: the players in the host's game, once connected (UR_Roster from the host).
-	Text = Shell.Spawn(class'UIText', Shell).InitText('UR_RosterText');
-	Text.AnchorBottomLeft();
-	Text.SetPosition(20, -130);
-	Text.SetWidth(900);
-	LastRoster = "";
-
-	EnsureJoinButton();
+	Spike = GetSpike();
+	// Back from a shared mission: forget it (client: stay in the session, or join the host again if the connection
+	// was lost; host: the players go back to the main menu too).
+	Spike.OnBackToMainMenu();
+	if (Spike.bHostingServer)
+		class'UR_Players'.static.EndSharedMission();
+	CreateBox(Shell);
+	LastSignature = "";
 	Shell.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the screen
-}
-
-event OnReceiveFocus(UIScreen Screen)
-{
-	if (UIShell(Screen) != none)
-		EnsureJoinButton(); // the main menu can rebuild its buttons
+	Poll();
 }
 
 static function UIShell FindShell()
@@ -84,61 +69,195 @@ static function UIShell FindShell()
 	return (PC != none && PC.Pres != none) ? UIShell(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIShell')) : none;
 }
 
-/// Adds our button (before Options) if the menu does not have it.
-function EnsureJoinButton()
+static function UIPanel FindBox()
 {
 	local UIShell Shell;
-	local UIButton Button;
-	local int Idx, OptionsIdx;
 
 	Shell = FindShell();
-	if (Shell == none)
-		return;
-	for (Idx = 0; Idx < Shell.MainMenu.Length; ++Idx)
-	{
-		if (Shell.MainMenu[Idx].MCName == 'UR_Join')
-		{
-			UpdateButtonLabel(Shell.MainMenu[Idx]);
-			return;
-		}
-	}
-	Shell.CreateItem('UR_Join', GetSpike().IsJoiningOrConnected() ? m_strLeave : m_strJoin);
-	Button = Shell.MainMenu[Shell.MainMenu.Length - 1];
-	Button.OnClickedDelegate = OnJoinClicked;
-
-	OptionsIdx = INDEX_NONE;
-	for (Idx = 0; Idx < Shell.MainMenu.Length; ++Idx)
-	{
-		if (Shell.MainMenu[Idx].MCName == 'Options')
-			OptionsIdx = Idx;
-	}
-	if (OptionsIdx != INDEX_NONE)
-	{
-		Shell.MainMenu.Remove(Shell.MainMenu.Length - 1, 1);
-		Shell.MainMenu.InsertItem(OptionsIdx, Button);
-	}
-	Shell.OnButtonSizeRealized();
+	return Shell != none ? Shell.GetChildByName('UR_CoopBox', false) : none;
 }
 
-function UpdateButtonLabel(UIButton Button)
+function CreateBox(UIShell Shell)
 {
-	Button.SetText(GetSpike().IsJoiningOrConnected() ? m_strLeave : m_strJoin);
+	local UIPanel CoopBox;
+	local UIBGBox Background;
+	local UIText Text;
+
+	if (Shell.GetChildByName('UR_CoopBox', false) != none)
+		return;
+	// Top right: a free area of the main menu (the logo and the menu are on the left, the 2K button bottom right).
+	CoopBox = Shell.Spawn(class'UIPanel', Shell).InitPanel('UR_CoopBox');
+	CoopBox.AnchorTopRight();
+	CoopBox.SetPosition(-BOX_WIDTH - 30, 30);
+	Background = Shell.Spawn(class'UIBGBox', CoopBox).InitBG('UR_CoopBG', 0, 0, BOX_WIDTH, 120);
+	Background.SetAlpha(80);
+
+	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_ModName');
+	Text.SetPosition(16, 10);
+	Text.SetWidth(BOX_WIDTH - 32);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(
+		Repl(m_strModName, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION), eUIState_Header, 22));
+
+	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_StatusText');
+	Text.SetPosition(16, 42);
+	Text.SetSize(BOX_WIDTH - 32, 60);
+
+	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_RosterText');
+	Text.SetPosition(28, 100);
+	Text.SetSize(BOX_WIDTH - 44, 4 * LINE_HEIGHT + 30);
+
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_HostButton', m_strHost, OnHostClicked);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_JoinButton', m_strJoin, OnJoinClicked);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
+}
+
+//---------------------------------------------------------------------------------------
+// State
+//---------------------------------------------------------------------------------------
+
+/// Timer: the join (UR_NetSpike.PollJoin does the retries and the timeout), then the box.
+function Poll()
+{
+	local UR_NetSpike Spike;
+	local string JoinState, Status, Roster, Signature;
+	local EUIState StatusState;
+	local bool bInSession;
+	local int NumLines;
+
+	Spike = GetSpike();
+	JoinState = Spike.PollJoin(POLL_INTERVAL);
+	if (Spike.bHostingServer)
+		class'UR_Players'.static.UpdatePresence(); // players who left the session (roll call)
+
+	switch (JoinState)
+	{
+	case "refused":
+		LastMessage = Repl(m_strRefused, "%REASON", Spike.JoinRefusal);
+		Spike.JoinRefusal = ""; // shown once, the box goes back to Host / Join
+		JoinState = "";
+		break;
+	case "failed":
+		LastMessage = Repl(m_strFailed, "%ADDRESS", Spike.JoinAddress);
+		break;
+	case "closed":
+		LastMessage = m_strClosed;
+		break;
+	}
+	if (Spike.LastSessionMessage != "" && Spike.LastSessionMessage != "closed")
+	{
+		LastMessage = Repl(m_strHostFailed, "%ERROR", Spike.LastSessionMessage); // CreateServer failed
+		Spike.LastSessionMessage = "";
+	}
+
+	StatusState = eUIState_Good;
+	if (Spike.bHostingServer)
+	{
+		bInSession = true;
+		Status = Repl(m_strHosting, "%PORT", string(class'UR_NetSpike'.const.DEFAULT_PORT)) $ "<br/>" $ m_strHostHelp;
+	}
+	else if (JoinState == "loading")
+	{
+		bInSession = true;
+		Status = m_strLoading;
+	}
+	else if (JoinState == "connected")
+	{
+		bInSession = true;
+		Status = Repl(Repl(m_strConnected, "%ADDRESS", Spike.JoinAddress), "%N", string(Spike.LocalSlot + 1)) $ "<br/>" $ m_strClientHelp;
+	}
+	else if (JoinState == "connecting")
+	{
+		bInSession = true;
+		StatusState = eUIState_Warning;
+		Status = Repl(m_strConnecting, "%ADDRESS", Spike.JoinAddress);
+	}
+	else
+	{
+		StatusState = eUIState_Normal;
+		Status = LastMessage;
+	}
+	if (bInSession)
+		LastMessage = "";
+	if (bInSession && JoinState != "connecting")
+		Roster = class'UR_Players'.static.RosterLines(Spike.LocalSlot);
+
+	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster;
+	if (Signature == LastSignature)
+		return;
+	LastSignature = Signature;
+	NumLines = Roster == "" ? 0 : (Len(Roster) - Len(Repl(Roster, "<br/>", ""))) / 5 + 1;
+	ShowBox(bInSession, Status, StatusState, Roster, NumLines);
+	`log("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (Roster != "" ? ", players: " $ Roster : ""),, 'UnitedResistance');
+}
+
+function ShowBox(bool bInSession, string Status, EUIState StatusState, string Roster, int NumLines)
+{
+	local UIPanel CoopBox;
+	local UIText Text;
+	local UIButton HostButton, JoinButton, LeaveButton;
+	local int Y;
+
+	CoopBox = FindBox();
+	if (CoopBox == none)
+		return;
+	Y = 44;
+	Text = UIText(CoopBox.GetChildByName('UR_StatusText', false));
+	Text.SetText(Status == "" ? "" : class'UIUtilities_Text'.static.GetColoredText(Status, StatusState, 20));
+	if (Status != "")
+		Y += 58;
+
+	Text = UIText(CoopBox.GetChildByName('UR_RosterText', false));
+	if (Roster == "")
+	{
+		Text.SetText("");
+		Text.Hide();
+	}
+	else
+	{
+		Text.SetPosition(28, Y);
+		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strPlayers $ "<br/>" $ Roster, eUIState_Normal, 20));
+		Text.Show();
+		Y += (NumLines + 1) * LINE_HEIGHT + 8;
+	}
+
+	HostButton = UIButton(CoopBox.GetChildByName('UR_HostButton', false));
+	JoinButton = UIButton(CoopBox.GetChildByName('UR_JoinButton', false));
+	LeaveButton = UIButton(CoopBox.GetChildByName('UR_LeaveButton', false));
+	if (bInSession)
+	{
+		HostButton.Hide();
+		JoinButton.Hide();
+		LeaveButton.SetPosition(16, Y);
+		LeaveButton.Show();
+	}
+	else
+	{
+		LeaveButton.Hide();
+		HostButton.SetPosition(16, Y);
+		HostButton.Show();
+		JoinButton.SetPosition(BOX_WIDTH / 2, Y);
+		JoinButton.Show();
+	}
+	Y += 46;
+	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
+}
+
+//---------------------------------------------------------------------------------------
+// Buttons
+//---------------------------------------------------------------------------------------
+
+function OnHostClicked(UIButton Button)
+{
+	LastMessage = "";
+	if (GetSpike().Host(0))
+		`log("Shell: hosting a co-op session",, 'UnitedResistance');
+	Poll();
 }
 
 function OnJoinClicked(UIButton Button)
 {
 	local TInputDialogData DialogData;
-	local UR_NetSpike Spike;
 
-	Spike = GetSpike();
-	if (Spike.IsJoiningOrConnected())
-	{
-		Spike.bJoining = false;
-		Spike.Leave();
-		SetStatus(m_strLeft, eUIState_Normal);
-		UpdateButtonLabel(Button);
-		return;
-	}
 	DialogData.strTitle = m_strJoinTitle;
 	DialogData.iMaxChars = 64;
 	DialogData.strInputBoxText = class'UR_Settings'.static.GetLastJoinAddress();
@@ -148,90 +267,46 @@ function OnJoinClicked(UIButton Button)
 
 function OnAddressEntered(string Text)
 {
-	LastState = "";
+	LastMessage = "";
 	GetSpike().StartJoin(Text);
-	EnsureJoinButton();
 	Poll();
 }
 
-/// Timer: display the join state (UR_NetSpike.PollJoin does the retries and the timeout).
-function Poll()
+function OnLeaveClicked(UIButton Button)
 {
-	local UR_NetSpike Spike;
-	local string JoinState;
-
-	// The main menu rebuilds its buttons (ClearMenu + UpdateMenu) after we added ours, e.g. once the
-	// profile or the online state is known: put it back if it is gone.
-	EnsureJoinButton();
-
-	Spike = GetSpike();
-	JoinState = Spike.PollJoin(POLL_INTERVAL);
-	UpdateRoster(Spike);
-	if (JoinState == LastState || JoinState == "")
-		return;
-	LastState = JoinState;
-	switch (JoinState)
-	{
-	case "connecting":
-		SetStatus(Repl(m_strConnecting, "%ADDRESS", Spike.JoinAddress), eUIState_Warning);
-		break;
-	case "connected":
-		SetStatus(Repl(m_strConnected, "%N", string(Spike.LocalSlot + 1)), eUIState_Good);
-		break;
-	case "refused":
-		SetStatus(Repl(m_strRefused, "%REASON", Spike.JoinRefusal), eUIState_Bad);
-		EnsureJoinButton();
-		break;
-	case "loading":
-		SetStatus(m_strLoading, eUIState_Good);
-		break;
-	case "failed":
-		SetStatus(Repl(m_strFailed, "%ADDRESS", Spike.JoinAddress), eUIState_Bad);
-		EnsureJoinButton();
-		break;
-	}
+	GetSpike().LeaveSession();
+	LastMessage = m_strLeft;
+	Poll();
 }
 
-/// The players in the host's game, each in its colour, "(you)" after ours; hidden when not connected.
-function UpdateRoster(UR_NetSpike Spike)
-{
-	local UIShell Shell;
-	local UIText RosterText;
-	local string Roster;
+//---------------------------------------------------------------------------------------
+// (automated test)
+//---------------------------------------------------------------------------------------
 
-	Roster = (Spike.LocalSlot >= 0 && class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
-		? Repl(m_strRoster, "%PLAYERS", class'UR_Players'.static.RosterText(Spike.LocalSlot)) : "";
-	if (Roster == LastRoster)
-		return;
-	LastRoster = Roster;
-	Shell = FindShell();
-	RosterText = Shell != none ? UIText(Shell.GetChildByName('UR_RosterText', false)) : none;
-	if (RosterText != none)
-		RosterText.SetText(Roster == "" ? "" : class'UIUtilities_Text'.static.GetColoredText(Roster, eUIState_Normal, 20));
-	`log("Shell: " $ (Roster == "" ? "(no list of players)" : Roster),, 'UnitedResistance');
-}
-
-/// (automated test) The list of players shown on the main menu ("" if none).
+/// The list of players shown in the box ("" if none).
 static function string GetShownRoster()
 {
-	local UIShell Shell;
 	local UIText RosterText;
 
-	Shell = FindShell();
-	RosterText = Shell != none ? UIText(Shell.GetChildByName('UR_RosterText', false)) : none;
-	return RosterText != none ? RosterText.Text : "";
+	RosterText = FindBox() != none ? UIText(FindBox().GetChildByName('UR_RosterText', false)) : none;
+	return (RosterText != none && RosterText.bIsVisible) ? RosterText.Text : "";
 }
 
-function SetStatus(string Text, EUIState TextState)
+static function string GetShownStatus()
 {
-	local UIShell Shell;
 	local UIText StatusText;
 
-	Shell = FindShell();
-	StatusText = Shell != none ? UIText(Shell.GetChildByName('UR_StatusText', false)) : none;
-	if (StatusText != none)
-		StatusText.SetText(class'UIUtilities_Text'.static.GetColoredText(Text, TextState, 20));
-	`log("Shell: " $ Text,, 'UnitedResistance');
+	StatusText = FindBox() != none ? UIText(FindBox().GetChildByName('UR_StatusText', false)) : none;
+	return StatusText != none ? StatusText.Text : "";
+}
+
+/// A visible button of the box: 'UR_HostButton', 'UR_JoinButton' or 'UR_LeaveButton' (none if hidden).
+static function UIButton FindBoxButton(name ButtonName)
+{
+	local UIButton Button;
+
+	Button = FindBox() != none ? UIButton(FindBox().GetChildByName(ButtonName, false)) : none;
+	return (Button != none && Button.bIsVisible) ? Button : none;
 }
 
 static function UR_NetSpike GetSpike()

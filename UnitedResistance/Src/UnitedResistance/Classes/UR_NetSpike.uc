@@ -49,8 +49,13 @@ var int NumActionResults;             // client: number of UR_ActionResult recei
 var array<int> OwnedUnitIDs;
 var array<int> OwnedUnitOwners;
 
-// Work item 4: the next mission was started with "Host (co-op)" (UR_SkirmishListener, UR_HostTacticalListener)
-var bool bHostCoopPending;
+// Co-op session (UR_ShellListener: Host / Join on the main menu). The host shares each mission it plays by itself
+// (HostAutoShare); at the first share of a mission it waits for the players to load (bWaitForPlayers, UR_UIWaitPlayers).
+var bool bWaitForPlayers;             // host: the wait screen should be shown until nobody is loading
+var float AutoShareElapsed;           // host: seconds a player has been waiting for the mission
+var int NumLateJoins;                 // host: players who got the mission while it was already shared (automated test)
+var bool bMissionEnded;               // client: the host left the shared mission (UR_MissionEnd), back to the main menu
+var string LastSessionMessage;        // why the session ended or failed, shown on the main menu box ("" if none)
 
 // Work item 4: joining from the main menu (UR_ShellListener only displays this state). No Actor here.
 var bool bJoining;                    // a join is in progress (retries until connected or timed out)
@@ -74,12 +79,11 @@ var int NumTablesSent;                // host: UR_Ownership tables sent (automat
 // visualization of each wrapped ability template, found by name.
 var array<name> FramingTemplateNames;
 var array<UR_VisualizationHolder> FramingHolders;
-var int NumFramingLookAts;            // client: look-ats added by UR_Visualizations.AddSoloSourceLookAt              // host: CreateServer succeeded, until Leave
+var int NumFramingLookAts;            // client: look-ats added by UR_Visualizations.AddSoloSourceLookAt
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
-var bool bRosterLocked;               // host: the mission was shared, only known players can come back
-var int LocalSlot;                    // our slot: 0 on the host, given by the host on a client (-1 before)
+var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
 var bool bHelloSent;                  // client: UR_Hello sent for this connection
@@ -99,7 +103,9 @@ var int NumFullHistoriesInMission;    // client: full histories received while a
 // Connection
 //---------------------------------------------------------------------------------------
 
-function Host(int Port)
+/// Starts a co-op session (main menu "Host" button, or URHost, also in a mission): the players can join at any
+/// time, and every mission the host plays is shared with them (HostAutoShare). Returns false if it failed.
+function bool Host(int Port)
 {
 	local URL ServerURL;
 	local string Error;
@@ -112,27 +118,29 @@ function Host(int Port)
 	if (bHostingServer)
 	{
 		Say("Host: already hosting");
-		return;
+		return true;
+	}
+	if (IsJoiningOrConnected())
+	{
+		Say("Host: refused, already in another host's session (leave it first)");
+		return false;
 	}
 	StartListening();
 	ServerURL.Port = Port;
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	`log("Host: CreateServer on port" @ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
 	bHostingServer = bOk;
-	class'UR_Players'.static.ResetRoster();
-}
-
-/// URHost: hosts; in a tactical mission not shared yet (a save, later the campaign), the mission then waits for
-/// the players like one started with "Host (co-op)" (UR_HostTacticalListener: status, Start co-op button;
-/// UR_SoldiersListener: soldiers panel).
-function HostCoop(int Port)
-{
-	Host(Port);
-	if (bHostingServer && `TACTICALRULES != none && FindHostSync() == none && !bIsSharedMissionClient)
+	bWaitForPlayers = false;
+	LastSessionMessage = bOk ? "" : "port " $ Port $ ": " $ Error;
+	if (!bOk)
 	{
-		bHostCoopPending = true;
-		Say("Hosting this mission: the players can join, then press START CO-OP");
+		StopListening();
+		return false;
 	}
+	class'UR_Players'.static.ResetRoster();
+	if (`TACTICALRULES != none)
+		Say("Hosting: the players can join, this mission is shared with them as soon as they are connected");
+	return true;
 }
 
 function Join(string Address, int Port)
@@ -192,7 +200,8 @@ function StartJoin(string Text)
 }
 
 /// Called regularly while on the main menu. Returns the state: "connecting", "connected" (welcomed by the
-/// host), "loading", "failed" (just timed out), "refused" (by the host, see JoinRefusal) or "" (not joining).
+/// host), "loading", "failed" (just timed out), "refused" (by the host, see JoinRefusal), "closed" (the host
+/// ended the session) or "" (not joining).
 function string PollJoin(float DeltaTime)
 {
 	if (JoinRefusal != "")
@@ -201,6 +210,16 @@ function string PollJoin(float DeltaTime)
 		return "";
 	if (bIsSharedMissionClient)
 		return "loading";
+	if (LocalSlot >= 0 && !GetNetMgr().HasClientConnection())
+	{
+		// welcomed, then the connection closed on the main menu: the host left (or quit the game)
+		bJoining = false;
+		LocalSlot = 0;
+		PlayerStates.Length = 0;
+		Leave();
+		LastSessionMessage = "closed";
+		return "closed";
+	}
 	if (GetNetMgr().HasClientConnection())
 	{
 		if (LocalSlot >= 0)
@@ -257,8 +276,43 @@ function Leave()
 		PC.bIgnoreNetworkMessages = true;
 	GetNetMgr().Disconnect();
 	StopListening();
-	bHostingServer = false;
+	if (bHostingServer)
+	{
+		// the host ends the session: nobody is in it any more
+		bHostingServer = false;
+		bWaitForPlayers = false;
+		PlayerIds.Length = 0;
+		PlayerTokens.Length = 0;
+		PlayerNames.Length = 0;
+		PlayerStates.Length = 0;
+		PlayerStateTimes.Length = 0;
+		EndTurnReadySlots.Length = 0;
+		OwnedUnitIDs.Length = 0;
+		OwnedUnitOwners.Length = 0;
+		bOwnershipSet = false;
+	}
 	`log("Leave: disconnected",, 'UnitedResistance');
+}
+
+/// Main menu box "Leave": the host ends its session, a client leaves the host's one (or stops joining).
+function LeaveSession()
+{
+	local bool bWasClient;
+
+	bWasClient = !bHostingServer;
+	bJoining = false;
+	JoinRefusal = "";
+	LastSessionMessage = "";
+	Leave();
+	if (bWasClient)
+		PlayerStates.Length = 0; // the client's copy of the host's list
+	LocalSlot = 0;
+}
+
+/// True while a co-op session runs here (hosting, or welcomed in a host's session).
+function bool IsInSession()
+{
+	return bHostingServer || (LocalSlot > 0 && GetNetMgr().HasClientConnection());
 }
 
 function LogStatus()
@@ -282,16 +336,42 @@ function LogStatus()
 // Step 2a - share a tactical mission
 //---------------------------------------------------------------------------------------
 
+const AUTO_SHARE_DELAY = 2.0; // seconds a player waits for the mission before it is sent (groups players arriving together)
+
+/// Host, every 0.5 s on the tactical HUD (UR_HostTacticalListener): while hosting a session in a mission, the
+/// players who are not in it (just joined: STATE_LOBBY; came back: STATE_RETURNING) get it, during the XCOM turn
+/// once nothing plays. The first share of a mission makes the host wait for the players (bWaitForPlayers).
+function HostAutoShare(float DeltaTime)
+{
+	local X2TacticalGameRuleset Rules;
+
+	Rules = `TACTICALRULES;
+	if (!bHostingServer || bIsSharedMissionClient || Rules == none || !class'UR_Session'.static.IsCoopHostActive()
+		|| class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY)
+			+ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_RETURNING) == 0)
+	{
+		AutoShareElapsed = 0;
+		return;
+	}
+	AutoShareElapsed += DeltaTime;
+	if (AutoShareElapsed < AUTO_SHARE_DELAY || Rules.BuildingLatentGameState || Rules.GetStateName() != 'TurnPhase_UnitActions'
+		|| class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return;
+	AutoShareElapsed = 0;
+	ShareMission();
+}
+
 /// Host side, in a tactical mission: send the full history, then ask the clients to load it.
-/// First share: the players connected so far (UR_Players.STATE_LOBBY) get the mission and soldiers, and the
-/// list of players is locked. bReconnect: players who came back (STATE_RETURNING, UR_HostSync) get the
-/// mission again, the split decided at the first share is kept.
-function ShareMission(optional bool bReconnect)
+/// The players not in the mission get it: those who joined (UR_Players.STATE_LOBBY) and those who came back
+/// (STATE_RETURNING, their soldiers kept). The first share of a mission gives every soldier to the host (it gives
+/// them with the Co-op screen of the pause menu, UR_UICoopScreen) and makes it wait for the players.
+function ShareMission()
 {
 	local array<byte> Params;
 	local array<int> Targets;
 	local XComGameStateHistory History;
-	local int Slot, TargetState;
+	local int Slot, NumNew;
+	local bool bFirstShare, bAnyReturning;
 
 	if (GetRole() != "host")
 	{
@@ -303,31 +383,37 @@ function ShareMission(optional bool bReconnect)
 		`log("Share: refused, not in a tactical mission",, 'UnitedResistance');
 		return;
 	}
-	TargetState = bReconnect ? class'UR_Players'.const.STATE_RETURNING : class'UR_Players'.const.STATE_LOBBY;
 	for (Slot = 1; Slot < PlayerStates.Length; ++Slot)
 	{
-		if (PlayerStates[Slot] == TargetState)
+		if (PlayerStates[Slot] == class'UR_Players'.const.STATE_LOBBY || PlayerStates[Slot] == class'UR_Players'.const.STATE_RETURNING)
 			Targets.AddItem(Slot);
+		if (PlayerStates[Slot] == class'UR_Players'.const.STATE_RETURNING)
+			bAnyReturning = true;
+		else if (PlayerStates[Slot] == class'UR_Players'.const.STATE_LOBBY)
+			++NumNew;
 	}
 	if (Targets.Length == 0)
 	{
-		Say("Share: no player to share the mission with (" $ (bReconnect ? "nobody came back" : "nobody joined yet") $ ")");
+		Say("Share: no player to share the mission with (nobody joined yet)");
 		return;
 	}
 
 	Params.Length = 0; // no parameters (also silences the "used before assigned" warning)
 	StartListening();
 
-	// Work item 2: who controls which soldier, decided before the clients load the mission.
-	if (bReconnect && bOwnershipSet)
+	// Work item 2: who controls which soldier, known before the clients load the mission.
+	bFirstShare = !bOwnershipSet;
+	if (bFirstShare)
 	{
-		class'UR_Ownership'.static.AssignNewUnits(); // units that joined the squad while the players were away
-		++NumReshares;
+		class'UR_Ownership'.static.FinalizeAtShare();
+		bWaitForPlayers = true;
 	}
 	else
 	{
-		class'UR_Ownership'.static.FinalizeAtShare();
-		bRosterLocked = true;
+		class'UR_Ownership'.static.AssignNewUnits(); // units that joined the squad meanwhile
+		if (bAnyReturning)
+			++NumReshares;
+		NumLateJoins += NumNew;
 	}
 	foreach Targets(Slot)
 	{
@@ -347,16 +433,15 @@ function ShareMission(optional bool bReconnect)
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_MISSION, Params);
 	class'UR_Players'.static.SendRoster();
-	`log("Share: load request sent",, 'UnitedResistance');
-	if (bReconnect)
+	`log("Share: load request sent" $ (bFirstShare ? " (first share of this mission)" : ""),, 'UnitedResistance');
+	if (bAnyReturning)
 		Say("Players back: they control their soldiers again once loaded");
 }
 
-/// Host, "Start co-op" button of the tactical HUD (UR_HostTacticalListener) or automated test.
-function StartCoopMission()
+/// Host: the wait screen's "Play without waiting" button, or nobody loading any more.
+function StopWaitingForPlayers()
 {
-	bHostCoopPending = false;
-	ShareMission();
+	bWaitForPlayers = false;
 }
 
 /// (dev) Host, in a shared mission: full history again to every connected client, without asking them to load.
@@ -446,6 +531,12 @@ function bool StartClientReplay()
 		Say("ERROR: no MP replay manager (ruleset " $ `TACTICALRULES.Class.Name $ ", game class '" $ ClientGameClass $ "'): NOT synchronized with the host");
 		return true;
 	}
+	if (bMissionEnded)
+	{
+		// the host left the mission while we were loading it
+		ReturnToMenuAfterMissionEnd();
+		return true;
+	}
 	MPReplayMgr.ResumeReplay();
 	`log("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")",, 'UnitedResistance');
 	Params.Length = 0;
@@ -501,18 +592,56 @@ function OnConnectionClosed(int ConnectionIdx)
 		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnConnectionClosed();
 }
 
-/// Client, on the main menu (UR_ShellListener): if we come back from a shared mission, forget it, and
-/// join the host again if the connection was lost (else the player left: close the connection).
+/// Client: UR_MissionEnd, the host left the shared mission (main menu, another mission): back to the main menu,
+/// still in the session (OnBackToMainMenu).
+function OnMissionEnd()
+{
+	bLoadMissionRequested = false;
+	bHistoryReceived = false;
+	if (!bIsSharedMissionClient)
+		return; // on the main menu already
+	bMissionEnded = true;
+	if (`TACTICALRULES != none)
+		ReturnToMenuAfterMissionEnd();
+	// else: the map is loading, StartClientReplay goes back once it is there
+}
+
+function ReturnToMenuAfterMissionEnd()
+{
+	if (UR_ClientRuleset(`TACTICALRULES) == none)
+		return;
+	if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
+		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+	Say("The host left the mission: back to the main menu (you stay in the co-op session)");
+	UR_ClientRuleset(`TACTICALRULES).SetTimer(2.0, false, 'ReturnToMainMenu');
+}
+
+/// Client, on the main menu (UR_ShellListener): if we come back from a shared mission, forget it. The host
+/// ended the mission: stay in the session and tell the host we are back (UR_InMenu). The connection was lost:
+/// join the host again. Else the player left the mission: leave the session.
 function OnBackToMainMenu()
 {
+	local array<byte> Params;
+
 	if (!bIsSharedMissionClient)
 		return;
-	`log("Back to the main menu from a shared mission (rejoin=" $ bRejoinPending $ ")",, 'UnitedResistance');
+	`log("Back to the main menu from a shared mission (mission ended=" $ bMissionEnded $ ", rejoin=" $ bRejoinPending $ ")",, 'UnitedResistance');
 	bIsSharedMissionClient = false;
 	bLoadMissionRequested = false;
 	bHistoryReceived = false;
 	EndTurnReadySlots.Length = 0;
 	PendingClientHackUnitID = 0;
+	OwnedUnitIDs.Length = 0;
+	OwnedUnitOwners.Length = 0;
+	if (bMissionEnded && !bRejoinPending && GetNetMgr().HasClientConnection() && LocalSlot > 0)
+	{
+		bMissionEnded = false;
+		Params.Length = 0;
+		class'UR_Players'.static.SendToHost(class'UR_Players'.const.CMD_IN_MENU, Params);
+		Say("Back on the main menu, still in the host's co-op session");
+		return;
+	}
+	bMissionEnded = false;
 	LocalSlot = -1;
 	Leave();
 	if (bRejoinPending)
@@ -842,6 +971,15 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_PRESENT)
 	{
 		class'UR_Players'.static.OnPresent(SenderSlot);
+	}
+	else if (Command == class'UR_Players'.const.CMD_MISSION_END)
+	{
+		`log("Received mission end from the host",, 'UnitedResistance');
+		OnMissionEnd();
+	}
+	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
+	{
+		class'UR_Players'.static.OnBackInMenu(SenderSlot);
 	}
 	else if (Command == CMD_LOAD_MISSION)
 	{

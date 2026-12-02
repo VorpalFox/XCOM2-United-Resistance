@@ -7,15 +7,18 @@
 //           ValidUntil time is not past. The host and the client get different files thanks to
 //           the Sandboxie file overlay (the client runs in a sandbox).
 //
-//           Host:   main menu -> load SaveFile -> URHost -> wait for the NumClients clients -> Start co-op
-//                   button -> quit when every client is done.
-//           Client: main menu -> URJoin (retried) -> shared mission -> scenario: every step goes
-//                   through the same functions as the UI (cursor + PerformPath, unit selection,
-//                   ability buttons, end turn button) and checks the result -> quit.
+//           Host:   main menu -> HOST (co-op box) -> wait for the NumClients clients in the session -> load
+//                   SaveFile -> the mission is shared by itself, the host waits for the players -> gives the
+//                   soldiers with the pause menu's Co-op screen -> quit when every client is done.
+//                   -HostInMission: load SaveFile, then URHost in the mission; the clients join it there.
+//           Client: main menu -> JOIN (co-op box, retried) -> shared mission -> soldiers from the host -> Co-op
+//                   screen (read only) -> scenario: every step goes through the same functions as the UI
+//                   (cursor + PerformPath, unit selection, ability buttons, end turn button) and checks the
+//                   result -> quit.
 //                   Player 2 plays the full scenario (with the reconnection); players 3 and 4 a short
 //                   one (move, end turn, then they wait for player 2's reconnection and check they went on).
-//           Latecomer: a client started by the script once the mission is launched: it must be refused
-//                   ("the mission has already started") and stay on the main menu, without the game's error.
+//           Latecomer: a client started by the script once the mission is shared: it joins the session during
+//                   the mission, gets it (no soldier), then quits.
 //           Results are logged as "AUTOTEST PASS/FAIL/INFO ..." and a final "AUTOTEST RESULT" line.
 //
 //  NOTE:    lives across map changes (held by the DLCInfo): no Actor reference here.
@@ -31,8 +34,8 @@ var config string ValidUntil;  // local time "YYYYMMDDhhmm": the test mode is ig
 var config string HostAddress; // client: address to join
 var config int MaxSeconds;     // watchdog: quit after this many seconds whatever happens
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
-var config bool HostInMission; // host: load the save first, then host from the mission (URHost, UR_NetSpike.HostCoop)
-var config int NumLatecomers;  // host: number of clients the script starts after the launch (to be refused)
+var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
+var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
 const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2Camera_FrameAbility,X2Camera_FrameVisualizationActions,X2Camera_LookAtActor_AIReveal,X2Camera_LookAtActorTimed,X2Camera_LookAtActor,X2Camera_LookAtLocationTimed,X2Camera_LookAtLocation,X2Camera_LookAtEnemyHead,X2Camera_MidpointTimed,X2Camera_Midpoint,X2Camera_OTSTargeting,X2Camera_OTSReactionFireShooter,X2Camera_OTSReactionFireTarget,X2Camera_OverTheShoulder,X2Camera_MatineePodReveal,X2Camera_Matinee,X2Camera_Cinescript,X2Camera_ReflexActionReveal,X2Camera_TheLostReveal,X2Camera_RushCam,X2Camera_Fixed,X2Camera_FollowCursor";
@@ -51,8 +54,12 @@ var bool bQuitting;
 var float QuitDelay;
 
 // Host
-var bool bLoadRequested, bHosting, bShared, bQuicksaveTested, bHostEndedTurn;
-var int NumSharedClients; // clients in the list when Start co-op was pressed
+var bool bLoadRequested, bHosting, bMissionReady, bShared, bCheckedWaitScreen, bQuicksaveTested, bHostEndedTurn;
+var int NumSharedClients; // clients loading the mission at its first share
+var float AllSyncedTime;  // host: Elapsed when every client was synchronized
+var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
+var float CoopTime;
+var float NoSoldierSince; // client: Elapsed since when it waits for a soldier from the host
 
 // Client
 var bool bJoined, bLoggedConnectedMP, bJoinedThroughMenu;
@@ -69,9 +76,7 @@ var bool bCheckedTurnWait;
 var bool bCheckedTurnText;  // client, step 11: "waiting for the host" on screen  // client, step 11: action points removed and "waiting for" shown
 var int NumClientLosses;                        // host: connections closed (clients and latecomers)
 var int Player2Losses;                          // host: times player 2 was marked away (roll call)
-var int NumLateRefusals;                        // host: players refused because the mission had started
 var float AllGoneTime;                          // host: Elapsed when every client was gone
-var float LateRefusalTime;                      // latecomer: WorldInfo.TimeSeconds at the refusal
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
 var int PreviewRetries;    // client, step 2
@@ -340,17 +345,37 @@ function HostTick()
 
 	if (`TACTICALRULES == none)
 	{
-		// Main menu: host like the "Host (co-op)" button of the skirmish screen (UR_SkirmishListener), then load
-		// the test save. In the mission, UR_HostTacticalListener must share it by itself once the client is there.
-		if (!bLoadRequested && WaitTime > 5 && `ONLINEEVENTMGR.bHasProfileSettings)
+		// Main menu: host with the HOST button of the co-op box (UR_ShellListener), wait for the clients to join the
+		// session, then load the test save like a player would. In the mission, UR_HostTacticalListener must share it
+		// by itself. -HostInMission: load the save first, then URHost in the mission (the clients join it there).
+		if (!bHosting && !HostInMission && WaitTime > 5 && `ONLINEEVENTMGR.bHasProfileSettings && class'UR_ShellListener'.static.FindBox() != none)
+		{
+			bHosting = true;
+			Info("host: IsMultiPlayerGame before hosting = " $ `XENGINE.IsMultiPlayerGame());
+			if (!Check(class'UR_ShellListener'.static.FindBoxButton('UR_HostButton') != none && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none
+				&& class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') == none, "host: the main menu box has HOST and JOIN, no LEAVE"))
+			{
+				Quit(2);
+				return;
+			}
+			class'UR_ShellListener'.static.FindBoxButton('UR_HostButton').OnClickedDelegate(class'UR_ShellListener'.static.FindBoxButton('UR_HostButton'));
+			Check(GetSpike().bHostingServer && class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none
+				&& class'UR_ShellListener'.static.FindBoxButton('UR_HostButton') == none, "host: HOST opens the session, the box shows LEAVE");
+			Info("host: IsMultiPlayerGame after CreateServer = " $ `XENGINE.IsMultiPlayerGame());
+			NextPhase();
+			return;
+		}
+		NumLobby = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
+		if (!bLoadRequested && (HostInMission ? (WaitTime > 5 && `ONLINEEVENTMGR.bHasProfileSettings)
+			: (bHosting && ((NumLobby >= NumClients && class'UR_Players'.static.GetStateAge(NumLobby) > 2) || WaitTime > 180))))
 		{
 			bLoadRequested = true;
-			Info("host: IsMultiPlayerGame before hosting = " $ `XENGINE.IsMultiPlayerGame());
 			if (!HostInMission)
 			{
-				GetSpike().Host(0);
-				GetSpike().bHostCoopPending = true;
-				Info("host: IsMultiPlayerGame after CreateServer = " $ `XENGINE.IsMultiPlayerGame());
+				Check(NumLobby == NumClients && GetSpike().PlayerStates.Length == NumClients + 1,
+					"host: the " $ NumClients $ " client(s) joined the session on the main menu, players 2 to " $ (NumClients + 1) $ " (" $ NumLobby $ " joined)");
+				Check(ShowsEverySlot(class'UR_ShellListener'.static.GetShownRoster(), NumClients + 1),
+					"host: the box lists the players, each in its colour (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
 			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			`log("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")",, 'UnitedResistance');
@@ -372,17 +397,16 @@ function HostTick()
 		HostReconnectTick();
 		return;
 	}
-	if (!bHosting)
+	if (!bMissionReady)
 	{
 		if (`TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
 		{
-			bHosting = true;
+			bMissionReady = true;
 			if (HostInMission)
 			{
-				// Like URHost typed in a mission loaded from a save: the mission waits for the players.
-				GetSpike().HostCoop(0);
-				Check(GetSpike().bHostingServer && GetSpike().bHostCoopPending, "host: URHost in the mission hosts it and waits for the players");
+				// Like URHost typed in a mission loaded from a save: the players who join get the mission.
+				Check(GetSpike().Host(0) && GetSpike().bHostingServer, "host: URHost in the mission opens a session");
 			}
 			`log("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")",, 'UnitedResistance');
 			CheckRuleOverrides();
@@ -392,40 +416,63 @@ function HostTick()
 	}
 	else if (!bShared)
 	{
-		// Work item 4 / multiplayer: once a player joined (UR_Hello -> UR_Welcome), UR_HostTacticalListener shows
-		// the "Start co-op" button; the test presses it like the host would.
-		// With several clients, it waits for all of them (at most 180 s after the mission is ready).
-		NumLobby = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
-		if (GetSpike().bHostCoopPending && NumLobby > 0 && (NumLobby >= NumClients || WaitTime > 180)
-			&& class'UR_Players'.static.GetStateAge(NumLobby) > 2 && WaitTime > 3)
-		{
-			Check(class'UR_HostTacticalListener'.static.FindStartButton() != none && class'UR_HostTacticalListener'.static.FindStartButton().bIsVisible,
-				"host: the Start co-op button is shown once a player joined");
-			Check(NumLobby == NumClients && GetSpike().PlayerStates.Length == NumClients + 1,
-				"host: the " $ NumClients $ " client(s) are players 2 to " $ (NumClients + 1) $ " in the list of players (" $ NumLobby $ " joined)");
-			NumSharedClients = NumLobby;
-			AssignWithSoldiersPanel();
-			class'UR_HostTacticalListener'.static.FindStartButton().OnClickedDelegate(class'UR_HostTacticalListener'.static.FindStartButton());
-		}
-		if (!GetSpike().bHostCoopPending)
+		// The players in the session get the mission by themselves (UR_NetSpike.HostAutoShare): no button.
+		if (GetSpike().bOwnershipSet)
 		{
 			bShared = true;
-			Check(GetSpike().bRosterLocked && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) == NumSharedClients,
-				"host: list of players locked, every client loading the mission");
-			Pass("host: the mission was shared by the co-op host flow (client connected: " $ NetMgr.Connections.Length $ ")");
+			NumSharedClients = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING);
+			Check(NumSharedClients > 0 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) == 0,
+				"host: the players of the session are loading the mission (" $ NumSharedClients $ ")");
+			Pass("host: the mission was shared automatically after " $ int(WaitTime) $ " s (connections: " $ NetMgr.Connections.Length $ ")");
 			Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
-			CheckHostOwnership();
+			Check(CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) == CountSoldiersOf(-1) && CountSoldiersOf(-1) > 0,
+				"host: every soldier is the host's when the mission is shared (" $ CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) $ " of " $ CountSoldiersOf(-1) $ ")");
+			Check(GetSpike().bWaitForPlayers, "host: the host waits for the players at the first share");
 			NextPhase();
 		}
+		else if (WaitTime > (HostInMission ? 300 : 60))
+		{
+			Fail("host: the mission was not shared after " $ int(WaitTime) $ " s");
+			Finish();
+		}
+	}
+	else if (!bCheckedWaitScreen)
+	{
+		if (WaitTime < 2)
+			return;
+		bCheckedWaitScreen = true;
+		Check(class'UR_UIWaitPlayers'.static.FindScreen() != none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) == 0,
+			"host: the wait screen is shown while the players load (" $ class'UR_UIWaitPlayers'.static.LoadingPlayersText() $ ")");
+		NextPhase();
 	}
 	else if (!bQuicksaveTested)
 	{
-		// Once every client is in the mission (the resend must reach synchronized clients, not loading ones).
-		if (WaitTime < 10 || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0)
+		if (CoopStep == 0)
+		{
+			// Once every client is in the mission (the resend must reach synchronized clients, not loading ones).
+			if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients && WaitTime < 300)
+				return;
+			if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0
+				|| class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) > 0)
+			{
+				AllSyncedTime = 0;
+				return;
+			}
+			if (AllSyncedTime == 0)
+				AllSyncedTime = Elapsed;
+			if (Elapsed - AllSyncedTime < 2)
+				return;
+			Check(class'UR_UIWaitPlayers'.static.FindScreen() == none && !GetSpike().bWaitForPlayers, "host: the wait screen closed once every player is in the mission");
+			Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == NumClients,
+				"host: the " $ NumClients $ " client(s) are synchronized (" $ class'UR_Players'.static.DescribeStates() $ ")");
+			// The pause menu's Co-op screen: the host gives the soldiers (several frames: HostCoopTick).
+			CoopStep = 1;
+			CoopTime = Elapsed;
+		}
+		if (!HostCoopTick())
 			return;
 		// F5 during the session (solo rule restored by UR_AutosaveMgr). Overwrites the quicksave slot.
 		bQuicksaveTested = true;
-		CheckReassignDuringMission();
 		// Every client synchronized (state READY): the host must still not select their soldiers.
 		Info("host: player states " $ class'UR_Players'.static.DescribeStates());
 		CheckHostOwnership();
@@ -496,14 +543,18 @@ function HostReconnectTick()
 		Finish();
 		return;
 	}
-	// The end: every client gone (player 2 a second time), and the latecomers refused (120 s at most after that).
-	if (bCheckedReshare && Player2Losses >= 2 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AWAY) >= NumSharedClients)
+	// The end: every client gone (player 2 a second time, the latecomers once they played), 120 s at most after
+	// the clients of the start are gone.
+	if (bCheckedReshare && Player2Losses >= 2 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AWAY) >= NumClients)
 	{
 		if (AllGoneTime == 0)
 			AllGoneTime = Elapsed;
-		if (NumLateRefusals >= NumLatecomers || Elapsed - AllGoneTime > 120)
+		if ((GetSpike().NumLateJoins >= NumLatecomers + (HostInMission ? NumClients - NumSharedClients : 0)
+				&& CountClientsInSession() == 0) || Elapsed - AllGoneTime > 120)
 		{
-			Check(NumLateRefusals >= NumLatecomers, "host: every latecomer was refused (" $ NumLateRefusals $ " of " $ NumLatecomers $ ")");
+			Check(GetSpike().NumLateJoins >= NumLatecomers, "host: every latecomer got the mission while it was already shared ("
+				$ GetSpike().NumLateJoins $ " late join(s), " $ NumLatecomers $ " latecomer(s))");
+			Check(CountClientsInSession() == 0, "host: every client is gone (" $ class'UR_Players'.static.DescribeStates() $ ")");
 			`log("AUTOTEST host: every client gone, end of the test",, 'UnitedResistance');
 			Finish();
 		}
@@ -636,39 +687,92 @@ static function bool IsReplacedBaseClass(name ClassName)
 		|| ClassName == 'X2Effect_Suppression' || ClassName == 'X2Effect_SpawnShadowbindUnit';
 }
 
-/// Host, before Start co-op: the soldiers panel opened by itself when the first player joined; the test gives the
-/// soldiers with it (clicks, like the host would), following ComputeAutomaticSplit.
-function AssignWithSoldiersPanel()
+/// Host, every client synchronized: the pause menu's Co-op entry opens the Co-op screen; the test gives the soldiers
+/// with it (clicks, like the host would), following ComputeAutomaticSplit, then checks a change during the mission
+/// (a host soldier to player 2 and back), and closes everything. One step per call; true once done.
+function bool HostCoopTick()
+{
+	local XComPlayerController PC;
+	local UR_UICoopScreen Screen;
+	local UIPauseMenu Menu;
+	local int Idx;
+
+	if (Elapsed - CoopTime < 0.6)
+		return false;
+	CoopTime = Elapsed;
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	switch (CoopStep)
+	{
+	case 1:
+		XComPresentationLayer(PC.Pres).UIPauseMenu();
+		CoopStep = 2;
+		return false;
+	case 2:
+		Menu = class'UR_PauseMenuListener'.static.FindMenu();
+		Idx = class'UR_PauseMenuListener'.static.FindCoopItemIndex();
+		if (!Check(Menu != none && Idx >= 0, "host: the pause menu has a Co-op entry (item " $ Idx $ ")"))
+		{
+			CoopStep = 4;
+			return false;
+		}
+		Menu.List.OnItemClicked(Menu.List, Idx); // a click on it
+		CoopStep = 3;
+		return false;
+	case 3:
+		Screen = class'UR_UICoopScreen'.static.FindScreen();
+		if (Check(Screen != none, "host: the Co-op entry opens the Co-op screen"))
+		{
+			Check(ShowsEverySlot(Screen.GetPlayersShown(), NumClients + 1), "host: the Co-op screen lists the players, each in its colour (" $ Screen.GetPlayersShown() $ ")");
+			AssignWithCoopScreen(Screen);
+			CheckReassignDuringMission(Screen);
+		}
+		CoopStep = 4;
+		return false;
+	case 4:
+		Screen = class'UR_UICoopScreen'.static.FindScreen();
+		if (Screen != none)
+			Screen.CloseScreen();
+		Menu = class'UR_PauseMenuListener'.static.FindMenu();
+		if (Menu != none)
+			Menu.OnUCancel();
+		CoopStep = 5;
+		return false;
+	case 5:
+		Check(class'UR_UICoopScreen'.static.FindScreen() == none && class'UR_PauseMenuListener'.static.FindMenu() == none, "host: the Co-op screen and the pause menu closed");
+		CoopStep = 6;
+		return true;
+	}
+	return true;
+}
+
+/// The test gives the soldiers with the Co-op screen, following ComputeAutomaticSplit.
+function AssignWithCoopScreen(UR_UICoopScreen Screen)
 {
 	local array<int> UnitIDs, Owners;
 	local UIButton Button;
 	local int Idx, Clicks, NumWrong;
 	local string Texts;
 
-	Check(class'UR_SoldiersListener'.static.FindToggleButton() != none && class'UR_SoldiersListener'.static.FindToggleButton().bIsVisible,
-		"host: the CO-OP SOLDIERS button is shown while hosting");
-	Check(class'UR_SoldiersListener'.static.FindPanel() != none, "host: the soldiers panel opened by itself once a player joined");
 	class'UR_Ownership'.static.ComputeAutomaticSplit(UnitIDs, Owners);
 	for (Idx = 0; Idx < UnitIDs.Length; ++Idx)
 	{
 		for (Clicks = 0; Clicks < 5 && class'UR_Ownership'.static.GetOwner(UnitIDs[Idx]) != Owners[Idx]; ++Clicks)
 		{
-			Button = class'UR_SoldiersListener'.static.FindSoldierButton(UnitIDs[Idx]);
+			Button = Screen.FindSoldierButton(UnitIDs[Idx]);
 			if (Button == none)
 				break;
 			Button.OnClickedDelegate(Button);
 		}
 		if (class'UR_Ownership'.static.GetOwner(UnitIDs[Idx]) != Owners[Idx]
-			|| InStr(class'UR_SoldiersListener'.static.GetOwnerText(UnitIDs[Idx]), class'UR_Players'.static.SlotHtmlColor(Owners[Idx])) < 0)
+			|| InStr(Screen.GetOwnerShown(UnitIDs[Idx]), class'UR_Players'.static.SlotHtmlColor(Owners[Idx])) < 0)
 			++NumWrong;
 		Texts $= (Texts == "" ? "" : ", ") $ UnitIDs[Idx] $ "=" $ Owners[Idx];
 	}
-	Check(UnitIDs.Length > 0 && NumWrong == 0, "host: soldiers given with the panel, owner shown in the player's colour (" $ Texts $ ", " $ NumWrong $ " wrong)");
+	Check(UnitIDs.Length > 0 && NumWrong == 0, "host: soldiers given with the Co-op screen, owner shown in the player's colour (" $ Texts $ ", " $ NumWrong $ " wrong)");
 }
 
-/// Host, every client synchronized: the panel also works during the mission. A host soldier is given to player 2
-/// (no longer controlled by the host, table sent), then back to the host.
-function CheckReassignDuringMission()
+/// A host soldier is given to player 2 (no longer controlled by the host, table sent), then back to the host.
+function CheckReassignDuringMission(UR_UICoopScreen Screen)
 {
 	local array<XComGameState_Unit> Units;
 	local UIButton Button;
@@ -685,23 +789,46 @@ function CheckReassignDuringMission()
 		Info("host: no soldier of the host, reassignment during the mission not tested");
 		return;
 	}
-	if (class'UR_SoldiersListener'.static.FindPanel() == none)
-		class'UR_SoldiersListener'.static.FindToggleButton().OnClickedDelegate(class'UR_SoldiersListener'.static.FindToggleButton());
-	Button = class'UR_SoldiersListener'.static.FindSoldierButton(UnitID);
-	if (!Check(Button != none, "host: the soldiers panel opens during the mission"))
+	Button = Screen.FindSoldierButton(UnitID);
+	if (!Check(Button != none, "host: the Co-op screen has a button per soldier"))
 		return;
 	NumSentBefore = GetSpike().NumTablesSent;
 	Button.OnClickedDelegate(Button);
 	Check(class'UR_Ownership'.static.GetOwner(UnitID) == 1 && !class'UR_Ownership'.static.IsLocallyControlled(UnitID),
 		"host: during the mission, a click gives the host's soldier to player 2 (no longer controlled by the host)");
 	for (Clicks = 0; Clicks < 4 && class'UR_Ownership'.static.GetOwner(UnitID) != class'UR_Players'.const.HOST_SLOT; ++Clicks)
-		class'UR_SoldiersListener'.static.FindSoldierButton(UnitID).OnClickedDelegate(class'UR_SoldiersListener'.static.FindSoldierButton(UnitID));
+		Screen.FindSoldierButton(UnitID).OnClickedDelegate(Screen.FindSoldierButton(UnitID));
 	Check(class'UR_Ownership'.static.GetOwner(UnitID) == class'UR_Players'.const.HOST_SLOT && GetSpike().NumTablesSent > NumSentBefore,
 		"host: given back to the host, the table sent to the players at each change (" $ (GetSpike().NumTablesSent - NumSentBefore) $ " sends)");
-	class'UR_SoldiersListener'.static.FindToggleButton().OnClickedDelegate(class'UR_SoldiersListener'.static.FindToggleButton());
-	Check(class'UR_SoldiersListener'.static.FindPanel() == none, "host: the CO-OP SOLDIERS button closes the panel");
 }
 
+/// Soldiers of a player (-1: every living XCOM soldier).
+static function int CountSoldiersOf(int Slot)
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx, Count;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (Slot < 0 || class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == Slot)
+			++Count;
+	}
+	return Count;
+}
+
+/// The text names every player of slots 0 to NumSlots - 1, each in its colour.
+static function bool ShowsEverySlot(string Text, int NumSlots)
+{
+	local int Slot;
+
+	for (Slot = 0; Slot < NumSlots; ++Slot)
+	{
+		if (InStr(Text, class'UR_Players'.static.SlotHtmlColor(Slot)) < 0)
+			return false;
+	}
+	return Text != "";
+}
 /// Host, right after sharing: work item 2.
 function CheckHostOwnership()
 {
@@ -723,6 +850,9 @@ function CheckHostOwnership()
 	class'UR_Players'.static.GetPlayingSlots(Slots);
 	for (Idx = 0; Idx < Slots.Length && Slots.Length <= Units.Length; ++Idx)
 	{
+		if (Slots[Idx] > NumClients)
+			continue; // a latecomer: nobody gave it soldiers
+
 		NumOwned = 0;
 		for (UnitIdx = 0; UnitIdx < Units.Length; ++UnitIdx)
 		{
@@ -856,9 +986,14 @@ function OnRefused(string Reason)
 		Info("host: a player with an id already in use was told to draw another one");
 		return;
 	}
-	++NumLateRefusals;
-	Check(bShared && InStr(Reason, "already started") >= 0, "host: a player unknown after the launch is refused (" $ Reason $ ")");
-	Check(GetSpike().PlayerStates.Length == NumSharedClients + 1, "host: the list of players is unchanged (" $ (GetSpike().PlayerStates.Length - 1) $ " clients)");
+	Fail("host: a player was refused (" $ Reason $ ")");
+}
+
+/// Host: clients still in the session (in the mission, loading it, or about to).
+static function int CountClientsInSession()
+{
+	return class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) + class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING)
+		+ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_RETURNING) + class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
 }
 
 //---------------------------------------------------------------------------------------
@@ -868,58 +1003,44 @@ function OnRefused(string Reason)
 function LatecomerTick()
 {
 	local UR_NetSpike Spike;
-	local WorldInfo WI;
-	local UIShell Shell;
-	local UIText StatusText;
 
 	Spike = GetSpike();
-	WI = class'WorldInfo'.static.GetWorldInfo();
-	if (`TACTICALRULES != none)
+	if (`TACTICALRULES == none)
 	{
-		Fail("latecomer: loaded a mission instead of being refused");
-		Finish();
-		return;
-	}
-	if (!bJoined)
-	{
-		if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings && (MainMenuHasJoinButton() || WaitTime > 30))
+		if (!bJoined)
 		{
-			bJoined = true;
-			Check(MainMenuHasJoinButton(), "latecomer: the main menu has the co-op Join button");
-			Spike.StartJoin(HostAddress);
-			NextPhase();
+			if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings && (class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none || WaitTime > 30))
+			{
+				bJoined = true;
+				Check(class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none, "latecomer: the main menu box has the JOIN button");
+				Spike.StartJoin(HostAddress);
+				NextPhase();
+			}
+			return;
 		}
-		return;
-	}
-	if (Spike.LocalSlot >= 0)
-	{
-		Fail("latecomer: welcomed as player " $ (Spike.LocalSlot + 1) $ " although the mission had started");
-		Finish();
-		return;
-	}
-	if (LateRefusalTime == 0)
-	{
-		if (Spike.JoinRefusal != "")
+		if (Spike.JoinRefusal != "" || (!Spike.bJoining && !Spike.bIsSharedMissionClient))
 		{
-			LateRefusalTime = FMax(WI.TimeSeconds, 0.01);
-			Check(InStr(Spike.JoinRefusal, "already started") >= 0, "latecomer: refused by the host (" $ Spike.JoinRefusal $ ")");
-			NextPhase();
+			Fail("latecomer: could not join the session during the mission (" $ Spike.JoinRefusal $ ")");
+			Finish();
 		}
-		else if (WaitTime > 120)
+		else if (WaitTime > 240)
 		{
-			Fail("latecomer: no answer from the host after 120 s");
+			Fail("latecomer: the mission was not shared after 240 s");
 			Finish();
 		}
 		return;
 	}
-	if (WaitTime < 5)
+	// In the mission (shared while it was already going on): synchronized, every soldier the host's or another's.
+	if (!class'UR_ClientRuleset'.static.IsCoopClientActive())
+	{
+		WaitTime = 0;
 		return;
-	// 5 s later: still on the same main menu (the game's error reloads it: a new world, its clock restarts).
-	Check(!Spike.bJoining && !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection(), "latecomer: disconnected, not joining any more");
-	Check(WI.TimeSeconds > LateRefusalTime + 4, "latecomer: the main menu was not reloaded by a connection error (clock " $ int(WI.TimeSeconds) $ " s)");
-	Shell = class'UR_ShellListener'.static.FindShell();
-	StatusText = Shell != none ? UIText(Shell.GetChildByName('UR_StatusText', false)) : none;
-	Check(StatusText != none && InStr(StatusText.Text, "already started") >= 0, "latecomer: the main menu shows the reason");
+	}
+	if (WaitTime < 10)
+		return;
+	Check(Spike.LocalSlot > NumClients - 1, "latecomer: welcomed in the session during the mission as player " $ (Spike.LocalSlot + 1));
+	Pass("latecomer: joined the mission while it was going on, synchronized");
+	Check(CountSoldiersOf(Spike.LocalSlot) == 0, "latecomer: no soldier given to it yet (" $ CountSoldiersOf(Spike.LocalSlot) $ ")");
 	Finish();
 }
 
@@ -951,13 +1072,15 @@ function ClientTick()
 			bLoggedRejoin = true;
 			Pass("client: back on the main menu after the connection loss, joining the host again");
 		}
-		// Lobby: once welcomed, the main menu lists the players, ours and the host's in their colours.
-		if (!bCheckedMenuRoster && !bReconnecting && Spike.LocalSlot >= 0
+		// Session: once welcomed, the main menu box lists the players, ours and the host's in their colours, and LEAVE.
+		if (!bCheckedMenuRoster && !bReconnecting && Spike.LocalSlot > 0
 			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), class'UR_Players'.static.SlotHtmlColor(Spike.LocalSlot)) >= 0
 			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0)
 		{
 			bCheckedMenuRoster = true;
-			Pass("client: the main menu lists the players (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+			Pass("client: the main menu box lists the players (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+			Check(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') == none,
+				"client: in the session, the box shows LEAVE instead of HOST / JOIN");
 		}
 		// Main menu: join the host (retry until the host is up), then wait for the shared mission.
 		if (Spike.bIsSharedMissionClient)
@@ -978,13 +1101,13 @@ function ClientTick()
 		if (!bJoined)
 		{
 			// Wait for the main menu and its co-op Join button (at most 30 s).
-			if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings && (MainMenuHasJoinButton() || WaitTime > 30))
+			if (WaitTime > 8 && `ONLINEEVENTMGR.bHasProfileSettings && (class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none || WaitTime > 30))
 			{
 				bJoined = true;
 				++JoinAttempts;
 				`log("AUTOTEST client: joining " $ HostAddress $ " (attempt " $ JoinAttempts $ ")",, 'UnitedResistance');
-				// Work item 4: the main menu shows the co-op Join button; join like its box does (with retries).
-				Check(MainMenuHasJoinButton(), "client: the main menu has the co-op Join button");
+				// The main menu box has JOIN; join like its address dialog does (with retries).
+				Check(class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none, "client: the main menu box has the JOIN button");
 				bJoinedThroughMenu = true;
 				Spike.StartJoin(HostAddress);
 				NextPhase();
@@ -1040,14 +1163,60 @@ function RunScenario()
 
 	switch (Step)
 	{
-	case 0: // let the mission settle
+	case 0: // let the mission settle, and wait for the host to give us soldiers (Co-op screen)
+		if (CountSoldiersOf(Spike.LocalSlot) == 0)
+		{
+			if (NoSoldierSince == 0)
+				NoSoldierSince = Elapsed;
+			if (Elapsed - NoSoldierSince > 240)
+			{
+				Fail("client: no soldier given by the host after 240 s");
+				Finish();
+			}
+			WaitTime = 0;
+			break;
+		}
 		if (!bBusy && WaitTime > 4)
 		{
 			Info("scenario starts (" $ History.GetNumGameStates() $ " frames), IsMultiPlayerGame=" $ `XENGINE.IsMultiPlayerGame()
 				$ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode $ ", local client player=" $ `TACTICALRULES.GetLocalClientPlayerObjectID()
 				$ ", controlling player=" $ PC.ControllingPlayer.ObjectID);
-			GotoStep(1);
+			GotoStep(60); // the Co-op screen, then the scenario (step 1)
 		}
+		break;
+
+	case 60: // the pause menu's Co-op entry: the Co-op screen, read only on a client
+		if (bBusy || WaitTime < 1)
+			break;
+		XComPresentationLayer(PC.Pres).UIPauseMenu();
+		GotoStep(61);
+		break;
+
+	case 61:
+		if (WaitTime < 0.6)
+			break;
+		CoopStep = class'UR_PauseMenuListener'.static.FindCoopItemIndex();
+		if (Check(class'UR_PauseMenuListener'.static.FindMenu() != none && CoopStep >= 0, "client: the pause menu has a Co-op entry (item " $ CoopStep $ ")"))
+			class'UR_PauseMenuListener'.static.FindMenu().List.OnItemClicked(class'UR_PauseMenuListener'.static.FindMenu().List, CoopStep);
+		GotoStep(62);
+		break;
+
+	case 62:
+		if (WaitTime < 0.6)
+			break;
+		CheckClientCoopScreen();
+		if (class'UR_UICoopScreen'.static.FindScreen() != none)
+			class'UR_UICoopScreen'.static.FindScreen().CloseScreen();
+		if (class'UR_PauseMenuListener'.static.FindMenu() != none)
+			class'UR_PauseMenuListener'.static.FindMenu().OnUCancel();
+		GotoStep(63);
+		break;
+
+	case 63:
+		if (WaitTime < 0.6)
+			break;
+		Check(class'UR_UICoopScreen'.static.FindScreen() == none && class'UR_PauseMenuListener'.static.FindMenu() == none, "client: the Co-op screen and the pause menu closed");
+		GotoStep(1);
 		break;
 
 	case 1: // controls given back to the player
@@ -1669,6 +1838,30 @@ function RunScenario()
 	}
 }
 
+/// Client, Co-op screen open: the players, each soldier's owner in its colour, and no button to give them.
+function CheckClientCoopScreen()
+{
+	local UR_UICoopScreen Screen;
+	local array<XComGameState_Unit> Units;
+	local int Idx, NumWrong, NumButtons;
+
+	Screen = class'UR_UICoopScreen'.static.FindScreen();
+	if (!Check(Screen != none, "client: the Co-op entry opens the Co-op screen"))
+		return;
+	Check(InStr(Screen.GetPlayersShown(), class'UR_Players'.static.SlotHtmlColor(GetSpike().LocalSlot)) >= 0
+		&& InStr(Screen.GetPlayersShown(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0, "client: the Co-op screen lists the players (" $ Screen.GetPlayersShown() $ ")");
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (Screen.FindSoldierButton(Units[Idx].ObjectID) != none)
+			++NumButtons;
+		if (InStr(Screen.GetOwnerShown(Units[Idx].ObjectID), class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID))) < 0)
+			++NumWrong;
+	}
+	Check(Units.Length > 0 && NumWrong == 0, "client: the Co-op screen shows the owner of each soldier in its colour (" $ NumWrong $ " wrong of " $ Units.Length $ ")");
+	Check(NumButtons == 0, "client: the Co-op screen is read only (" $ NumButtons $ " soldier buttons)");
+}
+
 function Abort(string Reason)
 {
 	Fail("scenario aborted: " $ Reason);
@@ -1877,24 +2070,6 @@ static function XComGameState_Unit FindForeignUnitWithAbility(out int AbilityID)
 		}
 	}
 	return none;
-}
-
-static function bool MainMenuHasJoinButton()
-{
-	local XComPlayerController PC;
-	local UIShell Shell;
-	local int Idx;
-
-	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
-	Shell = PC != none ? UIShell(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIShell')) : none;
-	if (Shell == none)
-		return false;
-	for (Idx = 0; Idx < Shell.MainMenu.Length; ++Idx)
-	{
-		if (Shell.MainMenu[Idx].MCName == 'UR_Join')
-			return true;
-	}
-	return false;
 }
 
 /// Close the dialog box shown on top, if any, as if the player clicked Cancel. Returns true if one was open.

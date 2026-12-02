@@ -1,0 +1,101 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_PauseMenuListener.uc
+//  PURPOSE: During a co-op mission (host or client), a "Co-op" entry at the end of the pause menu opens the
+//           Co-op screen (UR_UICoopScreen: players, soldiers; the host gives the soldiers there).
+//           The menu's own clicks go through its list's OnItemClicked (UIPauseMenu.OnChildClicked, by index):
+//           ours is checked first, every other item goes to the game's function.
+//  NOTE:    no reference to the menu or its panels is kept (listeners live for the whole game, see
+//           UR_ShellListener): CoopItemIndex is a plain int.
+//---------------------------------------------------------------------------------------
+
+class UR_PauseMenuListener extends UIScreenListener;
+
+var localized string m_strCoop;
+
+var int CoopItemIndex;
+
+event OnInit(UIScreen Screen)
+{
+	local UIPauseMenu Menu;
+
+	Menu = UIPauseMenu(Screen);
+	if (Menu == none || !class'UR_Session'.static.IsCoopSessionActive())
+		return;
+	// After the game built its list (BuildMenu, from its OnInit).
+	Menu.SetTimer(0.05, false, nameof(AddCoopItem), self);
+}
+
+event OnReceiveFocus(UIScreen Screen)
+{
+	if (UIPauseMenu(Screen) != none && class'UR_Session'.static.IsCoopSessionActive())
+		AddCoopItem(); // the menu may have rebuilt its list
+}
+
+static function UIPauseMenu FindMenu()
+{
+	local XComPlayerController PC;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return (PC != none && PC.Pres != none) ? UIPauseMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPauseMenu')) : none;
+}
+
+function AddCoopItem()
+{
+	local UIPauseMenu Menu;
+	local UIListItemString Item;
+	local int Idx;
+
+	Menu = FindMenu();
+	if (Menu == none || Menu.List == none)
+		return;
+	for (Idx = 0; Idx < Menu.List.ItemCount; ++Idx)
+	{
+		if (Menu.List.GetItem(Idx).MCName == 'UR_CoopItem')
+			return;
+	}
+	Item = UIListItemString(Menu.List.CreateItem());
+	Item.InitPanel('UR_CoopItem'); // like InitListItem, with our MCName for the lookups above
+	Item.SetText(m_strCoop);
+	CoopItemIndex = Menu.List.GetItemIndex(Item);
+	Menu.MAX_OPTIONS = Menu.List.ItemCount; // keyboard / pad navigation reaches it
+	Menu.List.OnItemClicked = OnItemClicked;
+	Menu.List.OnItemDoubleClicked = OnItemClicked;
+	`log("Pause menu: Co-op entry added (item " $ CoopItemIndex $ ")",, 'UnitedResistance');
+}
+
+function OnItemClicked(UIList ContainerList, int ItemIndex)
+{
+	local UIPauseMenu Menu;
+
+	Menu = FindMenu();
+	if (ItemIndex == CoopItemIndex || (ContainerList.GetItem(ItemIndex) != none && ContainerList.GetItem(ItemIndex).MCName == 'UR_CoopItem'))
+	{
+		class'UR_UICoopScreen'.static.Open();
+		return;
+	}
+	if (Menu != none)
+		Menu.OnChildClicked(ContainerList, ItemIndex);
+}
+
+/// (automated test) Index of the Co-op entry in the open pause menu, -1 if none.
+static function int FindCoopItemIndex()
+{
+	local UIPauseMenu Menu;
+	local int Idx;
+
+	Menu = FindMenu();
+	if (Menu == none || Menu.List == none)
+		return -1;
+	for (Idx = 0; Idx < Menu.List.ItemCount; ++Idx)
+	{
+		if (Menu.List.GetItem(Idx).MCName == 'UR_CoopItem')
+			return Idx;
+	}
+	return -1;
+}
+
+defaultproperties
+{
+	ScreenClass = class'UIPauseMenu'
+	CoopItemIndex = -1
+}

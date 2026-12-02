@@ -14,7 +14,6 @@ class UR_HostSync extends Actor;
 
 const SETTLE_DELAY = 0.25;   // seconds the history must stay unchanged before we send (groups a chain of states)
 const ACK_TIMEOUT = 10.0;    // seconds before we stop waiting for the acknowledgements and allow a new send
-const RESHARE_DELAY = 3.0;   // seconds after a player came back before the mission is shared again
 
 var bool bAwaitingAck;       // a partial history is on its way
 var int AcksExpected;        // acknowledgements still expected (one per synchronized client; they carry no sender)
@@ -23,7 +22,6 @@ var int LastSeenNumStates;   // history size at the last tick
 var float SettleTime;        // time since the history last changed
 var float AckWaitTime;       // time spent waiting for the acknowledgements
 var int NumSends;
-var float ReturningTime;     // a player came back (UR_Players.STATE_RETURNING) since that long
 var bool bLoggedHold;
 
 /// Called when the full history has just been sent.
@@ -39,6 +37,8 @@ function OnClientReady(int Slot)
 {
 	class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_SYNCED);
 	class'UR_Players'.static.SendRoster();
+	// The soldiers may have been given while it loaded (Co-op screen): a command arriving during a map load is lost.
+	class'UR_Ownership'.static.SendTable();
 	class'UR_UIUnitFlag'.static.RefreshAll();
 	`log("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, live sync (history=" $ `XCOMHISTORY.GetNumGameStates() $ " frames, "
 		$ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) $ " player(s) synchronized)",, 'UnitedResistance');
@@ -72,8 +72,6 @@ event Tick(float DeltaTime)
 	super.Tick(DeltaTime);
 
 	class'UR_Players'.static.UpdatePresence();
-	if (CheckReconnection(DeltaTime))
-		return;
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == 0 || !`XCOMNETMANAGER.HasConnections())
 		return;
 	// A player is loading the mission: hold the frames (its map is built from the full history it received; the
@@ -126,25 +124,6 @@ event Tick(float DeltaTime)
 	bAwaitingAck = true;
 	AcksExpected = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED);
 	AckWaitTime = 0.0;
-}
-
-/// Reconnection: a known player said hello again (UR_Players.OnHello, STATE_RETURNING): share the mission
-/// again during the XCOM turn, keeping the soldiers' split. Returns true if it shared now.
-function bool CheckReconnection(float DeltaTime)
-{
-	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_RETURNING) == 0)
-	{
-		ReturningTime = 0;
-		return false;
-	}
-	ReturningTime += DeltaTime;
-	if (ReturningTime < RESHARE_DELAY || `TACTICALRULES == none || `TACTICALRULES.BuildingLatentGameState
-		|| `TACTICALRULES.GetStateName() != 'TurnPhase_UnitActions')
-		return false;
-	`log("HostSync: player(s) back, sharing the mission again",, 'UnitedResistance');
-	ReturningTime = 0;
-	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ShareMission(true);
-	return true;
 }
 
 defaultproperties

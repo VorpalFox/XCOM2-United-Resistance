@@ -3,26 +3,42 @@ m_strPlayerTag="PLAYER %N"
 m_strPartnerTag="PARTNER"
 
 [UR_ShellListener]
-m_strRoster="In the game: %PLAYERS"
-m_strRefused="Refused by the host: %REASON"
-m_strModLoaded="United Resistance %VERSION loaded (co-op)"
-m_strJoin="Join (co-op)"
-m_strLeave="Leave the co-op game"
+m_strModName="United Resistance %VERSION (co-op)"
+m_strHost="HOST"
+m_strJoin="JOIN"
+m_strLeave="LEAVE"
 m_strJoinTitle="Host address (IP, or IP:port)"
+m_strHosting="Hosting a co-op session (port %PORT)"
+m_strHostHelp="Start a skirmish or load a save: the players get the mission."
 m_strConnecting="Connecting to %ADDRESS..."
-m_strConnected="Connected as player %N: waiting for the host to start the mission"
+m_strConnected="Connected to %ADDRESS (player %N)"
+m_strClientHelp="Waiting for the host to start a mission."
 m_strLoading="Loading the host's mission..."
-m_strFailed="Could not reach %ADDRESS (is the host hosting? port 7777 open?)"
-m_strLeft="Left the co-op game"
-
-[UR_SkirmishListener]
-m_strHost="HOST (CO-OP)"
+m_strPlayers="Players:"
+m_strRefused="Refused by the host: %REASON"
+m_strFailed="Could not reach %ADDRESS (is it hosting? port 7777 open?)"
+m_strHostFailed="Could not host (%ERROR)"
+m_strClosed="The host closed the session"
+m_strLeft="Left the co-op session"
 
 [UR_HostTacticalListener]
-m_strPlayers="Co-op: %PLAYERS. Give the soldiers (CO-OP SOLDIERS), then start when everybody is there"
-m_strStart="START CO-OP"
-m_strWaiting="Co-op: waiting for players to join (port 7777)"
-m_strSharing="Co-op: sharing the mission"
+m_strLoading="Co-op: %PLAYERS loading the mission"
+
+[UR_UIWaitPlayers]
+m_strTitle="WAITING FOR THE PLAYERS"
+m_strLoading="Loading the mission: %PLAYERS"
+m_strSkip="PLAY WITHOUT WAITING"
+
+[UR_PauseMenuListener]
+m_strCoop="Co-op"
+
+[UR_UICoopScreen]
+m_strTitle="CO-OP"
+m_strPlayers="Players"
+m_strSoldiers="Soldiers"
+m_strHostHelp="click a soldier to give it to the next player"
+m_strClientHelp="the host gives the soldiers"
+m_strBack="BACK"
 
 [UR_TurnStatusListener]
 m_strWaitingFor="Turn ended: waiting for %NAMES"
@@ -35,7 +51,4 @@ m_strHost="Host"
 m_strPlayer="Player %N"
 m_strYou="(you)"
 m_strAway="(away)"
-
-[UR_SoldiersListener]
-m_strButton="CO-OP SOLDIERS"
-m_strTitle="Click a soldier to give it to the next player"
+m_strLoadingTag="(loading)"
