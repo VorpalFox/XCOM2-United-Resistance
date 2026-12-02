@@ -113,6 +113,7 @@ function bool IsActive(Actor Clock)
 		{
 			Now = GetNowString(Clock);
 			bActive = (Role == "host" || Role == "client" || Role == "latecomer") && ValidUntil != "" && Now <= ValidUntil;
+			class'UR_Settings'.default.bUseSteamSockets = false; // the test clients run without Steam: direct IP (not saved)
 			`log("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
 				@ "-> " $ (bActive ? "ACTIVE" : "ignored"),, 'UnitedResistance');
 			if (MaxSeconds <= 0)

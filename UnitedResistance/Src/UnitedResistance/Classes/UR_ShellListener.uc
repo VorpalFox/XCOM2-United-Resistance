@@ -37,6 +37,11 @@ var localized string m_strFailed;        // "%ADDRESS"
 var localized string m_strHostFailed;    // "%ERROR"
 var localized string m_strClosed;
 var localized string m_strLeft;
+var localized string m_strSteamId;      // "%ID": the host's Steam id, to give to the players
+var localized string m_strCopyId;
+var localized string m_strCopied;
+var localized string m_strModeIP;
+var localized string m_strModeSteam;
 
 var string LastSignature; // what the box shows (a plain string: no screen reference)
 var string LastMessage;   // out of a session: why the last one ended ("" if none)
@@ -96,7 +101,7 @@ function CreateBox(UIShell Shell)
 	Text.SetPosition(16, 10);
 	Text.SetWidth(BOX_WIDTH - 32);
 	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(
-		Repl(m_strModName, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION), eUIState_Header, 22));
+		Repl(m_strModName, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION $ " - " $ class'UR_BuildInfo'.const.BUILD_ID), eUIState_Header, 22));
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_StatusText');
 	Text.SetPosition(16, 42);
@@ -109,6 +114,8 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_HostButton', m_strHost, OnHostClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_JoinButton', m_strJoin, OnJoinClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked);
 }
 
 //---------------------------------------------------------------------------------------
@@ -154,6 +161,8 @@ function Poll()
 	{
 		bInSession = true;
 		Status = Repl(m_strHosting, "%PORT", string(class'UR_NetSpike'.const.DEFAULT_PORT)) $ "<br/>" $ m_strHostHelp;
+		if (GetSteamIdToShow() != "")
+			Status $= "<br/>" $ Repl(m_strSteamId, "%ID", GetSteamIdToShow());
 	}
 	else if (JoinState == "loading")
 	{
@@ -181,7 +190,7 @@ function Poll()
 	if (bInSession && JoinState != "connecting")
 		Roster = class'UR_Players'.static.RosterLines(Spike.LocalSlot);
 
-	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster;
+	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster $ "|" $ class'UR_Settings'.default.bUseSteamSockets;
 	if (Signature == LastSignature)
 		return;
 	LastSignature = Signature;
@@ -194,7 +203,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 {
 	local UIPanel CoopBox;
 	local UIText Text;
-	local UIButton HostButton, JoinButton, LeaveButton;
+	local UIButton HostButton, JoinButton, LeaveButton, CopyButton, ModeButton;
 	local int Y;
 
 	CoopBox = FindBox();
@@ -204,7 +213,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	Text = UIText(CoopBox.GetChildByName('UR_StatusText', false));
 	Text.SetText(Status == "" ? "" : class'UIUtilities_Text'.static.GetColoredText(Status, StatusState, 20));
 	if (Status != "")
-		Y += 58;
+		Y += 58 + (InStr(Status, Repl(m_strSteamId, "%ID", "")) >= 0 ? 26 : 0);
 
 	Text = UIText(CoopBox.GetChildByName('UR_RosterText', false));
 	if (Roster == "")
@@ -223,20 +232,46 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	HostButton = UIButton(CoopBox.GetChildByName('UR_HostButton', false));
 	JoinButton = UIButton(CoopBox.GetChildByName('UR_JoinButton', false));
 	LeaveButton = UIButton(CoopBox.GetChildByName('UR_LeaveButton', false));
+	CopyButton = UIButton(CoopBox.GetChildByName('UR_CopyIdButton', false));
+	ModeButton = UIButton(CoopBox.GetChildByName('UR_ModeButton', false));
 	if (bInSession)
 	{
+		ModeButton.Hide();
 		HostButton.Hide();
 		JoinButton.Hide();
 		LeaveButton.SetPosition(16, Y);
 		LeaveButton.Show();
+		if (GetSteamIdToShow() != "")
+		{
+			CopyButton.SetText(m_strCopyId);
+			CopyButton.SetPosition(BOX_WIDTH / 2 - 40, Y);
+			CopyButton.Show();
+		}
+		else
+		{
+			CopyButton.Hide();
+		}
 	}
 	else
 	{
+		CopyButton.Hide();
 		LeaveButton.Hide();
 		HostButton.SetPosition(16, Y);
 		HostButton.Show();
 		JoinButton.SetPosition(BOX_WIDTH / 2, Y);
 		JoinButton.Show();
+		// How HOST listens: direct IP or Steam (only with Steam running). The players join either way.
+		if (class'UR_NetSpike'.static.GetLocalSteamId() != "")
+		{
+			Y += 40;
+			ModeButton.SetText(class'UR_Settings'.default.bUseSteamSockets ? m_strModeSteam : m_strModeIP);
+			ModeButton.SetPosition(16, Y);
+			ModeButton.Show();
+		}
+		else
+		{
+			ModeButton.Hide();
+		}
 	}
 	Y += 46;
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
@@ -257,10 +292,15 @@ function OnHostClicked(UIButton Button)
 function OnJoinClicked(UIButton Button)
 {
 	local TInputDialogData DialogData;
+	local string Clipboard;
 
 	DialogData.strTitle = m_strJoinTitle;
 	DialogData.iMaxChars = 64;
 	DialogData.strInputBoxText = class'UR_Settings'.static.GetLastJoinAddress();
+	// A Steam id copied by the host and sent to us (chat): ready to join.
+	Clipboard = Repl(Button.Movie.Pres.GetALocalPlayerController().PasteFromClipboard(), " ", "");
+	if (class'UR_NetSpike'.static.IsSteamId(Clipboard))
+		DialogData.strInputBoxText = Clipboard;
 	DialogData.fnCallbackAccepted = OnAddressEntered;
 	Button.Movie.Pres.UIInputDialog(DialogData);
 }
@@ -270,6 +310,28 @@ function OnAddressEntered(string Text)
 	LastMessage = "";
 	GetSpike().StartJoin(Text);
 	Poll();
+}
+
+/// Host: its Steam id, if the session also accepts players through Steam ("" otherwise).
+static function string GetSteamIdToShow()
+{
+	return (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHostingServer && class'UR_Settings'.default.bUseSteamSockets)
+		? class'UR_NetSpike'.static.GetLocalSteamId() : "";
+}
+
+/// Out of a session: HOST listens through the direct IP or through Steam (UR_Settings.bUseSteamSockets).
+function OnModeClicked(UIButton Button)
+{
+	class'UR_Settings'.static.SetUseSteamSockets(!class'UR_Settings'.default.bUseSteamSockets);
+	`log("Shell: host mode " $ (class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP"),, 'UnitedResistance');
+	Poll();
+}
+
+function OnCopyIdClicked(UIButton Button)
+{
+	Button.Movie.Pres.GetALocalPlayerController().CopyToClipboard(GetSteamIdToShow());
+	Button.SetText(m_strCopied);
+	`log("Shell: Steam id copied to the clipboard",, 'UnitedResistance');
 }
 
 function OnLeaveClicked(UIButton Button)

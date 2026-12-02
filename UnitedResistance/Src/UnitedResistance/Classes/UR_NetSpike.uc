@@ -128,8 +128,9 @@ function bool Host(int Port)
 	}
 	StartListening();
 	ServerURL.Port = Port;
+	AddSteamSockets(ServerURL);
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
-	`log("Host: CreateServer on port" @ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	`log("Host: CreateServer on port" @ Port @ (ServerURL.Op.Length > 0 ? "with Steam sockets (Steam id " $ GetLocalSteamId() $ ")" : "(no Steam)") @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
 	bHostingServer = bOk;
 	HostPort = Port;
 	bWaitForPlayers = false;
@@ -161,7 +162,7 @@ function Join(string Address, int Port)
 	bHelloSent = false;
 	HelloElapsed = 0;
 	HelloToken = Right("0000" $ ToHex(Rand(65536)), 4) $ Right("0000" $ ToHex(Rand(65536)), 4);
-	ClientURL.Host = Address;
+	ClientURL.Host = IsSteamId(Address) ? "steam." $ Address : Address; // a Steam id: through Steam (P2P, see AddSteamSockets)
 	ClientURL.Port = Port;
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
 	`log("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
@@ -312,6 +313,7 @@ function RestartServer()
 	StopListening();
 	StartListening();
 	ServerURL.Port = HostPort > 0 ? HostPort : DEFAULT_PORT;
+	AddSteamSockets(ServerURL);
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	`log("Host: server restarted after the mission on port" @ ServerURL.Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
 	if (!bOk)
@@ -319,6 +321,49 @@ function RestartServer()
 		LastSessionMessage = "port " $ ServerURL.Port $ ": " $ Error;
 		Leave();
 	}
+}
+
+//---------------------------------------------------------------------------------------
+// Steam (experimental): the game's own way, see UIMPShell_Lobby.CreateServer / XComCheatManager.MPCreateServer.
+// A server created with the "steamsockets" option also accepts connections through Steam: the client connects to
+// "steam.<the host's 64-bit Steam id>", Steam finds the host (no port to open, no IP to give). Not tested yet with
+// two Steam accounts; the direct IP keeps working (checked by the automated test, whose clients run without Steam).
+//---------------------------------------------------------------------------------------
+
+/// The local player's 64-bit Steam id ("7656119..."), "" without Steam.
+static function string GetLocalSteamId()
+{
+	local OnlineSubsystem OnlineSub;
+	local UniqueNetId PlayerId;
+	local string SteamId;
+
+	OnlineSub = class'GameEngine'.static.GetOnlineSubsystem();
+	if (OnlineSubsystemSteamworks(OnlineSub) == none || OnlineSub.PlayerInterface == none || !OnlineSub.PlayerInterface.GetUniquePlayerId(0, PlayerId))
+		return "";
+	SteamId = OnlineSubsystemSteamworks(OnlineSub).UniqueNetIdToInt64(PlayerId);
+	return IsSteamId(SteamId) ? SteamId : "";
+}
+
+/// With Steam running, the server also listens through Steam.
+static function AddSteamSockets(out URL ServerURL)
+{
+	if (class'UR_Settings'.default.bUseSteamSockets && GetLocalSteamId() != "")
+		ServerURL.Op.AddItem("steamsockets");
+}
+
+/// A 64-bit Steam id: 17 digits.
+static function bool IsSteamId(string Text)
+{
+	local int Idx;
+
+	if (Len(Text) != 17)
+		return false;
+	for (Idx = 0; Idx < Len(Text); ++Idx)
+	{
+		if (InStr("0123456789", Mid(Text, Idx, 1)) < 0)
+			return false;
+	}
+	return true;
 }
 
 /// Main menu box "Leave": the host ends its session, a client leaves the host's one (or stops joining).
@@ -951,7 +996,8 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			return;
 		PlayerId = class'UR_Players'.static.GetString(RawParams);
 		Message = class'UR_Players'.static.GetString(RawParams);
-		class'UR_Players'.static.OnHello(PlayerId, Message, class'UR_Players'.static.GetString(RawParams));
+		Reason = class'UR_Players'.static.GetString(RawParams); // connection token
+		class'UR_Players'.static.OnHello(PlayerId, Message, Reason, class'UR_Players'.static.GetString(RawParams));
 	}
 	else if (Command == class'UR_Players'.const.CMD_WELCOME)
 	{

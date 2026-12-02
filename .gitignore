@@ -12,3 +12,6 @@ obj/
 
 # Editor settings
 .vscode/
+
+# Generated at each build (tools/write_build_info.ps1)
+UnitedResistance/Src/UnitedResistance/Classes/UR_BuildInfo.uc

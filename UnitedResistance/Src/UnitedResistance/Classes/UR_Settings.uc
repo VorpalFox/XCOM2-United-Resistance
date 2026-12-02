@@ -8,6 +8,7 @@ class UR_Settings extends Object config(UnitedResistance);
 
 var config string LastJoinAddress; // last address typed in the "Join (co-op)" box
 var config string CoopPlayerId;        // this game's player id (UR_Players), drawn once
+var config bool bUseSteamSockets;      // host: listen through Steam instead of the direct IP (UR_NetSpike.AddSteamSockets; one or the other)
 
 /// This game's player id: drawn at random the first time, then kept in the config.
 static function string GetPlayerId()
@@ -48,4 +49,16 @@ static function SetLastJoinAddress(string Address)
 	Settings.LastJoinAddress = Address;
 	Settings.SaveConfig();
 	class'UR_Settings'.default.LastJoinAddress = Address;
+}
+
+/// Host: listen through Steam instead of the direct IP (main menu box, mode button). A server created with Steam
+/// sockets does not accept direct IP connections any more (measured by the automated test), so it is one or the other.
+static function SetUseSteamSockets(bool bUseSteam)
+{
+	local UR_Settings Settings;
+
+	Settings = new class'UR_Settings';
+	Settings.bUseSteamSockets = bUseSteam;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.bUseSteamSockets = bUseSteam;
 }

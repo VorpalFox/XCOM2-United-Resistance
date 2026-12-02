@@ -27,6 +27,11 @@
     <Content Include="Config\XComEditor.ini" />
     <Content Include="Config\XComEngine.ini" />
     <Content Include="Config\XComGame.ini" />
+    <Content Include="Config\XComUnitedResistance.ini" />
+    <Content Include="Src\UnitedResistance\Classes\UR_PauseMenuListener.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UICoopScreen.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UIWaitPlayers.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_BuildInfo.uc" />
     <Content Include="Localization\XComGame.int" />
     <Content Include="Src\UnitedResistance\Classes\X2DownloadableContentInfo_UnitedResistance.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_NetSpike.uc" />
@@ -52,7 +57,6 @@
     <Content Include="Src\UnitedResistance\Classes\UR_TurnSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Settings.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ShellListener.uc" />
-    <Content Include="Src\UnitedResistance\Classes\UR_SkirmishListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HostTacticalListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AbilityRules.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Players.uc" />

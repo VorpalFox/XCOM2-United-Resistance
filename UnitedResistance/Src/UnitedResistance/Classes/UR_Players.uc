@@ -29,7 +29,7 @@ const ROLL_CALL_DELAY = 3.0;
 const LOADING_TIMEOUT = 150.0; // seconds a player may take to load the mission before being marked away
 const ENDING_TIMEOUT = 120.0;  // seconds a player may take to come back to the main menu after a mission
 
-const CMD_HELLO = "UR_Hello";       // C -> H: string player id, string name, string connection token (repeated until answered)
+const CMD_HELLO = "UR_Hello";       // C -> H: string player id, string name, string connection token, string build id (repeated until answered)
 const CMD_WELCOME = "UR_Welcome";   // H -> C (all): string player id, int slot
 const CMD_REFUSED = "UR_Refused";   // H -> C (all): string player id, string reason
 const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string name, int state) per slot
@@ -185,12 +185,18 @@ static function bool IsPresent(int Slot)
 
 /// Host: a client said hello. Accept it (new player, or known player coming back), or refuse it (game full,
 /// id already in use).
-static function OnHello(string PlayerId, string PlayerName, string Token)
+static function OnHello(string PlayerId, string PlayerName, string Token, string BuildId)
 {
 	local UR_NetSpike Spike;
 	local int Slot, SlotState;
 
 	Spike = GetSpike();
+	// Both games must run the same build of the mod (copied from the host's game): anything else desyncs.
+	if (BuildId != class'UR_BuildInfo'.const.BUILD_ID)
+	{
+		Refuse(PlayerId, "different version of the mod (host: " $ class'UR_BuildInfo'.const.BUILD_ID $ ", yours: " $ (BuildId == "" ? "unknown" : BuildId) $ ")");
+		return;
+	}
 	Slot = Spike.PlayerIds.Find(PlayerId);
 	// The same connection saying hello again (the client repeats it until answered): answer again, nothing else.
 	if (Slot > HOST_SLOT && Token != "" && Slot < Spike.PlayerTokens.Length && Spike.PlayerTokens[Slot] == Token && GetState(Slot) != STATE_EMPTY)
@@ -433,6 +439,7 @@ static function SendHello()
 	AddString(class'UR_Settings'.static.GetPlayerId(), Params);
 	AddString(class'UR_NetSpike'.static.GetLocalPlayerName(), Params);
 	AddString(GetSpike().HelloToken, Params);
+	AddString(class'UR_BuildInfo'.const.BUILD_ID, Params);
 	class'UR_NetSpike'.static.GetNetMgr().SendRemoteCommand(CMD_HELLO, Params);
 	`log("Players: hello sent",, 'UnitedResistance');
 }

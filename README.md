@@ -69,7 +69,7 @@ Tools, paths and testing tips (two instances on one PC, network logs…): [docs/
 4. Every soldier is the host's at first: the host gives them from the pause menu, **Co-op** entry (a click on a soldier gives it to the next player). The soldiers of another player are marked **PARTNER**, or **PLAYER n** with 3 or more players. The XCOM turn ends when every player has pressed End turn.
 5. **LEAVE** in the box ends the session (host) or leaves it (guest).
 
-The host's port 7777 must be reachable (same network, or port forwarded). The console commands below still work (`-allowconsole`).
+By default the host listens on the direct IP: its port 7777 must be reachable (same network, port forwarded, or a VPN such as Tailscale). With Steam running, the box's **MODE** button switches the host to Steam (experimental): the guests then join with the host's Steam id, nothing to open. Both games must run the same build of the mod (shown in the box), otherwise the host refuses the guest. See [docs/PARTIE_A_DISTANCE.md](docs/PARTIE_A_DISTANCE.md) (in French). The console commands below still work (`-allowconsole`).
 
 ## Console commands
 
@@ -100,6 +100,7 @@ The technical documentation is in French for now.
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Complete mod structure: files, classes, network protocol, flows, rules |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Tools, paths, building, testing method |
 | [TESTING.md](docs/TESTING.md) | Automated co-op test (development tool) |
+| [PARTIE_A_DISTANCE.md](docs/PARTIE_A_DISTANCE.md) | Playing with a friend over the Internet: installing the mod, joining by Steam id or IP |
 | [JOURNAL.md](docs/JOURNAL.md) | Progress log |
 | [old_mod_analysis.md](docs/old_mod_analysis.md) | Analysis of the old Tactical Co-Op mod |
 | [wotc_mp_internals.md](docs/wotc_mp_internals.md) | How WOTC multiplayer works |
