@@ -27,4 +27,8 @@ switch ($config)
     default { ThrowFailure "Unknown build configuration $config" }
 }
 
+# Build id of this build (UR_BuildInfo.uc, not in git): the host refuses a player running another build. Here rather
+# than in build.cmd so that ModBuddy's builds (Tools > Publish) get it too.
+& (Join-Path $srcDirectory "tools\write_build_info.ps1") -Root $srcDirectory
+
 $builder.InvokeBuild()

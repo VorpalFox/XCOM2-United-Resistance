@@ -101,6 +101,7 @@ The technical documentation is in French for now.
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Tools, paths, building, testing method |
 | [TESTING.md](docs/TESTING.md) | Automated co-op test (development tool) |
 | [PARTIE_A_DISTANCE.md](docs/PARTIE_A_DISTANCE.md) | Playing with a friend over the Internet: installing the mod, joining by Steam id or IP |
+| [PUBLICATION.md](docs/PUBLICATION.md) | Publishing a test version on the Steam Workshop (friends only) |
 | [JOURNAL.md](docs/JOURNAL.md) | Progress log |
 | [old_mod_analysis.md](docs/old_mod_analysis.md) | Analysis of the old Tactical Co-Op mod |
 | [wotc_mp_internals.md](docs/wotc_mp_internals.md) | How WOTC multiplayer works |

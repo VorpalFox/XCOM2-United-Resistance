@@ -6,6 +6,10 @@ Procédure pour une partie co-op entre deux PC (version de développement : pas 
 
 Les deux jeux doivent avoir **exactement la même version** du mod : l'hôte refuse un joueur dont la version diffère (« different version of the mod »).
 
+**Par le Workshop** (une fois le mod publié, voir [PUBLICATION.md](PUBLICATION.md)) : l'ami s'abonne à la page du mod (visible par les amis de l'auteur), redémarre Steam, puis passe à l'étape 3. Les mises à jour arrivent toutes seules (redémarrer le jeu).
+
+**Sans le Workshop**, en copiant le dossier :
+
 1. Chez l'hôte : compiler (`build.cmd`), puis copier le dossier
    `…\steamapps\common\XCOM 2\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance`
    (zip, Discord, clé USB…).
