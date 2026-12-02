@@ -17,6 +17,7 @@
 class UR_Ownership extends Object;
 
 const CMD_OWNERSHIP = "UR_Ownership"; // H -> C (all): int count, then (int ObjectID, int owner slot) pairs
+const CMD_PLAN = "UR_Plan";           // H -> C (all): int count, then (int owner slot, string soldier name) pairs
 
 /// (automated test) The split the test makes with the soldiers panel: one soldier each in turn between the players
 /// (UR_Players.GetPlayingSlots), in ObjectID order, the first one to the first client (the test save's grenadier),
@@ -55,7 +56,8 @@ static function FinalizeAtShare()
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		UnitOwner = GetOwner(Units[Idx].ObjectID);
+		// already given in this mission (URShare again), else planned (squad screen, previous missions), else the host
+		UnitOwner = Spike.OwnedUnitIDs.Find(Units[Idx].ObjectID) != INDEX_NONE ? GetOwner(Units[Idx].ObjectID) : GetPlannedOwner(Units[Idx].ObjectID);
 		if (!IsAssignableSlot(UnitOwner))
 			UnitOwner = class'UR_Players'.const.HOST_SLOT;
 		Owners.AddItem(UnitOwner);
@@ -112,6 +114,7 @@ static function GiveTo(int UnitID, int NewOwner)
 	local XComGameState_Unit Unit;
 
 	SetOwner(UnitID, NewOwner);
+	SetPlannedOwner(UnitID, NewOwner); // the next missions too
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
 	`log("Ownership: " $ (Unit != none ? Unit.GetFullName() : string(UnitID)) $ " given to " $ OwnerName(NewOwner),, 'UnitedResistance');
 	if (GetSpike().bOwnershipSet)
@@ -230,6 +233,117 @@ static function bool IsHeldForAbsentPlayer(int UnitID)
 static function string OwnerName(int Owner)
 {
 	return class'UR_Players'.static.SlotName(Owner);
+}
+
+//---------------------------------------------------------------------------------------
+// Plan (campaign squad screen): the soldiers' players for the next missions
+//---------------------------------------------------------------------------------------
+
+/// Host: the player planned for this soldier (the host if none, or if that player left).
+static function int GetPlannedOwner(int UnitID)
+{
+	local UR_NetSpike Spike;
+	local int Idx;
+
+	Spike = GetSpike();
+	Idx = Spike != none ? Spike.PlannedUnitIDs.Find(UnitID) : INDEX_NONE;
+	return (Idx == INDEX_NONE || !IsAssignableSlot(Spike.PlannedOwners[Idx])) ? class'UR_Players'.const.HOST_SLOT : Spike.PlannedOwners[Idx];
+}
+
+static function SetPlannedOwner(int UnitID, int NewOwner)
+{
+	local UR_NetSpike Spike;
+	local int Idx;
+
+	Spike = GetSpike();
+	Idx = Spike.PlannedUnitIDs.Find(UnitID);
+	if (Idx == INDEX_NONE)
+	{
+		Spike.PlannedUnitIDs.AddItem(UnitID);
+		Spike.PlannedOwners.AddItem(NewOwner);
+	}
+	else
+	{
+		Spike.PlannedOwners[Idx] = NewOwner;
+	}
+}
+
+/// Host, Co-op screen out of a mission (squad screen): the soldier goes to the next player; the players learn it.
+static function CyclePlannedOwner(int UnitID)
+{
+	local array<int> Slots;
+	local XComGameState_Unit Unit;
+	local int Idx;
+
+	GetAssignableSlots(Slots);
+	Idx = Slots.Find(GetPlannedOwner(UnitID));
+	SetPlannedOwner(UnitID, Slots[(Idx + 1) % Slots.Length]);
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	`log("Ownership: " $ (Unit != none ? Unit.GetFullName() : string(UnitID)) $ " planned for the " $ OwnerName(GetPlannedOwner(UnitID)),, 'UnitedResistance');
+	SendPlan();
+}
+
+/// The squad of the next mission (campaign: XComGameState_HeadquartersXCom.Squad), empty out of a campaign.
+static function GetSquadUnits(out array<XComGameState_Unit> Units)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Unit;
+	local int Idx;
+
+	Units.Length = 0;
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	if (XComHQ == none)
+		return;
+	for (Idx = 0; Idx < XComHQ.Squad.Length; ++Idx)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Squad[Idx].ObjectID));
+		if (Unit != none)
+			Units.AddItem(Unit);
+	}
+}
+
+/// Host: the planned soldiers of the next squad that go to a client (their names), to every client.
+static function SendPlan()
+{
+	local array<XComGameState_Unit> Units;
+	local array<byte> Params, Pairs;
+	local int Idx, Count, PlannedOwner;
+
+	if (GetSpike() == none || !GetSpike().bHostingServer || `TACTICALRULES != none)
+		return; // in a mission, the table itself tells the players
+	GetSquadUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		PlannedOwner = GetPlannedOwner(Units[Idx].ObjectID);
+		if (PlannedOwner == class'UR_Players'.const.HOST_SLOT)
+			continue;
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PlannedOwner, Pairs);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Units[Idx].GetFullName(), Pairs);
+		++Count;
+	}
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Count, Params);
+	class'UR_Players'.static.Append(Params, Pairs);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_PLAN, Params);
+}
+
+/// Client: the soldiers planned for us, shown on the main menu.
+static function ReceivePlan(array<byte> Params)
+{
+	local UR_NetSpike Spike;
+	local int Count, Idx, PlannedOwner;
+	local string SoldierName, Names;
+
+	Spike = GetSpike();
+	Count = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+	for (Idx = 0; Idx < Count; ++Idx)
+	{
+		PlannedOwner = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		SoldierName = class'XComGameStateNetworkManager'.static.GetCommandParam_String(Params);
+		if (PlannedOwner == Spike.LocalSlot)
+			Names $= (Names == "" ? "" : ", ") $ SoldierName;
+	}
+	Spike.MyPlannedSoldiers = Names;
+	`log("Ownership: soldiers planned for us: " $ (Names == "" ? "none" : Names),, 'UnitedResistance');
 }
 
 //---------------------------------------------------------------------------------------

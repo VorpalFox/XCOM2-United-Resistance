@@ -63,9 +63,11 @@ var int NumSharedClients; // clients loading the mission at its first share
 var float AllSyncedTime;  // host: Elapsed when every client was synchronized
 var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
 var float CoopTime;
-var int AvStep;           // -FromAvenger: mission launch from the Avenger (AvengerLaunchTick)
+var int AvStep;           // -FromAvenger: mission launch from the Avenger (AvengerLaunchTick); 3: launched, the mission loads
 var int AvMissionID;
 var bool bSpawnedMission;
+var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
+var bool bCheckedPlanShown;    // client: the main menu showed the soldiers planned for us
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
 var float NoSoldierSince;
 var float NetLogTime;     // last LogNetTransfer line (Elapsed)
@@ -360,7 +362,7 @@ function HostTick()
 		HostMissionEndTick();
 		return;
 	}
-	if (FromAvenger && bLoadRequested && AvStep < 3 && `TACTICALRULES == none
+	if (FromAvenger && bLoadRequested && AvStep != 3 && `TACTICALRULES == none
 		&& XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres) != none)
 	{
 		AvengerLaunchTick();
@@ -471,8 +473,12 @@ function HostTick()
 				"host: the players of the session are loading the mission (" $ NumSharedClients $ ")");
 			Pass("host: the mission was shared automatically after " $ int(WaitTime) $ " s (connections: " $ NetMgr.Connections.Length $ ")");
 			Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
-			Check(CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) == CountSoldiersOf(-1) && CountSoldiersOf(-1) > 0,
-				"host: every soldier is the host's when the mission is shared (" $ CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) $ " of " $ CountSoldiersOf(-1) $ ")");
+			if (FromAvenger)
+				Check(NumPlannedForClient > 0 && CountSoldiersOf(1) == NumPlannedForClient,
+					"host: the mission starts with the split planned on the squad screen (" $ CountSoldiersOf(1) $ " soldier(s) to player 2, " $ NumPlannedForClient $ " planned)");
+			else
+				Check(CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) == CountSoldiersOf(-1) && CountSoldiersOf(-1) > 0,
+					"host: every soldier is the host's when the mission is shared (" $ CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) $ " of " $ CountSoldiersOf(-1) $ ")");
 			Check(GetSpike().bWaitForPlayers, "host: the host waits for the players at the first share");
 			NextPhase();
 		}
@@ -1133,6 +1139,13 @@ function ClientTick()
 			Check(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') == none,
 				"client: in the session, the box shows LEAVE instead of HOST / JOIN");
 		}
+		// -FromAvenger: the soldiers the host planned for us on the squad screen are shown in the box.
+		if (FromAvenger && !bCheckedPlanShown && Spike.MyPlannedSoldiers != ""
+			&& InStr(class'UR_ShellListener'.static.GetShownStatus(), Spike.MyPlannedSoldiers) >= 0)
+		{
+			bCheckedPlanShown = true;
+			Pass("client: the main menu box shows the soldiers planned for us (" $ Spike.MyPlannedSoldiers $ ")");
+		}
 		// Main menu: join the host (retry until the host is up), then wait for the shared mission.
 		if (Spike.bIsSharedMissionClient)
 		{
@@ -1190,6 +1203,12 @@ function ClientTick()
 	if (MissionEnd)
 	{
 		Pass("mission end: client synchronized in the first mission");
+		if (FromAvenger)
+		{
+			Check(bCheckedPlanShown, "client: the planned soldiers were shown on the main menu before the mission");
+			Check(CountSoldiersOf(Spike.LocalSlot) > 0, "client: the soldiers planned on the squad screen are ours from the start ("
+				$ CountSoldiersOf(Spike.LocalSlot) $ ")");
+		}
 		MEStep = 1;
 		WaitTime = 0;
 		return;
@@ -2221,6 +2240,29 @@ function AvengerLaunchTick()
 			Finish();
 			return;
 		}
+		// The co-op split of the squad, planned here (UR_SquadSelectListener's button, Co-op screen in planning mode).
+		if (Check(class'UR_SquadSelectListener'.static.FindButton() != none, "avenger: the squad screen has the CO-OP SOLDIERS button"))
+		{
+			class'UR_SquadSelectListener'.static.FindButton().OnClickedDelegate(class'UR_SquadSelectListener'.static.FindButton());
+			AvStep = 10;
+			NextPhase();
+			return;
+		}
+		SquadScreen.OnLaunchMission(none);
+		AvStep = 2;
+		NextPhase();
+		return;
+	case 10: // plan: one soldier in two to player 2, with the Co-op screen
+		if (WaitTime < 1)
+			return;
+		PlanSquadWithCoopScreen();
+		AvStep = 11;
+		NextPhase();
+		return;
+	case 11:
+		if (WaitTime < 3) // the client gets the plan (UR_Plan) and shows it
+			return;
+		SquadScreen = UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 		SquadScreen.OnLaunchMission(none);
 		AvStep = 2;
 		NextPhase();
@@ -2245,6 +2287,34 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	}
+}
+
+/// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; one soldier in two goes to player 2.
+function PlanSquadWithCoopScreen()
+{
+	local UR_UICoopScreen Screen;
+	local array<XComGameState_Unit> Units;
+	local UIButton Button;
+	local int Idx, NumWrong;
+
+	Screen = class'UR_UICoopScreen'.static.FindScreen();
+	if (!Check(Screen != none && class'UR_UICoopScreen'.static.IsPlanning(), "avenger: the button opens the Co-op screen in planning mode"))
+		return;
+	class'UR_Ownership'.static.GetSquadUnits(Units);
+	NumPlannedForClient = 0;
+	for (Idx = 0; Idx < Units.Length; Idx += 2)
+	{
+		Button = Screen.FindSoldierButton(Units[Idx].ObjectID);
+		if (Button != none && class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != 1)
+			Button.OnClickedDelegate(Button);
+		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) == 1
+			&& InStr(Screen.GetOwnerShown(Units[Idx].ObjectID), class'UR_Players'.static.SlotHtmlColor(1)) >= 0)
+			++NumPlannedForClient;
+		else
+			++NumWrong;
+	}
+	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") planned for player 2 with the Co-op screen");
+	Screen.CloseScreen();
 }
 
 /// -FromAvenger: a guerrilla op in the starting region, as the game's SpawnMission cheat

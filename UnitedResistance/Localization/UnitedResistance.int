@@ -25,6 +25,7 @@ m_strCopyId="COPY STEAM ID"
 m_strCopied="COPIED"
 m_strModeIP="MODE: DIRECT IP"
 m_strModeSteam="MODE: STEAM"
+m_strYourSoldiers="Your soldiers: %NAMES"
 
 [UR_HostTacticalListener]
 m_strLoading="Co-op: %PLAYERS loading the mission"
@@ -44,6 +45,7 @@ m_strSoldiers="Soldiers"
 m_strHostHelp="click a soldier to give it to the next player"
 m_strClientHelp="the host gives the soldiers"
 m_strBack="BACK"
+m_strSquad="Squad of the next mission"
 
 [UR_TurnStatusListener]
 m_strWaitingFor="Turn ended: waiting for %NAMES"
@@ -57,3 +59,6 @@ m_strPlayer="Player %N"
 m_strYou="(you)"
 m_strAway="(away)"
 m_strLoadingTag="(loading)"
+
+[UR_SquadSelectListener]
+m_strButton="CO-OP SOLDIERS"

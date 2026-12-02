@@ -30,6 +30,7 @@ var localized string m_strHostHelp;
 var localized string m_strConnecting;    // "%ADDRESS"
 var localized string m_strConnected;     // "%ADDRESS", "%N": our player number
 var localized string m_strClientHelp;
+var localized string m_strYourSoldiers;  // "%NAMES": the soldiers the host planned for us (campaign squad screen)
 var localized string m_strLoading;
 var localized string m_strPlayers;
 var localized string m_strRefused;       // "%REASON"
@@ -105,7 +106,7 @@ function CreateBox(UIShell Shell)
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_StatusText');
 	Text.SetPosition(16, 42);
-	Text.SetSize(BOX_WIDTH - 32, 60);
+	Text.SetSize(BOX_WIDTH - 32, 120);
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_RosterText');
 	Text.SetPosition(28, 100);
@@ -178,6 +179,8 @@ function Poll()
 	{
 		bInSession = true;
 		Status = Repl(Repl(m_strConnected, "%ADDRESS", Spike.JoinAddress), "%N", string(Spike.LocalSlot + 1)) $ "<br/>" $ m_strClientHelp;
+		if (Spike.MyPlannedSoldiers != "")
+			Status $= "<br/>" $ Repl(m_strYourSoldiers, "%NAMES", Spike.MyPlannedSoldiers);
 	}
 	else if (JoinState == "connecting")
 	{
@@ -218,7 +221,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	Text = UIText(CoopBox.GetChildByName('UR_StatusText', false));
 	Text.SetText(Status == "" ? "" : class'UIUtilities_Text'.static.GetColoredText(Status, StatusState, 20));
 	if (Status != "")
-		Y += 58 + (InStr(Status, Repl(m_strSteamId, "%ID", "")) >= 0 ? 26 : 0);
+		Y += 58 + 26 * Max(0, (Len(Status) - Len(Repl(Status, "<br/>", ""))) / 5 - 1); // lines beyond two
 
 	Text = UIText(CoopBox.GetChildByName('UR_RosterText', false));
 	if (Roster == "")

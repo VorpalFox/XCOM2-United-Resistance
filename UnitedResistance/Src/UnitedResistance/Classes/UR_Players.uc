@@ -80,6 +80,8 @@ static function ResetRoster()
 	Spike.OwnedUnitIDs.Length = 0;
 	Spike.OwnedUnitOwners.Length = 0;
 	Spike.bOwnershipSet = false;
+	Spike.PlannedUnitIDs.Length = 0;
+	Spike.PlannedOwners.Length = 0;
 	SetPlayer(HOST_SLOT, class'UR_Settings'.static.GetPlayerId(), class'UR_NetSpike'.static.GetLocalPlayerName(), STATE_SYNCED);
 }
 
@@ -255,6 +257,7 @@ static function Welcome(int Slot)
 	AddInt(Slot, Params);
 	SendToSlot(ALL_SLOTS, CMD_WELCOME, Params);
 	SendRoster();
+	class'UR_Ownership'.static.SendPlan(); // the soldiers planned for it (a player coming back to the session)
 }
 
 static function Refuse(string PlayerId, string Reason)
@@ -514,7 +517,7 @@ static function bool IsHostCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION_RESULT || Command == class'UR_NetSpike'.const.CMD_LOAD_MISSION
 		|| Command == class'UR_NetSpike'.const.CMD_MOVE_RESULT || Command == class'UR_TurnSync'.const.CMD_TURN_STATUS
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
-		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END;
+		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == class'UR_Ownership'.const.CMD_PLAN;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.

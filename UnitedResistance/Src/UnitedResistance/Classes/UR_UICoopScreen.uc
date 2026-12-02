@@ -18,6 +18,7 @@ const POLL_INTERVAL = 0.5;
 var localized string m_strTitle;
 var localized string m_strPlayers;
 var localized string m_strSoldiers;
+var localized string m_strSquad;
 var localized string m_strHostHelp;
 var localized string m_strClientHelp;
 var localized string m_strBack;
@@ -31,14 +32,34 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	SetTimer(POLL_INTERVAL, true, nameof(Poll));
 }
 
+/// Out of a mission (the campaign's squad screen): the soldiers of the next squad and their planned players
+/// (UR_Ownership.GetPlannedOwner), host only. In a mission: the soldiers of the map and their players.
+static function bool IsPlanning()
+{
+	return `TACTICALRULES == none;
+}
+
 static function bool IsHost()
 {
-	return class'UR_Session'.static.IsCoopHostActive();
+	return IsPlanning() ? class'UR_AutosaveMgr'.static.IsHostingSession() : class'UR_Session'.static.IsCoopHostActive();
+}
+
+static function GetUnits(out array<XComGameState_Unit> Units)
+{
+	if (IsPlanning())
+		class'UR_Ownership'.static.GetSquadUnits(Units);
+	else
+		class'UR_NetSpike'.static.GetXComUnits(Units);
+}
+
+static function int GetShownOwner(int UnitID)
+{
+	return IsPlanning() ? class'UR_Ownership'.static.GetPlannedOwner(UnitID) : class'UR_Ownership'.static.GetOwner(UnitID);
 }
 
 function Poll()
 {
-	if (!class'UR_Session'.static.IsCoopSessionActive())
+	if (IsPlanning() ? !class'UR_AutosaveMgr'.static.IsHostingSession() : !class'UR_Session'.static.IsCoopSessionActive())
 	{
 		CloseScreen(); // the session ended meanwhile
 		return;
@@ -56,9 +77,9 @@ static function string ComputeSignature()
 	local int Idx;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	class'UR_NetSpike'.static.GetXComUnits(Units);
+	GetUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
-		Text $= Units[Idx].ObjectID $ ":" $ class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) $ " ";
+		Text $= Units[Idx].ObjectID $ ":" $ GetShownOwner(Units[Idx].ObjectID) $ " ";
 	Text $= "/";
 	for (Idx = 0; Idx < Spike.PlayerStates.Length; ++Idx)
 		Text $= " " $ Spike.PlayerStates[Idx];
@@ -82,7 +103,7 @@ function Rebuild()
 	if (Panel != none)
 		Panel.Remove();
 	LastSignature = ComputeSignature();
-	class'UR_NetSpike'.static.GetXComUnits(Units);
+	GetUnits(Units);
 	for (Idx = 0; Idx < Spike.PlayerStates.Length; ++Idx)
 	{
 		if (Spike.PlayerStates[Idx] != class'UR_Players'.const.STATE_EMPTY)
@@ -119,7 +140,7 @@ function Rebuild()
 	Text = Spawn(class'UIText', Panel).InitText('UR_CoopSoldiersTitle');
 	Text.SetPosition(20, RowY);
 	Text.SetWidth(PANEL_WIDTH - 40);
-	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strSoldiers @ "-" @ (bHost ? m_strHostHelp : m_strClientHelp), eUIState_Normal, 20));
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText((IsPlanning() ? m_strSquad : m_strSoldiers) @ "-" @ (bHost ? m_strHostHelp : m_strClientHelp), eUIState_Normal, 20));
 	RowY += 36;
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
@@ -148,7 +169,7 @@ function Rebuild()
 
 static function string OwnerText(int UnitID)
 {
-	return class'UIUtilities_Text'.static.GetColoredText(class'UR_Players'.static.ColoredSlotLabel(class'UR_Ownership'.static.GetOwner(UnitID)), eUIState_Normal, 22);
+	return class'UIUtilities_Text'.static.GetColoredText(class'UR_Players'.static.ColoredSlotLabel(GetShownOwner(UnitID)), eUIState_Normal, 22);
 }
 
 function OnSoldierClicked(UIButton Button)
@@ -161,7 +182,10 @@ function OnSoldierClicked(UIButton Button)
 	UnitID = int(Mid(string(Button.MCName), Len("UR_Soldier_")));
 	if (UnitID <= 0)
 		return;
-	class'UR_Ownership'.static.CycleOwner(UnitID);
+	if (IsPlanning())
+		class'UR_Ownership'.static.CyclePlannedOwner(UnitID);
+	else
+		class'UR_Ownership'.static.CycleOwner(UnitID);
 	// Update the owner in place (removing the clicked button from its own click would be unsafe).
 	Text = FindOwnerText(UnitID);
 	if (Text != none)
