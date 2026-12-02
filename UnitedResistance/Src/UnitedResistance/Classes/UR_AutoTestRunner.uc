@@ -17,4 +17,5 @@ event Tick(float DeltaTime)
 defaultproperties
 {
 	TickGroup = TG_PreAsyncWork
+	bAlwaysTick = true // also while the game is paused (loading of a mission launched from the Avenger)
 }

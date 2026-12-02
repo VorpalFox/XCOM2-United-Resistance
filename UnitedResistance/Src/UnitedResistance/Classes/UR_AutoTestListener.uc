@@ -8,6 +8,13 @@ class UR_AutoTestListener extends UIScreenListener;
 
 event OnInit(UIScreen Screen)
 {
+	EnsureRunner("screen " $ Screen.Class.Name);
+}
+
+/// Also called by UR_HostRuleset when it starts: a mission launched from the Avenger waits for a key before any
+/// screen opens, and the test must press it (UR_AutoTest.HostTick).
+static function EnsureRunner(string Where)
+{
 	local UR_AutoTest Test;
 	local UR_AutoTestRunner Runner;
 	local WorldInfo World;
@@ -24,7 +31,7 @@ event OnInit(UIScreen Screen)
 	Runner = World.Spawn(class'UR_AutoTestRunner');
 	Runner.Test = Test;
 	Test.NextPhase();
-	`log("AUTOTEST runner started on screen " $ Screen.Class.Name $ " (role " $ Test.Role $ ")",, 'UnitedResistance');
+	`log("AUTOTEST runner started on " $ Where $ " (role " $ Test.Role $ ")",, 'UnitedResistance');
 }
 
 defaultproperties

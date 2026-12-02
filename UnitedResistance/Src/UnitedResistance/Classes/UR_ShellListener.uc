@@ -132,6 +132,11 @@ function Poll()
 	local int NumLines;
 
 	Spike = GetSpike();
+	// In a session on the main menu, a closed connection (the host left, or a player) must not make the game send
+	// us back to the title screen with "your profile has changed": the box says what happened. The game's own flag
+	// for that (it only silences the connection errors, XComGameViewportClient.SetProgressMessage).
+	if ((Spike.bHostingServer || Spike.IsJoiningOrConnected()) && class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController() != none)
+		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().bIgnoreNetworkMessages = true;
 	JoinState = Spike.PollJoin(POLL_INTERVAL);
 	if (Spike.bHostingServer)
 		class'UR_Players'.static.UpdatePresence(); // players who left the session (roll call)

@@ -38,6 +38,7 @@ var config bool HostInMission; // host: load the save first, then host from the 
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
+var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
@@ -62,6 +63,9 @@ var int NumSharedClients; // clients loading the mission at its first share
 var float AllSyncedTime;  // host: Elapsed when every client was synchronized
 var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
 var float CoopTime;
+var int AvStep;           // -FromAvenger: mission launch from the Avenger (AvengerLaunchTick)
+var int AvMissionID;
+var bool bSpawnedMission;
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
 var float NoSoldierSince;
 var float NetLogTime;     // last LogNetTransfer line (Elapsed)
@@ -356,6 +360,12 @@ function HostTick()
 		HostMissionEndTick();
 		return;
 	}
+	if (FromAvenger && bLoadRequested && AvStep < 3 && `TACTICALRULES == none
+		&& XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres) != none)
+	{
+		AvengerLaunchTick();
+		return;
+	}
 	if (`TACTICALRULES == none)
 	{
 		// Main menu: host with the HOST button of the co-op box (UR_ShellListener), wait for the clients to join the
@@ -412,6 +422,29 @@ function HostTick()
 	}
 	if (!bMissionReady)
 	{
+		// A mission launched from the Avenger waits for a key at the end of the loading screen ("press any key"):
+		// the ruleset waits for this flag, set by the key (UIDropshipHUD.OnUnrealCommand).
+		if (FromAvenger && Elapsed - NetLogTime > 10)
+		{
+			NetLogTime = Elapsed;
+			Info("host: waiting for the mission to start: ruleset state " $ `TACTICALRULES.GetStateName() $ ", continue flag "
+				$ class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination $ ", paused " $ (class'WorldInfo'.static.GetWorldInfo().Pauser != none)
+				$ ", movie " $ class'XComEngine'.static.IsAnyMoviePlaying() $ " (loading movie " $ class'XComEngine'.static.IsLoadingMoviePlaying() $ ")");
+		}
+		// The loading screen of a mission launched from the Avenger loops a movie until a key ("press any key"): the
+		// ruleset waits for it to stop (X2TacticalGameRuleset.CreateTacticalGame). Stop it like the key.
+		if (FromAvenger && WaitTime > 20 && class'XComEngine'.static.IsAnyMoviePlaying() && !class'XComEngine'.static.IsLoadingMoviePlaying()
+			&& `TACTICALRULES.GetStateName() == 'CreateTacticalGame')
+		{
+			Info("host: the loading screen's movie still plays, stopped like a key press");
+			`XENGINE.StopCurrentMovie();
+			WaitTime = 0;
+		}
+		if (FromAvenger && !class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination && WaitTime > 5)
+		{
+			Info("host: end of the loading screen, a key pressed to start the mission");
+			class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination = true;
+		}
 		if (`TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
 		{
@@ -2124,6 +2157,128 @@ function LogNetTransfer()
 		Text @= "CONN[" $ Idx $ "] send " $ NetMgr.Connections[Idx].CurrentSendHistoryIndex $ " recv " $ NetMgr.Connections[Idx].CurrentRecvHistoryIndex
 			$ " full " $ NetMgr.Connections[Idx].bHasFullHistory $ ";";
 	Info(Text);
+}
+
+/// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
+/// (XComGameState_MissionSite.SelectSquad, as a click on it), the squad screen's Launch button, then the Skyranger
+/// arrival screen's Confirm. The mission loads, then the usual flow (shared by itself, -CampaignEnd).
+function AvengerLaunchTick()
+{
+	local XComPlayerController PC;
+	local XComGameState_MissionSite Mission, Chosen;
+	local UISquadSelect SquadScreen;
+	local UISkyrangerArrives ArrivalScreen;
+	local string Reason;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	switch (AvStep)
+	{
+	case 0:
+		if (WaitTime < 15)
+			return;
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
+		{
+			if (Mission.Available)
+				Info("avenger: mission " $ Mission.GetMissionSource().DataName $ " available, can launch: " $ Mission.CanLaunchMission(Reason)
+					$ (Reason != "" ? " (" $ Reason $ ")" : "") $ ", map " $ Mission.GeneratedMission.Plot.MapName);
+			Reason = "";
+			if (Chosen == none && Mission.Available && Mission.CanLaunchMission() && Mission.GetMissionSource().DataName != 'MissionSource_Final')
+				Chosen = Mission;
+		}
+		if (Chosen == none && !bSpawnedMission)
+		{
+			// Only story missions (a finished campaign): add a guerrilla op like the game's SpawnMission cheat.
+			bSpawnedMission = true;
+			Info("avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)");
+			SpawnGuerrillaOp();
+			WaitTime = 10; // look again in 5 s
+			return;
+		}
+		if (!Check(Chosen != none, "avenger: a mission can be launched from the geoscape"))
+		{
+			Finish();
+			return;
+		}
+		AvMissionID = Chosen.ObjectID;
+		Info("avenger: launching " $ Chosen.GetMissionSource().DataName $ " (" $ Chosen.GeneratedMission.Plot.MapName $ ")");
+		Chosen.SelectSquad();
+		AvStep = 1;
+		NextPhase();
+		return;
+	case 1:
+		SquadScreen = UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+		if (SquadScreen == none || WaitTime < 5)
+		{
+			if (WaitTime > 60)
+			{
+				Fail("avenger: no squad screen 60 s after selecting the mission");
+				Finish();
+			}
+			return;
+		}
+		if (!Check(SquadScreen.CanLaunchMission(), "avenger: the squad screen can launch the mission"))
+		{
+			Finish();
+			return;
+		}
+		SquadScreen.OnLaunchMission(none);
+		AvStep = 2;
+		NextPhase();
+		return;
+	case 2:
+		ArrivalScreen = UISkyrangerArrives(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives'));
+		if (ArrivalScreen == none && WaitTime > 20)
+		{
+			// The flight needs the geoscape's time to run (not on the Avenger's view): do what the arrival screen's
+			// button does (UISkyrangerArrives.OnLaunchClicked: ConfirmMission).
+			Info("avenger: no Skyranger arrival screen after 20 s, confirming the mission directly");
+			XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(AvMissionID)).ConfirmMission();
+			AvStep = 3;
+			NextPhase();
+			return;
+		}
+		if (ArrivalScreen == none || WaitTime < 3)
+			return;
+		Pass("avenger: the Skyranger reached the mission after " $ int(WaitTime) $ " s");
+		ArrivalScreen.OnLaunchClicked(none);
+		AvStep = 3; // the mission loads: HostTick goes on in it
+		NextPhase();
+		return;
+	}
+}
+
+/// -FromAvenger: a guerrilla op in the starting region, as the game's SpawnMission cheat
+/// (XComHeadquartersCheatManager.SpawnMission 'MissionSource_GuerillaOp' 'Reward_Supplies').
+static function SpawnGuerrillaOp()
+{
+	local XComGameStateHistory History;
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersResistance ResHQ;
+	local XComGameState_MissionSite MissionState;
+	local X2MissionSourceTemplate MissionSource;
+	local XComGameState_WorldRegion RegionState;
+	local XComGameState_Reward RewardState;
+	local array<XComGameState_Reward> MissionRewards;
+	local X2RewardTemplate RewardTemplate;
+	local X2StrategyElementTemplateManager StratMgr;
+
+	History = `XCOMHISTORY;
+	XComHQ = XComGameState_HeadquartersXCom(History.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom'));
+	ResHQ = XComGameState_HeadquartersResistance(History.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersResistance'));
+	RegionState = XComGameState_WorldRegion(History.GetGameStateForObjectID(XComHQ.StartingRegion.ObjectID));
+	StratMgr = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
+	MissionSource = X2MissionSourceTemplate(StratMgr.FindStrategyElementTemplate('MissionSource_GuerillaOp'));
+	RewardTemplate = X2RewardTemplate(StratMgr.FindStrategyElementTemplate('Reward_Supplies'));
+	if (MissionSource == none || RewardTemplate == none)
+		return;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Spawn Mission");
+	RewardState = RewardTemplate.CreateInstanceFromTemplate(NewGameState);
+	RewardState.GenerateReward(NewGameState, ResHQ.GetMissionResourceRewardScalar(RewardState), RegionState.GetReference());
+	MissionRewards.AddItem(RewardState);
+	MissionState = XComGameState_MissionSite(NewGameState.CreateNewStateObject(class'XComGameState_MissionSite'));
+	MissionState.BuildMission(MissionSource, RegionState.GetRandom2DLocationInRegion(), RegionState.GetReference(), MissionRewards, , false, , float(24 * 3600));
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
 }
 
 /// The game's end-of-mission screen, if shown.

@@ -9,9 +9,16 @@
 //           The game calls it through the ruleset instance (`TACTICALRULES.InitializeUnitAbilities),
 //           so this static override is used. Exact class only: the MP ruleset (UR_ClientRuleset) is
 //           not affected.
+//           (dev) Starts the automated test's runner on the map at once (UR_AutoTestListener.EnsureRunner).
 //---------------------------------------------------------------------------------------
 
 class UR_HostRuleset extends X2TacticalGameRuleset;
+
+simulated event PostBeginPlay()
+{
+	super.PostBeginPlay();
+	class'UR_AutoTestListener'.static.EnsureRunner("the host's ruleset"); // does nothing unless the automated test runs
+}
 
 static simulated function InitializeUnitAbilities(XComGameState NewGameState, XComGameState_Unit NewUnit)
 {
