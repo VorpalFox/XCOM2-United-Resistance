@@ -36,6 +36,7 @@ var config int MaxSeconds;     // watchdog: quit after this many seconds whateve
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
+var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
@@ -1591,8 +1592,12 @@ function RunScenario()
 	case 12: // new turn: controls and selection like in solo
 		if (bBusy || WaitTime < 3)
 			break;
-		Check(PC.GetInputState() == 'ActiveUnit_Moving', "new turn: input state ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
 		Unit = GetSelectedUnit(PC);
+		// The selected soldier may have died during the enemy turn: the next one is selected a moment later
+		// (UR_ClientRuleset.EnsureSelectedUnit, every 0.25 s), give it 5 s.
+		if ((Unit == none || !`TACTICALRULES.UnitHasActionsAvailable(Unit)) && WaitTime < 8)
+			break;
+		Check(PC.GetInputState() == 'ActiveUnit_Moving', "new turn: input state ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
 		Check(Unit != none && `TACTICALRULES.UnitHasActionsAvailable(Unit), "new turn: a soldier that can act is selected");
 		if (Unit != none && PointCursorNear(PC, Unit))
 		{
@@ -1922,9 +1927,33 @@ function HostMissionEndTick()
 			Finish();
 			return;
 		}
+		if (LoadInMission)
+		{
+			// Like Load in the pause menu: a save loaded from the mission (the same one: the test only has it).
+			Info("mission end: the host loads a save from the mission");
+			class'UR_PauseMenuListener'.static.FindMenu().OnUCancel();
+			`ONLINEEVENTMGR.LoadGame(`ONLINEEVENTMGR.SaveNameToID(SaveFile), OnHostSaveLoaded);
+			MEStep = 10;
+			NextPhase();
+			return;
+		}
 		Info("mission end: the host leaves the mission (pause menu, Exit)");
 		class'UR_PauseMenuListener'.static.FindMenu().Disconnect();
 		MEStep = 2;
+		NextPhase();
+		return;
+	case 10: // -LoadInMission: the new mission is there, the shared one is over
+		if (`TACTICALRULES == none || GetSpike().bOwnershipSet || class'UR_HostTacticalListener'.static.FindHUD() == none)
+		{
+			if (WaitTime > 180)
+			{
+				Fail("mission end: the save loaded from the mission did not end the shared mission after 180 s");
+				Finish();
+			}
+			return;
+		}
+		Check(GetSpike().bHostingServer, "mission end: the save loaded from the mission, the host still hosts the session, the soldiers forgotten");
+		MEStep = 4; // the second mission is shared once the clients are back (case 4, then 5)
 		NextPhase();
 		return;
 	case 2:

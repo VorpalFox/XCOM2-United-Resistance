@@ -25,9 +25,9 @@ event OnInit(UIScreen Screen)
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike == none || Spike.bIsSharedMissionClient)
 		return;
-	// A new tactical world: the mission shared before (if any) is over.
+	// A new tactical world: the mission shared before (if any) is over (the host loaded another save from it).
 	if (Spike.bHostingServer)
-		class'UR_Players'.static.EndSharedMission();
+		Spike.OnHostLeftMission(true);
 	StatusText = Screen.Spawn(class'UIText', Screen).InitText('UR_HostStatusText');
 	StatusText.AnchorTopCenter();
 	StatusText.SetPosition(-350, 110);

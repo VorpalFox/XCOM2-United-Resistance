@@ -294,7 +294,8 @@ static function StartRollCall()
 
 	Spike = GetSpike();
 	Spike.RollCallAnswers.Length = 0;
-	Spike.RollCallDeadline = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds + ROLL_CALL_DELAY;
+	Spike.RollCallStart = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	Spike.RollCallDeadline = Spike.RollCallStart + ROLL_CALL_DELAY;
 	Params.Length = 0;
 	SendToSlot(ALL_SLOTS, CMD_ROLL_CALL, Params);
 	`log("Players: connection closed, roll call",, 'UnitedResistance');
@@ -332,9 +333,10 @@ static function UpdatePresence()
 		for (Slot = HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
 		{
 			PlayerState = Spike.PlayerStates[Slot];
-			// a player loading the map or coming back from the mission is checked by its own delay
+			// a player loading the map or coming back from the mission is checked by its own delay; a player whose
+			// state changed since the call (joined again meanwhile: the call went to its old connection) is there
 			if (Spike.RollCallAnswers.Find(Slot) != INDEX_NONE || PlayerState == STATE_LOADING || PlayerState == STATE_EMPTY || PlayerState == STATE_AWAY
-				|| PlayerState == STATE_ENDING)
+				|| PlayerState == STATE_ENDING || Spike.PlayerStateTimes[Slot] > Spike.RollCallStart)
 				continue;
 			if (PlayerState == STATE_LOBBY || `TACTICALRULES == none)
 			{

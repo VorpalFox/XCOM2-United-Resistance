@@ -87,6 +87,7 @@ var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
+var float RollCallStart;              // host: RealTimeSeconds when the roll call was sent
 var bool bHelloSent;                  // client: UR_Hello sent for this connection
 var string JoinRefusal;               // client: the host refused us (reason)
 
@@ -372,13 +373,16 @@ static function bool IsSteamId(string Text)
 /// through "servertravel", not measured yet. With nobody in the session, restart the server at once (nobody to drop);
 /// else call the roll: a player who answers proves the server alive, no answer at all means it is dead
 /// (UR_ServerProbe restarts it).
-function OnHostLeftMission()
+/// bOnlyIfShared: on a new mission map (UR_HostTacticalListener), only after a shared mission (the host loaded
+/// another save from the mission; loading from the main menu keeps the server, measured).
+function OnHostLeftMission(optional bool bOnlyIfShared)
 {
 	local UR_ServerProbe Probe;
 
 	if (!bHostingServer)
 		return;
-	class'UR_Players'.static.EndSharedMission();
+	if (!class'UR_Players'.static.EndSharedMission() && bOnlyIfShared)
+		return;
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) + class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_ENDING) == 0)
 	{
 		RestartServer();
