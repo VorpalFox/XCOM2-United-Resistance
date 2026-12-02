@@ -2,17 +2,17 @@
 
 Publication en **« Amis uniquement »** depuis le compte Steam de l'auteur, avec ModBuddy (guide du SDK : *XCOM2 SDK QuickStart_FR.pdf*, « Mise en ligne sur Steam Workshop »).
 
-## Première publication
+Objet Workshop : **3849609568** (https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568), créé le 2026-12-02.
 
-1. Steam : Communauté → Workshop → Vos fichiers → *Consulter la convention*, l'accepter.
-2. Lancer ModBuddy (Steam → Outils → *XCOM 2 War of the Chosen SDK*), ouvrir `UnitedResistance.XCOM_sln`.
-3. **Tools → Publish** : compile (identifiant de build compris) et envoie.
-4. Commiter `UnitedResistance/UnitedResistance.x2proj` : ModBuddy y a écrit le numéro Workshop (`<SteamPublishID>`), sans lequel chaque publication créerait un nouvel objet.
-5. Page du mod (Workshop → Vos fichiers) : visibilité **Amis uniquement** (un premier envoi est caché), titre **United Resistance (WOTC Co-Op)**, coller la description ci-dessous. Le projet s'appelle `UnitedResistance` (sans espaces ni parenthèses : ModBuddy cherche le mod dans un dossier de ce nom), c'est donc le titre envoyé par défaut.
+## Publier (première fois ou mise à jour)
 
-## Mise à jour
+1. Commiter, puis compiler avec `build.cmd`. **ModBuddy ne recompile pas avant d'envoyer** (constaté à la première publication) : il envoie le dossier `XComGame\Mods\UnitedResistance` du SDK tel que la dernière compilation l'a laissé. Compilé sur un dépôt commité, l'identifiant de build est le commit seul.
+2. Lancer ModBuddy **en administrateur, directement depuis son dossier** : `XCOM 2 War of the Chosen SDK\Binaries\Win32\ModBuddy\XCOM ModBuddy.exe`, clic droit → Exécuter en tant qu'administrateur (Steam ouvert et connecté). Lancé depuis Steam, Publish échoue avec « Could not obtain a publishing ID from Valve » (`Steam\logs\workshop_log.txt` : « Access Denied ») : problème connu du SDK WOTC.
+3. Ouvrir `UnitedResistance.XCOM_sln`, **Tools → Publish**. Le résultat est dans `Steam\logs\workshop_log.txt` (« Upload finished … OK »).
+4. ModBuddy met à jour le même objet grâce à `UnitedResistance/PublishedFileId.ID` (écrit à la première publication, commité). Le numéro est aussi dans le `.x2proj` (`<SteamPublishID>`), d'où la compilation l'écrit dans le `.XComMod`.
+5. Première publication seulement : page du mod (Workshop → Vos fichiers), visibilité **Amis uniquement** (un premier envoi est caché), titre **United Resistance (WOTC Co-Op)**, coller la description ci-dessous. Le projet s'appelle `UnitedResistance` (ModBuddy cherche le mod dans un dossier de ce nom, sans espaces ni parenthèses), c'est donc le titre envoyé par défaut.
 
-Commiter, puis **Tools → Publish**. L'ami redémarre Steam ou le jeu.
+Après une mise à jour, l'ami redémarre Steam ou le jeu.
 
 ## À savoir
 
