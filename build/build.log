@@ -1,0 +1,15 @@
+Sourcing C:\Users\fgros\Documents\Perso\Repos\XCOM2-United-Resistance\.scripts\X2ModBuildCommon\build_common.ps1
+Build Common Loading
+Sourcing C:\Users\fgros\Documents\Perso\Repos\XCOM2-United-Resistance\.scripts\X2ModBuildCommon\clean_cooker_output.ps1
+Build id: 22d7e0c
+SDK Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK
+Game Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen
+Erreur lors de la mise en forme d’une chaîne : Le format de la chaîne d'entrée est incorrect..
+Au caractère 
+C:\Users\fgros\Documents\Perso\Repos\XCOM2-United-Resistance\.scripts\X2ModBuildCommon\build_common.ps1:220 : 4
++             ThrowFailure ("The path '{}' doesn't exist. Please adjust ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation : (The path '{}' d...nfig and retry.:String) [], ParentContainsErrorRec 
+   ordException
+    + FullyQualifiedErrorId : FormatError
+ 
