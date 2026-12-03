@@ -711,6 +711,13 @@ function HostStrategyTick(float DeltaTime)
 		return;
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) > 0)
 	{
+		// New campaign: the intro plays on the Avenger map before the HQ exists (2 frames, then Gatecrasher):
+		// share only once the host's Avenger or Geoscape is on screen.
+		if (!HostStrategyReady())
+		{
+			StrategyShareWait = 0;
+			return;
+		}
 		StrategyShareWait += DeltaTime;
 		if (StrategyShareWait >= STRATEGY_SHARE_DELAY)
 		{
@@ -741,6 +748,17 @@ function HostStrategyTick(float DeltaTime)
 }
 
 /// Host on the Avenger: the players of the main menu get the campaign (full history) and open the Avenger.
+/// Host: the Avenger (its HUD) or the Geoscape is on screen, the strategy layer is running.
+function bool HostStrategyReady()
+{
+	local XComHQPresentationLayer Pres;
+
+	Pres = `HQPRES;
+	if (Pres == none || Pres.ScreenStack == none)
+		return false;
+	return Pres.ScreenStack.GetScreen(class'UIAvengerHUD') != none || Pres.ScreenStack.GetScreen(class'UIStrategyMap') != none;
+}
+
 function ShareStrategy()
 {
 	local array<byte> Params;
