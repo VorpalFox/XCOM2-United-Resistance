@@ -28,19 +28,21 @@ D'où l'architecture proposée, symétrique du tactique : le client fait tourner
 - **Temps de chargement** : l'historique d'une campagne avancée fait plusieurs Mo (7,3 Mo mesurés, 24 s avec `UR_HistorySender`) ; à envoyer à chaque retour à l'Avenger, ou une fois puis en partiel.
 - **Écrans réservés à l'hôte** : chez le client, les écrans de décision (recherche, construction, géoscape) doivent être en lecture seule ou fermés.
 
-## Plan proposé
+## Décisions (2026-12-03, avec l'utilisateur)
 
-| Étape | Contenu | Décision à la fin |
+- Objectif : chacun gère ses soldats ; tous partagent le même Avenger ; des actions de campagne pour les clients viendront plus tard.
+- Escouade : tout le monde voit toute l'escouade (6 soldats au plus), chacun ne modifie que ses soldats (plutôt que deux escouades séparées).
+- Chez le client, toute modification est d'abord **bloquée à la source** (filet de sécurité), puis les boutons d'action sont **retirés ou grisés écran par écran** pour montrer ce qu'il ne peut pas faire ; ils seront remis à mesure que des actions seront permises.
+
+## Feuille de route
+
+| # | Étape | État |
 |---|---|---|
-| **0. Avant** | Test avec un ami via Steam (mode Steam, DLC différents). Le niveau 2 doit marcher entre deux vrais PC avant d'aller plus loin. | — |
-| **1. Spike (1 à 2 sessions)** | Au retour à l'Avenger, l'hôte envoie l'historique de la stratégie ; le client ouvre l'Avenger depuis cet historique, en **spectateur** : il peut se promener (armurerie, géoscape), toute soumission d'état est bloquée et notée dans le log. Mesures : l'Avenger se charge-t-il ? Qu'est-ce qui tente de modifier la partie tout seul (temps, événements, alertes) ? Combien de temps ? | Si ça charge et que ce qui bouge tout seul est maîtrisable : étape 2. Sinon : repli sur des écrans du mod au menu principal (liste de mes soldats, choix de promotion), bien plus limités. |
-| **2. Mes soldats** | Les soumissions du client sur ses soldats (équipement, promotion, apparence) partent à l'hôte (`SendMergeGameState` ou notre propre commande), sont vérifiées, intégrées, rediffusées. Refus d'un état périmé. Test automatique : le client équipe et promeut un soldat. | — |
-| **3. Escouade partagée** | Tous les joueurs voient l'écran d'escouade de l'hôte en direct et choisissent leurs soldats ; la mission part de l'Avenger pour tout le monde (plus de passage par le menu principal). | — |
-| **4. Finitions** | Lecture seule des écrans de l'hôte chez les clients, indicateurs « l'hôte est dans tel écran », reconnexion pendant la stratégie. | — |
+| 1 | **Avenger identique chez le client, toute modification bloquée.** Au retour à l'Avenger, l'hôte envoie l'historique de la stratégie ; le client ouvre l'Avenger depuis cet historique ; toute soumission d'état chez lui est interceptée, refusée (« réservé à l'hôte ») et notée dans le log ; il reçoit ensuite les changements de l'hôte (historiques partiels). Mesures : chargement, temps, ce qui se déclenche tout seul (temps du géoscape, événements, alertes), écrans qui ne se rafraîchissent pas. | 🚧 |
+| 2 | **Boutons d'action retirés ou grisés chez le client**, écran par écran, en commençant par les plus visibles (recherche, ingénierie, géoscape, armurerie). | — |
+| 3 | **Attribution des soldats enregistrée dans la campagne** : un objet d'état du mod dans l'historique de l'hôte (sauvegardé avec la campagne, reçu par les clients avec l'historique) remplace la répartition prévue pour la session (`PlannedUnitIDs` / `PlannedOwners`). | — |
+| 4 | **Armurerie : chacun gère ses soldats** (équipement, promotions, apparence). Les soumissions du client sur ses soldats partent à l'hôte (`SendMergeGameState` ou commande du mod), sont vérifiées, intégrées et rediffusées ; un état construit sur une version périmée est refusé. | — |
+| 5 | **Escouade partagée** : tous voient l'écran d'escouade de l'hôte en direct, chacun modifie ses soldats ; la mission part de l'Avenger pour tout le monde. | — |
+| 6 | **Actions de campagne pour les clients** (plus tard). | — |
 
-L'étape 1 décide de tout le reste : c'est elle qu'il faut faire en premier, avant d'écrire du code pour les étapes suivantes.
-
-## Questions pour l'utilisateur
-
-- Le périmètre (chacun ses soldats + escouade partagée, décisions à l'hôte) convient-il ?
-- Les amis doivent-ils pouvoir agir sur la campagne pendant que l'hôte est dans un écran, ou seulement quand l'hôte est sur une vue « libre » (simplifie les conflits) ?
+Avant l'usage réel : le test avec un ami via Steam (mode Steam, DLC différents), qui ne bloque pas les étapes 1 et 2. Si l'étape 1 échoue (Avenger impossible à charger ou à figer chez le client) : repli sur des écrans du mod au menu principal (liste de mes soldats, choix de promotion), bien plus limités.
