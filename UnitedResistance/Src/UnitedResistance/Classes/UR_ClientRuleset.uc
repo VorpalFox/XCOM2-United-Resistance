@@ -17,6 +17,11 @@ var bool bInteractive; // set once the mission is loaded and the replay is runni
 var int LastSelectedUnitID;
 var bool bLastSelectedUnitCouldAct;
 
+// CheckMissionEnd: history frames already searched, end frame seen, summary shown.
+var int MissionEndCheckedIndex;
+var bool bMissionEndSeen;
+var bool bMissionEndShown;
+
 const CONTROL_CHECK_INTERVAL = 0.25;
 
 /// True on a co-op client once the mission is synchronized with the host (used by the class overrides).
@@ -63,9 +68,66 @@ function EnsurePlayerControl()
 	if (LocalController == none)
 		return;
 
+	CheckMissionEnd();
+	if (bMissionEndShown)
+		return;
 	EnsureControllingPlayer(LocalController);
 	EnsureInputState(LocalController);
 	EnsureSelectedUnit(LocalController);
+}
+
+/// The host's game ended (rule frame TacticalGameEnd, its state EndTacticalGame shows the summary there): once the
+/// end is visualized (cinematic played), show the same mission summary as the host (same conditions). The client's
+/// replay never enters EndTacticalGame, so without this its screen stays black.
+function CheckMissionEnd()
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_TacticalGameRule RuleContext;
+	local int Index, LastIndex;
+
+	if (bMissionEndShown)
+		return;
+	History = `XCOMHISTORY;
+	LastIndex = History.GetCurrentHistoryIndex();
+	if (!bMissionEndSeen)
+	{
+		for (Index = Max(MissionEndCheckedIndex + 1, History.FindStartStateIndex()); Index <= LastIndex; ++Index)
+		{
+			RuleContext = XComGameStateContext_TacticalGameRule(History.GetGameStateFromHistory(Index).GetContext());
+			if (RuleContext != none && RuleContext.GameRuleType == eGameRule_TacticalGameEnd)
+			{
+				bMissionEndSeen = true;
+				break;
+			}
+		}
+		MissionEndCheckedIndex = LastIndex;
+		if (!bMissionEndSeen)
+			return;
+	}
+	if (!`XCOMVISUALIZATIONMGR.VisualizerIdleAndUpToDateWithHistory())
+		return;
+	bMissionEndShown = true;
+	`log("ClientRuleset: the host's mission ended, showing the mission summary",, 'UnitedResistance');
+	if (`REPLAY.bInTutorial || MissionSourceIs('MissionSource_Final') || MissionSourceIs('MissionSource_LostAndAbandoned'))
+		return;
+	if (class'XComGameState_HeadquartersAlien'.static.WasChosenOnMission() && !MissionSourceIs('MissionSource_ChosenStronghold'))
+		`PRES.UIChosenMissionSummaryScreen();
+	else
+		`PRES.UIMissionSummaryScreen();
+}
+
+/// The mission's source (the ruleset's IsLostAndAbandonedMission and IsChosenShowdownMission exist only in its
+/// EndTacticalGame state).
+function bool MissionSourceIs(name SourceName)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_MissionSite MissionState;
+
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	if (XComHQ == none)
+		return false;
+	MissionState = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.MissionRef.ObjectID));
+	return MissionState != none && MissionState.GetMissionSource().DataName == SourceName;
 }
 
 /// The controller's "controlling player" is used to cycle units (Tab, buttons) and to end the turn.
