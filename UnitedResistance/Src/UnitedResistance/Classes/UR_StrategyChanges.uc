@@ -37,7 +37,7 @@ const MAX_ID_RESERVE = 10000;                    // ObjectIDs the host reserves 
 static function bool TryForward(XComGameState NewState)
 {
 	local XComGameStateContext_ChangeContainer Context;
-	local XComGameState_BaseObject StateObject;
+	local XComGameState_BaseObject StateObject, Current;
 	local UR_NetSpike Spike;
 	local array<int> NewIDs;
 	local string Reason;
@@ -47,10 +47,12 @@ static function bool TryForward(XComGameState NewState)
 	Context = XComGameStateContext_ChangeContainer(NewState.GetContext());
 	if (Spike == none || Context == none || Spike.LocalSlot <= 0)
 		return false;
-	// The objects this change creates: not in our history yet.
+	// The objects this change creates. CreateNewStateObject registers them in the history at once, so the history
+	// may already return them: new is "unknown" or "known only through this pending state".
 	foreach NewState.IterateByClassType(class'XComGameState_BaseObject', StateObject)
 	{
-		if (`XCOMHISTORY.GetGameStateForObjectID(StateObject.ObjectID) == none)
+		Current = `XCOMHISTORY.GetGameStateForObjectID(StateObject.ObjectID);
+		if (Current == none || Current == StateObject || Current.GetParentGameState() == NewState)
 			NewIDs.AddItem(StateObject.ObjectID);
 	}
 	BaseFrame = `XCOMHISTORY.GetNumGameStates();
@@ -206,6 +208,9 @@ static function bool CheckState(XComGameState GameState, string PlayerId, int Ba
 			break;
 		++NumObjects;
 		Current = History.GetGameStateForObjectID(StateObject.ObjectID);
+		// On the client, an object just created is already known to the history, through this very state.
+		if (Current != none && (Current == StateObject || Current.GetParentGameState() == GameState))
+			Current = none;
 		if (NewIDs.Find(StateObject.ObjectID) != INDEX_NONE)
 		{
 			// A new object: an item for the player's soldiers or the Avenger's inventory.
