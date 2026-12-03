@@ -118,7 +118,9 @@ event Tick(float DeltaTime)
 
 	++NumSends;
 	`log("HostSync: send #" $ NumSends $ ": frames" @ LastSentNumStates @ "->" @ NumStates
-		@ "(" $ (NumStates - LastSentNumStates) $ " new), ruleset state=" $ `TACTICALRULES.GetStateName(),, 'UnitedResistance');
+		@ "(" $ (NumStates - LastSentNumStates) $ " new), ruleset state=" $ `TACTICALRULES.GetStateName()
+		$ ", network manager: " $ `XCOMNETMANAGER.ContextHistory.Length $ " contexts, " $ `XCOMNETMANAGER.InGameData.Length $ " in, "
+		$ `XCOMNETMANAGER.OutGameData.Length $ " out",, 'UnitedResistance');
 	QueuedBefore = `XCOMNETMANAGER.OutGameData.Length;
 	`XCOMNETMANAGER.SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	// A big partial history (campaign) is paced like the full one (UR_HistorySender); a small one goes at once.

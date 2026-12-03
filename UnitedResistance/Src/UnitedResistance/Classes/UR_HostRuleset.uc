@@ -13,6 +13,7 @@
 //             (UR_NetSpike.SuspendServer, opened again by UR_HostTacticalListener once the mission is created).
 //             With a connection, the game skips the solo steps of the mission creation: aliens, objectives,
 //             intro (the loading then waits for it forever).
+//           - OnCleanupWorld: empties the network manager's contexts of the mission (they keep the map alive).
 //           (dev) Starts the automated test's runner on the map at once (UR_AutoTestListener.EnsureRunner).
 //---------------------------------------------------------------------------------------
 
@@ -21,7 +22,28 @@ class UR_HostRuleset extends X2TacticalGameRuleset;
 simulated event PostBeginPlay()
 {
 	super.PostBeginPlay();
+	SubscribeToOnCleanupWorld();
 	class'UR_AutoTestListener'.static.EnsureRunner("the host's ruleset"); // does nothing unless the automated test runs
+}
+
+/// Leaving the map. With a connection the game believes it is a multiplayer game: the network manager (an engine
+/// object, it outlives the map) keeps a context per action in ContextHistory, and a context points to visualization
+/// actions of the map (CachedBeginMarker, an X2Action). The map could not be freed: crash when loading the Avenger
+/// after a long mission ("World ... not cleaned up by garbage collection"). The MP ruleset empties it the same way
+/// (X2TacticalMPGameRuleset.Cleanup); the connection stays.
+simulated event OnCleanupWorld()
+{
+	local XComGameStateNetworkManager NetMgr;
+
+	NetMgr = `XCOMNETMANAGER;
+	if (NetMgr != none)
+	{
+		`log("HostRuleset: leaving the map, the network manager kept " $ NetMgr.ContextHistory.Length $ " contexts from the mission"
+			$ (NetMgr.ContextHistory.Length > 0 ? ": emptied" : ""),, 'UnitedResistance');
+		if (NetMgr.ContextHistory.Length > 0)
+			NetMgr.ResetConnectionData();
+	}
+	super.OnCleanupWorld();
 }
 
 simulated state CreateTacticalGame
