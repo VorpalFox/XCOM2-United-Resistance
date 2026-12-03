@@ -191,5 +191,3 @@ Ce que le test automatique ne peut pas voir (l'image), à regarder à la prochai
 - **Caméra du client** : pendant le tour ennemi, la caméra doit aller sur les ennemis hors de vue comme chez l'hôte (« Activité extraterrestre »), sans à-coups ni double cadrage.
 - **Avenger chez le client (niveau 3)** : en campagne, le client doit voir le même Avenger que l'hôte ; la ligne « AVENGER DE L'HÔTE : CONSULTATION SEULEMENT » en haut, lisible, sans cacher le titre des écrans ; tous les boutons d'action grisés (ou cachés : scans du géoscape), seuls la navigation et les boutons qui ferment restent actifs, « Réservé à l'hôte » au clic. À regarder aussi : les écrans d'installation (personnel, améliorations) ; le temps du géoscape (défile-t-il chez le client ?) ; un écran ouvert pendant que l'hôte change quelque chose (se met-il à jour ?).
 - **Ligne de fin de tour** : position en haut de l'écran, lisibilité des couleurs (le bleu foncé de l'hôte sur le décor), qu'elle ne masque rien d'important.
-
-## 7 - Retour de tests
