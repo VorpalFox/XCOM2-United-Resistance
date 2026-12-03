@@ -1,209 +1,225 @@
-﻿[0007.77] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
-[0011.07] Log: Checking DLC installation for C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance ...
-[0023.59] UnitedResistance: Mod loaded - templates created.
-[0023.59] UnitedResistance: StandardAim hit calcs replaced in 13 ability templates (4 distinct objects)
-[0023.59] UnitedResistance: Overwatch visualization replaced in 5 ability templates
-[0023.59] UnitedResistance: NetSpike created
-[0023.59] UnitedResistance: Framing: visualization wrapped in 386 ability templates
-[0023.59] UnitedResistance: FinalizeHack rule replaced in 8 ability templates
-[0035.95] Log: NVAPI Error Couldn't initialize or not an Nvidia card: 
-[0037.90] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0068.40] UnitedResistance: AUTOTEST config: role=client save=save_UR_Test_Geoscape validUntil=202612031547 now=202612031529 -> ACTIVE
-[0068.40] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0068.40] UnitedResistance: Shell: co-op box: no session, 
-[0076.42] UnitedResistance: AUTOTEST client: joining 127.0.0.1 (attempt 1)
-[0076.42] UnitedResistance: AUTOTEST PASS: client: the main menu box has the JOIN button
-[0076.60] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
-[0076.60] UnitedResistance: Join: ForceConnectionAttempt -> OK
-[0076.91] UnitedResistance: Settings: new player id 1BDC8388BCC0DA40
-[0076.91] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0076.91] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
-[0076.92] UnitedResistance: Welcomed by the host: you are player 2
-[0076.92] UnitedResistance: Ownership: soldiers planned for us: none
-[0077.41] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)
-[0077.41] UnitedResistance: AUTOTEST PASS: client: the main menu box lists the players (<font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)</font>)
-[0077.41] UnitedResistance: AUTOTEST PASS: client: in the session, the box shows LEAVE instead of HOST / JOIN
-[0077.41] UnitedResistance: AUTOTEST PASS: client: in the session, the main menu's game buttons (new game, load...) are disabled
-[0104.60] UnitedResistance: Received load strategy request
-[0104.61] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0114.62] UnitedResistance: AUTOTEST INFO: net: in 5040, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0120.74] UnitedResistance: Received full history: 435770 frames, map 'Plot_RFT_01'
-[0120.74] UnitedResistance: Strategy: opening the host's Avenger (435770 frames)
-[0120.76] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0122.98] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0123.01] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0123.06] UnitedResistance: HQGame: the host's Avenger, loaded from its history (435770 frames)
-[0124.36] UnitedResistance: AUTOTEST PASS: client: on the host's Avenger, loaded from its history (435770 frames), changes blocked, network errors silenced
-[0131.19] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Pre Mission End UI Sequence Hook
-[0137.81] UnitedResistance: AUTOTEST PASS: client avenger: the screen says the Avenger is the host's, view only (UIFacilityGrid: visible=True text=<p align='CENTER'><font size='20' color='#fdce2b'>HOST'S AVENGER: VIEW ONLY</font></p>)
-[0137.83] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Open Choose Research Event
-[0139.81] UnitedResistance: AUTOTEST PASS: client avenger: the research screen opens (0 entries)
-[0139.81] UnitedResistance: AUTOTEST PASS: client avenger: every research entry is greyed (0 not)
-[0139.81] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
-[0139.81] UnitedResistance: AUTOTEST PASS: client avenger: confirming a research only says it is reserved to the host (nothing submitted)
-[0143.20] UnitedResistance: AUTOTEST PASS: client avenger: the armory opens (8 actions)
-[0143.20] UnitedResistance: AUTOTEST PASS: client avenger: every armory action is greyed (0 not)
-[0144.20] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Entered Build Facilities
-[0147.20] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIBuildFacilities (0)
-[0148.22] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Open Build Items Event
-[0151.22] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_BuildItems (0)
-[0155.22] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_Storage (0)
-[0156.31] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Trigger Events: Covert Actions Facility
-[0159.26] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UICovertActions (0)
-[0159.26] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Clear Covert Action Staff Slots
-[0160.26] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Trigger Event: View Strategy Policies
-[0160.32] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Policy Screen Init
-[0160.33] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Clear New Faction Cards Array
-[0160.33] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Clear New Faction Cards Array
-[0160.47] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC New Popup Event
-[0163.26] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyPolicy (0)
-[0164.28] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Geoscape Pause
-[0164.44] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Event Trigger: View Final Mission
-[0164.44] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC UIMission: Update Chosen Spawning Tags
-[0164.44] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC UIMission: UpdateMissionTacticalTags
-[0164.44] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC UIMission: AddMissionTacticalTags
-[0164.45] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Trigger Event: On Shadow Chamber UI Display
-[0167.43] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyMap (scan buttons) (0)
-[0167.43] UnitedResistance: AUTOTEST PASS: client avenger: the mission window UIMission_GoldenPath: launch greyed, cancel active (0 active, 1 close button(s))
-[0167.44] UnitedResistance: AUTOTEST INFO: client avenger: 17 change(s) of our game blocked so far, 0 partial histories received
-[0168.43] UnitedResistance: Spike: client sends probe 0 (SendMergeGameState) on Jane Kelly (409), frames 435770, current history index 435769, out queue 0
-[0168.44] UnitedResistance: Spike: client after the send: frames 435770, state history index -1, out queue 17, latest nickname URProbe0
-[0176.44] UnitedResistance: Spike: client (before probe 1): frames 435770, probe soldier nickname URProbe0
-[0176.44] UnitedResistance: Spike: client sends probe 1 (SendGameState) on Jane Kelly (409), frames 435770, current history index 435769, out queue 0
-[0176.45] UnitedResistance: Spike: client after the send: frames 435770, state history index -1, out queue 17, latest nickname URProbe0
-[0184.44] UnitedResistance: Spike: client (8 s after probe 1): frames 435770, probe soldier nickname URProbe0
-[0184.44] UnitedResistance: AUTOTEST INFO: spike: probes sent, see the 'Spike:' lines of both logs (0 partial histories received)
-[0214.62] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/762 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/762 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/762 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/762 raw 608 tick 0; CONN[0] send 0 recv 435769 full True;
-[0217.56] UnitedResistance: Received partial history: now 435771 frames
-[0217.56] UnitedResistance: Spike: client (partial history): frames 435771, probe soldier nickname URProbe0
-[0217.57] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0219.06] UnitedResistance: Ownership: soldiers planned for us: none
-[0220.18] UnitedResistance: AUTOTEST INFO: net: in 21, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/921 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/921 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/921 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/921 raw 608 tick 0; CONN[0] send 0 recv 435770 full True;
-[0223.47] UnitedResistance: Received partial history: now 435780 frames
-[0223.47] UnitedResistance: Spike: client (partial history): frames 435780, probe soldier nickname URProbe0
-[0223.49] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0225.49] UnitedResistance: Ownership: soldiers planned for us: Spark-005
-[0225.50] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003
-[0225.50] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003, Ashley Flores
-[0225.50] UnitedResistance: AUTOTEST PASS: client: the soldiers planned for us arrived (Spark-005, Spark-003, Ashley Flores)
-[0226.73] UnitedResistance: AUTOTEST INFO: net: in 9, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/750 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/750 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/750 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/750 raw 608 tick 0; CONN[0] send 0 recv 435779 full True;
-[0229.71] UnitedResistance: Received partial history: now 435785 frames
-[0229.71] UnitedResistance: Spike: client (partial history): frames 435785, probe soldier nickname URProbe0
-[0229.73] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0230.29] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/712 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/712 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/712 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/712 raw 608 tick 0; CONN[0] send 0 recv 435784 full True;
-[0233.20] UnitedResistance: Received partial history: now 435786 frames
-[0233.20] UnitedResistance: Spike: client (partial history): frames 435786, probe soldier nickname URProbe0
-[0233.21] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0241.89] UnitedResistance: AUTOTEST INFO: net: in 9, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/746 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/746 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/746 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/746 raw 608 tick 0; CONN[0] send 0 recv 435785 full True;
-[0244.87] UnitedResistance: Received partial history: now 435790 frames
-[0244.87] UnitedResistance: Spike: client (partial history): frames 435790, probe soldier nickname URProbe0
-[0244.89] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0264.43] UnitedResistance: Connection closed (index 0), role now=client, connections=1
-[0264.43] UnitedResistance: Connection to the host lost on the Avenger: back to the main menu to join again
-[0265.43] UnitedResistance: StrategyClient: back to the main menu
-[0268.14] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0270.09] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0270.20] UnitedResistance: Back to the main menu from the host's Avenger (17 change(s) blocked, 5 partial histories received)
-[0270.21] UnitedResistance: Leave: disconnected
-[0270.21] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
-[0270.21] UnitedResistance: Join: ForceConnectionAttempt -> OK
-[0270.21] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0270.21] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
-[0272.17] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0274.16] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0276.17] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0278.18] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0280.17] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0282.16] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0284.16] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0286.17] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0286.19] UnitedResistance: Welcomed by the host: you are player 2
-[0286.67] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Ashley Flores
-[0306.37] UnitedResistance: Ownership (received from the host): Else Andersen=host, Ashley Flores=player 2, Tareq Hashim=host, Spark-003=player 2, Spark-004=host, Spark-005=player 2, 146574=host
-[0306.99] UnitedResistance: Received load mission request
-[0306.99] UnitedResistance: Load mission: waiting (requested=True, history=False)
-[0306.99] UnitedResistance: AUTOTEST INFO: net: in 9, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7350 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7350 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7350 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7350 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0316.99] UnitedResistance: AUTOTEST INFO: net: in 5033, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7350 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7350 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7350 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7350 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0322.83] UnitedResistance: Received full history: 436395 frames, map 'Plot_SLM_Train_Overpass'
-[0322.83] UnitedResistance: Load mission: 'open Plot_SLM_Train_Overpass?game=XComGame.XComMPTacticalGame'
-[0322.84] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0324.74] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0324.81] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0343.54] UnitedResistance: DlcParts: Torso AlienMed_Std_A_M -> CnvMed_Std_A_M
-[0343.54] UnitedResistance: DlcParts: Helmets DLC_60_Helmet_Archon_M -> Helmet_0_NoHelmet_M
-[0343.54] UnitedResistance: DlcParts: Torso DLC_30_PwrMed_Torso_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: DlcParts: Arms DLC_30_PWrMed_Arms_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: DlcParts: Legs DLC_30_PwrMed_Legs_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: DlcParts: Legs DLC_30_PwrMed_Legs_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: DlcParts: Torso AlienMed_Std_A_M -> CnvMed_Std_A_M
-[0343.54] UnitedResistance: DlcParts: Helmets DLC_60_Helmet_Archon_M -> Helmet_0_NoHelmet_M
-[0343.54] UnitedResistance: DlcParts: Torso DLC_30_PwrMed_Torso_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: DlcParts: Arms DLC_30_PWrMed_Arms_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: DlcParts: Legs DLC_30_PwrMed_Legs_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: DlcParts: Legs DLC_30_PwrMed_Legs_A_F -> CnvMed_Std_A_F
-[0343.54] UnitedResistance: ClientRuleset: test client, 12 DLC body part(s) replaced before creating the units
-[0346.45] UnitedResistance: AUTOTEST CAMERA t=231 frame=436394 vis=-1 turn=XCom cams=[FollowMouseCursor] focus=none near=nobody ctx=none
-[0346.64] UnitedResistance: Tactical HUD ready on the client, waiting for the ruleset to finish loading
-[0348.13] UnitedResistance: Client replay: ruleset=UR_ClientRuleset state=PerformingReplay replayMgr=XComMPReplayMgr
-[0348.13] UnitedResistance: Client replay: started (history frames=436395)
-[0348.13] UnitedResistance: Client replay: told the host we are ready
-[0348.13] UnitedResistance: ClientRuleset: input Multiplayer_Inactive -> ActiveUnit_Moving
-[0348.14] UnitedResistance: ClientRuleset: selected Ashley Flores
-[0348.14] UnitedResistance: ClientRuleset: interactive=True (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
-[0348.14] UnitedResistance: Synchronized with the host, your actions are sent to the host
-[0348.18] UnitedResistance: Ownership (received from the host): Else Andersen=host, Ashley Flores=player 2, Tareq Hashim=host, Spark-003=player 2, Spark-004=host, Spark-005=player 2, Cynthia Daniels=host
-[0348.19] UnitedResistance: AUTOTEST PASS: mission end: client synchronized in the first mission
-[0348.19] UnitedResistance: AUTOTEST PASS: client: the planned soldiers arrived before the mission
-[0348.19] UnitedResistance: AUTOTEST PASS: client: was on the host's Avenger before the mission (level 3)
-[0348.19] UnitedResistance: AUTOTEST PASS: client: the read-only checks of the Avenger ran before the mission (step 13)
-[0348.19] UnitedResistance: AUTOTEST PASS: client: the host's changes on the Avenger arrived (5 partial histories, 17 change(s) of our game blocked)
-[0348.19] UnitedResistance: AUTOTEST PASS: client: the soldiers planned on the squad screen are ours from the start (3)
-[0348.19] UnitedResistance: AUTOTEST PASS: client: the host's history carries the plan, our id on our soldiers (3)
-[0348.26] UnitedResistance: AUTOTEST CAMERA t=232 frame=436394 vis=436394 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-31,-4) near=Spark-003 [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (146566)
-[0350.76] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/790 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/790 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/790 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/790 raw 608 tick 0; CONN[0] send 0 recv 436394 full True;
-[0351.23] UnitedResistance: AUTOTEST CAMERA t=235 frame=436394 vis=436394 turn=XCom cams=[FollowMouseCursor] focus=(-29,-4) near=Spark-003 [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (146566)
-[0354.27] UnitedResistance: Received partial history: now 436402 frames
-[0354.33] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0354.51] UnitedResistance: ClientRuleset: selected Ashley Flores (none of ours can act)
-[0358.40] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/5851 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/5851 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/5851 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/5851 raw 608 tick 0; CONN[0] send 0 recv 436401 full True;
-[0363.22] UnitedResistance: Received mission end from the host
-[0363.22] UnitedResistance: ClientRuleset: interactive=False (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
-[0363.22] UnitedResistance: The host left the mission: back to the main menu (you stay in the co-op session)
-[0365.20] UnitedResistance: ClientRuleset: back to the main menu
-[0365.20] UnitedResistance: MPTacticalController: 'disconnect' let through (co-op client)
-[0368.15] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0370.12] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0370.18] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0370.18] UnitedResistance: Connection closed (index 0), role now=client, connections=1
-[0370.22] UnitedResistance: Back to the main menu from a shared mission (mission ended=True, rejoin=False)
-[0370.23] UnitedResistance: Leave: disconnected
-[0370.23] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
-[0370.23] UnitedResistance: Join: ForceConnectionAttempt -> OK
-[0370.23] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0370.23] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
-[0370.27] XCom_Net: Welcomed by server (Player: Vorpal Tanuki, Game: UnitedResistance.UR_HQGame)
-[0372.19] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0372.20] UnitedResistance: Welcomed by the host: you are player 2
-[0372.20] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003, Ashley Flores
-[0372.68] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Ashley Flores
-[0373.19] UnitedResistance: AUTOTEST PASS: mission end: back on the main menu, still connected as player 2
-[0373.19] UnitedResistance: AUTOTEST PASS: mission end: the box shows the session (LEAVE, players: <font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Ashley Flores</font>)
-[0374.85] UnitedResistance: Received load strategy request
-[0374.85] UnitedResistance: AUTOTEST INFO: net: in 12, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7315 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7315 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7315 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7315 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0381.19] UnitedResistance: AUTOTEST CAMERA SUMMARY (client): 3 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
-[0381.20] UnitedResistance: AUTOTEST INFO: framing: cameras added on the source of abilities the MP rule did not frame: 0
-[0381.20] UnitedResistance: AUTOTEST RESULT (client): 28 passed, 0 failed, 259 s
-[0381.20] UnitedResistance: Connection closed (index 0), role now=client, connections=1
-[0381.20] UnitedResistance: Leave: disconnected
-[0381.20] UnitedResistance: Join: connection to the host lost on the main menu, reconnecting
-[0381.20] UnitedResistance: Leave: disconnected
-[0381.20] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
-[0381.20] UnitedResistance: Join: ForceConnectionAttempt -> OK
-[0381.20] UnitedResistance: Shell: co-op box: in a session, Reconnecting to the host...
-[0381.26] XCom_Net: Welcomed by server (Player: Vorpal Tanuki, Game: UnitedResistance.UR_HQGame)
-[0381.68] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
-[0381.71] UnitedResistance: Welcomed by the host: you are player 2
-[0381.71] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003, Ashley Flores
-[0382.18] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Ashley Flores
-[0384.20] UnitedResistance: AUTOTEST quitting the game
-[0384.39] UnitedResistance: Connection closed (index 0), role now=client, connections=1
+﻿[0007.71] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0011.02] Log: Checking DLC installation for C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance ...
+[0023.54] UnitedResistance: Mod loaded - templates created.
+[0023.54] UnitedResistance: StandardAim hit calcs replaced in 13 ability templates (4 distinct objects)
+[0023.54] UnitedResistance: Overwatch visualization replaced in 5 ability templates
+[0023.54] UnitedResistance: NetSpike created
+[0023.54] UnitedResistance: Framing: visualization wrapped in 386 ability templates
+[0023.54] UnitedResistance: FinalizeHack rule replaced in 8 ability templates
+[0035.68] Log: NVAPI Error Couldn't initialize or not an Nvidia card: 
+[0037.68] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0068.09] UnitedResistance: AUTOTEST config: role=client save=save_UR_Test_Geoscape validUntil=202612031615 now=202612031556 -> ACTIVE
+[0068.09] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0068.09] UnitedResistance: Shell: co-op box: no session, 
+[0076.09] UnitedResistance: AUTOTEST client: joining 127.0.0.1 (attempt 1)
+[0076.09] UnitedResistance: AUTOTEST PASS: client: the main menu box has the JOIN button
+[0076.21] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
+[0076.21] UnitedResistance: Join: ForceConnectionAttempt -> OK
+[0076.60] UnitedResistance: Settings: new player id 421EE344A3A81A66
+[0076.60] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0076.60] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
+[0076.63] UnitedResistance: Welcomed by the host: you are player 2
+[0076.63] UnitedResistance: Ownership: soldiers planned for us: none
+[0077.10] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)
+[0077.10] UnitedResistance: AUTOTEST PASS: client: the main menu box lists the players (<font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)</font>)
+[0077.10] UnitedResistance: AUTOTEST PASS: client: in the session, the box shows LEAVE instead of HOST / JOIN
+[0077.10] UnitedResistance: AUTOTEST PASS: client: in the session, the main menu's game buttons (new game, load...) are disabled
+[0103.72] UnitedResistance: Received load strategy request
+[0103.72] UnitedResistance: AUTOTEST INFO: net: in 7, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0113.75] UnitedResistance: AUTOTEST INFO: net: in 5050, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0119.82] UnitedResistance: Received full history: 435770 frames, map 'Plot_RFT_01'
+[0119.82] UnitedResistance: Strategy: opening the host's Avenger (435770 frames)
+[0119.84] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0122.09] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0122.15] UnitedResistance: HQGame: the host's Avenger, loaded from its history (435770 frames)
+[0123.48] UnitedResistance: AUTOTEST PASS: client: on the host's Avenger, loaded from its history (435770 frames), changes blocked, network errors silenced
+[0130.34] UnitedResistance: StrategyChanges: not ours, blocked (CC Pre Mission End UI Sequence Hook): empty change
+[0130.34] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Pre Mission End UI Sequence Hook
+[0132.68] UnitedResistance: Received partial history: now 435771 frames
+[0132.70] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0138.38] UnitedResistance: AUTOTEST PASS: client avenger: the screen says the Avenger is the host's, view only (UIFacilityGrid: visible=True text=<p align='CENTER'><font size='20' color='#fdce2b'>HOST'S AVENGER: VIEW ONLY</font></p>)
+[0138.40] UnitedResistance: StrategyChanges: not ours, blocked (CC Open Choose Research Event): empty change
+[0138.40] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Open Choose Research Event
+[0140.38] UnitedResistance: AUTOTEST PASS: client avenger: the research screen opens (0 entries)
+[0140.38] UnitedResistance: AUTOTEST PASS: client avenger: every research entry is greyed (0 not)
+[0140.39] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
+[0140.39] UnitedResistance: AUTOTEST PASS: client avenger: confirming a research only says it is reserved to the host (nothing submitted)
+[0143.77] UnitedResistance: AUTOTEST PASS: client avenger: the armory opens (8 actions)
+[0143.77] UnitedResistance: AUTOTEST PASS: client avenger: every armory action is greyed (0 not)
+[0144.77] UnitedResistance: StrategyChanges: not ours, blocked (CC Entered Build Facilities): empty change
+[0144.77] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Entered Build Facilities
+[0147.77] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIBuildFacilities (0)
+[0148.79] UnitedResistance: StrategyChanges: not ours, blocked (CC Open Build Items Event): empty change
+[0148.79] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Open Build Items Event
+[0151.79] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_BuildItems (0)
+[0155.80] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_Storage (0)
+[0156.88] UnitedResistance: StrategyChanges: not ours, blocked (CC Trigger Events: Covert Actions Facility): empty change
+[0156.88] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Trigger Events: Covert Actions Facility
+[0159.82] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UICovertActions (0)
+[0159.82] UnitedResistance: StrategyChanges: not ours, blocked (CC Clear Covert Action Staff Slots): XComGameState_CovertAction is reserved to the host
+[0159.82] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Clear Covert Action Staff Slots
+[0160.82] UnitedResistance: StrategyChanges: not ours, blocked (CC Trigger Event: View Strategy Policies): empty change
+[0160.82] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Trigger Event: View Strategy Policies
+[0160.88] UnitedResistance: StrategyChanges: not ours, blocked (CC Policy Screen Init): XComGameState_HeadquartersResistance is reserved to the host
+[0160.88] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Policy Screen Init
+[0160.89] UnitedResistance: StrategyChanges: not ours, blocked (CC Clear New Faction Cards Array): XComGameState_ResistanceFaction is reserved to the host
+[0160.89] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Clear New Faction Cards Array
+[0160.89] UnitedResistance: StrategyChanges: not ours, blocked (CC Clear New Faction Cards Array): XComGameState_ResistanceFaction is reserved to the host
+[0160.89] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Clear New Faction Cards Array
+[0161.03] UnitedResistance: StrategyChanges: not ours, blocked (CC New Popup Event): empty change
+[0161.03] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC New Popup Event
+[0163.82] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyPolicy (0)
+[0164.82] UnitedResistance: StrategyChanges: not ours, blocked (CC Geoscape Pause): XComGameState_GameTime is reserved to the host
+[0164.82] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Geoscape Pause
+[0164.99] UnitedResistance: StrategyChanges: not ours, blocked (CC Event Trigger: View Final Mission): empty change
+[0164.99] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Event Trigger: View Final Mission
+[0165.01] UnitedResistance: StrategyChanges: sent to the host (XComGameState_HeadquartersXCom 362), frame 435771
+[0165.01] UnitedResistance: StrategyChanges: not ours, blocked (CC UIMission: UpdateMissionTacticalTags): XComGameState_MissionSite is reserved to the host
+[0165.01] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC UIMission: UpdateMissionTacticalTags
+[0165.03] UnitedResistance: StrategyChanges: sent to the host (XComGameState_HeadquartersXCom 362), frame 435771
+[0165.04] UnitedResistance: StrategyChanges: not ours, blocked (CC Trigger Event: On Shadow Chamber UI Display): empty change
+[0165.04] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC Trigger Event: On Shadow Chamber UI Display
+[0165.30] UnitedResistance: StrategyChanges: the host applied our change
+[0166.39] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/707 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/707 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/707 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/707 raw 608 tick 0; CONN[0] send 0 recv 435770 full True;
+[0169.23] UnitedResistance: Received partial history: now 435772 frames
+[0169.25] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0169.46] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyMap (scan buttons) (0)
+[0169.46] UnitedResistance: AUTOTEST PASS: client avenger: the mission window UIMission_GoldenPath: launch greyed, cancel active (0 active, 1 close button(s))
+[0169.46] UnitedResistance: AUTOTEST INFO: client avenger: 15 change(s) of our game blocked so far, 2 partial histories received
+[0169.48] UnitedResistance: StrategyChanges: sent to the host (XComGameState_Unit 409), frame 435772
+[0169.48] UnitedResistance: AUTOTEST PASS: client avenger: renaming our soldier Jane Kelly goes to the host (not blocked)
+[0169.50] UnitedResistance: StrategyChanges: the host applied our change
+[0170.73] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/625 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/625 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/625 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/625 raw 608 tick 0; CONN[0] send 0 recv 435771 full True;
+[0173.41] UnitedResistance: Received partial history: now 435773 frames
+[0173.42] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0173.43] UnitedResistance: AUTOTEST PASS: client avenger: the host applied the change of our soldier, back with its history after 2 s
+[0173.43] UnitedResistance: StrategyChanges: not ours, blocked (CC AUTOTEST: rename a soldier): soldier Karl Vogel is not the player's
+[0173.43] UnitedResistance: StrategyClient: change blocked (the campaign is the host's): CC AUTOTEST: rename a soldier
+[0173.43] UnitedResistance: AUTOTEST PASS: client avenger: renaming a soldier of the host is blocked by our game
+[0173.46] UnitedResistance: StrategyChanges: the host refused our change: soldier Karl Vogel is not the player's
+[0173.46] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
+[0173.47] UnitedResistance: AUTOTEST PASS: client avenger: the host refused the change of its own soldier (sent anyway), nothing changed
+[0215.28] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/646 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/646 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/646 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/646 raw 608 tick 0; CONN[0] send 0 recv 435772 full True;
+[0218.54] UnitedResistance: Received partial history: now 435775 frames
+[0218.56] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0219.73] UnitedResistance: Ownership: soldiers planned for us: none
+[0220.80] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/767 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/767 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/767 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/767 raw 608 tick 0; CONN[0] send 0 recv 435774 full True;
+[0223.80] UnitedResistance: Received partial history: now 435784 frames
+[0223.81] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0226.12] UnitedResistance: Ownership: soldiers planned for us: Spark-005
+[0226.12] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003
+[0226.12] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003, Charles Hall
+[0226.12] UnitedResistance: AUTOTEST PASS: client: the soldiers planned for us arrived (Spark-005, Spark-003, Charles Hall)
+[0227.34] UnitedResistance: AUTOTEST INFO: net: in 11, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/673 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/673 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/673 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/673 raw 608 tick 0; CONN[0] send 0 recv 435783 full True;
+[0230.66] UnitedResistance: Received partial history: now 435789 frames
+[0230.68] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0230.85] UnitedResistance: AUTOTEST INFO: net: in 13, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/750 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/750 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/750 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/750 raw 608 tick 0; CONN[0] send 0 recv 435788 full True;
+[0233.85] UnitedResistance: Received partial history: now 435790 frames
+[0233.86] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0241.35] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/781 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/781 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/781 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/781 raw 608 tick 0; CONN[0] send 0 recv 435789 full True;
+[0244.43] UnitedResistance: Received partial history: now 435794 frames
+[0244.44] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0264.89] UnitedResistance: Connection closed (index 0), role now=client, connections=1
+[0264.89] UnitedResistance: Connection to the host lost on the Avenger: back to the main menu to join again
+[0265.87] UnitedResistance: StrategyClient: back to the main menu
+[0268.65] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0270.60] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0270.72] UnitedResistance: Back to the main menu from the host's Avenger (16 change(s) blocked, 8 partial histories received)
+[0270.72] UnitedResistance: Leave: disconnected
+[0270.73] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
+[0270.73] UnitedResistance: Join: ForceConnectionAttempt -> OK
+[0270.73] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0270.73] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
+[0272.68] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0274.68] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0276.70] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0278.68] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0280.68] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0280.72] UnitedResistance: Welcomed by the host: you are player 2
+[0281.18] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Charles Hall
+[0298.72] UnitedResistance: Ownership (received from the host): Charles Hall=player 2, Anna Dobrynina=host, Tareq Hashim=host, Spark-003=player 2, Spark-004=host, Spark-005=player 2, 146573=host
+[0299.30] UnitedResistance: Received load mission request
+[0299.30] UnitedResistance: Load mission: waiting (requested=True, history=False)
+[0299.30] UnitedResistance: AUTOTEST INFO: net: in 9, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7234 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7234 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7234 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7234 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0309.31] UnitedResistance: AUTOTEST INFO: net: in 5030, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7234 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7234 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7234 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7234 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0314.85] UnitedResistance: Received full history: 436087 frames, map 'Plot_TUN_SubwayExit_Guerilla_TLE'
+[0314.85] UnitedResistance: Load mission: 'open Plot_TUN_SubwayExit_Guerilla_TLE?game=XComGame.XComMPTacticalGame'
+[0314.87] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0316.75] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0316.81] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0326.76] UnitedResistance: AUTOTEST CAMERA t=218 frame=436086 vis=-1 turn=XCom cams=[FollowMouseCursor] focus=none near=nobody ctx=none
+[0326.90] UnitedResistance: DlcParts: Torso AlienMed_Std_A_M -> CnvMed_Std_A_M
+[0326.90] UnitedResistance: DlcParts: Helmets DLC_60_Helmet_Archon_M -> Helmet_0_NoHelmet_M
+[0326.90] UnitedResistance: DlcParts: Legs DLC_30_PwrMed_Legs_B_M -> CnvMed_Std_A_M
+[0326.90] UnitedResistance: DlcParts: Torso AlienMed_Std_A_M -> CnvMed_Std_A_M
+[0326.90] UnitedResistance: DlcParts: Helmets DLC_60_Helmet_Archon_M -> Helmet_0_NoHelmet_M
+[0326.90] UnitedResistance: DlcParts: Legs DLC_30_PwrMed_Legs_B_M -> CnvMed_Std_A_M
+[0326.90] UnitedResistance: ClientRuleset: test client, 6 DLC body part(s) replaced before creating the units
+[0328.83] UnitedResistance: Tactical HUD ready on the client, waiting for the ruleset to finish loading
+[0329.68] UnitedResistance: Client replay: ruleset=UR_ClientRuleset state=PerformingReplay replayMgr=XComMPReplayMgr
+[0329.68] UnitedResistance: Client replay: started (history frames=436087)
+[0329.68] UnitedResistance: Client replay: told the host we are ready
+[0329.68] UnitedResistance: ClientRuleset: input Multiplayer_Inactive -> ActiveUnit_Moving
+[0329.69] UnitedResistance: ClientRuleset: selected Charles Hall
+[0329.70] UnitedResistance: ClientRuleset: interactive=True (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
+[0329.70] UnitedResistance: Synchronized with the host, your actions are sent to the host
+[0329.76] UnitedResistance: Ownership (received from the host): Charles Hall=player 2, Anna Dobrynina=host, Tareq Hashim=host, Spark-003=player 2, Spark-004=host, Spark-005=player 2, Elite Trooper=host
+[0329.77] UnitedResistance: AUTOTEST PASS: mission end: client synchronized in the first mission
+[0329.77] UnitedResistance: AUTOTEST PASS: client: the planned soldiers arrived before the mission
+[0329.77] UnitedResistance: AUTOTEST PASS: client: was on the host's Avenger before the mission (level 3)
+[0329.77] UnitedResistance: AUTOTEST PASS: client: the checks on the Avenger (read only, changes of our soldier) ran before the mission (step 13)
+[0329.77] UnitedResistance: AUTOTEST PASS: client: the host's changes on the Avenger arrived (8 partial histories, 16 change(s) of our game blocked)
+[0329.78] UnitedResistance: AUTOTEST PASS: client: the soldiers planned on the squad screen are ours from the start (3)
+[0329.78] UnitedResistance: AUTOTEST PASS: client: the host's history carries the plan, our id on our soldiers (3)
+[0329.87] UnitedResistance: AUTOTEST CAMERA t=219 frame=436086 vis=436086 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-1,-33) near=Tareq Hashim [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (146565)
+[0332.23] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/760 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/760 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/760 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/760 raw 608 tick 0; CONN[0] send 0 recv 436086 full True;
+[0332.86] UnitedResistance: AUTOTEST CAMERA t=222 frame=436086 vis=436086 turn=XCom cams=[FollowMouseCursor] focus=(-2,-33) near=Charles Hall [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (146565)
+[0334.71] UnitedResistance: Received partial history: now 436095 frames
+[0334.74] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0334.97] UnitedResistance: AUTOTEST TRACE flyover: unit=Anna Dobrynina message='Ever Vigilant: Covering Fire' lookAt=0.0000 play=True coopSession=True
+[0335.12] UnitedResistance: ClientRuleset: selected Charles Hall (none of ours can act)
+[0335.68] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/663 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/663 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/663 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/663 raw 608 tick 0; CONN[0] send 0 recv 436094 full True;
+[0337.98] UnitedResistance: Received partial history: now 436096 frames
+[0338.00] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0340.25] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/5720 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/5720 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/5720 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/5720 raw 608 tick 0; CONN[0] send 0 recv 436095 full True;
+[0345.81] UnitedResistance: Received mission end from the host
+[0345.81] UnitedResistance: ClientRuleset: interactive=False (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
+[0345.81] UnitedResistance: The host left the mission: back to the main menu (you stay in the co-op session)
+[0347.79] UnitedResistance: ClientRuleset: back to the main menu
+[0347.79] UnitedResistance: MPTacticalController: 'disconnect' let through (co-op client)
+[0350.63] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0352.62] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0352.69] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0352.69] UnitedResistance: Connection closed (index 0), role now=client, connections=1
+[0352.73] UnitedResistance: Back to the main menu from a shared mission (mission ended=True, rejoin=False)
+[0352.73] UnitedResistance: Leave: disconnected
+[0352.74] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
+[0352.74] UnitedResistance: Join: ForceConnectionAttempt -> OK
+[0352.74] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0352.74] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
+[0352.79] XCom_Net: Welcomed by server (Player: Vorpal Tanuki, Game: UnitedResistance.UR_HQGame)
+[0354.70] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0354.71] UnitedResistance: Welcomed by the host: you are player 2
+[0354.71] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003, Charles Hall
+[0355.20] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Charles Hall
+[0355.70] UnitedResistance: AUTOTEST PASS: mission end: back on the main menu, still connected as player 2
+[0355.70] UnitedResistance: AUTOTEST PASS: mission end: the box shows the session (LEAVE, players: <font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Charles Hall</font>)
+[0357.30] UnitedResistance: Received load strategy request
+[0357.30] UnitedResistance: AUTOTEST INFO: net: in 12, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0363.70] UnitedResistance: AUTOTEST CAMERA SUMMARY (client): 3 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
+[0363.70] UnitedResistance: AUTOTEST INFO: framing: cameras added on the source of abilities the MP rule did not frame: 0
+[0363.70] UnitedResistance: AUTOTEST RESULT (client): 32 passed, 0 failed, 247 s
+[0363.70] UnitedResistance: Connection closed (index 0), role now=client, connections=1
+[0363.70] UnitedResistance: Leave: disconnected
+[0364.19] UnitedResistance: Join: connection to the host lost on the main menu, reconnecting
+[0364.19] UnitedResistance: Leave: disconnected
+[0364.19] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
+[0364.19] UnitedResistance: Join: ForceConnectionAttempt -> OK
+[0364.19] UnitedResistance: Shell: co-op box: in a session, Reconnecting to the host...
+[0364.29] XCom_Net: Welcomed by server (Player: Vorpal Tanuki, Game: UnitedResistance.UR_HQGame)
+[0364.69] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0364.72] UnitedResistance: Welcomed by the host: you are player 2
+[0364.72] UnitedResistance: Ownership: soldiers planned for us: Spark-005, Spark-003, Charles Hall
+[0365.19] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Charles Hall
+[0366.70] UnitedResistance: AUTOTEST quitting the game
+[0366.89] UnitedResistance: Connection closed (index 0), role now=client, connections=1
