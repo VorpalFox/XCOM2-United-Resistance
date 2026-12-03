@@ -42,7 +42,7 @@ function Publish-Results([string]$SourceDir, [string]$TargetFolder, [string]$Mes
             if ($parent) { Invoke-Git read-tree $parent } else { Invoke-Git read-tree --empty }
             & git -C $RepoRoot rm --cached -r -q --ignore-unmatch "$TargetFolder" | Out-Null
             foreach ($file in Get-ChildItem $SourceDir -File) {
-                $blob = & git -C $RepoRoot hash-object -w $file.FullName
+                $blob = & git -C $RepoRoot hash-object -w --no-filters $file.FullName
                 Invoke-Git update-index --add --cacheinfo "100644,$blob,$TargetFolder/$($file.Name)"
             }
             $tree = & git -C $RepoRoot write-tree
