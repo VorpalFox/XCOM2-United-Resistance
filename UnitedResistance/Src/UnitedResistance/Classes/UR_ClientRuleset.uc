@@ -218,6 +218,22 @@ simulated event bool SubmitGameState(XComGameState NewState)
 	return false;
 }
 
+/// Mission load: (automated test only) the test client cannot load the DLCs' body parts, see UR_DlcParts.
+simulated state LoadTacticalGame
+{
+	function BuildVisualizationForStartState()
+	{
+		local int Count;
+
+		if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		{
+			Count = class'UR_DlcParts'.static.StripFromHistory(CachedHistory);
+			`log("ClientRuleset: test client, " $ Count $ " DLC body part(s) replaced before creating the units",, 'UnitedResistance');
+		}
+		super.BuildVisualizationForStartState();
+	}
+}
+
 /// Disconnection: on a co-op client, the base MP reaction (end of the ranked game, stats, "disconnected"
 /// popup, MP menu) does not apply: UR_NetSpike.OnConnectionClosed goes back to the main menu and joins again.
 function OnNotifyConnectionClosed(int ConnectionIdx)

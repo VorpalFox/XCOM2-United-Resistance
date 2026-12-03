@@ -1186,7 +1186,8 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		PlayerId = class'UR_Players'.static.GetString(RawParams);
 		Message = class'UR_Players'.static.GetString(RawParams);
 		Reason = class'UR_Players'.static.GetString(RawParams); // connection token
-		class'UR_Players'.static.OnHello(PlayerId, Message, Reason, class'UR_Players'.static.GetString(RawParams));
+		Sender = class'UR_Players'.static.GetString(RawParams); // build id
+		class'UR_Players'.static.OnHello(PlayerId, Message, Reason, Sender, class'UR_Players'.static.GetString(RawParams));
 	}
 	else if (Command == class'UR_Players'.const.CMD_WELCOME)
 	{

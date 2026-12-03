@@ -29,7 +29,7 @@ const ROLL_CALL_DELAY = 3.0;
 const LOADING_TIMEOUT = 150.0; // seconds a player may take to load the mission before being marked away
 const ENDING_TIMEOUT = 120.0;  // seconds a player may take to come back to the main menu after a mission
 
-const CMD_HELLO = "UR_Hello";       // C -> H: string player id, string name, string connection token, string build id (repeated until answered)
+const CMD_HELLO = "UR_Hello";       // C -> H: string player id, string name, string connection token, string build id, string gameplay DLCs (repeated until answered)
 const CMD_WELCOME = "UR_Welcome";   // H -> C (all): string player id, int slot
 const CMD_REFUSED = "UR_Refused";   // H -> C (all): string player id, string reason
 const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string name, int state) per slot
@@ -45,6 +45,9 @@ var localized string m_strPlayer;  // "%N"
 var localized string m_strYou;     // after the local player's name
 var localized string m_strAway;    // after an absent player's name
 var localized string m_strLoadingTag; // after the name of a player loading the mission
+
+var array<string> GameplayDlcIds;   // DLC directories (X2DownloadableContentInfo.DLCIdentifier) that add gameplay
+var array<string> GameplayDlcNames; // their names, same order
 
 // Refusal reason handled by the client itself: it draws a new id and says hello again. Happens when a game's
 // config was copied from another player's (a Sandboxie box reads the host's Documents until it writes its own).
@@ -188,7 +191,7 @@ static function bool IsPresent(int Slot)
 
 /// Host: a client said hello. Accept it (new player, or known player coming back), or refuse it (game full,
 /// id already in use).
-static function OnHello(string PlayerId, string PlayerName, string Token, string BuildId)
+static function OnHello(string PlayerId, string PlayerName, string Token, string BuildId, string Dlcs)
 {
 	local UR_NetSpike Spike;
 	local int Slot, SlotState;
@@ -198,6 +201,13 @@ static function OnHello(string PlayerId, string PlayerName, string Token, string
 	if (BuildId != class'UR_BuildInfo'.const.BUILD_ID)
 	{
 		Refuse(PlayerId, "different version of the mod (host: " $ class'UR_BuildInfo'.const.BUILD_ID $ ", yours: " $ (BuildId == "" ? "unknown" : BuildId) $ ")");
+		return;
+	}
+	// The DLCs that add gameplay (units, items, maps) must be the same: a unit or item the client's game does not
+	// know breaks the mission. The cosmetic ones may differ: the game ignores a body part it does not know.
+	if (Dlcs != GameplayDlcs())
+	{
+		Refuse(PlayerId, "different DLCs (host: " $ DlcDisplayNames(GameplayDlcs()) $ "; yours: " $ DlcDisplayNames(Dlcs) $ ")");
 		return;
 	}
 	Slot = Spike.PlayerIds.Find(PlayerId);
@@ -480,6 +490,48 @@ static function OnPlayerLost(int Slot)
 // Client
 //---------------------------------------------------------------------------------------
 
+/// The installed DLCs that add gameplay, in a fixed order ("DLC_2 DLC_3 TLE" with all of them). War of the Chosen is
+/// not listed: the mod requires it. The cosmetic ones (XCom_DLC_Day0: Resistance Warrior Pack, DLC_1: Anarchy's
+/// Children) are left out on purpose.
+static function string GameplayDlcs()
+{
+	local array<X2DownloadableContentInfo> Infos;
+	local X2DownloadableContentInfo Info;
+	local string Text, Dlc;
+	local int Idx;
+
+	Infos = `ONLINEEVENTMGR.GetDLCInfos(false);
+	for (Idx = 0; Idx < default.GameplayDlcIds.Length; ++Idx)
+	{
+		Dlc = default.GameplayDlcIds[Idx];
+		foreach Infos(Info)
+		{
+			if (Info.DLCIdentifier == Dlc)
+			{
+				Text $= (Text == "" ? "" : " ") $ Dlc;
+				break;
+			}
+		}
+	}
+	return Text;
+}
+
+/// "DLC_2 TLE" -> "Alien Hunters, Tactical Legacy Pack" (for the refusal message).
+static function string DlcDisplayNames(string Dlcs)
+{
+	local array<string> Ids;
+	local string Text, Id;
+	local int Idx;
+
+	Ids = SplitString(Dlcs, " ", true);
+	foreach Ids(Id)
+	{
+		Idx = default.GameplayDlcIds.Find(Id);
+		Text $= (Text == "" ? "" : ", ") $ (Idx != INDEX_NONE ? default.GameplayDlcNames[Idx] : Id);
+	}
+	return Text == "" ? "none" : Text;
+}
+
 static function SendHello()
 {
 	local array<byte> Params;
@@ -488,8 +540,9 @@ static function SendHello()
 	AddString(class'UR_NetSpike'.static.GetLocalPlayerName(), Params);
 	AddString(GetSpike().HelloToken, Params);
 	AddString(class'UR_BuildInfo'.const.BUILD_ID, Params);
+	AddString(GameplayDlcs(), Params);
 	class'UR_NetSpike'.static.GetNetMgr().SendRemoteCommand(CMD_HELLO, Params);
-	`log("Players: hello sent",, 'UnitedResistance');
+	`log("Players: hello sent (gameplay DLCs: " $ DlcDisplayNames(GameplayDlcs()) $ ")",, 'UnitedResistance');
 }
 
 static function ReceiveRoster(array<byte> Params)
@@ -674,4 +727,14 @@ static function string GetString(out array<byte> Params)
 static function UR_NetSpike GetSpike()
 {
 	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+}
+
+defaultproperties
+{
+	GameplayDlcIds(0) = "DLC_2"
+	GameplayDlcIds(1) = "DLC_3"
+	GameplayDlcIds(2) = "TLE"
+	GameplayDlcNames(0) = "Alien Hunters"
+	GameplayDlcNames(1) = "Shen's Last Gift"
+	GameplayDlcNames(2) = "Tactical Legacy Pack"
 }
