@@ -216,6 +216,7 @@ function Join(string Address, int Port)
 const JOIN_RETRY_INTERVAL = 10.0;
 const HELLO_RETRY_INTERVAL = 2.0; // UR_Hello sent before the host accepted the connection is lost: repeated until answered
 const JOIN_TIMEOUT = 60.0;
+const SILENT_CONNECTION_RETRY = 12.0; // connected but no UR_Welcome: new connection (PollJoin)
 const RECONNECT_TIMEOUT = 600.0; // the host may be creating a mission (SuspendServer) or playing a long cinematic
 
 /// "address" or "address:port": remembered for next time, then joined (with retries, see PollJoin).
@@ -300,6 +301,17 @@ function string PollJoin(float DeltaTime)
 			bHelloSent = true;
 			HelloElapsed = 0;
 			class'UR_Players'.static.SendHello();
+		}
+		// A connection made while the host changed map stays dead (the host accepts and closes it every second,
+		// no answer ever comes): start again with a new one.
+		JoinRetryElapsed += DeltaTime;
+		if (JoinRetryElapsed >= SILENT_CONNECTION_RETRY)
+		{
+			`log("Join: no answer from the host on this connection, connecting again",, 'UnitedResistance');
+			JoinRetryElapsed = 0;
+			bHelloSent = false;
+			Leave();
+			Join(JoinAddress, JoinPort);
 		}
 		JoinElapsed += DeltaTime;
 		if (JoinElapsed >= (bReconnecting ? RECONNECT_TIMEOUT : JOIN_TIMEOUT))
