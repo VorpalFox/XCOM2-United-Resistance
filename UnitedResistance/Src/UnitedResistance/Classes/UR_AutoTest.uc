@@ -49,6 +49,7 @@ const TILE_SIZE = 96.0;
 const GRENADE_ABILITIES = "ThrowGrenade,LaunchGrenade";
 const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hack_Scan,IntrusionProtocol,IntrusionProtocol_Chest,IntrusionProtocol_Workstation,IntrusionProtocol_ObjectiveChest,IntrusionProtocol_Scan,HaywireProtocol";
 const MAX_HACKS = 2;
+const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
 
 var bool bChecked;
 var bool bActive;
@@ -69,7 +70,8 @@ var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
-var int AvClientStep;          // client on the host's Avenger: read-only checks (AvengerClientTick); 10: done
+var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the player changed its soldier)
+var int AvClientStep;          // client on the host's Avenger: read-only checks (AvengerClientTick), then changes of our soldier (10 to 12); 13: done
 var float AvClientTime;
 var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
 var float HostAvengerSince;    // host: Elapsed when a player was first on its Avenger (the launch waits for its checks)
@@ -906,6 +908,55 @@ static function GetCrewUnits(out array<XComGameState_Unit> Units)
 	}
 }
 
+/// The crew's soldier of this rank in the crew list (the same on every side: the histories are the same), none if fewer.
+static function XComGameState_Unit CrewSoldier(int Index)
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx, Count;
+
+	GetCrewUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (!Units[Idx].IsSoldier())
+			continue;
+		if (Count == Index)
+			return Units[Idx];
+		++Count;
+	}
+	return none;
+}
+
+/// Level 3, step 4 (client on the Avenger): renames the soldier like a screen does, a change container submitted to
+/// the ruleset (UR_StrategyClientRuleset: forwarded to the host if the soldier is ours, else blocked).
+static function SubmitNickname(XComGameState_Unit Unit, string Nickname)
+{
+	local XComGameState NewGameState;
+
+	if (Unit == none)
+		return;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: rename a soldier");
+	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+	Unit.SetUnitName(Unit.GetFirstName(), Unit.GetLastName(), Nickname);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+}
+
+/// Level 3, step 4: the same change sent to the host without our checks (as a bug would): the host must refuse it.
+static function ForceSendNickname(XComGameState_Unit Unit, string Nickname)
+{
+	local XComGameState NewGameState;
+	local XComGameStateContext_ChangeContainer Context;
+
+	if (Unit == none)
+		return;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: forced rename");
+	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+	Unit.SetUnitName(Unit.GetFirstName(), Unit.GetLastName(), Nickname);
+	Context = XComGameStateContext_ChangeContainer(NewGameState.GetContext());
+	Context.ChangeInfo = class'UR_StrategyChanges'.const.TAG_PREFIX $ GetSpike().LocalSlot $ "|" $ `XCOMHISTORY.GetNumGameStates() $ "|" $ Context.ChangeInfo;
+	class'UR_NetSpike'.static.GetNetMgr().SendGameState(NewGameState, `XCOMHISTORY.GetCurrentHistoryIndex());
+	`XCOMHISTORY.CleanupPendingGameState(NewGameState);
+}
+
 static function int CountSoldiersOf(int Slot)
 {
 	local array<XComGameState_Unit> Units;
@@ -1276,7 +1327,7 @@ function ClientTick()
 		{
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
-			Check(AvClientStep >= 10, "client: the read-only checks of the Avenger ran before the mission (step " $ AvClientStep $ ")");
+			Check(AvClientStep >= 13, "client: the checks on the Avenger (read only, changes of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
 			Check(CountSoldiersOf(Spike.LocalSlot) > 0, "client: the soldiers planned on the squad screen are ours from the start ("
@@ -2286,6 +2337,7 @@ function AvengerClientTick(XComPlayerController PC)
 	local UIArmory_MainMenu Armory;
 	local XComGameState_HeadquartersXCom XComHQ;
 	local int Idx, NumEnabled, NumStates, NumBlocked;
+	local XComGameState_Unit Unit;
 
 	if (AvClientStep >= 13)
 		return;
@@ -2380,21 +2432,64 @@ function AvengerClientTick(XComPlayerController PC)
 		if (AvClientStep == 10)
 			Info("client avenger: " $ GetSpike().NumStrategyBlocked $ " change(s) of our game blocked so far, " $ GetSpike().NumStrategyPartials $ " partial histories received");
 		break;
-	case 10: case 11:
-		// (dev) Level 3 step 4 spike (UR_StrategySpike): one game state sent to the host each way, 8 s apart.
-		if (Elapsed - AvClientTime < (AvClientStep == 10 ? 1 : 8))
+	case 10:
+		// Level 3, step 4: the host gave us the crew's first soldier (HostAvengerTick); we rename it like a screen
+		// does (a change container submitted to the ruleset): it goes to the host, which applies it, and comes back.
+		Unit = CrewSoldier(0);
+		if (Unit == none || class'UR_Ownership'.static.GetStoredPlayerId(Unit) != class'UR_Settings'.static.GetPlayerId())
+		{
+			if (Elapsed - AvClientTime > 30)
+			{
+				Fail("client avenger: the host did not give us the crew's first soldier within 30 s");
+				AvClientStep = 13;
+			}
 			return;
-		class'UR_StrategySpike'.static.LogClientView("before probe " $ (AvClientStep - 10));
-		class'UR_StrategySpike'.static.SendProbe(AvClientStep - 10);
-		++AvClientStep;
+		}
+		NumBlocked = GetSpike().NumStrategyBlocked;
+		NumStates = GetSpike().NumStrategyForwarded;
+		SubmitNickname(Unit, TEST_NICKNAME);
+		Check(GetSpike().NumStrategyForwarded == NumStates + 1 && GetSpike().NumStrategyBlocked == NumBlocked,
+			"client avenger: renaming our soldier " $ Unit.GetFullName() $ " goes to the host (not blocked)");
+		AvClientStep = 11;
+		AvClientTime = Elapsed;
+		break;
+	case 11:
+		Unit = CrewSoldier(0);
+		if (Unit.GetNickName(true) != TEST_NICKNAME || GetSpike().NumStrategyAccepted == 0)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: our soldier's new name did not come back from the host within 15 s (nickname '"
+					$ Unit.GetNickName(true) $ "', " $ GetSpike().NumStrategyAccepted $ " accepted, " $ GetSpike().NumStrategyRefused $ " refused)");
+				AvClientStep = 13;
+			}
+			return;
+		}
+		Pass("client avenger: the host applied the change of our soldier, back with its history after " $ int(Elapsed - AvClientTime) $ " s");
+		// A soldier of the host: our ruleset blocks it...
+		Unit = CrewSoldier(1);
+		NumBlocked = GetSpike().NumStrategyBlocked;
+		NumStates = GetSpike().NumStrategyForwarded;
+		SubmitNickname(Unit, TEST_NICKNAME);
+		Check(Unit != none && GetSpike().NumStrategyBlocked == NumBlocked + 1 && GetSpike().NumStrategyForwarded == NumStates,
+			"client avenger: renaming a soldier of the host is blocked by our game");
+		// ... and if it were sent anyway (a bug of ours), the host refuses it.
+		ForceSendNickname(Unit, TEST_NICKNAME);
+		AvClientStep = 12;
 		AvClientTime = Elapsed;
 		break;
 	case 12:
-		if (Elapsed - AvClientTime < 8)
+		if (GetSpike().NumStrategyRefused == 0)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: the host did not answer the forced change of its soldier within 15 s");
+				AvClientStep = 13;
+			}
 			return;
-		class'UR_StrategySpike'.static.LogClientView("8 s after probe 1");
-		Info("spike: probes sent, see the 'Spike:' lines of both logs (" $ GetSpike().NumStrategyPartials $ " partial histories received)");
-		++AvClientStep;
+		}
+		Check(CrewSoldier(1).GetNickName(true) != TEST_NICKNAME, "client avenger: the host refused the change of its own soldier (sent anyway), nothing changed");
+		AvClientStep = 13;
 		break;
 	}
 }
@@ -2480,9 +2575,20 @@ function AvengerLaunchTick()
 		{
 			HostAvengerSince = Elapsed;
 			Pass("avenger: the player got our Avenger (" $ GetSpike().NumStrategyShares $ " share(s))");
+			// Level 3, step 4: the crew's first soldier is the player's, it renames it (AvengerClientTick).
+			if (CrewSoldier(0) != none)
+				class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(0).ObjectID, 1);
 		}
 		if (WaitTime < 150 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 100))
 			return;
+		if (HostAvengerSince > 0 && !bAvChangesChecked)
+		{
+			Check(GetSpike().NumStrategyApplied > 0 && GetSpike().NumStrategyRefused > 0 && CrewSoldier(0).GetNickName(true) == TEST_NICKNAME,
+				"avenger: the player's change of its soldier was applied (" $ GetSpike().NumStrategyApplied $ "), the one of our soldier refused ("
+				$ GetSpike().NumStrategyRefused $ ")");
+			class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(0).ObjectID, class'UR_Players'.const.HOST_SLOT); // back to the squad screen's split
+			bAvChangesChecked = true;
+		}
 		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
 		{
 			if (Mission.Available)

@@ -82,6 +82,9 @@ var float StrategySettle, StrategyShareWait;
 var int NumStrategyPartials;          // client: partial histories received on the Avenger
 var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
 var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
+var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
+var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
+var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -730,7 +733,6 @@ function HostStrategyTick(float DeltaTime)
 	if (NumStates <= StrategySentStates || StrategySettle < STRATEGY_SETTLE_DELAY)
 		return;
 	`log("Strategy: partial history " $ StrategySentStates $ " -> " $ NumStates,, 'UnitedResistance');
-	class'UR_StrategySpike'.static.LogFramesSent(StrategySentStates, NumStates);
 	QueuedBefore = GetNetMgr().OutGameData.Length;
 	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
@@ -777,6 +779,9 @@ function TryLoadStrategy()
 	bIsStrategyClient = true;
 	NumStrategyPartials = 0;
 	NumStrategyBlocked = 0;
+	NumStrategyForwarded = 0;
+	NumStrategyAccepted = 0;
+	NumStrategyRefused = 0;
 	`log("Strategy: opening the host's Avenger (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)",, 'UnitedResistance');
 	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root"); // UR_HQGame (forced class of this map)
 }
@@ -937,21 +942,13 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 {
 	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
 	if (bIsStrategyClient)
-	{
 		++NumStrategyPartials;
-		class'UR_StrategySpike'.static.LogClientView("partial history");
-	}
 }
 
-/// (dev) Level 3 step 4 spike (UR_StrategySpike): a single game state sent by a client.
-function OnSpikeMergeGameState(XComGameState GameState)
+/// Host: a game state sent by a client on the Avenger (level 3, step 4: UR_StrategyChanges).
+function OnReceiveGameState(XComGameState GameState)
 {
-	class'UR_StrategySpike'.static.OnHostReceived(0, GameState);
-}
-
-function OnSpikeGameState(XComGameState GameState)
-{
-	class'UR_StrategySpike'.static.OnHostReceived(1, GameState);
+	class'UR_StrategyChanges'.static.OnHostReceived(GameState);
 }
 
 /// Both sides.
@@ -1450,6 +1447,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Ownership'.static.ReceiveTable(RawParams);
 	}
+	else if (Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT)
+	{
+		class'UR_StrategyChanges'.static.ReceiveResult(RawParams);
+	}
 	else if (Command == class'UR_Ownership'.const.CMD_PLAN)
 	{
 		class'UR_Ownership'.static.ReceivePlan(RawParams);
@@ -1518,8 +1519,7 @@ function StartListening()
 		GetNetMgr().AddReceiveRemoteCommandDelegate(OnRemoteCommand);
 		GetNetMgr().AddReceiveHistoryDelegate(OnReceiveHistory);
 		GetNetMgr().AddReceivePartialHistoryDelegate(OnReceivePartialHistory);
-		GetNetMgr().AddReceiveMergeGameStateDelegate(OnSpikeMergeGameState); // (dev) level 3 step 4 spike
-		GetNetMgr().AddReceiveGameStateDelegate(OnSpikeGameState);
+		GetNetMgr().AddReceiveGameStateDelegate(OnReceiveGameState); // level 3, step 4: a client's change (UR_StrategyChanges)
 		// Having at least one listener also disables the game's fallback, which sends everybody
 		// back to the main menu when a connection closes and nobody is listening.
 		GetNetMgr().AddNotifyConnectionClosedDelegate(OnConnectionClosed);
@@ -1534,8 +1534,7 @@ function StopListening()
 		GetNetMgr().ClearReceiveRemoteCommandDelegate(OnRemoteCommand);
 		GetNetMgr().ClearReceiveHistoryDelegate(OnReceiveHistory);
 		GetNetMgr().ClearReceivePartialHistoryDelegate(OnReceivePartialHistory);
-		GetNetMgr().ClearReceiveMergeGameStateDelegate(OnSpikeMergeGameState);
-		GetNetMgr().ClearReceiveGameStateDelegate(OnSpikeGameState);
+		GetNetMgr().ClearReceiveGameStateDelegate(OnReceiveGameState);
 		GetNetMgr().ClearNotifyConnectionClosedDelegate(OnConnectionClosed);
 		bListening = false;
 	}
