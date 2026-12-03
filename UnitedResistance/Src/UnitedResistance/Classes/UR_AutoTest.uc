@@ -92,6 +92,7 @@ var float AllGoneTime;                          // host: Elapsed when every clie
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
 var int PreviewRetries;    // client, step 2
+var int NewTurnPreviewRetries; // client, step 14
 var int HackAbilityID, NumHacks; // client, steps 50-57 (hacking)
 var name HackAbilityName;
 var bool bSawPlayer2Leave; // client of slot 2+: player 2 seen away or loading again
@@ -1682,6 +1683,17 @@ function RunScenario()
 		if (WaitTime < 1.0)
 			break;
 		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		// Like step 2: an action of the host replayed at the start of the turn (measured: a partial history arrives
+		// right then) clears the preview, as in solo while an action plays; a player moves the mouse again.
+		if (!PreviewStartsOn(PC, Unit.TileLocation) && NewTurnPreviewRetries < 3)
+		{
+			++NewTurnPreviewRetries;
+			Info("new turn: no movement preview yet (" $ PreviewDesc(PC) $ ", visualizer busy=" $ bBusy $ "), cursor put again");
+			if (!bBusy)
+				PointCursorNear(PC, Unit);
+			WaitTime = 0;
+			break;
+		}
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "new turn: movement preview attached to the selected soldier (" $ PreviewDesc(PC) $ ")");
 		GotoStep(15);
 		break;
