@@ -1,7 +1,7 @@
 Sourcing C:\Users\Fx\Documents\My Projects\XCOM_Multi\.scripts\X2ModBuildCommon\build_common.ps1
 Build Common Loading
 Sourcing C:\Users\Fx\Documents\My Projects\XCOM_Multi\.scripts\X2ModBuildCommon\clean_cooker_output.ps1
-Build id: b292f25
+Build id: ea4b83e
 SDK Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK
 Game Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen
 Preparing content options
@@ -10,7 +10,7 @@ No packages to make SF
 No umaps to cook
 No collection maps to cook
 Cleaning additional mods...
-Cleaned additional mods in 0.00s
+Cleaned additional mods in 0.01s
 Mirroring mod to SDK...
 Copying mod project to staging...
 Copied project to staging.
@@ -28,9 +28,9 @@ Copying dependency sources to Src...
 Copied dependency sources to Src.
 Copying the mod's sources to Src...
 Copied mod sources to Src.
-Populated Development\Src folder in 0.31s
+Populated Development\Src folder in 0.32s
 Running Pre-Make hooks...
-Ran Pre-Make hooks in 0.00s
+Ran Pre-Make hooks in 0.01s
 Verifying compiled script packages...
 Verified compiled script packages in 0.08s
 Compiling base-game script packages...
@@ -77,14 +77,14 @@ C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Devel
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\XComGameState_PointOfInterestAlienNest.uc(63) : Warning, Unresolved reference to StaticMesh 'Materials_DLC2.3DUI.ViperKingDen'
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\XComGameState_PointOfInterestHunterWeapons.uc(22) : Warning, Unresolved reference to StaticMesh 'Materials_DLC2.3DUI.Skyranger_X1_POI'
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_3\Classes\X2Character_DLC_Day90Characters.uc(389) : Warning, Unresolved reference to XComNarrativeMoment 'DLC_90_NarrativeMoments.DLC3_T_First_Feral_Mec'
-C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_3\Classes\XComGameState_PointOfInterestLostTowers.uc(63) : Warning, Unresolved reference to StaticMesh 'Materials_DLC3.3DUI.ShenLastGift'
 
 Success - 0 error(s), 8 warning(s) (0 Unique Errors, 8 Unique Warnings)
+C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_3\Classes\XComGameState_PointOfInterestLostTowers.uc(63) : Warning, Unresolved reference to StaticMesh 'Materials_DLC3.3DUI.ShenLastGift'
 
-Execution of commandlet took:  7.25 seconds
+Execution of commandlet took:  7.21 seconds
 
 
-Compiled base-game script packages in 10.60s
+Compiled base-game script packages in 10.66s
 Compiling mod script packages...
 Log: Executing Class UnrealEd.MakeCommandlet
 --------------------Core - Release--------------------
@@ -135,11 +135,11 @@ C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Devel
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_3\Classes\XComGameState_PointOfInterestLostTowers.uc(63) : Warning, Unresolved reference to StaticMesh 'Materials_DLC3.3DUI.ShenLastGift'
 
 Success - 0 error(s), 8 warning(s) (0 Unique Errors, 8 Unique Warnings)
-Execution of commandlet took:  10.12 seconds
+
+Execution of commandlet took:  10.20 seconds
 
 
-
-Compiled mod script packages in 13.62s
+Compiled mod script packages in 13.64s
 Copying compiled script packages...
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\XComGame\Script\UnitedResistance.u
 Copied compiled script packages in 0.01s
@@ -149,11 +149,11 @@ No content files, skipping PrecompileShaders.
 Precompiled shaders in 0.01s
 Cooking mod assets...
 No asset cooking is requested, skipping
-Cooked mod assets in 0.02s
+Cooked mod assets in 0.01s
 Copying requested uncooked packages...
 Skipping Missing Uncooked logic
 Copied requested uncooked packages in 0.01s
 Copying built mod to game directory...
 Copied built mod to game directory in 0.04s
-*** SUCCESS! (25.08s) ***
+*** SUCCESS! (25.17s) ***
 UnitedResistance ready to run.
