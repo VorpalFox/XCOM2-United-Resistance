@@ -7,19 +7,26 @@
 //           blocking them: XComGameStateNetworkManager.SendGameState, which only carries the state (measured: neither
 //           side adds it to its history; SendMergeGameState, on the contrary, writes it straight into both histories,
 //           without a frame and before any check: not used). The state is tagged in its context's ChangeInfo with the
-//           sender's slot and the history frame it was built on.
+//           sender's slot, the history frame it was built on and the ObjectIDs of the objects it creates.
 //
 //           The host checks it (CheckState: only that player's soldiers and their items, the Avenger HQ for its
-//           inventory, nothing the host changed since the client's frame), copies its objects into a game state of
-//           its own (XComGameState.CopyGameState) and submits it: the change reaches every client, the sender
-//           included, with the next partial history (UR_NetSpike.HostStrategyTick). The sender learns the outcome
+//           inventory along with them, nothing the host changed since the client's frame, new objects only with
+//           ObjectIDs the host has not given yet), copies its objects into a game state of its own
+//           (XComGameState.CopyGameState) and submits it: the change reaches every client, the sender included, with
+//           the next partial history (UR_NetSpike.HostStrategyTick). The sender learns the outcome
 //           (CMD_STRATEGY_RESULT); a refused change shows the "reserved to the host" line.
+//
+//           New objects: equipping an item kept in a stack (or infinite) creates a new item state
+//           (XComGameState_HeadquartersXCom.GetItemFromInventory), its ObjectID drawn from the client's history. The host
+//           takes it only if it has not given that ObjectID yet (XComGameStateHistory.GetNextObjectID, which also
+//           reserves it), then reserves every ObjectID up to it, so that it never gives it again.
 //---------------------------------------------------------------------------------------
 
 class UR_StrategyChanges extends Object;
 
 const CMD_STRATEGY_RESULT = "UR_StrategyResult"; // H -> C (slot): int accepted (0/1), string reason
-const TAG_PREFIX = "UR|";                        // ChangeInfo of a forwarded state: UR|slot|base frame|original info
+const TAG_PREFIX = "UR|";                        // ChangeInfo of a forwarded state: UR|slot|base frame|new ObjectIDs (a,b)|original info
+const MAX_ID_RESERVE = 10000;                    // ObjectIDs the host reserves at most for one change
 
 //---------------------------------------------------------------------------------------
 // Client
@@ -30,7 +37,9 @@ const TAG_PREFIX = "UR|";                        // ChangeInfo of a forwarded st
 static function bool TryForward(XComGameState NewState)
 {
 	local XComGameStateContext_ChangeContainer Context;
+	local XComGameState_BaseObject StateObject;
 	local UR_NetSpike Spike;
+	local array<int> NewIDs;
 	local string Reason;
 	local int BaseFrame;
 
@@ -38,17 +47,30 @@ static function bool TryForward(XComGameState NewState)
 	Context = XComGameStateContext_ChangeContainer(NewState.GetContext());
 	if (Spike == none || Context == none || Spike.LocalSlot <= 0)
 		return false;
+	// The objects this change creates: not in our history yet.
+	foreach NewState.IterateByClassType(class'XComGameState_BaseObject', StateObject)
+	{
+		if (`XCOMHISTORY.GetGameStateForObjectID(StateObject.ObjectID) == none)
+			NewIDs.AddItem(StateObject.ObjectID);
+	}
 	BaseFrame = `XCOMHISTORY.GetNumGameStates();
-	if (!CheckState(NewState, class'UR_Settings'.static.GetPlayerId(), BaseFrame, Reason))
+	if (!CheckState(NewState, class'UR_Settings'.static.GetPlayerId(), BaseFrame, NewIDs, Reason))
 	{
 		`log("StrategyChanges: not ours, blocked (" $ Context.SummaryString() $ "): " $ Reason,, 'UnitedResistance');
 		return false;
 	}
-	Context.ChangeInfo = TAG_PREFIX $ Spike.LocalSlot $ "|" $ BaseFrame $ "|" $ Context.ChangeInfo;
+	Context.ChangeInfo = MakeTag(Spike.LocalSlot, BaseFrame, NewIDs) $ Context.ChangeInfo;
 	class'UR_NetSpike'.static.GetNetMgr().SendGameState(NewState, `XCOMHISTORY.GetCurrentHistoryIndex());
 	++Spike.NumStrategyForwarded;
-	`log("StrategyChanges: sent to the host (" $ DescribeObjects(NewState) $ "), frame " $ BaseFrame,, 'UnitedResistance');
+	`log("StrategyChanges: sent to the host (" $ DescribeObjects(NewState) $ "), frame " $ BaseFrame
+		$ (NewIDs.Length > 0 ? ", new objects " $ JoinInts(NewIDs) : ""),, 'UnitedResistance');
 	return true;
+}
+
+/// UR|slot|base frame|new ObjectIDs| (then the original ChangeInfo).
+static function string MakeTag(int Slot, int BaseFrame, array<int> NewIDs)
+{
+	return TAG_PREFIX $ Slot $ "|" $ BaseFrame $ "|" $ JoinInts(NewIDs) $ "|";
 }
 
 /// Client: the host's answer.
@@ -79,14 +101,17 @@ static function ReceiveResult(array<byte> Params)
 /// Host: a game state from a client (XComGameStateNetworkManager.OnReceiveGameState).
 static function OnHostReceived(XComGameState GameState)
 {
+	local XComGameStateHistory History;
 	local XComGameStateContext_ChangeContainer Context;
 	local XComGameState NewGameState;
 	local UR_NetSpike Spike;
 	local array<string> Parts;
+	local array<int> NewIDs;
 	local string Reason, OriginalInfo;
-	local int Slot, BaseFrame;
+	local int Slot, BaseFrame, NextID, MaxNewID, NewID, Guard;
 
 	Spike = GetSpike();
+	History = `XCOMHISTORY;
 	if (Spike == none || class'UR_NetSpike'.static.GetRole() != "host" || GameState == none)
 		return;
 	Context = XComGameStateContext_ChangeContainer(GameState.GetContext());
@@ -96,20 +121,33 @@ static function OnHostReceived(XComGameState GameState)
 		return;
 	}
 	ParseStringIntoArray(Context.ChangeInfo, Parts, "|", false);
-	if (Parts.Length < 3)
+	if (Parts.Length < 4) // (the original info may be empty)
 	{
 		`log("StrategyChanges: malformed tag, ignored (" $ Context.ChangeInfo $ ")",, 'UnitedResistance');
 		return;
 	}
 	Slot = int(Parts[1]);
 	BaseFrame = int(Parts[2]);
-	OriginalInfo = Mid(Context.ChangeInfo, Len(TAG_PREFIX $ Parts[1] $ "|" $ Parts[2] $ "|"));
+	NewIDs = SplitInts(Parts[3]);
+	OriginalInfo = Mid(Context.ChangeInfo, Len(TAG_PREFIX $ Parts[1] $ "|" $ Parts[2] $ "|" $ Parts[3] $ "|"));
 	if (Slot <= 0 || Slot >= Spike.PlayerStates.Length || class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER)
 		Reason = "the player (slot " $ Slot $ ") is not on the Avenger";
 	else if (`TACTICALRULES != none || `XCOMGAME.GameRuleset == none)
 		Reason = "the host is not on the Avenger";
 	else
-		CheckState(GameState, class'UR_Ownership'.static.SlotToPlayerId(Slot), BaseFrame, Reason);
+		CheckState(GameState, class'UR_Ownership'.static.SlotToPlayerId(Slot), BaseFrame, NewIDs, Reason);
+	// New objects: only with ObjectIDs we have not given yet (GetNextObjectID reserves the one it returns).
+	if (Reason == "" && NewIDs.Length > 0)
+	{
+		NextID = History.GetNextObjectID();
+		foreach NewIDs(NewID)
+		{
+			MaxNewID = Max(MaxNewID, NewID);
+			if (NewID < NextID)
+				Reason = "ObjectID " $ NewID $ " already given on the host (next " $ NextID $ ")";
+		}
+		`log("StrategyChanges: new objects " $ JoinInts(NewIDs) $ ", host's next ObjectID " $ NextID,, 'UnitedResistance');
+	}
 	if (Reason != "")
 	{
 		++Spike.NumStrategyRefused;
@@ -120,9 +158,13 @@ static function OnHostReceived(XComGameState GameState)
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(OriginalInfo);
 	GameState.CopyGameState(NewGameState, true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	// Never give the new objects' ObjectIDs again.
+	while (NewIDs.Length > 0 && NextID <= MaxNewID && Guard++ < MAX_ID_RESERVE)
+		NextID = History.GetNextObjectID();
 	++Spike.NumStrategyApplied;
 	`log("StrategyChanges: change of the " $ class'UR_Players'.static.SlotName(Slot) $ " applied (" $ OriginalInfo $ ": "
-		$ DescribeObjects(NewGameState) $ "), frames now " $ `XCOMHISTORY.GetNumGameStates(),, 'UnitedResistance');
+		$ DescribeObjects(NewGameState) $ "), frames now " $ History.GetNumGameStates()
+		$ (NewIDs.Length > 0 ? ", ObjectIDs reserved up to " $ NextID : ""),, 'UnitedResistance');
 	SendResult(Slot, true, "");
 }
 
@@ -141,16 +183,18 @@ static function SendResult(int Slot, bool bAccepted, string Reason)
 // Rules (both sides: the client checks before sending, the host decides)
 //---------------------------------------------------------------------------------------
 
-/// True if the player (id) may make this change, built on the history up to BaseFrame (excluded): its own soldiers
-/// (UR_Ownership.GetStoredPlayerId), items that are theirs or in the Avenger's inventory, the Avenger HQ (inventory);
-/// and nothing changed in the history since BaseFrame. Else false, the reason in Reason.
-static function bool CheckState(XComGameState GameState, string PlayerId, int BaseFrame, out string Reason)
+/// True if the player (id) may make this change, built on the history up to BaseFrame (excluded), creating the objects
+/// NewIDs: its own soldiers (UR_Ownership.GetStoredPlayerId), items that are theirs or in the Avenger's inventory, the
+/// Avenger HQ (inventory) along with one of its soldiers; new objects: items only; nothing changed in the history
+/// since BaseFrame. Else false, the reason in Reason.
+static function bool CheckState(XComGameState GameState, string PlayerId, int BaseFrame, array<int> NewIDs, out string Reason)
 {
 	local XComGameStateHistory History;
 	local XComGameState_BaseObject StateObject, Current;
 	local XComGameState_Item Item;
 	local XComGameState_Unit Unit;
 	local int NumObjects;
+	local bool bPlayerObject;
 
 	History = `XCOMHISTORY;
 	Reason = "";
@@ -162,10 +206,26 @@ static function bool CheckState(XComGameState GameState, string PlayerId, int Ba
 			break;
 		++NumObjects;
 		Current = History.GetGameStateForObjectID(StateObject.ObjectID);
-		if (Current == none)
+		if (NewIDs.Find(StateObject.ObjectID) != INDEX_NONE)
 		{
-			// (new object: its ObjectID comes from the client's history; not allowed until measured)
-			Reason = "new object " $ StateObject.Class.Name $ " " $ StateObject.ObjectID;
+			// A new object: an item for the player's soldiers or the Avenger's inventory.
+			Item = XComGameState_Item(StateObject);
+			if (Current != none)
+				Reason = "new object " $ StateObject.ObjectID $ " already exists on the host (" $ Current.Class.Name $ ")";
+			else if (Item == none)
+				Reason = "new " $ StateObject.Class.Name $ " reserved to the host";
+			else if (!IsPlayerOrHQOwner(Item.OwnerStateObject.ObjectID, PlayerId))
+				Reason = "new item " $ Item.GetMyTemplateName() $ " is not for the player";
+			else if (IsPlayerSoldier(Item.OwnerStateObject.ObjectID, PlayerId))
+				bPlayerObject = true;
+		}
+		else if (Current == none)
+		{
+			Reason = "unknown object " $ StateObject.Class.Name $ " " $ StateObject.ObjectID;
+		}
+		else if (Current.Class != StateObject.Class)
+		{
+			Reason = "object " $ StateObject.ObjectID $ " is a " $ Current.Class.Name $ ", not a " $ StateObject.Class.Name;
 		}
 		else if (Current.GetParentGameState() != none && Current.GetParentGameState().HistoryIndex >= BaseFrame)
 		{
@@ -177,6 +237,7 @@ static function bool CheckState(XComGameState GameState, string PlayerId, int Ba
 			Unit = XComGameState_Unit(Current);
 			if (!Unit.IsSoldier() || class'UR_Ownership'.static.GetStoredPlayerId(Unit) != PlayerId)
 				Reason = "soldier " $ Unit.GetFullName() $ " is not the player's";
+			bPlayerObject = true;
 		}
 		else if (XComGameState_Item(StateObject) != none)
 		{
@@ -184,6 +245,8 @@ static function bool CheckState(XComGameState GameState, string PlayerId, int Ba
 			if (!IsPlayerOrHQOwner(Item.OwnerStateObject.ObjectID, PlayerId)
 				|| !IsPlayerOrHQOwner(XComGameState_Item(Current).OwnerStateObject.ObjectID, PlayerId))
 				Reason = "item " $ Item.GetMyTemplateName() $ " is not the player's";
+			if (IsPlayerSoldier(Item.OwnerStateObject.ObjectID, PlayerId) || IsPlayerSoldier(XComGameState_Item(Current).OwnerStateObject.ObjectID, PlayerId))
+				bPlayerObject = true; // equipped on, or taken from, one of the player's soldiers
 		}
 		else if (XComGameState_HeadquartersXCom(StateObject) == none)
 		{
@@ -192,6 +255,10 @@ static function bool CheckState(XComGameState GameState, string PlayerId, int Ba
 	}
 	if (Reason == "" && NumObjects == 0)
 		Reason = "empty change";
+	// The Avenger HQ and its inventory only along with one of the player's soldiers (e.g. equipping it): alone, it is a
+	// change of the campaign (measured: opening a mission window submits "Update Chosen Spawning Tags", the HQ alone).
+	if (Reason == "" && !bPlayerObject)
+		Reason = "none of the player's soldiers in the change";
 	return Reason == "";
 }
 
@@ -205,7 +272,15 @@ static function bool IsPlayerOrHQOwner(int OwnerID, string PlayerId)
 	Owner = `XCOMHISTORY.GetGameStateForObjectID(OwnerID);
 	if (XComGameState_HeadquartersXCom(Owner) != none)
 		return true;
-	return XComGameState_Unit(Owner) != none && class'UR_Ownership'.static.GetStoredPlayerId(XComGameState_Unit(Owner)) == PlayerId;
+	return IsPlayerSoldier(OwnerID, PlayerId);
+}
+
+static function bool IsPlayerSoldier(int UnitID, string PlayerId)
+{
+	local XComGameState_Unit Unit;
+
+	Unit = UnitID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) : none;
+	return Unit != none && class'UR_Ownership'.static.GetStoredPlayerId(Unit) == PlayerId;
 }
 
 static function string DescribeObjects(XComGameState GameState)
@@ -216,6 +291,28 @@ static function string DescribeObjects(XComGameState GameState)
 	foreach GameState.IterateByClassType(class'XComGameState_BaseObject', StateObject)
 		Text $= (Text == "" ? "" : ", ") $ StateObject.Class.Name $ " " $ StateObject.ObjectID;
 	return Text;
+}
+
+static function string JoinInts(array<int> Values)
+{
+	local string Text;
+	local int Idx;
+
+	for (Idx = 0; Idx < Values.Length; ++Idx)
+		Text $= (Idx == 0 ? "" : ",") $ Values[Idx];
+	return Text;
+}
+
+static function array<int> SplitInts(string Text)
+{
+	local array<string> Parts;
+	local array<int> Values;
+	local int Idx;
+
+	ParseStringIntoArray(Text, Parts, ",", true);
+	for (Idx = 0; Idx < Parts.Length; ++Idx)
+		Values.AddItem(int(Parts[Idx]));
+	return Values;
 }
 
 static function UR_NetSpike GetSpike()

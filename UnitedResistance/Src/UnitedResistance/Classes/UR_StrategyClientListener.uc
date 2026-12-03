@@ -86,10 +86,68 @@ function ApplyTo(UIScreen Screen)
 	}
 	if (IsFreeScreen(Screen))
 		return;
+	// Level 3, step 4: our own soldier's armory screens stay active (the changes go to the host, UR_StrategyChanges),
+	// except dismissing the soldier (a change of the crew: the host's).
+	if (UIArmory(Screen) != none && IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
+	{
+		DisableDismiss(Screen);
+		return;
+	}
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
 	DisableControls(Screen, 0);
+}
+
+/// The soldier is ours (level 3, step 3: our player id stored on it).
+static function bool IsOwnSoldier(int UnitID)
+{
+	local XComGameState_Unit Unit;
+
+	Unit = UnitID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) : none;
+	return Unit != none && class'UR_Ownership'.static.GetStoredPlayerId(Unit) == class'UR_Settings'.static.GetPlayerId();
+}
+
+/// Armory main menu of our soldier: only its "dismiss" entry greyed.
+function DisableDismiss(UIScreen Screen)
+{
+	local UIArmory_MainMenu MainMenu;
+	local UIListItemString Entry;
+	local int Idx;
+
+	MainMenu = UIArmory_MainMenu(Screen);
+	if (MainMenu == none || MainMenu.List == none)
+		return;
+	for (Idx = 0; Idx < MainMenu.List.ItemCount; ++Idx)
+	{
+		Entry = UIListItemString(MainMenu.List.GetItem(Idx));
+		if (Entry != none && Entry.Text == MainMenu.m_strDismiss && !Entry.bDisabled)
+			Entry.SetDisabled(true, m_strHostOnly);
+	}
+}
+
+/// Client, a partial history of the host arrived: the armory screens show the soldier again (our change came back).
+static function RefreshArmoryScreens()
+{
+	local XComPlayerController PC;
+	local UIScreen Screen;
+	local int Idx;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (PC == none || PC.Pres == none || !IsStrategyClient())
+		return;
+	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Screen = PC.Pres.ScreenStack.Screens[Idx];
+		if (Screen == none || !Screen.bIsInited || UIArmory(Screen) == none || !IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
+			continue;
+		if (UIArmory_Loadout(Screen) != none)
+			UIArmory_Loadout(Screen).UpdateData(true);
+		else if (UIArmory_MainMenu(Screen) != none)
+			UIArmory_MainMenu(Screen).PopulateData();
+		else if (UIArmory_Promotion(Screen) != none)
+			UIArmory_Promotion(Screen).PopulateData();
+	}
 }
 
 /// Every control of the panel's tree (except the navigation) greyed, or mouse off and faded.

@@ -942,7 +942,10 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 {
 	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
 	if (bIsStrategyClient)
+	{
 		++NumStrategyPartials;
+		class'UR_StrategyClientListener'.static.RefreshArmoryScreens(); // level 3, step 4: our change came back
+	}
 }
 
 /// Host: a game state sent by a client on the Avenger (level 3, step 4: UR_StrategyChanges).
