@@ -65,7 +65,7 @@ var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, c
 var float CoopTime;
 var int AvStep;           // -FromAvenger: mission launch from the Avenger (AvengerLaunchTick); 3: launched, the mission loads
 var int AvMissionID;
-var bool bSpawnedMission;
+var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
 var bool bCheckedPlanShown;    // client: the main menu showed the soldiers planned for us
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
@@ -1138,10 +1138,11 @@ function ClientTick()
 			Pass("client: the main menu box lists the players (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
 			Check(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') == none,
 				"client: in the session, the box shows LEAVE instead of HOST / JOIN");
+			Check(class'UR_ShellListener'.static.AreGameButtonsBlocked(), "client: in the session, the main menu's game buttons (new game, load...) are disabled");
 		}
 		// -FromAvenger: the soldiers the host planned for us on the squad screen are shown in the box.
 		if (FromAvenger && !bCheckedPlanShown && Spike.MyPlannedSoldiers != ""
-			&& InStr(class'UR_ShellListener'.static.GetShownStatus(), Spike.MyPlannedSoldiers) >= 0)
+			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), Repl(Spike.MyPlannedSoldiers, ", ", "<br/>")) >= 0)
 		{
 			bCheckedPlanShown = true;
 			Pass("client: the main menu box shows the soldiers planned for us (" $ Spike.MyPlannedSoldiers $ ")");
@@ -2204,10 +2205,11 @@ function AvengerLaunchTick()
 			if (Chosen == none && Mission.Available && Mission.CanLaunchMission() && Mission.GetMissionSource().DataName != 'MissionSource_Final')
 				Chosen = Mission;
 		}
-		if (Chosen == none && !bSpawnedMission)
+		if (Chosen == none && NumSpawnedMissions < 5)
 		{
-			// Only story missions (a finished campaign): add a guerrilla op like the game's SpawnMission cheat.
-			bSpawnedMission = true;
+			// Only story missions (a finished campaign): add a guerrilla op like the game's SpawnMission cheat. Its
+			// random situation may forbid the squad (e.g. "sergeants or lower only"): add another one then.
+			++NumSpawnedMissions;
 			Info("avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)");
 			SpawnGuerrillaOp();
 			WaitTime = 10; // look again in 5 s

@@ -24,4 +24,6 @@ function Done()
 defaultproperties
 {
 	bHidden = true
+	bAlwaysTick = true // its timer must run while the game is paused (the Avenger's after-action screen: measured,
+	                   // the check never came and the dead server was not restarted)
 }

@@ -18,7 +18,7 @@ class UR_ShellListener extends UIScreenListener;
 
 const POLL_INTERVAL = 0.5;
 const BOX_WIDTH = 400;
-const LINE_HEIGHT = 26;
+const LINE_HEIGHT = 30; // measured on screen: a line of size 20 takes about 29 units
 
 var localized string m_strModName;       // "United Resistance %VERSION"
 var localized string m_strHost;
@@ -26,11 +26,10 @@ var localized string m_strJoin;
 var localized string m_strLeave;
 var localized string m_strJoinTitle;
 var localized string m_strHosting;       // "%PORT"
-var localized string m_strHostHelp;
 var localized string m_strConnecting;    // "%ADDRESS"
 var localized string m_strConnected;     // "%ADDRESS", "%N": our player number
-var localized string m_strClientHelp;
-var localized string m_strYourSoldiers;  // "%NAMES": the soldiers the host planned for us (campaign squad screen)
+var localized string m_strYourSoldiers;  // header of the soldiers the host planned for us (campaign squad screen)
+var localized string m_strClientBlocked; // tooltip of the main menu's game buttons while a client is in a session
 var localized string m_strLoading;
 var localized string m_strPlayers;
 var localized string m_strRefused;       // "%REASON"
@@ -46,6 +45,7 @@ var localized string m_strModeSteam;
 
 var string LastSignature; // what the box shows (a plain string: no screen reference)
 var string LastMessage;   // out of a session: why the last one ended ("" if none)
+var array<name> BlockedButtons; // main menu buttons we disabled (plain names)
 
 event OnInit(UIScreen Screen)
 {
@@ -102,7 +102,7 @@ function CreateBox(UIShell Shell)
 	Text.SetPosition(16, 10);
 	Text.SetWidth(BOX_WIDTH - 32);
 	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(
-		Repl(m_strModName, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION $ " - " $ class'UR_BuildInfo'.const.BUILD_ID), eUIState_Header, 22));
+		Repl(m_strModName, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION), eUIState_Header, 22));
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_StatusText');
 	Text.SetPosition(16, 42);
@@ -110,7 +110,7 @@ function CreateBox(UIShell Shell)
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_RosterText');
 	Text.SetPosition(28, 100);
-	Text.SetSize(BOX_WIDTH - 44, 4 * LINE_HEIGHT + 30);
+	Text.SetSize(BOX_WIDTH - 44, 12 * LINE_HEIGHT);
 
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_HostButton', m_strHost, OnHostClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_JoinButton', m_strJoin, OnJoinClicked);
@@ -166,9 +166,9 @@ function Poll()
 	if (Spike.bHostingServer)
 	{
 		bInSession = true;
-		Status = Repl(m_strHosting, "%PORT", string(class'UR_NetSpike'.const.DEFAULT_PORT)) $ "<br/>" $ m_strHostHelp;
+		Status = Repl(m_strHosting, "%PORT", string(class'UR_NetSpike'.const.DEFAULT_PORT));
 		if (GetSteamIdToShow() != "")
-			Status $= "<br/>" $ Repl(m_strSteamId, "%ID", GetSteamIdToShow());
+			Status $= "<br/>" $ Repl(m_strSteamId, "%ID", GetSteamIdToShow()); // its own short line
 	}
 	else if (JoinState == "loading")
 	{
@@ -178,9 +178,7 @@ function Poll()
 	else if (JoinState == "connected")
 	{
 		bInSession = true;
-		Status = Repl(Repl(m_strConnected, "%ADDRESS", Spike.JoinAddress), "%N", string(Spike.LocalSlot + 1)) $ "<br/>" $ m_strClientHelp;
-		if (Spike.MyPlannedSoldiers != "")
-			Status $= "<br/>" $ Repl(m_strYourSoldiers, "%NAMES", Spike.MyPlannedSoldiers);
+		Status = Repl(Repl(m_strConnected, "%ADDRESS", Spike.JoinAddress), "%N", string(Spike.LocalSlot + 1));
 	}
 	else if (JoinState == "connecting")
 	{
@@ -195,14 +193,20 @@ function Poll()
 	}
 	if (bInSession)
 		LastMessage = "";
+	// Short lines only (a long one wraps over the next ones): the players, then our planned soldiers, one per line.
 	if (bInSession && JoinState != "connecting")
-		Roster = class'UR_Players'.static.RosterLines(Spike.LocalSlot);
+	{
+		Roster = m_strPlayers $ "<br/>" $ class'UR_Players'.static.RosterLines(Spike.LocalSlot);
+		if (!Spike.bHostingServer && Spike.MyPlannedSoldiers != "")
+			Roster $= "<br/>" $ m_strYourSoldiers $ "<br/>" $ Repl(Spike.MyPlannedSoldiers, ", ", "<br/>");
+	}
+	UpdateMenuButtons(!Spike.bHostingServer && bInSession);
 
 	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster $ "|" $ class'UR_Settings'.default.bUseSteamSockets;
 	if (Signature == LastSignature)
 		return;
 	LastSignature = Signature;
-	NumLines = Roster == "" ? 0 : (Len(Roster) - Len(Repl(Roster, "<br/>", ""))) / 5 + 1;
+	NumLines = CountLines(Roster);
 	ShowBox(bInSession, Status, StatusState, Roster, NumLines);
 	`log("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (Roster != "" ? ", players: " $ Roster : ""),, 'UnitedResistance');
 }
@@ -220,8 +224,9 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	Y = 44;
 	Text = UIText(CoopBox.GetChildByName('UR_StatusText', false));
 	Text.SetText(Status == "" ? "" : class'UIUtilities_Text'.static.GetColoredText(Status, StatusState, 20));
+	// In a session the status lines are short; out of one, a message (refusal...) may take up to three lines.
 	if (Status != "")
-		Y += 58 + 26 * Max(0, (Len(Status) - Len(Repl(Status, "<br/>", ""))) / 5 - 1); // lines beyond two
+		Y += (bInSession ? CountLines(Status) : Max(3, CountLines(Status))) * LINE_HEIGHT + 8;
 
 	Text = UIText(CoopBox.GetChildByName('UR_RosterText', false));
 	if (Roster == "")
@@ -231,10 +236,10 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	}
 	else
 	{
-		Text.SetPosition(28, Y);
-		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strPlayers $ "<br/>" $ Roster, eUIState_Normal, 20));
+		Text.SetPosition(16, Y);
+		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(Roster, eUIState_Normal, 20));
 		Text.Show();
-		Y += (NumLines + 1) * LINE_HEIGHT + 8;
+		Y += NumLines * LINE_HEIGHT + 8;
 	}
 
 	HostButton = UIButton(CoopBox.GetChildByName('UR_HostButton', false));
@@ -283,6 +288,68 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	}
 	Y += 46;
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
+}
+
+static function int CountLines(string Text)
+{
+	return Text == "" ? 0 : (Len(Text) - Len(Repl(Text, "<br/>", ""))) / 5 + 1;
+}
+
+/// A client in a session must not start a game of its own (it made its game crash): the main menu's buttons that
+/// start or load a game are disabled meanwhile (UIX2MenuButton.SetDisabled; a disabled button ignores clicks), then
+/// enabled again. The menu can rebuild its buttons: checked at every poll.
+function UpdateMenuButtons(bool bBlock)
+{
+	local UIShell Shell;
+	local int Idx;
+
+	Shell = FindShell();
+	if (Shell == none)
+		return;
+	for (Idx = 0; Idx < Shell.MainMenu.Length; ++Idx)
+	{
+		if (!IsGameButton(Shell.MainMenu[Idx].MCName))
+			continue;
+		if (bBlock && !Shell.MainMenu[Idx].IsDisabled)
+		{
+			Shell.MainMenu[Idx].SetDisabled(true, m_strClientBlocked);
+			if (BlockedButtons.Find(Shell.MainMenu[Idx].MCName) == INDEX_NONE)
+				BlockedButtons.AddItem(Shell.MainMenu[Idx].MCName);
+		}
+		else if (!bBlock && Shell.MainMenu[Idx].IsDisabled && BlockedButtons.Find(Shell.MainMenu[Idx].MCName) != INDEX_NONE)
+		{
+			Shell.MainMenu[Idx].SetDisabled(false); // only ours: a button the game disabled (no DLC...) stays so
+		}
+	}
+	if (!bBlock)
+		BlockedButtons.Length = 0;
+}
+
+/// Main menu buttons that start or load a game (UIFinalShell, and UIShell's developer menu).
+static function bool IsGameButton(name ButtonName)
+{
+	switch (ButtonName)
+	{
+	case 'SP': case 'Load': case 'MP': case 'Challenge': case 'TLE':
+	case 'Tactical': case 'Strategy': case 'Special': case 'Tutorial':
+		return true;
+	}
+	return false;
+}
+
+/// (automated test) True if the main menu's game buttons are disabled.
+static function bool AreGameButtonsBlocked()
+{
+	local UIShell Shell;
+	local int Idx;
+
+	Shell = FindShell();
+	for (Idx = 0; Shell != none && Idx < Shell.MainMenu.Length; ++Idx)
+	{
+		if (Shell.MainMenu[Idx].MCName == 'SP')
+			return Shell.MainMenu[Idx].IsDisabled;
+	}
+	return false;
 }
 
 //---------------------------------------------------------------------------------------

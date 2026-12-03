@@ -67,6 +67,10 @@ var string LastSessionMessage;        // why the session ended or failed, shown 
 
 // Work item 4: joining from the main menu (UR_ShellListener only displays this state). No Actor here.
 var bool bJoining;                    // a join is in progress (retries until connected or timed out)
+var bool bJoinAttemptClosed;          // client: the connection of the join attempt closed before the welcome: try again at once
+var float LastJoinTime;               // client: RealTimeSeconds of the last Join (closes right after it are our own Leave's)
+var bool bOwnLeave;                   // client: inside our own Disconnect (its close notification is not a failed attempt)
+var bool bHeardFromClient;            // host: a command came from a client since the server check started (OnHostLeftMission)
 var string JoinAddress;
 var int JoinPort;
 var float JoinElapsed, JoinRetryElapsed;
@@ -174,6 +178,8 @@ function Join(string Address, int Port)
 	ClientURL.Port = Port;
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
 	`log("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	bJoinAttemptClosed = false;
+	LastJoinTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	if (bOk)
 	{
 		bOk = GetNetMgr().ForceConnectionAttempt();
@@ -221,6 +227,18 @@ function string PollJoin(float DeltaTime)
 		return "";
 	if (bIsSharedMissionClient)
 		return "loading";
+	if (bJoinAttemptClosed)
+	{
+		// The attempt's connection closed (the host's server was down, e.g. restarting after a mission) but its
+		// driver lingers and HasClientConnection stays true: we would say hello to nobody until the timeout
+		// (measured). Start a fresh attempt now; the overall timeout (JoinElapsed) still applies.
+		bJoinAttemptClosed = false;
+		`log("Join: the attempt's connection closed, trying again",, 'UnitedResistance');
+		Leave();
+		Join(JoinAddress, JoinPort);
+		JoinRetryElapsed = 0;
+		return "connecting";
+	}
 	if (LocalSlot >= 0 && !GetNetMgr().HasClientConnection())
 	{
 		// welcomed, then the connection closed on the main menu: the host left (or quit the game)
@@ -285,7 +303,9 @@ function Leave()
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
 	if (`TACTICALRULES == none && PC != none)
 		PC.bIgnoreNetworkMessages = true;
+	bOwnLeave = true;
 	GetNetMgr().Disconnect();
+	bOwnLeave = false;
 	StopListening();
 	if (bHostingServer)
 	{
@@ -399,7 +419,13 @@ function OnHostLeftMission(optional bool bOnlyIfShared)
 	class'UR_Players'.static.StartRollCall();
 	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
 		return; // already probing on this map
-	class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_ServerProbe');
+	bHeardFromClient = false; // a flag, not a time: RealTimeSeconds starts again from 0 on each map (measured)
+	if (class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_ServerProbe') == none)
+	{
+		`log("Host: could not start the server check, restarting the server",, 'UnitedResistance');
+		RestartServer();
+		return;
+	}
 	`log("Host: back out of the mission, roll call to see if the server survived",, 'UnitedResistance');
 }
 
@@ -408,9 +434,11 @@ function OnServerProbeDone()
 {
 	if (!bHostingServer)
 		return;
-	if (RollCallAnswers.Length > 0)
+	// Any message from a player since the check started proves the server works (not only the answers to this roll
+	// call: a later roll call, e.g. when the player's old connection closes, empties them; measured).
+	if (bHeardFromClient)
 	{
-		`log("Host: " $ RollCallAnswers.Length $ " player(s) answered, the server survived the map change",, 'UnitedResistance');
+		`log("Host: a player answered, the server survived the map change",, 'UnitedResistance');
 		++NumServerProbesAlive;
 		return;
 	}
@@ -727,6 +755,8 @@ function OnConnectionClosed(int ConnectionIdx)
 	`log("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length,, 'UnitedResistance');
 	if (GetRole() == "host")
 		class'UR_Players'.static.StartRollCall(); // which player left? (UR_Players.UpdatePresence)
+	else if (bJoining && LocalSlot < 0 && `TACTICALRULES == none && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
+		bJoinAttemptClosed = true; // a join attempt failed: PollJoin tries again (not our own Leave just before a Join)
 	if (UR_ClientRuleset(`TACTICALRULES) != none && bIsSharedMissionClient && !bRejoinPending)
 	{
 		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
@@ -1037,6 +1067,8 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	local int UnitObjectID, DX, DY, SenderSlot;
 
 	// Addressing (UR_Players): a client's command starts with its slot, a host's with the slot it is for.
+	if (GetRole() == "host" && (class'UR_Players'.static.IsClientCommand(Command) || Command == class'UR_Players'.const.CMD_HELLO))
+		bHeardFromClient = true; // the server works (UR_ServerProbe)
 	if (class'UR_Players'.static.IsClientCommand(Command))
 	{
 		if (GetRole() != "host")

@@ -237,6 +237,19 @@ function OnNotifyConnectionClosed(int ConnectionIdx)
 /// "disconnect" command through), the main menu then joins the host again (UR_NetSpike.OnBackToMainMenu).
 function ReturnToMainMenu()
 {
+	local UR_NetSpike Spike;
+
 	`log("ClientRuleset: back to the main menu",, 'UnitedResistance');
+	// The connection to the host is lost: close it here, its error silenced. Left open, it closes just after the main
+	// menu loads, before UR_ShellListener silences that menu's errors, and the game sends us back to the title screen
+	// ("the active gamer profile changed"; measured). The main menu joins again (UR_NetSpike.OnBackToMainMenu).
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike != none && Spike.bRejoinPending)
+	{
+		GetALocalPlayerController().bIgnoreNetworkMessages = true;
+		Spike.bOwnLeave = true;
+		`XCOMNETMANAGER.Disconnect();
+		Spike.bOwnLeave = false;
+	}
 	ConsoleCommand("disconnect");
 }
