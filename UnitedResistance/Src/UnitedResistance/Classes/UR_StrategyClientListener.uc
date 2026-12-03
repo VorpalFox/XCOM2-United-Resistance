@@ -1,16 +1,18 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_StrategyClientListener.uc
 //  PURPOSE: Level 3, step 2 (docs/level3_plan.md): on the host's Avenger, the client sees what it cannot do. Every
-//           change is blocked anyway (UR_StrategyClientRuleset, the safety net); here, screen by screen:
-//           - a line at the top of every screen: the Avenger is the host's, read only (a warning for a few seconds
-//             when the player tries an action: "reserved to the host");
-//           - the purchase screens (UISimpleCommodityScreen: research, Proving Ground projects, Black Market,
-//             class and Psi training, Guerrilla Tactics School, resistance goods and operations): every entry
-//             greyed, its confirmation (the list's double click, also used by the entry's button and the keyboard)
-//             only shows the warning;
-//           - the armory menu (UIArmory_MainMenu): every action greyed (the game ignores a greyed entry).
-//           Screens rebuild their lists (another soldier, refresh): re-applied every POLL_INTERVAL.
-//           Not covered yet (blocked silently): facilities, personnel, covert actions, resistance orders, geoscape.
+//           change is blocked anyway (UR_StrategyClientRuleset, the safety net); here, on every strategy screen:
+//           - a line at the top: the Avenger is the host's, view only ("reserved to the host" for a few seconds when
+//             the player tries an action);
+//           - every control that acts is greyed or removed: buttons (UIButton and its subclasses: large buttons,
+//             personnel entries), list entries (UIListItemString, UIMechaListItem; the list's clicks only warn),
+//             controls without a disabled state (staff slots, resistance order cards, loadout and promotion
+//             entries: mouse off, faded), covert action slots (their own DisableAllSlots), the geoscape's scan buttons (hidden, they fly the Avenger and scan).
+//           Left usable, to look around: the Avenger's grid and its shortcut bar, the navigation help (back,
+//           close), alerts and dialogs (to close them), the pause menu and the options, the geoscape's map, the
+//           soldier lists that only show a soldier (barracks, armory list), the armory's main screen (its menu
+//           greyed).
+//           Screens rebuild their controls (another soldier, refresh): re-applied every POLL_INTERVAL.
 //  NOTE:    no reference to a screen or a panel is kept (listeners live for the whole game, see UR_ShellListener).
 //---------------------------------------------------------------------------------------
 
@@ -18,6 +20,8 @@ class UR_StrategyClientListener extends UIScreenListener;
 
 const POLL_INTERVAL = 0.25;
 const WARNING_DURATION = 3.0;
+const START_DELAY = 5.0;  // seconds on the map before controls are touched (a client crashed when it was done while the Avenger loaded)
+const MAX_DEPTH = 40;    // the panels' tree is walked through ChildPanels (only real children: ParentPanel; a walk without it crashed the game)
 
 var localized string m_strReadOnly;   // the line on every screen
 var localized string m_strHostOnly;   // the warning after an action, and the greyed entries' tooltip
@@ -46,46 +50,197 @@ event OnReceiveFocus(UIScreen Screen)
 function Poll()
 {
 	local XComPlayerController PC;
-	local UIScreen Screen;
 	local int Idx;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none || PC.Pres == none || !IsStrategyClient())
 		return;
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
-	{
-		Screen = PC.Pres.ScreenStack.Screens[Idx];
-		if (UISimpleCommodityScreen(Screen) != none || UIArmory_MainMenu(Screen) != none || Screen == PC.Pres.ScreenStack.GetCurrentScreen())
-			ApplyTo(Screen);
-	}
+		ApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
+}
+
+/// Screens left as they are: only for looking around (or closing).
+static function bool IsFreeScreen(UIScreen Screen)
+{
+	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none
+		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
+		|| UIPersonnel_Armory(Screen) != none
+		|| (Screen.Class == class'UIPersonnel' && UIPersonnel(Screen).onSelectedDelegate == none) // a soldier list to look at
+		|| Screen.IsA('UIKeybindingsPCScreen') || Screen.IsA('UISaveGame') || Screen.IsA('UILoadGame') || Screen.IsA('UITutorialBox')
+		|| Screen.IsA('UIRedScreen') || Screen.IsA('UIProgressDialogue') || Screen.IsA('UINarrativeCommLink');
 }
 
 function ApplyTo(UIScreen Screen)
 {
 	local UISimpleCommodityScreen Commodity;
-	local UIArmory_MainMenu Armory;
-	local int Idx;
 
+	if (Screen == none || !Screen.bIsInited)
+		return;
 	ShowLine(Screen);
+	if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < START_DELAY)
+		return; // the map is still starting
+	if (UIStrategyMap(Screen) != none)
+	{
+		HideScanButtons(Screen, 0);
+		return;
+	}
+	if (IsFreeScreen(Screen))
+		return;
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
+		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
+	DisableControls(Screen, 0);
+}
+
+/// Every control of the panel's tree (except the navigation) greyed, or mouse off and faded.
+function DisableControls(UIPanel Panel, int Depth)
+{
+	local UIPanel Child;
+	local UIListItemString Entry;
+
+	if (Depth > MAX_DEPTH)
+		return;
+	foreach Panel.ChildPanels(Child)
 	{
-		Commodity.List.OnItemDoubleClicked = OnBlockedClick;
-		for (Idx = 0; Idx < Commodity.List.ItemCount; ++Idx)
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
+			|| Child.MCName == 'UR_ReadOnlyLine' || UIScrollbar(Child) != none)
+			continue;
+		if (UIButton(Child) != none)
 		{
-			if (UIListItemString(Commodity.List.GetItem(Idx)) != none && !UIListItemString(Commodity.List.GetItem(Idx)).bDisabled)
-				UIListItemString(Commodity.List.GetItem(Idx)).SetDisabled(true, m_strHostOnly);
+			if (IsCloseButton(UIButton(Child)))
+				continue; // closing a window (cancel, back, ignore) stays possible
+			UIButton(Child).OnDisabledClickedDelegate = OnDisabledButtonClick;
+			if (!UIButton(Child).IsDisabled)
+				UIButton(Child).SetDisabled(true, m_strHostOnly);
+			continue;
+		}
+		if (UIMechaListItem(Child) != none)
+		{
+			if (!UIMechaListItem(Child).bDisabled)
+				UIMechaListItem(Child).SetDisabled(true, m_strHostOnly);
+			continue;
+		}
+		Entry = UIListItemString(Child);
+		if (Entry != none)
+		{
+			if (!Entry.bDisabled)
+				Entry.SetDisabled(true, m_strHostOnly);
+			if (Entry.List != none)
+			{
+				Entry.List.OnItemClicked = OnBlockedClick;
+				Entry.List.OnItemDoubleClicked = OnBlockedClick;
+			}
+			continue;
+		}
+		if (UIStaffSlot(Child) != none || UIStrategyPolicy_Card(Child) != none || UIArmory_LoadoutItem(Child) != none
+			|| UIArmory_PromotionItem(Child) != none)
+		{
+			if (!Child.bHitTestDisabled)
+			{
+				Child.DisableMouseHit();
+				Child.SetAlpha(50);
+			}
+			continue;
+		}
+		if (UIScanButton(Child) != none)
+		{
+			Child.Hide();
+			continue;
+		}
+		if (UICovertActionSlotContainer(Child) != none)
+			UICovertActionSlotContainer(Child).DisableAllSlots(); // its slots ("+ add soldier") are drawn by the movie
+		DisableControls(Child, Depth + 1);
+	}
+}
+
+/// (automated test) Controls of the panel's tree still active (what DisableControls handles, not done), with their
+/// classes in Found.
+static function int CountActiveControls(UIPanel Panel, out string Found, optional int Depth, optional bool bScanButtonsOnly)
+{
+	local UIPanel Child;
+	local int Count;
+	local bool bActive;
+
+	if (Depth > MAX_DEPTH)
+		return 0;
+	foreach Panel.ChildPanels(Child)
+	{
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none || Child.MCName == 'UR_ReadOnlyLine'
+			|| UIScrollbar(Child) != none || !Child.bIsVisible)
+			continue;
+		bActive = false;
+		if (bScanButtonsOnly && UIScanButton(Child) == none)
+			bActive = false;
+		else if (UIButton(Child) != none)
+			bActive = !UIButton(Child).IsDisabled && !IsCloseButton(UIButton(Child));
+		else if (UIMechaListItem(Child) != none)
+			bActive = !UIMechaListItem(Child).bDisabled;
+		else if (UIListItemString(Child) != none)
+			bActive = !UIListItemString(Child).bDisabled;
+		else if (UIStaffSlot(Child) != none || UIStrategyPolicy_Card(Child) != none || UIArmory_LoadoutItem(Child) != none || UIArmory_PromotionItem(Child) != none)
+			bActive = !Child.bHitTestDisabled;
+		else if (UIScanButton(Child) != none)
+			bActive = true; // visible
+		if (bActive == false && UIButton(Child) == none && UIMechaListItem(Child) == none && UIListItemString(Child) == none
+			&& UIStaffSlot(Child) == none && UIStrategyPolicy_Card(Child) == none && UIArmory_LoadoutItem(Child) == none
+			&& UIArmory_PromotionItem(Child) == none && UIScanButton(Child) == none)
+		{
+			Count += CountActiveControls(Child, Found, Depth + 1, bScanButtonsOnly);
+			continue;
+		}
+		if (bActive)
+		{
+			++Count;
+			if (InStr(Found, string(Child.Class.Name)) == INDEX_NONE)
+				Found $= (Found == "" ? "" : ", ") $ Child.Class.Name;
 		}
 	}
-	Armory = UIArmory_MainMenu(Screen);
-	if (Armory != none && Armory.List != none)
+	return Count;
+}
+
+/// A button that only closes its window: a mission window's cancel button (UIMission: Button2, LockedButton, or the
+/// "IgnoreButton"; not Button2 in the guerrilla ops window, where it picks a mission), or "Cancel", "Back", "Ignore"
+/// in its text (which may hold an icon; often empty: set by the Flash movie).
+static function bool IsCloseButton(UIButton Button)
+{
+	local UIMission Mission;
+	local string Text;
+
+	if (Button.MCName == 'IgnoreButton')
+		return true;
+	Mission = UIMission(Button.Screen);
+	if (Mission != none && (Button == Mission.LockedButton || (Button == Mission.Button2 && UIMission_GOps(Mission) == none)))
+		return true;
+	Text = Caps(Button.Text);
+	return (class'UIUtilities_Text'.default.m_strGenericCancel != "" && InStr(Text, Caps(class'UIUtilities_Text'.default.m_strGenericCancel)) != INDEX_NONE)
+		|| (class'UIUtilities_Text'.default.m_strGenericBack != "" && InStr(Text, Caps(class'UIUtilities_Text'.default.m_strGenericBack)) != INDEX_NONE)
+		|| (class'UIMission'.default.m_strIgnore != "" && InStr(Text, Caps(class'UIMission'.default.m_strIgnore)) != INDEX_NONE);
+}
+
+/// The geoscape: its map stays (to look at the missions), its scan buttons go (they fly the Avenger, scan).
+function HideScanButtons(UIPanel Panel, int Depth)
+{
+	local UIPanel Child;
+
+	if (Depth > MAX_DEPTH)
+		return;
+	foreach Panel.ChildPanels(Child)
 	{
-		for (Idx = 0; Idx < Armory.List.ItemCount; ++Idx)
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited)
+			continue;
+		if (UIScanButton(Child) != none)
 		{
-			if (UIListItemString(Armory.List.GetItem(Idx)) != none && !UIListItemString(Armory.List.GetItem(Idx)).bDisabled)
-				UIListItemString(Armory.List.GetItem(Idx)).SetDisabled(true, m_strHostOnly);
+			if (Child.bIsVisible)
+				Child.Hide();
 		}
+		else
+			HideScanButtons(Child, Depth + 1);
 	}
+}
+
+function OnDisabledButtonClick(UIButton Button)
+{
+	ShowHostOnlyWarning();
 }
 
 function OnBlockedClick(UIList ContainerList, int ItemIndex)

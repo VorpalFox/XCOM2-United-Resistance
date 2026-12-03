@@ -71,6 +71,7 @@ var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (m
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var int AvClientStep;          // client on the host's Avenger: read-only checks (AvengerClientTick); 10: done
 var float AvClientTime;
+var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
 var float HostAvengerSince;    // host: Elapsed when a player was first on its Avenger (the launch waits for its checks)
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
 var float NoSoldierSince;
@@ -469,7 +470,7 @@ function HostTick()
 				// A new mission: created with the server closed (UR_HostRuleset), like a solo game: aliens placed.
 				Check(GetSpike().NumServerSuspends > 0 && !GetSpike().bServerSuspended,
 					"host: the server was closed while the new mission was created, then opened again (" $ GetSpike().NumServerSuspends $ ")");
-				Check(CountAliens() > 0, "host: the new mission has aliens (" $ CountAliens() $ ")");
+				Check(CountAliens() > 0, "host: the new mission has enemies (" $ CountAliens() $ "; units by team: " $ TeamCounts() $ ")");
 			}
 			NextPhase();
 		}
@@ -2302,10 +2303,99 @@ function AvengerClientTick(XComPlayerController PC)
 			Check(NumEnabled == 0, "client avenger: every armory action is greyed (" $ NumEnabled $ " not)");
 			Armory.CloseScreen();
 		}
-		Info("client avenger: " $ GetSpike().NumStrategyBlocked $ " change(s) of our game blocked so far, " $ GetSpike().NumStrategyPartials $ " partial histories received");
-		AvClientStep = 10;
+		AvClientStep = 4;
+		AvClientTime = Elapsed;
+		break;
+	case 4: case 5: case 6: case 7: case 8: case 9:
+		// Other screens with actions: open one, then count what is still active (none expected).
+		if (Elapsed - AvClientTime < 1)
+			return;
+		if (AvScreenOpened == "")
+		{
+			switch (AvClientStep)
+			{
+			case 4: AvScreenOpened = "UIBuildFacilities"; HQPres.UIBuildFacilities(true); break;
+			case 5: AvScreenOpened = "UIInventory_BuildItems"; HQPres.UIBuildItem(); break;
+			case 6: AvScreenOpened = "UIInventory_Storage"; HQPres.UIInventory_Storage(); break;
+			case 7: AvScreenOpened = "UICovertActions"; HQPres.UICovertActions(); break;
+			case 8: AvScreenOpened = "UIStrategyPolicy"; HQPres.UIStrategyPolicy(false, true); break;
+			case 9: AvScreenOpened = "UIStrategyMap"; HQPres.UIEnterStrategyMap(); break;
+			}
+			AvClientTime = Elapsed;
+			return;
+		}
+		if (Elapsed - AvClientTime < 3)
+			return;
+		CheckScreenInactive(PC, AvScreenOpened);
+		AvScreenOpened = "";
+		++AvClientStep;
+		AvClientTime = Elapsed;
+		if (AvClientStep == 10)
+			Info("client avenger: " $ GetSpike().NumStrategyBlocked $ " change(s) of our game blocked so far, " $ GetSpike().NumStrategyPartials $ " partial histories received");
 		break;
 	}
+}
+
+/// The screen (by class name) is open, nothing in it is active; then closed (except the geoscape: the host goes on).
+function CheckScreenInactive(XComPlayerController PC, string ClassName)
+{
+	local UIScreen Screen;
+	local string Found;
+	local int Idx, Count;
+
+	for (Idx = PC.Pres.ScreenStack.Screens.Length - 1; Idx >= 0; --Idx)
+	{
+		if (string(PC.Pres.ScreenStack.Screens[Idx].Class.Name) == ClassName)
+			Screen = PC.Pres.ScreenStack.Screens[Idx];
+	}
+	if (Screen == none)
+	{
+		Info("client avenger: " $ ClassName $ " did not open (top screen " $ PC.Pres.ScreenStack.GetCurrentScreen().Class.Name $ "), not checked");
+		return;
+	}
+	// The geoscape's map and its info buttons stay usable; its scan buttons (fly the Avenger, scan) go.
+	Count = class'UR_StrategyClientListener'.static.CountActiveControls(Screen, Found,, UIStrategyMap(Screen) != none);
+	Check(Count == 0, "client avenger: nothing active on " $ ClassName $ (UIStrategyMap(Screen) != none ? " (scan buttons)" : "")
+		$ " (" $ Count $ (Found != "" ? ": " $ Found : "") $ ")");
+	if (UIStrategyMap(Screen) == none)
+	{
+		Screen.CloseScreen();
+		return;
+	}
+	// The geoscape may open a mission by itself (measured: the final mission of a finished campaign): launch greyed,
+	// its cancel button active (the window must close).
+	for (Idx = PC.Pres.ScreenStack.Screens.Length - 1; Idx >= 0; --Idx)
+	{
+		if (UIMission(PC.Pres.ScreenStack.Screens[Idx]) != none)
+		{
+			Found = "";
+			Count = class'UR_StrategyClientListener'.static.CountActiveControls(PC.Pres.ScreenStack.Screens[Idx], Found);
+			Check(Count == 0 && CountCloseButtons(PC.Pres.ScreenStack.Screens[Idx]) > 0, "client avenger: the mission window "
+				$ PC.Pres.ScreenStack.Screens[Idx].Class.Name $ ": launch greyed, cancel active (" $ Count $ " active, "
+				$ CountCloseButtons(PC.Pres.ScreenStack.Screens[Idx]) $ " close button(s))");
+			break;
+		}
+	}
+}
+
+/// Active "close" buttons (cancel, back, ignore) of the panel's tree.
+static function int CountCloseButtons(UIPanel Panel, optional int Depth)
+{
+	local UIPanel Child;
+	local int Count;
+
+	if (Depth > 40)
+		return 0;
+	foreach Panel.ChildPanels(Child)
+	{
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited)
+			continue;
+		if (UIButton(Child) != none && !UIButton(Child).IsDisabled && Child.bIsVisible && class'UR_StrategyClientListener'.static.IsCloseButton(UIButton(Child)))
+			++Count;
+		else
+			Count += CountCloseButtons(Child, Depth + 1);
+	}
+	return Count;
 }
 
 function AvengerLaunchTick()
@@ -2322,13 +2412,13 @@ function AvengerLaunchTick()
 	case 0:
 		if (WaitTime < 15)
 			return;
-		// Level 3: the player opens our Avenger and checks it is read only (AvengerClientTick): give it 45 s.
+		// Level 3: the player opens our Avenger and checks it is read only (AvengerClientTick): give it 75 s.
 		if (HostAvengerSince == 0 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) > 0)
 		{
 			HostAvengerSince = Elapsed;
 			Pass("avenger: the player got our Avenger (" $ GetSpike().NumStrategyShares $ " share(s))");
 		}
-		if (WaitTime < 120 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 45))
+		if (WaitTime < 120 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 75))
 			return;
 		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
 		{
@@ -2453,7 +2543,7 @@ function PlanSquadWithCoopScreen()
 	Screen.CloseScreen();
 }
 
-/// Living units of the alien team (a new mission created as a multiplayer game had none).
+/// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.
 function int CountAliens()
 {
 	local XComGameState_Unit Unit;
@@ -2461,10 +2551,38 @@ function int CountAliens()
 
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
 	{
-		if (Unit.GetTeam() == eTeam_Alien && Unit.IsAlive())
+		if ((Unit.GetTeam() == eTeam_Alien || Unit.GetTeam() == eTeam_TheLost) && Unit.IsAlive())
 			++Count;
 	}
 	return Count;
+}
+
+/// "eTeam_XCom 4, eTeam_Alien 11..." (living units).
+function string TeamCounts()
+{
+	local XComGameState_Unit Unit;
+	local array<string> Teams;
+	local array<int> Counts;
+	local string Text, Team;
+	local int Idx;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (!Unit.IsAlive())
+			continue;
+		Team = string(Unit.GetTeam());
+		Idx = Teams.Find(Team);
+		if (Idx == INDEX_NONE)
+		{
+			Teams.AddItem(Team);
+			Counts.AddItem(0);
+			Idx = Teams.Length - 1;
+		}
+		++Counts[Idx];
+	}
+	for (Idx = 0; Idx < Teams.Length; ++Idx)
+		Text $= (Text == "" ? "" : ", ") $ Teams[Idx] $ " " $ Counts[Idx];
+	return Text;
 }
 
 /// -FromAvenger: a guerrilla op in the starting region, as the game's SpawnMission cheat
