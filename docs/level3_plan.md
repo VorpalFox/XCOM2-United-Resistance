@@ -45,4 +45,4 @@ D'où l'architecture proposée, symétrique du tactique : le client fait tourner
 | 5 | **Escouade partagée** : tous voient l'écran d'escouade de l'hôte en direct, chacun modifie ses soldats ; la mission part de l'Avenger pour tout le monde. | — |
 | 6 | **Actions de campagne pour les clients** (plus tard). | — |
 
-Avant l'usage réel : le test avec un ami via Steam (mode Steam, DLC différents), qui ne bloque pas les étapes 1 et 2. Si l'étape 1 échoue (Avenger impossible à charger ou à figer chez le client) : repli sur des écrans du mod au menu principal (liste de mes soldats, choix de promotion), bien plus limités.
+Avant l'usage réel : le test avec un ami via Steam (mode Steam, DLC différents).
