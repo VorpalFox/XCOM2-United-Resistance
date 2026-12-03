@@ -951,6 +951,7 @@ static function ForceSendNickname(XComGameState_Unit Unit, string Nickname)
 	local XComGameStateContext_ChangeContainer Context;
 	local array<int> NoNewIDs;
 
+	NoNewIDs.Length = 0; // (no new object)
 	if (Unit == none)
 		return;
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: forced rename");
@@ -978,30 +979,38 @@ static function SubmitHQOnly()
 function bool EquipSomething(UIArmory_Loadout Loadout, XComGameState_Unit Unit)
 {
 	local UIArmory_LoadoutItem SlotItem, Choice;
-	local int Idx, LockerIdx;
+	local int Idx, LockerIdx, Pass;
 
 	AvEquipTemplate = '';
-	for (Idx = 0; Idx < Loadout.EquippedList.ItemCount; ++Idx)
+	// First pass: an item that creates a new object when equipped (infinite, or taken from a stack:
+	// XComGameState_HeadquartersXCom.GetItemFromInventory), the host must take its ObjectID; then any item.
+	for (Pass = 0; Pass < 2; ++Pass)
 	{
-		SlotItem = UIArmory_LoadoutItem(Loadout.EquippedList.GetItem(Idx));
-		if (SlotItem == none || SlotItem.IsDisabled || SlotItem.IsLocked || SlotItem.EquipmentSlot == eInvSlot_Armor)
-			continue;
-		Loadout.ChangeActiveList(Loadout.EquippedList, true);
-		Loadout.EquippedList.SetSelectedIndex(Idx);
-		Loadout.OnItemClicked(Loadout.EquippedList, Idx); // the locker list of this slot
-		for (LockerIdx = 0; LockerIdx < Loadout.LockerList.ItemCount; ++LockerIdx)
+		for (Idx = 0; Idx < Loadout.EquippedList.ItemCount; ++Idx)
 		{
-			Choice = UIArmory_LoadoutItem(Loadout.LockerList.GetItem(LockerIdx));
-			if (Choice == none || Choice.IsDisabled || Choice.ItemTemplate == none || Unit.HasItemOfTemplateType(Choice.ItemTemplate.DataName))
+			SlotItem = UIArmory_LoadoutItem(Loadout.EquippedList.GetItem(Idx));
+			if (SlotItem == none || SlotItem.IsDisabled || SlotItem.IsLocked || SlotItem.EquipmentSlot == eInvSlot_Armor)
 				continue;
-			AvEquipSlot = SlotItem.EquipmentSlot;
-			AvEquipTemplate = Choice.ItemTemplate.DataName;
-			Info("client avenger: equipping " $ AvEquipTemplate $ " in slot " $ AvEquipSlot $ " (was " $ (SlotItem.ItemTemplate != none ? string(SlotItem.ItemTemplate.DataName) : "empty") $ ")");
-			Loadout.LockerList.SetSelectedIndex(LockerIdx);
-			Loadout.OnItemClicked(Loadout.LockerList, LockerIdx);
-			return true;
+			Loadout.ChangeActiveList(Loadout.EquippedList, true);
+			Loadout.EquippedList.SetSelectedIndex(Idx);
+			Loadout.OnItemClicked(Loadout.EquippedList, Idx); // the locker list of this slot
+			for (LockerIdx = 0; LockerIdx < Loadout.LockerList.ItemCount; ++LockerIdx)
+			{
+				Choice = UIArmory_LoadoutItem(Loadout.LockerList.GetItem(LockerIdx));
+				if (Choice == none || Choice.IsDisabled || Choice.ItemTemplate == none || Unit.HasItemOfTemplateType(Choice.ItemTemplate.DataName)
+					|| (Pass == 0 && !Choice.IsInfinite && Choice.Count <= 1))
+					continue;
+				AvEquipSlot = SlotItem.EquipmentSlot;
+				AvEquipTemplate = Choice.ItemTemplate.DataName;
+				Info("client avenger: equipping " $ AvEquipTemplate $ " in slot " $ AvEquipSlot $ " (was "
+					$ (SlotItem.ItemTemplate != none ? string(SlotItem.ItemTemplate.DataName) : "empty") $ "; "
+					$ (Choice.IsInfinite ? "infinite" : Choice.Count $ " in the inventory") $ ")");
+				Loadout.LockerList.SetSelectedIndex(LockerIdx);
+				Loadout.OnItemClicked(Loadout.LockerList, LockerIdx);
+				return true;
+			}
+			Loadout.ChangeActiveList(Loadout.EquippedList, true); // nothing for this slot: back
 		}
-		Loadout.ChangeActiveList(Loadout.EquippedList, true); // nothing for this slot: back
 	}
 	return false;
 }
