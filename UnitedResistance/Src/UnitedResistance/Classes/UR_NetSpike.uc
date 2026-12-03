@@ -70,6 +70,11 @@ var bool bJoining;                    // a join is in progress (retries until co
 var bool bJoinAttemptClosed;          // client: the connection of the join attempt closed before the welcome: try again at once
 var float LastJoinTime;               // client: RealTimeSeconds of the last Join (closes right after it are our own Leave's)
 var bool bOwnLeave;                   // client: inside our own Disconnect (its close notification is not a failed attempt)
+var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
+var int NumServerSuspends;            // host: SuspendServer calls (automated test)
+var bool bLostHost;                   // client: welcomed, then the connection closed on the main menu: reconnect (PollJoin)
+var bool bReconnecting;               // client: joining again the session we were in (longer delay, RECONNECT_TIMEOUT)
+var bool bHostClosedSession;          // client: the host said it ended the session (UR_Closed): do not reconnect
 var bool bHeardFromClient;            // host: a command came from a client since the server check started (OnHostLeftMission)
 var string JoinAddress;
 var int JoinPort;
@@ -194,6 +199,7 @@ function Join(string Address, int Port)
 const JOIN_RETRY_INTERVAL = 10.0;
 const HELLO_RETRY_INTERVAL = 2.0; // UR_Hello sent before the host accepted the connection is lost: repeated until answered
 const JOIN_TIMEOUT = 60.0;
+const RECONNECT_TIMEOUT = 600.0; // the host may be creating a mission (SuspendServer) or playing a long cinematic
 
 /// "address" or "address:port": remembered for next time, then joined (with retries, see PollJoin).
 function StartJoin(string Text)
@@ -209,6 +215,9 @@ function StartJoin(string Text)
 	JoinPort = Parts.Length > 1 ? int(Parts[1]) : 0;
 	bJoining = true;
 	JoinRefusal = "";
+	bReconnecting = false;
+	bLostHost = false;
+	bHostClosedSession = false;
 	if (class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController() != none)
 		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().bIgnoreNetworkMessages = false; // see Leave
 	JoinElapsed = 0;
@@ -239,10 +248,20 @@ function string PollJoin(float DeltaTime)
 		JoinRetryElapsed = 0;
 		return "connecting";
 	}
-	if (LocalSlot >= 0 && !GetNetMgr().HasClientConnection())
+	if (LocalSlot > 0 && (bLostHost || !GetNetMgr().HasClientConnection()) && !bHostClosedSession)
 	{
-		// welcomed, then the connection closed on the main menu: the host left (or quit the game)
+		// Welcomed, then the connection closed on the main menu, the host still in its session: it creates a mission
+		// (SuspendServer), plays a long cinematic (the connection timed out, measured: the game does not tick the
+		// network during the campaign intro), or its game stopped. Join it again, with a long delay.
+		StartReconnect();
+		return "reconnecting";
+	}
+	bLostHost = false;
+	if (LocalSlot >= 0 && (!GetNetMgr().HasClientConnection() || bHostClosedSession))
+	{
+		// welcomed, then the connection closed on the main menu: the host ended the session (UR_Closed)
 		bJoining = false;
+		bHostClosedSession = false;
 		LocalSlot = 0;
 		PlayerStates.Length = 0;
 		Leave();
@@ -252,7 +271,10 @@ function string PollJoin(float DeltaTime)
 	if (GetNetMgr().HasClientConnection())
 	{
 		if (LocalSlot >= 0)
+		{
+			bReconnecting = false;
 			return "connected";
+		}
 		// The connection exists at once, but a command sent before the host accepted it is lost: say hello
 		// again every 2 s until the host answers UR_Welcome or UR_Refused (the token tells it it is the same).
 		HelloElapsed += DeltaTime;
@@ -263,19 +285,21 @@ function string PollJoin(float DeltaTime)
 			class'UR_Players'.static.SendHello();
 		}
 		JoinElapsed += DeltaTime;
-		if (JoinElapsed >= JOIN_TIMEOUT)
+		if (JoinElapsed >= (bReconnecting ? RECONNECT_TIMEOUT : JOIN_TIMEOUT))
 		{
 			bJoining = false;
+			bReconnecting = false;
 			Leave();
 			return "failed"; // connected but never answered (host without the mod, or not hosting a co-op game)
 		}
-		return "connecting";
+		return bReconnecting ? "reconnecting" : "connecting";
 	}
 	JoinElapsed += DeltaTime;
 	JoinRetryElapsed += DeltaTime;
-	if (JoinElapsed >= JOIN_TIMEOUT)
+	if (JoinElapsed >= (bReconnecting ? RECONNECT_TIMEOUT : JOIN_TIMEOUT))
 	{
 		bJoining = false;
+		bReconnecting = false;
 		Leave();
 		return "failed";
 	}
@@ -285,7 +309,23 @@ function string PollJoin(float DeltaTime)
 		Leave();
 		Join(JoinAddress, JoinPort);
 	}
-	return "connecting";
+	return bReconnecting ? "reconnecting" : "connecting";
+}
+
+/// Client on the main menu: the connection to the host's session was lost: join it again (PollJoin), as the same
+/// player (the host keeps our slot, UR_Players.OnHello).
+function StartReconnect()
+{
+	`log("Join: connection to the host lost on the main menu, reconnecting",, 'UnitedResistance');
+	bLostHost = false;
+	Leave();
+	LocalSlot = -1;
+	PlayerStates.Length = 0;
+	bJoining = true;
+	bReconnecting = true;
+	JoinElapsed = 0;
+	JoinRetryElapsed = 0;
+	Join(JoinAddress, JoinPort);
 }
 
 function bool IsJoiningOrConnected()
@@ -350,6 +390,34 @@ function RestartServer()
 		LastSessionMessage = "port " $ ServerURL.Port $ ": " $ Error;
 		Leave();
 	}
+}
+
+/// Host, when the game starts creating a new mission (UR_HostRuleset, state CreateTacticalGame): close the server.
+/// While a connection exists the game believes it is a multiplayer game (IsSinglePlayerGame false), and creating a
+/// mission then skips the solo steps: no aliens, no mission objectives, no mission intro (which the loading then
+/// waits for forever: measured on the first mission of a new campaign). The players reconnect by themselves
+/// (PollJoin) once ResumeServer opens it again.
+function SuspendServer()
+{
+	if (!bHostingServer || bServerSuspended)
+		return;
+	class'UR_Players'.static.SuspendPlayers();
+	GetNetMgr().Disconnect();
+	bServerSuspended = true;
+	++NumServerSuspends;
+	`log("Host: server closed while the mission is created (single player game now: " $ class'Engine'.static.GetEngine().IsSinglePlayerGame() $ ")",, 'UnitedResistance');
+}
+
+/// Host: the new mission is created (UR_HostTacticalListener): open the server again, the players come back and the
+/// mission is shared with them (HostAutoShare).
+function ResumeServer()
+{
+	if (!bServerSuspended)
+		return;
+	bServerSuspended = false;
+	`log("Host: the mission is created, opening the server again",, 'UnitedResistance');
+	RestartServer();
+	class'UR_Players'.static.RefreshEnding();
 }
 
 //---------------------------------------------------------------------------------------
@@ -449,10 +517,18 @@ function OnServerProbeDone()
 /// Main menu box "Leave": the host ends its session, a client leaves the host's one (or stops joining).
 function LeaveSession()
 {
+	local array<byte> Params;
 	local bool bWasClient;
 
 	bWasClient = !bHostingServer;
+	if (bHostingServer && !bServerSuspended)
+	{
+		Params.Length = 0;
+		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, class'UR_Players'.const.CMD_SESSION_CLOSED, Params);
+	}
+	bServerSuspended = false;
 	bJoining = false;
+	bReconnecting = false;
 	JoinRefusal = "";
 	LastSessionMessage = "";
 	Leave();
@@ -757,6 +833,8 @@ function OnConnectionClosed(int ConnectionIdx)
 		class'UR_Players'.static.StartRollCall(); // which player left? (UR_Players.UpdatePresence)
 	else if (bJoining && LocalSlot < 0 && `TACTICALRULES == none && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
 		bJoinAttemptClosed = true; // a join attempt failed: PollJoin tries again (not our own Leave just before a Join)
+	else if (GetRole() != "host" && LocalSlot > 0 && `TACTICALRULES == none && !bOwnLeave && !bIsSharedMissionClient)
+		bLostHost = true; // welcomed, the connection to the host closed on the main menu: PollJoin reconnects
 	if (UR_ClientRuleset(`TACTICALRULES) != none && bIsSharedMissionClient && !bRejoinPending)
 	{
 		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
@@ -1158,6 +1236,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		`log("Received mission end from the host",, 'UnitedResistance');
 		OnMissionEnd();
+	}
+	else if (Command == class'UR_Players'.const.CMD_SESSION_CLOSED)
+	{
+		`log("The host ended the session",, 'UnitedResistance');
+		bHostClosedSession = true;
 	}
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{

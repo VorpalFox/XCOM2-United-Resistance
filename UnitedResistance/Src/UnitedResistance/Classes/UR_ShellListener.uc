@@ -27,6 +27,7 @@ var localized string m_strLeave;
 var localized string m_strJoinTitle;
 var localized string m_strHosting;       // "%PORT"
 var localized string m_strConnecting;    // "%ADDRESS"
+var localized string m_strReconnecting;  // the connection to the host's session was lost: joining it again
 var localized string m_strConnected;     // "%ADDRESS", "%N": our player number
 var localized string m_strYourSoldiers;  // header of the soldiers the host planned for us (campaign squad screen)
 var localized string m_strClientBlocked; // tooltip of the main menu's game buttons while a client is in a session
@@ -180,6 +181,12 @@ function Poll()
 		bInSession = true;
 		Status = Repl(Repl(m_strConnected, "%ADDRESS", Spike.JoinAddress), "%N", string(Spike.LocalSlot + 1));
 	}
+	else if (JoinState == "reconnecting")
+	{
+		bInSession = true;
+		StatusState = eUIState_Warning;
+		Status = m_strReconnecting;
+	}
 	else if (JoinState == "connecting")
 	{
 		bInSession = true;
@@ -194,7 +201,7 @@ function Poll()
 	if (bInSession)
 		LastMessage = "";
 	// Short lines only (a long one wraps over the next ones): the players, then our planned soldiers, one per line.
-	if (bInSession && JoinState != "connecting")
+	if (bInSession && JoinState != "connecting" && JoinState != "reconnecting")
 	{
 		Roster = m_strPlayers $ "<br/>" $ class'UR_Players'.static.RosterLines(Spike.LocalSlot);
 		if (!Spike.bHostingServer && Spike.MyPlannedSoldiers != "")

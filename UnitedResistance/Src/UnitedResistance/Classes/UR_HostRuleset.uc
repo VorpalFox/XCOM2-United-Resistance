@@ -9,6 +9,10 @@
 //           The game calls it through the ruleset instance (`TACTICALRULES.InitializeUnitAbilities),
 //           so this static override is used. Exact class only: the MP ruleset (UR_ClientRuleset) is
 //           not affected.
+//           - CreateTacticalGame (a new mission, not a loaded save): closes the host's server first
+//             (UR_NetSpike.SuspendServer, opened again by UR_HostTacticalListener once the mission is created).
+//             With a connection, the game skips the solo steps of the mission creation: aliens, objectives,
+//             intro (the loading then waits for it forever).
 //           (dev) Starts the automated test's runner on the map at once (UR_AutoTestListener.EnsureRunner).
 //---------------------------------------------------------------------------------------
 
@@ -18,6 +22,19 @@ simulated event PostBeginPlay()
 {
 	super.PostBeginPlay();
 	class'UR_AutoTestListener'.static.EnsureRunner("the host's ruleset"); // does nothing unless the automated test runs
+}
+
+simulated state CreateTacticalGame
+{
+	simulated event BeginState(name PreviousStateName)
+	{
+		local UR_NetSpike Spike;
+
+		Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+		if (Spike != none)
+			Spike.SuspendServer();
+		super.BeginState(PreviousStateName);
+	}
 }
 
 static simulated function InitializeUnitAbilities(XComGameState NewGameState, XComGameState_Unit NewUnit)

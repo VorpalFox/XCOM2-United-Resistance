@@ -37,6 +37,7 @@ const CMD_ROLL_CALL = "UR_RollCall"; // H -> C (all)
 const CMD_PRESENT = "UR_Present";   // C -> H
 const CMD_MISSION_END = "UR_MissionEnd"; // H -> C (all): the host left the mission, back to the main menu (session kept)
 const CMD_IN_MENU = "UR_InMenu";    // C -> H: back on the main menu after a mission, ready for the next one
+const CMD_SESSION_CLOSED = "UR_Closed"; // H -> C (all): the host ended the session (LEAVE): do not try to reconnect
 
 // Names of the players on screen (lobby lists, soldiers panel): "Host", "Player 2"..., each in its colour.
 var localized string m_strHost;
@@ -402,6 +403,35 @@ static function bool EndSharedMission()
 	return true;
 }
 
+/// Host: the server is about to close while the game creates a new mission (UR_NetSpike.SuspendServer). Every player
+/// will come back by itself (UR_NetSpike.PollJoin reconnects): like after a mission, they are accepted back in their
+/// slot (STATE_ENDING, see OnHello). Their delay starts when the server opens again (RefreshEnding).
+static function SuspendPlayers()
+{
+	local UR_NetSpike Spike;
+	local int Slot;
+
+	Spike = GetSpike();
+	EndSharedMission();
+	for (Slot = HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Spike.PlayerStates[Slot] == STATE_LOBBY)
+			SetState(Slot, STATE_ENDING);
+	}
+}
+
+/// Host: the server opened again: the players coming back get their full delay from now.
+static function RefreshEnding()
+{
+	local int Slot;
+
+	for (Slot = HOST_SLOT + 1; Slot < GetSpike().PlayerStates.Length; ++Slot)
+	{
+		if (GetState(Slot) == STATE_ENDING)
+			SetState(Slot, STATE_ENDING);
+	}
+}
+
 /// Host: UR_InMenu, a player is back on the main menu after the mission.
 static function OnBackInMenu(int Slot)
 {
@@ -517,7 +547,8 @@ static function bool IsHostCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION_RESULT || Command == class'UR_NetSpike'.const.CMD_LOAD_MISSION
 		|| Command == class'UR_NetSpike'.const.CMD_MOVE_RESULT || Command == class'UR_TurnSync'.const.CMD_TURN_STATUS
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
-		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == class'UR_Ownership'.const.CMD_PLAN;
+		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == class'UR_Ownership'.const.CMD_PLAN
+		|| Command == CMD_SESSION_CLOSED;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.

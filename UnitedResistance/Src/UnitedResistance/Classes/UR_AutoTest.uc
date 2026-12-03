@@ -459,6 +459,13 @@ function HostTick()
 			`log("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")",, 'UnitedResistance');
 			CheckRuleOverrides();
 			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active in the mission (solo rules restored)");
+			if (FromAvenger)
+			{
+				// A new mission: created with the server closed (UR_HostRuleset), like a solo game: aliens placed.
+				Check(GetSpike().NumServerSuspends > 0 && !GetSpike().bServerSuspended,
+					"host: the server was closed while the new mission was created, then opened again (" $ GetSpike().NumServerSuspends $ ")");
+				Check(CountAliens() > 0, "host: the new mission has aliens (" $ CountAliens() $ ")");
+			}
 			NextPhase();
 		}
 	}
@@ -2317,6 +2324,20 @@ function PlanSquadWithCoopScreen()
 	}
 	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") planned for player 2 with the Co-op screen");
 	Screen.CloseScreen();
+}
+
+/// Living units of the alien team (a new mission created as a multiplayer game had none).
+function int CountAliens()
+{
+	local XComGameState_Unit Unit;
+	local int Count;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.GetTeam() == eTeam_Alien && Unit.IsAlive())
+			++Count;
+	}
+	return Count;
 }
 
 /// -FromAvenger: a guerrilla op in the starting region, as the game's SpawnMission cheat

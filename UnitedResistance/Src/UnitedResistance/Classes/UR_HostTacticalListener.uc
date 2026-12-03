@@ -3,6 +3,7 @@
 //  PURPOSE: Host, on the tactical HUD while a co-op session runs (UR_NetSpike.bHostingServer):
 //           - a new mission: the previous shared mission is over (UR_Players.EndSharedMission: the players go back
 //             to the main menu, then get this one);
+//           - once the new mission is created: opens the server again (UR_NetSpike.ResumeServer, see UR_HostRuleset);
 //           - every 0.5 s: shares the mission with the players not in it (UR_NetSpike.HostAutoShare);
 //           - the wait screen (UR_UIWaitPlayers) at the first share, then a status line while a player loads.
 //  NOTE:    no reference to the HUD or its panels is kept (listeners live for the whole game, see
@@ -57,6 +58,10 @@ function Poll()
 		SetStatus("");
 		return;
 	}
+	// The server was closed while the game created this mission (UR_HostRuleset): open it again once it is created
+	// (the ruleset leaves CreateTacticalGame after the mission intro).
+	if (Spike.bServerSuspended && `TACTICALRULES != none && `TACTICALRULES.GetStateName() != 'CreateTacticalGame')
+		Spike.ResumeServer();
 	class'UR_Players'.static.UpdatePresence(); // players who left (roll call), loading timeouts
 	Spike.HostAutoShare(POLL_INTERVAL);
 
