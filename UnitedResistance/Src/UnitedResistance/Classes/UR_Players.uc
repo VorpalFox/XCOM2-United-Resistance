@@ -85,8 +85,8 @@ static function ResetRoster()
 	Spike.OwnedUnitIDs.Length = 0;
 	Spike.OwnedUnitOwners.Length = 0;
 	Spike.bOwnershipSet = false;
-	Spike.PlannedUnitIDs.Length = 0;
-	Spike.PlannedOwners.Length = 0;
+	Spike.PendingPlanUnitIDs.Length = 0; // the plan itself stays in the campaign (UR_Ownership.GetStoredPlayerId)
+	Spike.PendingPlanPlayerIds.Length = 0;
 	SetPlayer(HOST_SLOT, class'UR_Settings'.static.GetPlayerId(), class'UR_NetSpike'.static.GetLocalPlayerName(), STATE_SYNCED);
 }
 
@@ -615,7 +615,8 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_NetSpike'.const.CMD_MOVE_RESULT || Command == class'UR_TurnSync'.const.CMD_TURN_STATUS
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
 		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == class'UR_Ownership'.const.CMD_PLAN
-		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY;
+		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY
+		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.

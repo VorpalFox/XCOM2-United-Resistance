@@ -47,6 +47,15 @@ Les 8 avertissements restants viennent des DLC du jeu, pas du mod. Pour vérifie
 
 `tools/autotest.ps1` joue une session co-op complète sans intervention (hôte + client sur ce PC) et affiche les résultats : voir [TESTING.md](TESTING.md).
 
+## Travailler depuis un autre PC (sans le SDK)
+
+Le code est écrit sur un PC sans le SDK, puis compilé et testé sur la machine de dev avec deux commandes, à la racine du dépôt :
+
+- `remote_build.cmd [branche] [debug]` : met la branche à jour (`fetch`, `switch` si elle est donnée, `pull`), compile, puis pousse le log sur la branche `results` (dossier `build/`).
+- `remote_test.cmd [branche]` : met la branche à jour, compile si ce commit ne l'a pas encore été, lance les tests listés dans `tools/remote_test_args.txt` (une ligne par lancement : les arguments de `autotest.ps1`, `standard` pour aucun), puis pousse sur `results` (dossier `test/`) la sortie de chaque lancement et les lignes utiles des `Launch.log` de l'hôte et des clients Sandboxie (canal `UnitedResistance`, `ScriptWarning`, erreurs).
+
+Les résultats sont commités sur `results` sans toucher à la copie de travail ni à la branche courante (index temporaire, `git commit-tree`) : la branche de travail ne contient pas de logs. Pour les lire depuis l'autre PC : `git fetch origin results` puis `git show origin/results:test/test_info.txt`.
+
 ## Démarche suivie
 
 1. ✅ Récupérer l'ancien mod (sources `.uc` incluses, avec une copie modifiée du package `XComGame` vanilla).

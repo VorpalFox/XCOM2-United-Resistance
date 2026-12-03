@@ -5,7 +5,7 @@
 //           here, the single entry point of the strategy layer (the screens submit "change container" states through
 //           `GAMERULES.SubmitGameState, which ends in SubmitGameStates; the geoscape and the HQ updates too). The
 //           host's changes arrive as partial histories, added by the network layer (not through here).
-//           Later steps will forward some changes to the host instead (the client's own soldiers).
+//           Step 4: the changes of the client's own soldiers go to the host instead (UR_StrategyChanges).
 //---------------------------------------------------------------------------------------
 
 class UR_StrategyClientRuleset extends X2StrategyGameRuleset;
@@ -18,6 +18,12 @@ simulated function bool SubmitGameStates(array<XComGameState> NewStates)
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	foreach NewStates(NewState)
 	{
+		// Level 3, step 4: a change of our own soldiers goes to the host, which applies it (UR_StrategyChanges).
+		if (NewState != none && class'UR_StrategyChanges'.static.TryForward(NewState))
+		{
+			CachedHistory.CleanupPendingGameState(NewState);
+			continue;
+		}
 		if (Spike != none)
 			++Spike.NumStrategyBlocked;
 		`log("StrategyClient: change blocked (the campaign is the host's): "
