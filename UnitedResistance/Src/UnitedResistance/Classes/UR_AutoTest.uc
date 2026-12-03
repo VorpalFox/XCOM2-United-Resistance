@@ -2287,7 +2287,7 @@ function AvengerClientTick(XComPlayerController PC)
 	local XComGameState_HeadquartersXCom XComHQ;
 	local int Idx, NumEnabled, NumStates, NumBlocked;
 
-	if (AvClientStep >= 10)
+	if (AvClientStep >= 13)
 		return;
 	HQPres = XComHQPresentationLayer(PC.Pres);
 	switch (AvClientStep)
@@ -2380,6 +2380,22 @@ function AvengerClientTick(XComPlayerController PC)
 		if (AvClientStep == 10)
 			Info("client avenger: " $ GetSpike().NumStrategyBlocked $ " change(s) of our game blocked so far, " $ GetSpike().NumStrategyPartials $ " partial histories received");
 		break;
+	case 10: case 11:
+		// (dev) Level 3 step 4 spike (UR_StrategySpike): one game state sent to the host each way, 8 s apart.
+		if (Elapsed - AvClientTime < (AvClientStep == 10 ? 1 : 8))
+			return;
+		class'UR_StrategySpike'.static.LogClientView("before probe " $ (AvClientStep - 10));
+		class'UR_StrategySpike'.static.SendProbe(AvClientStep - 10);
+		++AvClientStep;
+		AvClientTime = Elapsed;
+		break;
+	case 12:
+		if (Elapsed - AvClientTime < 8)
+			return;
+		class'UR_StrategySpike'.static.LogClientView("8 s after probe 1");
+		Info("spike: probes sent, see the 'Spike:' lines of both logs (" $ GetSpike().NumStrategyPartials $ " partial histories received)");
+		++AvClientStep;
+		break;
 	}
 }
 
@@ -2459,13 +2475,13 @@ function AvengerLaunchTick()
 	case 0:
 		if (WaitTime < 15)
 			return;
-		// Level 3: the player opens our Avenger and checks it is read only (AvengerClientTick): give it 75 s.
+		// Level 3: the player opens our Avenger and checks it is read only (AvengerClientTick, then the step 4 spike): give it 100 s.
 		if (HostAvengerSince == 0 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) > 0)
 		{
 			HostAvengerSince = Elapsed;
 			Pass("avenger: the player got our Avenger (" $ GetSpike().NumStrategyShares $ " share(s))");
 		}
-		if (WaitTime < 120 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 75))
+		if (WaitTime < 150 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 100))
 			return;
 		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
 		{

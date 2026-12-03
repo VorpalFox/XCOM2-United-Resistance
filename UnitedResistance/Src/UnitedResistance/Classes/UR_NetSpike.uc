@@ -730,6 +730,7 @@ function HostStrategyTick(float DeltaTime)
 	if (NumStates <= StrategySentStates || StrategySettle < STRATEGY_SETTLE_DELAY)
 		return;
 	`log("Strategy: partial history " $ StrategySentStates $ " -> " $ NumStates,, 'UnitedResistance');
+	class'UR_StrategySpike'.static.LogFramesSent(StrategySentStates, NumStates);
 	QueuedBefore = GetNetMgr().OutGameData.Length;
 	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
@@ -936,7 +937,21 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 {
 	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
 	if (bIsStrategyClient)
+	{
 		++NumStrategyPartials;
+		class'UR_StrategySpike'.static.LogClientView("partial history");
+	}
+}
+
+/// (dev) Level 3 step 4 spike (UR_StrategySpike): a single game state sent by a client.
+function OnSpikeMergeGameState(XComGameState GameState)
+{
+	class'UR_StrategySpike'.static.OnHostReceived(0, GameState);
+}
+
+function OnSpikeGameState(XComGameState GameState)
+{
+	class'UR_StrategySpike'.static.OnHostReceived(1, GameState);
 }
 
 /// Both sides.
@@ -1503,6 +1518,8 @@ function StartListening()
 		GetNetMgr().AddReceiveRemoteCommandDelegate(OnRemoteCommand);
 		GetNetMgr().AddReceiveHistoryDelegate(OnReceiveHistory);
 		GetNetMgr().AddReceivePartialHistoryDelegate(OnReceivePartialHistory);
+		GetNetMgr().AddReceiveMergeGameStateDelegate(OnSpikeMergeGameState); // (dev) level 3 step 4 spike
+		GetNetMgr().AddReceiveGameStateDelegate(OnSpikeGameState);
 		// Having at least one listener also disables the game's fallback, which sends everybody
 		// back to the main menu when a connection closes and nobody is listening.
 		GetNetMgr().AddNotifyConnectionClosedDelegate(OnConnectionClosed);
@@ -1517,6 +1534,8 @@ function StopListening()
 		GetNetMgr().ClearReceiveRemoteCommandDelegate(OnRemoteCommand);
 		GetNetMgr().ClearReceiveHistoryDelegate(OnReceiveHistory);
 		GetNetMgr().ClearReceivePartialHistoryDelegate(OnReceivePartialHistory);
+		GetNetMgr().ClearReceiveMergeGameStateDelegate(OnSpikeMergeGameState);
+		GetNetMgr().ClearReceiveGameStateDelegate(OnSpikeGameState);
 		GetNetMgr().ClearNotifyConnectionClosedDelegate(OnConnectionClosed);
 		bListening = false;
 	}
