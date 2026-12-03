@@ -1,5 +1,5 @@
 ﻿branch=Fx/Level3Step3_CoopRoster
-commit=35f4116
+commit=a63ee84
 run1 args=-FromAvenger -SaveFile save_UR_Test_Geoscape exitcode=0 minutes=6.6
-run1 [0387.75] UnitedResistance: AUTOTEST RESULT (host): 43 passed, 0 failed, 276 s
-run1 [0363.70] UnitedResistance: AUTOTEST RESULT (client): 32 passed, 0 failed, 247 s
+run1 [0384.32] UnitedResistance: AUTOTEST RESULT (host): 43 passed, 0 failed, 273 s
+run1 [0360.26] UnitedResistance: AUTOTEST RESULT (client): 36 passed, 0 failed, 243 s

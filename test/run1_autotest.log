@@ -2,328 +2,333 @@ Starting the host...
 Starting a client in the 'XCOM' sandbox...
 
 ===== HOST (C:\Users\Fx\Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log) =====
-[0006.94] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
-[0006.96] Warning: Warning, Not a Portcullis build
-[0006.96] Warning: Warning, Using TBB Allocator
-[0025.14] Warning: Warning, The Outer object (Package SulzDevXPACK.Cubes) for 'SulzDevXPACK.Cubes.PlayaSunriseFixed' couldn't be loaded [while loading package SulzDevXPACK]: Invalid linker index [couldn't load Package SulzDevXPACK.Cubes]?
-[0025.14] Warning: Warning, Failed to load 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed': Failed to find object 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed'
-[0027.06] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0056.12] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0056.15] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0056.41] UnitedResistance: AUTOTEST config: role=host save=save_UR_Test_Geoscape validUntil=202612031615 now=202612031556 -> ACTIVE
-[0056.41] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
-[0061.41] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame before hosting = False
-[0061.41] UnitedResistance: AUTOTEST PASS: host: the main menu box has HOST and JOIN, no LEAVE
-[0061.41] UnitedResistance: Host: CreateServer on port 7777 (no Steam) -> OK 
-[0061.54] UnitedResistance: AUTOTEST PASS: host: HOST opens the session, the box shows LEAVE
-[0061.54] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame after CreateServer = True
-[0062.43] Warning: SeqAct_ActivateRemoteEvent XComShell_Wilderness_Forest_Night.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
-[0084.09] UnitedResistance: AUTOTEST PASS: host: the 1 client(s) joined the session on the main menu, players 2 to 2 (1 joined)
-[0084.09] UnitedResistance: AUTOTEST PASS: host: the box lists the players, each in its colour (<font size='20' color='#9acbcb'>Joueurs :<br/><font color='#3A6EE8'>H“te</font> (vous)<br/><font color='#FDCE2B'>Joueur 2</font></font>)
-[0084.09] UnitedResistance: AUTOTEST host: loading 'save_UR_Test_Geoscape' (id 43)
-[0091.21] UnitedResistance: AUTOTEST host: save read OK
-[0091.22] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0096.44] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0096.44] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0096.44] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0097.75] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0097.77] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
-[0097.77] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
-[0097.78] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0098.30] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
-[0098.32] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
-[0106.57] UnitedResistance: Host: a player answered, the server survived the map change
-[0118.02] UnitedResistance: AUTOTEST PASS: avenger: the player got our Avenger (1 share(s))
-[0131.30] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_51.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
-[0131.30] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_51.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
-[0131.30] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_51.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
-[0131.30] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_51.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
-[0131.30] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_51.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
-[0170.64] UnitedResistance: AUTOTEST INFO: net: in 113, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/113 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/113 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/113 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/113 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
-[0170.65] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0174.98] UnitedResistance: AUTOTEST INFO: net: in 17, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/17 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/17 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/17 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/17 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
-[0175.00] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0178.93] UnitedResistance: AUTOTEST INFO: net: in 15, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/15 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/15 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/15 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/15 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
-[0178.95] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0219.54] UnitedResistance: AUTOTEST PASS: avenger: the player's change of its soldier was applied (2), the one of our soldier refused (1)
-[0219.54] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
-[0219.54] UnitedResistance: AUTOTEST INFO: avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventVigilanceSitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventRapidResponseSitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventSealedArmorSitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorChryssalidSitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorSitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventHighAlertSitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: LargeDepot_LW
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventReturnFireSitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventUndyingLoyaltySitRep
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: ProjectMiranda
-[0219.54] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: SomethingInTheAir
-[0225.06] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
-[0225.06] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_SubwayExit_Guerilla_TLE
-[0225.06] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
-[0225.06] UnitedResistance: AUTOTEST INFO: avenger: launching MissionSource_GuerillaOp (Plot_TUN_SubwayExit_Guerilla_TLE)
-[0225.23] Warning: Redscreen: UXComAnimTreeController::PlayFullBodyDynamicAnim - Can't play animation Gremlin_WalkUp_Normal on pawn type ARC_GameUnit_BeamBit.
-[0230.58] UnitedResistance: AUTOTEST PASS: avenger: the squad screen can launch the mission
-[0230.58] UnitedResistance: AUTOTEST PASS: avenger: the squad screen has the CO-OP SOLDIERS button
-[0231.60] UnitedResistance: AUTOTEST PASS: avenger: the button opens the Co-op screen in planning mode
-[0231.61] UnitedResistance: AUTOTEST PASS: avenger: 3 soldier(s) of the squad (6) planned for player 2 with the Co-op screen
-[0231.61] UnitedResistance: AUTOTEST PASS: avenger: the plan is stored on the soldiers, in the campaign (3 with player 2's id)
-[0256.19] UnitedResistance: AUTOTEST INFO: avenger: no Skyranger arrival screen after 20 s, confirming the mission directly
-[0263.60] Warning: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
-[0263.60] Warning: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventVigilanceSitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventRapidResponseSitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventSealedArmorSitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorChryssalidSitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorSitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventHighAlertSitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: LargeDepot_LW
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventReturnFireSitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventUndyingLoyaltySitRep
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: ProjectMiranda
-[0263.60] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: SomethingInTheAir
-[0263.60] Warning: UXComAnimTreeController::PlayFullBodyDynamicAnim - Can't play animation Gremlin_WalkUp_Normal on pawn type ARC_GameUnit_BeamBit.
-[0269.54] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0269.54] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0269.54] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0270.33] UnitedResistance: AUTOTEST runner started on the host's ruleset (role host)
-[0270.37] UnitedResistance: Host: server closed while the mission is created (single player game now: True)
-[0270.41] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state CreateTacticalGame, continue flag True, paused False, movie True (loading movie False)
-[0270.72] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0270.75] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0272.67] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0272.67] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0272.67] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0272.67] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0278.30] UnitedResistance: AUTOTEST INFO: host: end of the loading screen, a key pressed to start the mission
-[0283.92] Warning: SeqAct_ActivateRemoteEvent CIN_SkyrangerIntros.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_6 failed to find target event: CIN_EndCapture
-[0284.70] UnitedResistance: Host: the mission is created, opening the server again
-[0284.71] UnitedResistance: Host: server restarted after the mission on port 7777 -> OK 
-[0284.88] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
-[0292.89] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-005 message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
-[0293.37] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-004 message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
-[0293.37] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-003 message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
-[0293.37] UnitedResistance: AUTOTEST TRACE flyover: unit=Tareq Hashim message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
-[0293.37] UnitedResistance: AUTOTEST TRACE flyover: unit=Charles Hall message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
-[0293.38] UnitedResistance: AUTOTEST TRACE flyover: unit=Anna Dobrynina message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
-[0293.38] UnitedResistance: AUTOTEST TRACE flyover: unit=Soldat d'‚lite message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
-[0294.88] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
-[0304.06] UnitedResistance: AUTOTEST host: mission ready (hosting since the main menu)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: StandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback, effect X2Effect_Persistent)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: SniperStandardFire uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: PistolStandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: ThrowGrenade uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: Suppression uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect UR_Effect_Suppression, effect X2Effect_HoloTarget)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: SKULLJACKAbility uses the mod's classes (hit calc UR_AbilityToHitCalc_StasisLance, effect X2Effect_ApplyWeaponDamage, effect X2Effect_RemoveEffects)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: Shadowbind uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect X2Effect_RemoveEffects, effect X2Effect_OverrideDeathAction, effect X2Effect_Persistent, effect UR_Effect_SpawnShadowbindUnit)
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: overwatch uses the mod's overwatch visualization
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: PistolOverwatch uses the mod's overwatch visualization
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: BlazingPinionsStage1 uses the mod's sync visualization
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: PsiBombStage1 uses the mod's sync visualization
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: PsiDimensionalRiftStage1 uses the mod's sync visualization
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: CocoonGestationTimeStage1 uses the mod's sync visualization
-[0304.06] UnitedResistance: AUTOTEST PASS: rules: ability visualizations wrapped for the client's framing (386 templates, StandardShot included)
-[0304.07] UnitedResistance: AUTOTEST PASS: rules: FinalizeHack uses the mod's hack reward rule
-[0304.07] UnitedResistance: AUTOTEST PASS: rules: FinalizeIntrusion uses the mod's hack reward rule
-[0304.07] UnitedResistance: AUTOTEST PASS: rules: the host's ruleset is UR_HostRuleset (UR_HostRuleset)
-[0304.07] UnitedResistance: AUTOTEST PASS: host: co-op session active in the mission (solo rules restored)
-[0304.07] UnitedResistance: AUTOTEST PASS: host: the server was closed while the new mission was created, then opened again (1)
-[0304.07] UnitedResistance: AUTOTEST PASS: host: the new mission has enemies (10; units by team: 8 12, 16 10)
-[0304.79] UnitedResistance: Host: wait screen opened (players loading the mission)
-[0304.81] UnitedResistance: AUTOTEST PASS: host: the players of the session are loading the mission (1)
-[0304.81] UnitedResistance: AUTOTEST PASS: host: the mission was shared automatically after 0 s (connections: 1)
-[0304.81] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame with a client connected = True, NetMode=NM_Standalone
-[0304.81] UnitedResistance: AUTOTEST PASS: host: the mission starts with the split planned on the squad screen (3 soldier(s) to player 2, 3 planned)
-[0304.81] UnitedResistance: AUTOTEST PASS: host: the host waits for the players at the first share
-[0335.22] UnitedResistance: AUTOTEST PASS: mission end: every client synchronized in the first mission (slot 0 raw=3 get=3 present=True slot 1 raw=3 get=3 present=True)
-[0336.71] UnitedResistance: AUTOTEST PASS: mission end: the host's pause menu is open
-[0336.71] UnitedResistance: AUTOTEST INFO: mission end: the host wins the campaign mission (EndBattle)
-[0337.74] UnitedResistance: AUTOTEST TRACE flyover: unit=Anna Dobrynina message='Vigilance sans faille : tir de couverture' lookAt=0.0000 play=True coopSession=True
-[0342.69] UnitedResistance: AUTOTEST PASS: mission end: the end-of-mission screen is shown
-[0343.31] Warning: Redscreen: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_LadderProgress
-[0345.79] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0345.79] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0345.79] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0345.79] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
-[0345.79] Warning: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_LadderProgress
-[0349.53] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0349.53] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0349.53] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0350.22] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0350.24] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
-[0350.25] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
-[0350.25] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
-[0350.29] UnitedResistance: AUTOTEST PASS: mission end: the host is back on the Avenger after 0 s
-[0350.29] UnitedResistance: AUTOTEST PASS: mission end: on the Avenger, the host still hosts the session, the soldiers forgotten
-[0350.30] UnitedResistance: AUTOTEST PASS: mission end: back on the Avenger, the campaign still has the plan (3 soldier(s) with player 2's id, 3 planned before the mission)
-[0358.19] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (1)
-[0358.89] UnitedResistance: Host: a player answered, the server survived the map change
-[0360.20] UnitedResistance: AUTOTEST PASS: mission end: every client is back on the main menu, still in the session, 2 s after the host reached the Avenger
-[0360.20] UnitedResistance: AUTOTEST INFO: mission end: the return to the Avenger kept the host's server (players answered the roll call)
-[0369.22] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (2)
-[0372.38] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (3)
-[0383.24] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_183.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
-[0383.24] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_183.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
-[0383.24] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_183.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
-[0383.24] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_183.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
-[0383.24] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_183.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
-[0387.75] UnitedResistance: AUTOTEST CAMERA SUMMARY (host): 19 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
-[0387.75] UnitedResistance: AUTOTEST RESULT (host): 43 passed, 0 failed, 276 s
-[0390.76] UnitedResistance: AUTOTEST quitting the game
+[0006.99] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0007.01] Warning: Warning, Not a Portcullis build
+[0007.01] Warning: Warning, Using TBB Allocator
+[0025.15] Warning: Warning, The Outer object (Package SulzDevXPACK.Cubes) for 'SulzDevXPACK.Cubes.PlayaSunriseFixed' couldn't be loaded [while loading package SulzDevXPACK]: Invalid linker index [couldn't load Package SulzDevXPACK.Cubes]?
+[0025.15] Warning: Warning, Failed to load 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed': Failed to find object 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed'
+[0027.18] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0056.30] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0056.32] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0056.58] UnitedResistance: AUTOTEST config: role=host save=save_UR_Test_Geoscape validUntil=202612031651 now=202612031632 -> ACTIVE
+[0056.58] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0061.59] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame before hosting = False
+[0061.59] UnitedResistance: AUTOTEST PASS: host: the main menu box has HOST and JOIN, no LEAVE
+[0061.59] UnitedResistance: Host: CreateServer on port 7777 (no Steam) -> OK 
+[0061.72] UnitedResistance: AUTOTEST PASS: host: HOST opens the session, the box shows LEAVE
+[0061.72] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame after CreateServer = True
+[0062.57] Warning: SeqAct_ActivateRemoteEvent XComShell_SmallTown.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
+[0084.42] UnitedResistance: AUTOTEST PASS: host: the 1 client(s) joined the session on the main menu, players 2 to 2 (1 joined)
+[0084.42] UnitedResistance: AUTOTEST PASS: host: the box lists the players, each in its colour (<font size='20' color='#9acbcb'>Joueurs :<br/><font color='#3A6EE8'>H“te</font> (vous)<br/><font color='#FDCE2B'>Joueur 2</font></font>)
+[0084.42] UnitedResistance: AUTOTEST host: loading 'save_UR_Test_Geoscape' (id 43)
+[0091.60] UnitedResistance: AUTOTEST host: save read OK
+[0091.62] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0096.86] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0096.86] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0096.86] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0098.19] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0098.20] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0098.20] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0098.21] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0098.74] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0098.75] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0107.04] UnitedResistance: Host: a player answered, the server survived the map change
+[0118.48] UnitedResistance: AUTOTEST PASS: avenger: the player got our Avenger (1 share(s))
+[0131.75] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
+[0131.75] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
+[0131.76] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
+[0131.76] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
+[0131.76] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
+[0173.92] UnitedResistance: AUTOTEST INFO: net: in 17, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/17 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/17 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/17 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/17 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0173.94] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0178.33] UnitedResistance: AUTOTEST INFO: net: in 15, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/15 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/15 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/15 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/15 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0178.34] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0181.61] UnitedResistance: AUTOTEST INFO: net: in 127, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/130 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/130 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/130 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/130 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0181.89] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0220.01] UnitedResistance: AUTOTEST PASS: avenger: the player's change of its soldier was applied (2), the one of our soldier refused (1)
+[0220.02] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0220.02] UnitedResistance: AUTOTEST INFO: avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventVigilanceSitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventRapidResponseSitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventSealedArmorSitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorChryssalidSitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorSitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventHighAlertSitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: LargeDepot_LW
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventReturnFireSitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventUndyingLoyaltySitRep
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: ProjectMiranda
+[0220.02] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: SomethingInTheAir
+[0225.54] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0225.54] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_SubwayExit_Guerilla_TLE
+[0225.54] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
+[0225.54] UnitedResistance: AUTOTEST INFO: avenger: launching MissionSource_GuerillaOp (Plot_TUN_SubwayExit_Guerilla_TLE)
+[0225.66] Warning: Redscreen: UXComAnimTreeController::PlayFullBodyDynamicAnim - Can't play animation Gremlin_WalkUp_Normal on pawn type ARC_GameUnit_BeamBit.
+[0231.07] UnitedResistance: AUTOTEST PASS: avenger: the squad screen can launch the mission
+[0231.07] UnitedResistance: AUTOTEST PASS: avenger: the squad screen has the CO-OP SOLDIERS button
+[0232.08] UnitedResistance: AUTOTEST PASS: avenger: the button opens the Co-op screen in planning mode
+[0232.08] UnitedResistance: AUTOTEST PASS: avenger: 3 soldier(s) of the squad (6) planned for player 2 with the Co-op screen
+[0232.08] UnitedResistance: AUTOTEST PASS: avenger: the plan is stored on the soldiers, in the campaign (3 with player 2's id)
+[0256.69] UnitedResistance: AUTOTEST INFO: avenger: no Skyranger arrival screen after 20 s, confirming the mission directly
+[0264.32] Warning: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0264.32] Warning: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventVigilanceSitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventRapidResponseSitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventSealedArmorSitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorChryssalidSitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorSitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventHighAlertSitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: LargeDepot_LW
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventReturnFireSitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventUndyingLoyaltySitRep
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: ProjectMiranda
+[0264.32] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: SomethingInTheAir
+[0264.32] Warning: UXComAnimTreeController::PlayFullBodyDynamicAnim - Can't play animation Gremlin_WalkUp_Normal on pawn type ARC_GameUnit_BeamBit.
+[0270.54] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0270.54] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0270.54] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0271.36] UnitedResistance: AUTOTEST runner started on the host's ruleset (role host)
+[0271.40] UnitedResistance: Host: server closed while the mission is created (single player game now: True)
+[0271.44] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state CreateTacticalGame, continue flag True, paused False, movie True (loading movie False)
+[0271.76] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0271.78] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0273.62] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0273.62] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0273.62] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0273.62] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0279.11] UnitedResistance: AUTOTEST INFO: host: end of the loading screen, a key pressed to start the mission
+[0281.05] Warning: Warning, 5.950 [XComHumanPawn_31] XComUnit.cpp::CalcVelocity: RMA Velocity!?! V=(X=-0.000 Y=-12457.512 Z=0.000) RMT=(X=-0.000 Y=-180.785 Z=0.000)
+[0281.05] Warning: Warning, 5.950 [XComHumanPawn_32] XComUnit.cpp::CalcVelocity: RMA Velocity!?! V=(X=-16361.021 Y=-0.001 Z=0.000) RMT=(X=-237.433 Y=-0.000 Z=0.000)
+[0284.53] Warning: SeqAct_ActivateRemoteEvent CIN_SkyrangerIntros.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_12 failed to find target event: CIN_EndCapture
+[0284.90] Warning: SeqAct_ActivateRemoteEvent Obj_NeutralizeFieldCommander.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_51 failed to find target event: GuerillaOps_PullInitializedValues
+[0285.18] UnitedResistance: Host: the mission is created, opening the server again
+[0285.18] UnitedResistance: Host: server restarted after the mission on port 7777 -> OK 
+[0285.62] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0287.64] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-005 message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0288.12] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-004 message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0288.12] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-003 message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Tareq Hashim message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Nikolai Novikov message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-002 message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Maria Sidorova message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Soldat d'‚lite message='Dissimul‚(e)' lookAt=0.0000 play=True coopSession=True
+[0295.63] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0302.46] UnitedResistance: AUTOTEST host: mission ready (hosting since the main menu)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: StandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback, effect X2Effect_Persistent)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: SniperStandardFire uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: PistolStandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: ThrowGrenade uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: Suppression uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect UR_Effect_Suppression, effect X2Effect_HoloTarget)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: SKULLJACKAbility uses the mod's classes (hit calc UR_AbilityToHitCalc_StasisLance, effect X2Effect_ApplyWeaponDamage, effect X2Effect_RemoveEffects)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: Shadowbind uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect X2Effect_RemoveEffects, effect X2Effect_OverrideDeathAction, effect X2Effect_Persistent, effect UR_Effect_SpawnShadowbindUnit)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: overwatch uses the mod's overwatch visualization
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: PistolOverwatch uses the mod's overwatch visualization
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: BlazingPinionsStage1 uses the mod's sync visualization
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: PsiBombStage1 uses the mod's sync visualization
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: PsiDimensionalRiftStage1 uses the mod's sync visualization
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: CocoonGestationTimeStage1 uses the mod's sync visualization
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: ability visualizations wrapped for the client's framing (386 templates, StandardShot included)
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: FinalizeHack uses the mod's hack reward rule
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: FinalizeIntrusion uses the mod's hack reward rule
+[0302.46] UnitedResistance: AUTOTEST PASS: rules: the host's ruleset is UR_HostRuleset (UR_HostRuleset)
+[0302.46] UnitedResistance: AUTOTEST PASS: host: co-op session active in the mission (solo rules restored)
+[0302.46] UnitedResistance: AUTOTEST PASS: host: the server was closed while the new mission was created, then opened again (1)
+[0302.46] UnitedResistance: AUTOTEST PASS: host: the new mission has enemies (10; units by team: 8 13, 16 10)
+[0303.11] UnitedResistance: Host: wait screen opened (players loading the mission)
+[0303.13] UnitedResistance: AUTOTEST PASS: host: the players of the session are loading the mission (1)
+[0303.13] UnitedResistance: AUTOTEST PASS: host: the mission was shared automatically after 0 s (connections: 1)
+[0303.13] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame with a client connected = True, NetMode=NM_Standalone
+[0303.13] UnitedResistance: AUTOTEST PASS: host: the mission starts with the split planned on the squad screen (3 soldier(s) to player 2, 3 planned)
+[0303.13] UnitedResistance: AUTOTEST PASS: host: the host waits for the players at the first share
+[0333.37] UnitedResistance: AUTOTEST PASS: mission end: every client synchronized in the first mission (slot 0 raw=3 get=3 present=True slot 1 raw=3 get=3 present=True)
+[0334.86] UnitedResistance: AUTOTEST PASS: mission end: the host's pause menu is open
+[0334.86] UnitedResistance: AUTOTEST INFO: mission end: the host wins the campaign mission (EndBattle)
+[0340.38] UnitedResistance: AUTOTEST PASS: mission end: the end-of-mission screen is shown
+[0341.03] Warning: Redscreen: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_LadderProgress
+[0343.33] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0343.33] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0343.33] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0343.33] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0343.33] Warning: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_LadderProgress
+[0347.66] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0347.68] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0347.68] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0347.69] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0347.73] UnitedResistance: AUTOTEST PASS: mission end: the host is back on the Avenger after 0 s
+[0347.73] UnitedResistance: AUTOTEST PASS: mission end: on the Avenger, the host still hosts the session, the soldiers forgotten
+[0347.73] UnitedResistance: AUTOTEST PASS: mission end: back on the Avenger, the campaign still has the plan (3 soldier(s) with player 2's id, 3 planned before the mission)
+[0354.73] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (1)
+[0356.24] UnitedResistance: Host: a player answered, the server survived the map change
+[0356.74] UnitedResistance: AUTOTEST PASS: mission end: every client is back on the main menu, still in the session, 2 s after the host reached the Avenger
+[0356.74] UnitedResistance: AUTOTEST INFO: mission end: the return to the Avenger kept the host's server (players answered the roll call)
+[0365.75] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (2)
+[0368.96] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (3)
+[0380.64] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
+[0380.64] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
+[0380.64] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
+[0380.64] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
+[0380.64] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
+[0384.32] UnitedResistance: AUTOTEST CAMERA SUMMARY (host): 11 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
+[0384.32] UnitedResistance: AUTOTEST RESULT (host): 43 passed, 0 failed, 273 s
+[0387.34] UnitedResistance: AUTOTEST quitting the game
 
 ===== CLIENT XCOM (C:\Sandbox\Fx\XCOM\user\current\Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log) =====
-[0001.67] Warning: Failed to bind listen socket in FDebugServer::Init
-[0007.71] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
-[0007.73] Warning: Warning, Not a Portcullis build
-[0007.73] Warning: Warning, Using TBB Allocator
-[0034.64] Warning: Warning, The Outer object (Package SulzDevXPACK.Cubes) for 'SulzDevXPACK.Cubes.PlayaSunriseFixed' couldn't be loaded [while loading package SulzDevXPACK]: Invalid linker index [couldn't load Package SulzDevXPACK.Cubes]?
-[0034.64] Warning: Warning, Failed to load 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed': Failed to find object 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed'
-[0037.68] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0068.09] UnitedResistance: AUTOTEST config: role=client save=save_UR_Test_Geoscape validUntil=202612031615 now=202612031556 -> ACTIVE
-[0068.09] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0074.21] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_Chosen.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
-[0076.09] UnitedResistance: AUTOTEST client: joining 127.0.0.1 (attempt 1)
-[0076.09] UnitedResistance: AUTOTEST PASS: client: the main menu box has the JOIN button
-[0076.63] UnitedResistance: Welcomed by the host: you are player 2
-[0077.10] UnitedResistance: AUTOTEST PASS: client: the main menu box lists the players (<font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)</font>)
-[0077.10] UnitedResistance: AUTOTEST PASS: client: in the session, the box shows LEAVE instead of HOST / JOIN
-[0077.10] UnitedResistance: AUTOTEST PASS: client: in the session, the main menu's game buttons (new game, load...) are disabled
-[0103.72] UnitedResistance: AUTOTEST INFO: net: in 7, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0113.75] UnitedResistance: AUTOTEST INFO: net: in 5050, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0119.84] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0122.09] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0122.16] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
-[0123.47] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
-[0123.48] UnitedResistance: AUTOTEST PASS: client: on the host's Avenger, loaded from its history (435770 frames), changes blocked, network errors silenced
-[0132.70] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0138.38] UnitedResistance: AUTOTEST PASS: client avenger: the screen says the Avenger is the host's, view only (UIFacilityGrid: visible=True text=<p align='CENTER'><font size='20' color='#fdce2b'>HOST'S AVENGER: VIEW ONLY</font></p>)
-[0140.38] UnitedResistance: AUTOTEST PASS: client avenger: the research screen opens (0 entries)
-[0140.38] UnitedResistance: AUTOTEST PASS: client avenger: every research entry is greyed (0 not)
-[0140.39] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
-[0140.39] UnitedResistance: AUTOTEST PASS: client avenger: confirming a research only says it is reserved to the host (nothing submitted)
-[0143.77] UnitedResistance: AUTOTEST PASS: client avenger: the armory opens (8 actions)
-[0143.77] UnitedResistance: AUTOTEST PASS: client avenger: every armory action is greyed (0 not)
-[0147.77] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIBuildFacilities (0)
-[0151.79] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_BuildItems (0)
-[0155.80] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_Storage (0)
-[0158.37] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
-[0158.37] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
-[0158.37] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
-[0158.37] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
-[0158.37] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
-[0159.82] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UICovertActions (0)
-[0163.82] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyPolicy (0)
-[0166.39] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/707 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/707 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/707 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/707 raw 608 tick 0; CONN[0] send 0 recv 435770 full True;
-[0169.25] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0169.46] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyMap (scan buttons) (0)
-[0169.46] UnitedResistance: AUTOTEST PASS: client avenger: the mission window UIMission_GoldenPath: launch greyed, cancel active (0 active, 1 close button(s))
-[0169.46] UnitedResistance: AUTOTEST INFO: client avenger: 15 change(s) of our game blocked so far, 2 partial histories received
-[0169.48] UnitedResistance: AUTOTEST PASS: client avenger: renaming our soldier Jane Kelly goes to the host (not blocked)
-[0170.73] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/625 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/625 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/625 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/625 raw 608 tick 0; CONN[0] send 0 recv 435771 full True;
-[0173.42] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0173.43] UnitedResistance: AUTOTEST PASS: client avenger: the host applied the change of our soldier, back with its history after 2 s
-[0173.43] UnitedResistance: AUTOTEST PASS: client avenger: renaming a soldier of the host is blocked by our game
-[0173.46] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
-[0173.47] UnitedResistance: AUTOTEST PASS: client avenger: the host refused the change of its own soldier (sent anyway), nothing changed
-[0215.28] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/646 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/646 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/646 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/646 raw 608 tick 0; CONN[0] send 0 recv 435772 full True;
-[0218.56] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0220.80] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/767 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/767 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/767 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/767 raw 608 tick 0; CONN[0] send 0 recv 435774 full True;
-[0223.81] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0226.12] UnitedResistance: AUTOTEST PASS: client: the soldiers planned for us arrived (Spark-005, Spark-003, Charles Hall)
-[0227.34] UnitedResistance: AUTOTEST INFO: net: in 11, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/673 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/673 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/673 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/673 raw 608 tick 0; CONN[0] send 0 recv 435783 full True;
-[0230.68] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0230.85] UnitedResistance: AUTOTEST INFO: net: in 13, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/750 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/750 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/750 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/750 raw 608 tick 0; CONN[0] send 0 recv 435788 full True;
-[0233.86] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0241.35] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/781 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/781 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/781 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/781 raw 608 tick 0; CONN[0] send 0 recv 435789 full True;
-[0244.44] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0265.88] Warning: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
-[0265.88] Warning: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
-[0268.65] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0270.60] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0274.60] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_Chosen.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
-[0280.72] UnitedResistance: Welcomed by the host: you are player 2
-[0299.30] UnitedResistance: AUTOTEST INFO: net: in 9, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7234 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7234 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7234 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7234 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0309.31] UnitedResistance: AUTOTEST INFO: net: in 5030, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7234 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7234 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7234 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7234 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0314.87] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0316.75] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0316.81] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0320.09] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.09] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.09] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.09] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.09] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.09] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.09] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.09] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.09] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.09] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.09] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.10] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.10] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.10] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.10] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.10] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.10] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.10] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.10] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.10] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
-[0320.11] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.11] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
-[0320.12] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.12] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.12] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.12] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
-[0320.12] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.12] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
-[0320.12] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
-[0320.12] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
-[0328.41] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0328.42] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0328.42] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
-[0328.83] Warning: Redscreen: FullyLoading in DynamicLoadObject: XPACK_SoundTacticalUI (XPACK_SoundTacticalUI.ChosenTurn)
-[0329.77] UnitedResistance: AUTOTEST PASS: mission end: client synchronized in the first mission
-[0329.77] UnitedResistance: AUTOTEST PASS: client: the planned soldiers arrived before the mission
-[0329.77] UnitedResistance: AUTOTEST PASS: client: was on the host's Avenger before the mission (level 3)
-[0329.77] UnitedResistance: AUTOTEST PASS: client: the checks on the Avenger (read only, changes of our soldier) ran before the mission (step 13)
-[0329.77] UnitedResistance: AUTOTEST PASS: client: the host's changes on the Avenger arrived (8 partial histories, 16 change(s) of our game blocked)
-[0329.78] UnitedResistance: AUTOTEST PASS: client: the soldiers planned on the squad screen are ours from the start (3)
-[0329.78] UnitedResistance: AUTOTEST PASS: client: the host's history carries the plan, our id on our soldiers (3)
-[0332.23] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/760 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/760 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/760 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/760 raw 608 tick 0; CONN[0] send 0 recv 436086 full True;
-[0334.71] Warning: Redscreen: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_BattleDataMP
-[0334.74] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0334.97] UnitedResistance: AUTOTEST TRACE flyover: unit=Anna Dobrynina message='Ever Vigilant: Covering Fire' lookAt=0.0000 play=True coopSession=True
-[0335.68] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/663 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/663 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/663 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/663 raw 608 tick 0; CONN[0] send 0 recv 436094 full True;
-[0338.00] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0340.25] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/5720 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/5720 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/5720 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/5720 raw 608 tick 0; CONN[0] send 0 recv 436095 full True;
-[0347.83] Warning: FullyLoading in DynamicLoadObject: XPACK_SoundTacticalUI (XPACK_SoundTacticalUI.ChosenTurn)
-[0347.83] Warning: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_BattleDataMP
-[0350.63] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0352.62] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
-[0352.69] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0354.71] UnitedResistance: Welcomed by the host: you are player 2
-[0355.70] UnitedResistance: AUTOTEST PASS: mission end: back on the main menu, still connected as player 2
-[0355.70] UnitedResistance: AUTOTEST PASS: mission end: the box shows the session (LEAVE, players: <font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Charles Hall</font>)
-[0356.66] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_Chosen.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
-[0357.30] UnitedResistance: AUTOTEST INFO: net: in 12, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
-[0363.70] UnitedResistance: AUTOTEST CAMERA SUMMARY (client): 3 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
-[0363.70] UnitedResistance: AUTOTEST INFO: framing: cameras added on the source of abilities the MP rule did not frame: 0
-[0363.70] UnitedResistance: AUTOTEST RESULT (client): 32 passed, 0 failed, 247 s
-[0364.72] UnitedResistance: Welcomed by the host: you are player 2
-[0366.70] UnitedResistance: AUTOTEST quitting the game
+[0001.72] Warning: Failed to bind listen socket in FDebugServer::Init
+[0007.75] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0007.77] Warning: Warning, Not a Portcullis build
+[0007.77] Warning: Warning, Using TBB Allocator
+[0034.61] Warning: Warning, The Outer object (Package SulzDevXPACK.Cubes) for 'SulzDevXPACK.Cubes.PlayaSunriseFixed' couldn't be loaded [while loading package SulzDevXPACK]: Invalid linker index [couldn't load Package SulzDevXPACK.Cubes]?
+[0034.61] Warning: Warning, Failed to load 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed': Failed to find object 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed'
+[0037.92] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0068.42] UnitedResistance: AUTOTEST config: role=client save=save_UR_Test_Geoscape validUntil=202612031651 now=202612031633 -> ACTIVE
+[0068.42] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0074.66] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_AC_Lost.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
+[0076.45] UnitedResistance: AUTOTEST client: joining 127.0.0.1 (attempt 1)
+[0076.45] UnitedResistance: AUTOTEST PASS: client: the main menu box has the JOIN button
+[0076.97] UnitedResistance: Welcomed by the host: you are player 2
+[0077.44] UnitedResistance: AUTOTEST PASS: client: the main menu box lists the players (<font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)</font>)
+[0077.44] UnitedResistance: AUTOTEST PASS: client: in the session, the box shows LEAVE instead of HOST / JOIN
+[0077.44] UnitedResistance: AUTOTEST PASS: client: in the session, the main menu's game buttons (new game, load...) are disabled
+[0104.22] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0114.22] UnitedResistance: AUTOTEST INFO: net: in 5043, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7297 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7297 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7297 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7297 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0120.33] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0122.57] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0122.65] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0123.92] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0123.93] UnitedResistance: AUTOTEST PASS: client: on the host's Avenger, loaded from its history (435770 frames), changes blocked, network errors silenced
+[0131.86] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0138.77] UnitedResistance: AUTOTEST PASS: client avenger: the screen says the Avenger is the host's, view only (UIFacilityGrid: visible=True text=<p align='CENTER'><font size='20' color='#fdce2b'>HOST'S AVENGER: VIEW ONLY</font></p>)
+[0140.77] UnitedResistance: AUTOTEST PASS: client avenger: the research screen opens (0 entries)
+[0140.77] UnitedResistance: AUTOTEST PASS: client avenger: every research entry is greyed (0 not)
+[0140.77] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
+[0140.77] UnitedResistance: AUTOTEST PASS: client avenger: confirming a research only says it is reserved to the host (nothing submitted)
+[0144.13] UnitedResistance: AUTOTEST PASS: client avenger: the armory opens (8 actions)
+[0144.13] UnitedResistance: AUTOTEST PASS: client avenger: every armory action is greyed (0 not)
+[0148.14] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIBuildFacilities (0)
+[0152.18] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_BuildItems (0)
+[0156.19] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_Storage (0)
+[0158.74] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_50.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
+[0158.74] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_50.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
+[0158.74] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_50.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
+[0158.74] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_50.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
+[0158.74] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_50.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
+[0160.20] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UICovertActions (0)
+[0164.24] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyPolicy (0)
+[0168.41] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyMap (scan buttons) (0)
+[0168.41] UnitedResistance: AUTOTEST PASS: client avenger: the mission window UIMission_GoldenPath: launch greyed, cancel active (0 active, 1 close button(s))
+[0168.41] UnitedResistance: AUTOTEST INFO: client avenger: 17 change(s) of our game blocked so far, 1 partial histories received
+[0168.43] UnitedResistance: AUTOTEST PASS: client avenger: renaming our soldier Jane Kelly goes to the host (not blocked)
+[0169.67] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/707 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/707 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/707 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/707 raw 608 tick 0; CONN[0] send 0 recv 435770 full True;
+[0172.82] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0172.82] UnitedResistance: AUTOTEST PASS: client avenger: the host applied the change of our soldier, back with its history after 2 s
+[0172.82] UnitedResistance: AUTOTEST PASS: client avenger: renaming a soldier of the host is blocked by our game
+[0172.86] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
+[0172.86] UnitedResistance: AUTOTEST PASS: client avenger: the host refused the change of its own soldier (sent anyway), nothing changed
+[0172.87] UnitedResistance: AUTOTEST PASS: client avenger: a change of the Avenger HQ alone is blocked by our game
+[0173.11] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0173.11] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0176.02] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's loadout screen opens
+[0176.02] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's loadout screen is active, not greyed (UIArmory_LoadoutItem)
+[0176.05] UnitedResistance: AUTOTEST INFO: client avenger: equipping Shotgun_BM in slot eInvSlot_PrimaryWeapon (was ChosenShotgun_XCOM)
+[0176.11] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0176.11] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0177.67] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/628 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/628 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/628 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/628 raw 608 tick 0; CONN[0] send 0 recv 435771 full True;
+[0180.42] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0180.42] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0180.45] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0180.45] UnitedResistance: AUTOTEST PASS: client avenger: equipping our soldier with Shotgun_BM (slot eInvSlot_PrimaryWeapon) applied by the host, back after 2 s (refused: 0, see the log)
+[0215.75] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/648 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/648 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/648 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/648 raw 608 tick 0; CONN[0] send 0 recv 435772 full True;
+[0218.49] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0221.31] UnitedResistance: AUTOTEST INFO: net: in 23, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/775 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/775 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/775 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/775 raw 608 tick 0; CONN[0] send 0 recv 435774 full True;
+[0224.32] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0226.61] UnitedResistance: AUTOTEST PASS: client: the soldiers planned for us arrived (Spark-005, Spark-003, Nikolai Novikov)
+[0227.83] UnitedResistance: AUTOTEST INFO: net: in 10, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/674 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/674 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/674 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/674 raw 608 tick 0; CONN[0] send 0 recv 435783 full True;
+[0230.64] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0231.39] UnitedResistance: AUTOTEST INFO: net: in 13, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/750 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/750 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/750 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/750 raw 608 tick 0; CONN[0] send 0 recv 435788 full True;
+[0234.40] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0243.02] UnitedResistance: AUTOTEST INFO: net: in 9, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/783 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/783 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/783 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/783 raw 608 tick 0; CONN[0] send 0 recv 435789 full True;
+[0246.13] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0266.92] Warning: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0266.92] Warning: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0269.91] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0271.81] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0275.80] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_AC_Lost.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
+[0281.92] UnitedResistance: Welcomed by the host: you are player 2
+[0297.64] UnitedResistance: AUTOTEST INFO: net: in 11, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7222 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7222 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7222 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7222 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0307.64] UnitedResistance: AUTOTEST INFO: net: in 5035, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7222 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7222 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7222 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7222 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0313.17] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0315.06] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0315.12] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0318.42] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.42] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.42] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.42] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.42] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.42] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.42] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.42] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.42] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.42] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.42] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.42] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.42] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.43] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.43] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.44] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0318.44] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.44] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0318.44] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.44] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0318.44] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.44] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0318.45] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.45] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.45] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.45] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0318.45] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.45] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0318.45] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0318.45] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0327.03] Warning: Redscreen: FullyLoading in DynamicLoadObject: XPACK_SoundTacticalUI (XPACK_SoundTacticalUI.ChosenTurn)
+[0327.94] UnitedResistance: AUTOTEST PASS: mission end: client synchronized in the first mission
+[0327.94] UnitedResistance: AUTOTEST PASS: client: the planned soldiers arrived before the mission
+[0327.94] UnitedResistance: AUTOTEST PASS: client: was on the host's Avenger before the mission (level 3)
+[0327.94] UnitedResistance: AUTOTEST PASS: client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step 15)
+[0327.94] UnitedResistance: AUTOTEST PASS: client: the host's changes on the Avenger arrived (8 partial histories, 19 change(s) of our game blocked)
+[0327.95] UnitedResistance: AUTOTEST PASS: client: the soldiers planned on the squad screen are ours from the start (3)
+[0327.95] UnitedResistance: AUTOTEST PASS: client: the host's history carries the plan, our id on our soldiers (3)
+[0330.48] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/780 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/780 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/780 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/780 raw 608 tick 0; CONN[0] send 0 recv 436071 full True;
+[0333.70] Warning: Redscreen: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_BattleDataMP
+[0333.73] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0337.78] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/5619 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/5619 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/5619 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/5619 raw 608 tick 0; CONN[0] send 0 recv 436078 full True;
+[0344.23] Warning: FullyLoading in DynamicLoadObject: XPACK_SoundTacticalUI (XPACK_SoundTacticalUI.ChosenTurn)
+[0344.23] Warning: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_BattleDataMP
+[0347.23] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0349.18] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0349.24] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0351.26] UnitedResistance: Welcomed by the host: you are player 2
+[0352.25] UnitedResistance: AUTOTEST PASS: mission end: back on the main menu, still connected as player 2
+[0352.25] UnitedResistance: AUTOTEST PASS: mission end: the box shows the session (LEAVE, players: <font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)<br/>Your soldiers:<br/>Spark-005<br/>Spark-003<br/>Nikolai Novikov</font>)
+[0353.19] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_AC_Lost.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
+[0353.89] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7307 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7307 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7307 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7307 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0360.26] UnitedResistance: AUTOTEST CAMERA SUMMARY (client): 3 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
+[0360.26] UnitedResistance: AUTOTEST INFO: framing: cameras added on the source of abilities the MP rule did not frame: 0
+[0360.26] UnitedResistance: AUTOTEST RESULT (client): 36 passed, 0 failed, 243 s
+[0360.79] UnitedResistance: Welcomed by the host: you are player 2
+[0363.26] UnitedResistance: AUTOTEST quitting the game
