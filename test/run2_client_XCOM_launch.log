@@ -1,0 +1,303 @@
+﻿[0007.76] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0011.08] Log: Checking DLC installation for C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance ...
+[0023.55] UnitedResistance: Mod loaded - templates created.
+[0023.55] UnitedResistance: StandardAim hit calcs replaced in 13 ability templates (4 distinct objects)
+[0023.55] UnitedResistance: Overwatch visualization replaced in 5 ability templates
+[0023.55] UnitedResistance: NetSpike created
+[0023.55] UnitedResistance: Framing: visualization wrapped in 386 ability templates
+[0023.55] UnitedResistance: FinalizeHack rule replaced in 8 ability templates
+[0035.69] Log: NVAPI Error Couldn't initialize or not an Nvidia card: 
+[0037.89] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0068.52] UnitedResistance: AUTOTEST config: role=client save=save_UR_Test validUntil=202612031716 now=202612031657 -> ACTIVE
+[0068.52] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0068.52] UnitedResistance: Shell: co-op box: no session, 
+[0076.55] UnitedResistance: AUTOTEST client: joining 127.0.0.1 (attempt 1)
+[0076.55] UnitedResistance: AUTOTEST PASS: client: the main menu box has the JOIN button
+[0076.72] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
+[0076.73] UnitedResistance: Join: ForceConnectionAttempt -> OK
+[0077.05] UnitedResistance: Settings: new player id EF16ADC2A90450C4
+[0077.05] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0077.05] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
+[0077.08] UnitedResistance: Welcomed by the host: you are player 2
+[0077.08] UnitedResistance: Ownership: soldiers planned for us: none
+[0077.53] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)
+[0077.53] UnitedResistance: AUTOTEST PASS: client: the main menu box lists the players (<font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)</font>)
+[0077.53] UnitedResistance: AUTOTEST PASS: client: in the session, the box shows LEAVE instead of HOST / JOIN
+[0077.53] UnitedResistance: AUTOTEST PASS: client: in the session, the main menu's game buttons (new game, load...) are disabled
+[0091.64] UnitedResistance: Ownership (received from the host): 21=host, 24=host, 27=host, 30=host
+[0091.68] UnitedResistance: Received load mission request
+[0091.68] UnitedResistance: Load mission: waiting (requested=True, history=False)
+[0091.68] UnitedResistance: AUTOTEST INFO: net: in 9, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/351 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/351 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/351 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/351 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0092.40] UnitedResistance: Received full history: 71 frames, map 'Plot_WLD_GP_PsiGate_02'
+[0092.40] UnitedResistance: Load mission: 'open Plot_WLD_GP_PsiGate_02?game=XComGame.XComMPTacticalGame'
+[0092.41] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0093.20] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0093.26] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0110.04] UnitedResistance: AUTOTEST CAMERA t=24 frame=70 vis=-1 turn=XCom cams=[FollowMouseCursor] focus=none near=nobody ctx=none
+[0110.21] UnitedResistance: ClientRuleset: test client, 0 DLC body part(s) replaced before creating the units
+[0111.69] UnitedResistance: Tactical HUD ready on the client, waiting for the ruleset to finish loading
+[0112.39] UnitedResistance: Client replay: ruleset=UR_ClientRuleset state=PerformingReplay replayMgr=XComMPReplayMgr
+[0112.39] UnitedResistance: Client replay: started (history frames=71)
+[0112.39] UnitedResistance: Client replay: told the host we are ready
+[0112.39] UnitedResistance: ClientRuleset: input Multiplayer_Inactive -> ActiveUnit_Moving
+[0112.39] UnitedResistance: ClientRuleset: interactive=True (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
+[0112.39] UnitedResistance: Synchronized with the host, your actions are sent to the host
+[0112.55] UnitedResistance: Ownership (received from the host): Kathleen McGregor=host, Lena Schwartz=host, Yuri Sokolov=host, Seung Jeong=host
+[0112.56] UnitedResistance: AUTOTEST CAMERA t=25 frame=70 vis=70 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-21,0) near=Kathleen McGregor [XCom] ctx=TurnPhase_Begin
+[0115.36] UnitedResistance: AUTOTEST CAMERA t=28 frame=70 vis=70 turn=XCom cams=[FollowMouseCursor] focus=(-21,0) near=Kathleen McGregor [XCom] ctx=TurnPhase_Begin
+[0116.25] UnitedResistance: Ownership (received from the host): Kathleen McGregor=player 2, Lena Schwartz=host, Yuri Sokolov=host, Seung Jeong=host
+[0116.25] UnitedResistance: Ownership (received from the host): Kathleen McGregor=player 2, Lena Schwartz=host, Yuri Sokolov=player 2, Seung Jeong=host
+[0116.25] UnitedResistance: Ownership (received from the host): Kathleen McGregor=player 2, Lena Schwartz=player 2, Yuri Sokolov=player 2, Seung Jeong=host
+[0116.26] UnitedResistance: Ownership (received from the host): Kathleen McGregor=player 2, Lena Schwartz=host, Yuri Sokolov=player 2, Seung Jeong=host
+[0116.35] UnitedResistance: ClientRuleset: selected Kathleen McGregor
+[0117.53] UnitedResistance: AUTOTEST INFO: net: in 11, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/351 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/351 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/351 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/351 raw 608 tick 0; CONN[0] send 0 recv 70 full True;
+[0118.22] UnitedResistance: Received full history: 71 frames, map 'Plot_WLD_GP_PsiGate_02'
+[0118.22] UnitedResistance: Full history received while in the mission (1)
+[0118.25] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0120.23] UnitedResistance: AUTOTEST INFO: scenario starts (71 frames), IsMultiPlayerGame=True, NetMode=NM_Standalone, local client player=2, controlling player=2
+[0121.31] UnitedResistance: Pause menu: Co-op entry added (item 1)
+[0121.84] UnitedResistance: AUTOTEST PASS: client: the pause menu has a Co-op entry (item 1)
+[0121.84] UnitedResistance: Co-op screen opened
+[0122.45] UnitedResistance: AUTOTEST PASS: client: the Co-op entry opens the Co-op screen
+[0122.45] UnitedResistance: AUTOTEST PASS: client: the Co-op screen lists the players (<font size='22' color='#9acbcb'><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)</font>)
+[0122.45] UnitedResistance: AUTOTEST PASS: client: the Co-op screen shows the owner of each soldier in its colour (0 wrong of 4)
+[0122.45] UnitedResistance: AUTOTEST PASS: client: the Co-op screen is read only (0 soldier buttons)
+[0123.06] UnitedResistance: AUTOTEST PASS: client: the Co-op screen and the pause menu closed
+[0123.08] UnitedResistance: AUTOTEST PASS: controller is UR_MPTacticalController (UR_MPTacticalController)
+[0123.08] UnitedResistance: AUTOTEST PASS: input state is ActiveUnit_Moving (ActiveUnit_Moving)
+[0123.08] UnitedResistance: AUTOTEST PASS: a soldier that can act is selected
+[0123.08] UnitedResistance: AUTOTEST PASS: the selected soldier is one of the client's (Kathleen McGregor)
+[0123.08] UnitedResistance: Ownership (client, at the start of the scenario): Kathleen McGregor=player 2, Lena Schwartz=host, Yuri Sokolov=player 2, Seung Jeong=host
+[0123.08] UnitedResistance: AUTOTEST PASS: client: welcomed by the host as player 2 (slot 1)
+[0123.08] UnitedResistance: AUTOTEST PASS: unit flags tag the partner's soldiers (2 partners, 0 wrong, 4 XCOM flags)
+[0123.08] UnitedResistance: AUTOTEST INFO: cursor put on (31,25,1) near Kathleen McGregor
+[0124.09] UnitedResistance: AUTOTEST PASS: movement preview attached to the selected soldier at mission start (6 tiles from (28,25,1))
+[0124.09] UnitedResistance: AUTOTEST INFO: preview ends on the cursor tile: False
+[0124.09] UnitedResistance: Client action: StandardMove [ability 105] by 21 path of 6 tiles (via LatentSubmitGameStateContext)
+[0124.09] UnitedResistance: AUTOTEST PASS: PerformPath accepted the move (click)
+[0124.12] UnitedResistance: Host: OK: Kathleen McGregor uses StandardMove (path 6 tiles)
+[0124.42] UnitedResistance: AUTOTEST INFO: net: in 28, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/73 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/73 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/73 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/73 raw 608 tick 0; CONN[0] send 0 recv 70 full True;
+[0124.58] UnitedResistance: Received partial history: now 73 frames
+[0124.61] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0124.72] UnitedResistance: AUTOTEST CAMERA t=37 frame=72 vis=70 turn=XCom cams=[FollowMouseCursor+Cinescript] focus=(-22,-1) near=Kathleen McGregor [XCom] ctx=TurnPhase_Begin
+[0125.12] UnitedResistance: AUTOTEST TRACE flyover: unit=Kathleen McGregor message='' lookAt=0.0000 play=True coopSession=True
+[0125.24] UnitedResistance: AUTOTEST CAMERA t=37 frame=72 vis=70 turn=XCom cams=[FollowMouseCursor+FollowMovingUnit+Cinescript] focus=(-22,-1) near=Kathleen McGregor [XCom] ctx=TurnPhase_Begin
+[0126.77] UnitedResistance: AUTOTEST CAMERA t=39 frame=72 vis=70 turn=XCom cams=[FollowMouseCursor+FollowMovingUnit+Cinescript] focus=(-26,-2) near=Kathleen McGregor [XCom] ctx=TurnPhase_Begin
+[0127.70] UnitedResistance: AUTOTEST PASS: move executed by the host and replayed (Kathleen McGregor, host said: OK: Kathleen McGregor uses StandardMove (path 6 tiles))
+[0127.89] UnitedResistance: AUTOTEST CAMERA t=40 frame=72 vis=72 turn=XCom cams=[FollowMouseCursor] focus=(-26,-3) near=Kathleen McGregor [XCom] ctx=CC Analytics Unit Moved
+[0128.71] UnitedResistance: AUTOTEST PASS: Visualizer_SelectUnit accepted Yuri Sokolov
+[0128.71] UnitedResistance: AUTOTEST PASS: selection switched to Yuri Sokolov
+[0128.71] UnitedResistance: AUTOTEST PASS: input state still ActiveUnit_Moving after the switch (ActiveUnit_Moving)
+[0128.71] UnitedResistance: AUTOTEST INFO: cursor put on (30,26,1) near Yuri Sokolov
+[0129.17] UnitedResistance: AUTOTEST CAMERA t=41 frame=72 vis=72 turn=XCom cams=[FollowMouseCursor] focus=(-23,0) near=Yuri Sokolov [XCom] ctx=CC Analytics Unit Moved
+[0129.71] UnitedResistance: AUTOTEST PASS: movement preview follows the newly selected soldier (5 tiles from (27,26,1))
+[0130.73] UnitedResistance: AUTOTEST PASS: a soldier of another player can't be selected by the client (Lena Schwartz)
+[0130.76] UnitedResistance: Host: refused: Lena Schwartz is controlled by the host
+[0130.76] UnitedResistance: AUTOTEST PASS: action for a soldier of another player refused by the host (refused: Lena Schwartz is controlled by the host)
+[0131.76] UnitedResistance: AUTOTEST INFO: ability: overwatch by Yuri Sokolov
+[0131.83] UnitedResistance: AUTOTEST CAMERA t=44 frame=72 vis=72 turn=XCom cams=[FollowMouseCursor+LookAtActor] focus=(-23,0) near=Yuri Sokolov [XCom] ctx=CC Analytics Unit Moved
+[0132.76] UnitedResistance: AUTOTEST INFO: before confirm: input=UsingTargetingMethod, HUD raised=True
+[0132.76] UnitedResistance: Client action: overwatch [ability 257] by 27 on 27 1 location(s) (via LatentSubmitGameStateContext)
+[0132.77] UnitedResistance: AUTOTEST PASS: input back to ActiveUnit_Moving right after the ability (ActiveUnit_Moving)
+[0132.78] UnitedResistance: Host: OK: Yuri Sokolov uses overwatch on 27
+[0132.86] UnitedResistance: AUTOTEST CAMERA t=45 frame=72 vis=72 turn=XCom cams=[FollowMouseCursor] focus=(-23,0) near=Yuri Sokolov [XCom] ctx=CC Analytics Unit Moved
+[0133.09] UnitedResistance: AUTOTEST INFO: net: in 49, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/49 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/49 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/49 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/49 raw 608 tick 0; CONN[0] send 0 recv 72 full True;
+[0133.17] UnitedResistance: Received partial history: now 74 frames
+[0133.18] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0133.23] UnitedResistance: AUTOTEST TRACE flyover: unit=Yuri Sokolov message='Overwatch' lookAt=0.0000 play=True coopSession=True
+[0133.26] UnitedResistance: AUTOTEST PASS: ability executed by the host (OK: Yuri Sokolov uses overwatch on 27)
+[0133.35] UnitedResistance: ClientRuleset: selected Kathleen McGregor
+[0133.97] UnitedResistance: AUTOTEST CAMERA t=46 frame=73 vis=73 turn=XCom cams=[FollowMouseCursor] focus=(-26,-3) near=Kathleen McGregor [XCom] ctx=overwatch  ( [Yuri, XGUnit_2, 27]  -> [Yuri, XGUnit_2, 27] )
+[0134.29] UnitedResistance: Host: refused: LaunchGrenade out of range (40 tiles, max 14)
+[0134.29] UnitedResistance: AUTOTEST PASS: grenade aimed 40 tiles away refused by the host (refused: LaunchGrenade out of range (40 tiles, max 14))
+[0136.31] UnitedResistance: AUTOTEST PASS: LaunchGrenade in the ability bar of Kathleen McGregor
+[0136.32] UnitedResistance: AUTOTEST INFO: grenade aimed at (17,22,1)
+[0138.32] UnitedResistance: AUTOTEST INFO: before throwing: input=UsingTargetingMethod, HUD raised=True
+[0138.32] UnitedResistance: Client action: LaunchGrenade [ability 146] by 21 1 location(s) (via LatentSubmitGameStateContext)
+[0138.36] UnitedResistance: Host: OK: Kathleen McGregor uses LaunchGrenade (0 units in the area)
+[0138.67] UnitedResistance: AUTOTEST INFO: net: in 28, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/67 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/67 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/67 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/67 raw 608 tick 0; CONN[0] send 0 recv 73 full True;
+[0138.83] UnitedResistance: Received partial history: now 77 frames
+[0138.85] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0138.86] UnitedResistance: AUTOTEST TRACE flyover: unit=Kathleen McGregor message='' lookAt=0.0000 play=True coopSession=True
+[0139.13] UnitedResistance: AUTOTEST CAMERA t=51 frame=76 vis=73 turn=XCom cams=[FollowMouseCursor+FrameAbility] focus=(-27,-4) near=Kathleen McGregor [XCom] ctx=overwatch  ( [Yuri, XGUnit_2, 27]  -> [Yuri, XGUnit_2, 27] )
+[0139.63] UnitedResistance: AUTOTEST CAMERA t=52 frame=76 vis=73 turn=XCom cams=[FollowMouseCursor+FrameAbility+Cinescript] focus=(-28,-4) near=Kathleen McGregor [XCom] ctx=overwatch  ( [Yuri, XGUnit_2, 27]  -> [Yuri, XGUnit_2, 27] )
+[0144.42] UnitedResistance: ClientRuleset: input Cinematic -> ActiveUnit_Moving
+[0144.42] UnitedResistance: AUTOTEST CAMERA t=57 frame=76 vis=73 turn=XCom cams=[FollowMouseCursor+FrameAbility] focus=(-28,-4) near=Kathleen McGregor [XCom] ctx=overwatch  ( [Yuri, XGUnit_2, 27]  -> [Yuri, XGUnit_2, 27] )
+[0149.66] UnitedResistance: AUTOTEST CAMERA t=62 frame=76 vis=74 turn=XCom cams=[FollowMouseCursor+FrameAbility+LookAtActorTimed+LookAtActor] focus=(-27,-4) near=Kathleen McGregor [XCom] ctx=LaunchGrenade  ( [Kathleen, XGUnit_0, 21]  ->  )
+[0149.83] UnitedResistance: AUTOTEST TRACE flyover: unit=Kathleen McGregor message='Revealed' lookAt=0.0000 play=True coopSession=True
+[0150.31] UnitedResistance: AUTOTEST TRACE flyover: unit=Lena Schwartz message='Revealed' lookAt=0.0000 play=True coopSession=True
+[0150.31] UnitedResistance: AUTOTEST TRACE flyover: unit=Yuri Sokolov message='Revealed' lookAt=0.0000 play=True coopSession=True
+[0150.31] UnitedResistance: AUTOTEST TRACE flyover: unit=Seung Jeong message='Revealed' lookAt=0.0000 play=True coopSession=True
+[0150.33] UnitedResistance: AUTOTEST PASS: grenade thrown through the UI, area computed by the host (OK: Kathleen McGregor uses LaunchGrenade (0 units in the area))
+[0150.41] UnitedResistance: AUTOTEST CAMERA t=63 frame=76 vis=76 turn=XCom cams=[FollowMouseCursor] focus=(-26,-3) near=Kathleen McGregor [XCom] ctx=CC Analytics Unit Taken Shot
+[0152.34] UnitedResistance: Client action: end turn (via end turn button)
+[0152.34] UnitedResistance: AUTOTEST PASS: end turn button accepted
+[0152.36] UnitedResistance: Host: OK: ready, waiting for the host to end its turn
+[0152.36] UnitedResistance: AUTOTEST PASS: end turn: client ready, waiting for the host (OK: ready, waiting for the host to end its turn)
+[0152.81] UnitedResistance: Turn status shown: Turn ended: waiting for <font color='#3A6EE8'>the host</font>
+[0153.38] UnitedResistance: AUTOTEST PASS: end turn: the screen says the turn waits for the host, in its colour (<font size='24' color='#53b45e'>Turn ended: waiting for <font color='#3A6EE8'>the host</font></font>)
+[0154.36] UnitedResistance: AUTOTEST PASS: end turn: our soldiers have no action points left (0 with some)
+[0155.20] UnitedResistance: AUTOTEST INFO: net: in 31, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/166 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/166 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/166 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/166 raw 608 tick 0; CONN[0] send 0 recv 76 full True;
+[0155.59] UnitedResistance: Received partial history: now 122 frames
+[0155.61] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0155.63] UnitedResistance: AUTOTEST PASS: enemy turn started
+[0155.68] UnitedResistance: AUTOTEST TRACE flyover: unit=Muton message='' lookAt=0.0000 play=True coopSession=True
+[0155.68] UnitedResistance: AUTOTEST TRACE flyover: unit=ADVENT Stun Lancer message='' lookAt=0.0000 play=True coopSession=True
+[0157.40] UnitedResistance: AUTOTEST CAMERA t=70 frame=121 vis=89 turn=Alien cams=[FollowMouseCursor+FollowMovingUnit] focus=(-24,-1) near=Kathleen McGregor [XCom] ctx=CC AI FightMgr stats Update
+[0158.43] UnitedResistance: AUTOTEST CAMERA t=71 frame=121 vis=98 turn=Alien cams=[FollowMouseCursor+MidpointTimed+Midpoint] focus=(-7,9) near=Muton [Alien] ctx=CC PlayerRecordEnemiesSeen
+[0159.22] UnitedResistance: AUTOTEST CAMERA t=71 frame=121 vis=98 turn=Alien cams=[FollowMouseCursor+MidpointTimed+Midpoint+Matinee] focus=none near=nobody ctx=CC PlayerRecordEnemiesSeen
+[0162.07] UnitedResistance: AUTOTEST TRACE flyover: unit=Muton message='' lookAt=0.0000 play=True coopSession=True
+[0162.07] UnitedResistance: AUTOTEST TRACE flyover: unit=ADVENT Stun Lancer message='' lookAt=0.0000 play=True coopSession=True
+[0162.14] UnitedResistance: AUTOTEST CAMERA t=74 frame=121 vis=102 turn=Alien cams=[FollowMouseCursor+MidpointTimed+Midpoint] focus=(-10,7) near=Muton [Alien] ctx=Will Roll: Seung Jeong lost 4 Will
+[0163.26] UnitedResistance: AUTOTEST CAMERA t=75 frame=121 vis=102 turn=Alien cams=[FollowMouseCursor+MidpointTimed+Midpoint+OTSReactionFireShooter+OverTheShoulder] focus=(-12,5) near=Muton [Alien] ctx=Will Roll: Seung Jeong lost 4 Will
+[0164.82] UnitedResistance: AUTOTEST CAMERA t=76 frame=121 vis=111 turn=Alien cams=[FollowMouseCursor+MidpointTimed+Midpoint+OTSReactionFireShooter+OverTheShoulder] focus=(-21,1) near=Lena Schwartz [XCom] ctx=StandardMove  ( [Muton, XGUnit_4, 62]  ->  )
+[0172.29] UnitedResistance: AUTOTEST CAMERA t=81 frame=121 vis=119 turn=Alien cams=[FollowMouseCursor+OTSReactionFireShooter+OverTheShoulder] focus=(-21,1) near=Lena Schwartz [XCom] ctx=eGameRule_SkipTurn '' (3)
+[0174.56] UnitedResistance: AUTOTEST CAMERA t=83 frame=121 vis=119 turn=Alien cams=[FollowMouseCursor] focus=(-10,7) near=ADVENT Stun Lancer [Alien] ctx=eGameRule_SkipTurn '' (3)
+[0174.73] UnitedResistance: AUTOTEST INFO: net: in 27, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/104 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/104 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/104 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/104 raw 608 tick 0; CONN[0] send 0 recv 121 full True;
+[0175.01] UnitedResistance: Received partial history: now 134 frames
+[0175.01] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0175.43] UnitedResistance: AUTOTEST TRACE flyover: unit=ADVENT MEC message='' lookAt=0.0000 play=True coopSession=True
+[0175.43] UnitedResistance: AUTOTEST TRACE flyover: unit=ADVENT Purifier message='' lookAt=0.0000 play=True coopSession=True
+[0175.44] UnitedResistance: AUTOTEST TRACE flyover: unit=ADVENT Trooper message='' lookAt=0.0000 play=True coopSession=True
+[0175.50] UnitedResistance: ClientRuleset: selected Kathleen McGregor (none of ours can act)
+[0175.71] UnitedResistance: AUTOTEST INFO: net: in 27, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/108 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/108 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/108 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/108 raw 608 tick 0; CONN[0] send 0 recv 133 full True;
+[0175.85] UnitedResistance: AUTOTEST CAMERA t=84 frame=133 vis=133 turn=Alien cams=[FollowMouseCursor] focus=(-15,3) near=Muton [Alien] ctx=eGameRule_UnitGroupTurnBegin '' (3)
+[0176.00] UnitedResistance: Received partial history: now 136 frames
+[0176.01] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0176.02] UnitedResistance: AUTOTEST TRACE flyover: unit=Chryssalid message='' lookAt=0.0000 play=True coopSession=True
+[0176.36] UnitedResistance: AUTOTEST INFO: net: in 31, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/103 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/103 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/103 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/103 raw 608 tick 0; CONN[0] send 0 recv 135 full True;
+[0176.61] UnitedResistance: Received partial history: now 138 frames
+[0176.63] UnitedResistance: CoopFraming: camera on Chryssalid for ChryssalidBurrow (visible: False, 1 so far)
+[0176.63] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0176.88] UnitedResistance: AUTOTEST CAMERA t=85 frame=137 vis=136 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-23,-3) near=Kathleen McGregor [XCom] ctx=CC BehaviorTree - SetUnitValue
+[0177.90] UnitedResistance: AUTOTEST CAMERA t=86 frame=137 vis=136 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(7,0) near=nobody ctx=CC BehaviorTree - SetUnitValue
+[0178.93] UnitedResistance: AUTOTEST CAMERA t=87 frame=137 vis=136 turn=Alien cams=[FollowMouseCursor] focus=(15,0) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0179.90] UnitedResistance: AUTOTEST INFO: net: in 26, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/72 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/72 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/72 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/72 raw 608 tick 0; CONN[0] send 0 recv 137 full True;
+[0180.10] UnitedResistance: Received partial history: now 142 frames
+[0180.11] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0180.43] UnitedResistance: AUTOTEST INFO: net: in 28, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/75 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/75 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/75 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/75 raw 608 tick 0; CONN[0] send 0 recv 141 full True;
+[0180.64] UnitedResistance: Received partial history: now 144 frames
+[0180.64] UnitedResistance: CoopFraming: camera on Chryssalid for ChryssalidBurrow (visible: False, 2 so far)
+[0180.64] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0180.82] UnitedResistance: AUTOTEST TRACE flyover: unit=Chryssalid message='' lookAt=0.0000 play=True coopSession=True
+[0181.00] UnitedResistance: AUTOTEST CAMERA t=89 frame=143 vis=142 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(16,-1) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0182.04] UnitedResistance: AUTOTEST CAMERA t=90 frame=143 vis=142 turn=Alien cams=[FollowMouseCursor] focus=(19,-8) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0183.48] UnitedResistance: AUTOTEST INFO: net: in 27, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/81 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/81 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/81 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/81 raw 608 tick 0; CONN[0] send 0 recv 143 full True;
+[0183.70] UnitedResistance: Received partial history: now 148 frames
+[0183.70] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0183.97] UnitedResistance: AUTOTEST TRACE flyover: unit=Chryssalid message='' lookAt=0.0000 play=True coopSession=True
+[0184.01] UnitedResistance: ClientRuleset: selected Kathleen McGregor (none of ours can act)
+[0184.05] UnitedResistance: AUTOTEST INFO: net: in 32, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/74 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/74 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/74 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/74 raw 608 tick 0; CONN[0] send 0 recv 147 full True;
+[0184.24] UnitedResistance: Received partial history: now 150 frames
+[0184.25] UnitedResistance: CoopFraming: camera on Chryssalid for ChryssalidBurrow (visible: False, 3 so far)
+[0184.25] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0184.34] UnitedResistance: AUTOTEST CAMERA t=93 frame=149 vis=148 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(16,-7) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0185.37] UnitedResistance: AUTOTEST CAMERA t=94 frame=149 vis=148 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(26,5) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0185.62] UnitedResistance: AUTOTEST CAMERA t=94 frame=149 vis=148 turn=Alien cams=[FollowMouseCursor] focus=(26,5) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0187.38] UnitedResistance: AUTOTEST INFO: net: in 40, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/82 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/82 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/82 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/82 raw 608 tick 0; CONN[0] send 0 recv 149 full True;
+[0187.55] UnitedResistance: Received partial history: now 154 frames
+[0187.56] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0187.66] UnitedResistance: AUTOTEST TRACE flyover: unit=Chryssalid message='' lookAt=0.0000 play=True coopSession=True
+[0187.76] UnitedResistance: ClientRuleset: selected Kathleen McGregor (none of ours can act)
+[0187.89] UnitedResistance: AUTOTEST INFO: net: in 27, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/130 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/130 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/130 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/130 raw 608 tick 0; CONN[0] send 0 recv 153 full True;
+[0188.09] UnitedResistance: AUTOTEST CAMERA t=96 frame=153 vis=153 turn=Alien cams=[FollowMouseCursor] focus=(21,4) near=nobody ctx=StandardMove  ( [Chryssalid, XGUnit_12, 85]  ->  )
+[0188.26] UnitedResistance: Received partial history: now 156 frames
+[0188.27] UnitedResistance: CoopFraming: camera on Chryssalid for ChryssalidBurrow (visible: False, 4 so far)
+[0188.27] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0188.34] UnitedResistance: AUTOTEST CAMERA t=97 frame=155 vis=154 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(15,3) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0189.39] UnitedResistance: AUTOTEST CAMERA t=98 frame=155 vis=154 turn=Alien cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(27,-5) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0189.66] UnitedResistance: AUTOTEST CAMERA t=98 frame=155 vis=154 turn=Alien cams=[FollowMouseCursor] focus=(27,-5) near=Chryssalid [Alien] ctx=CC BehaviorTree - SetUnitValue
+[0191.27] UnitedResistance: AUTOTEST INFO: net: in 34, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/187 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/187 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/187 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/187 raw 608 tick 0; CONN[0] send 0 recv 155 full True;
+[0191.72] UnitedResistance: Received partial history: now 202 frames
+[0191.73] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0191.76] UnitedResistance: AUTOTEST TRACE flyover: unit=Chryssalid message='' lookAt=0.0000 play=True coopSession=True
+[0191.77] UnitedResistance: AUTOTEST TRACE flyover: unit=Chryssalid message='' lookAt=0.0000 play=True coopSession=True
+[0191.77] UnitedResistance: AUTOTEST TRACE flyover: unit=Chryssalid message='' lookAt=0.0000 play=True coopSession=True
+[0191.86] UnitedResistance: AUTOTEST PASS: new XCOM turn started
+[0191.86] UnitedResistance: AUTOTEST INFO: enemy moves followed by the camera during the enemy turn: 1
+[0192.01] UnitedResistance: ClientRuleset: selected Kathleen McGregor
+[0192.29] UnitedResistance: AUTOTEST CAMERA t=101 frame=201 vis=201 turn=XCom cams=[FollowMouseCursor] focus=(23,-5) near=Chryssalid [Alien] ctx=eGameRule_UnitGroupTurnBegin '' (2)
+[0193.32] UnitedResistance: AUTOTEST CAMERA t=102 frame=201 vis=201 turn=XCom cams=[FollowMouseCursor] focus=(-7,-3) near=nobody ctx=eGameRule_UnitGroupTurnBegin '' (2)
+[0194.36] UnitedResistance: AUTOTEST CAMERA t=103 frame=201 vis=201 turn=XCom cams=[FollowMouseCursor] focus=(-26,-3) near=Kathleen McGregor [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (2)
+[0194.86] UnitedResistance: AUTOTEST PASS: new turn: input state ActiveUnit_Moving (ActiveUnit_Moving)
+[0194.86] UnitedResistance: AUTOTEST PASS: new turn: a soldier that can act is selected
+[0194.87] UnitedResistance: AUTOTEST INFO: cursor put on (27,23,1) near Kathleen McGregor
+[0195.87] UnitedResistance: AUTOTEST PASS: new turn: movement preview attached to the selected soldier (5 tiles from (24,23,1))
+[0196.87] UnitedResistance: AUTOTEST INFO: shot: Kathleen McGregor has Muton in sight
+[0197.88] UnitedResistance: AUTOTEST PASS: shot ability in the ability bar
+[0198.10] UnitedResistance: AUTOTEST CAMERA t=106 frame=201 vis=201 turn=XCom cams=[FollowMouseCursor+OTSTargeting+OverTheShoulder] focus=(-22,0) near=Yuri Sokolov [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (2)
+[0199.88] UnitedResistance: AUTOTEST INFO: before firing: input=UsingTargetingMethod, HUD raised=True
+[0199.89] UnitedResistance: Client action: StandardShot [ability 140] by 21 on 62 1 location(s) (via LatentSubmitGameStateContext)
+[0199.91] UnitedResistance: Host: OK: Kathleen McGregor uses StandardShot on 62
+[0200.25] UnitedResistance: AUTOTEST INFO: net: in 34, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/142 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/142 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/142 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/142 raw 608 tick 0; CONN[0] send 0 recv 201 full True;
+[0200.61] UnitedResistance: Received partial history: now 210 frames
+[0200.62] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0200.73] UnitedResistance: AUTOTEST CAMERA t=109 frame=209 vis=201 turn=XCom cams=[FollowMouseCursor+FrameAbility+Cinescript] focus=(-24,-1) near=Kathleen McGregor [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (2)
+[0207.39] UnitedResistance: AUTOTEST PASS: shot executed by the host (OK: Kathleen McGregor uses StandardShot on 62)
+[0207.39] UnitedResistance: AUTOTEST INFO: target HP 7 -> 3 (a miss is possible)
+[0207.39] UnitedResistance: AUTOTEST PASS: input back to ActiveUnit_Moving after the shot (ActiveUnit_Moving)
+[0207.41] UnitedResistance: AUTOTEST PASS: client: received a full history again in the mission and went on (1)
+[0207.51] UnitedResistance: ClientRuleset: selected Yuri Sokolov
+[0207.59] UnitedResistance: AUTOTEST CAMERA t=116 frame=209 vis=209 turn=XCom cams=[FollowMouseCursor] focus=(-22,0) near=Yuri Sokolov [XCom] ctx=CC Analytics Unit Taken Shot
+[0209.41] UnitedResistance: AUTOTEST INFO: reconnection: the client drops its connection
+[0209.41] UnitedResistance: Connection closed (index 0), role now=client, connections=1
+[0209.41] UnitedResistance: ClientRuleset: interactive=False (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
+[0209.41] UnitedResistance: Connection to the host lost: back to the main menu to join again
+[0209.41] UnitedResistance: ClientRuleset: connection closed, base MP reaction skipped (co-op client)
+[0209.42] UnitedResistance: Leave: disconnected
+[0209.42] UnitedResistance: Connection closed (index -1), role now=none, connections=0
+[0209.42] UnitedResistance: AUTOTEST PASS: client: connection loss handled (controls off, rejoin pending)
+[0212.41] UnitedResistance: ClientRuleset: back to the main menu
+[0212.41] UnitedResistance: MPTacticalController: 'disconnect' let through (co-op client)
+[0214.46] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0216.45] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0216.52] UnitedResistance: AUTOTEST PASS: client: back on the main menu after the connection loss, joining the host again
+[0216.52] UnitedResistance: AUTOTEST INFO: client: IsMultiPlayerGame once connected, before loading = False
+[0216.57] UnitedResistance: Back to the main menu from a shared mission (mission ended=False, rejoin=True)
+[0216.57] UnitedResistance: Leave: disconnected
+[0216.58] UnitedResistance: Join: CreateClient 127.0.0.1:7777 -> OK 
+[0216.58] UnitedResistance: Join: ForceConnectionAttempt -> OK
+[0216.58] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0216.58] UnitedResistance: Shell: co-op box: in a session, Connecting to 127.0.0.1...
+[0218.52] UnitedResistance: Players: hello sent (gameplay DLCs: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack)
+[0218.53] UnitedResistance: Welcomed by the host: you are player 2
+[0219.03] UnitedResistance: Shell: co-op box: in a session, Connected to 127.0.0.1 (player 2), players: Players:<br/><font color='#3A6EE8'>Host</font><br/><font color='#FDCE2B'>Player 2</font> (you)
+[0220.53] UnitedResistance: Ownership (received from the host): Kathleen McGregor=player 2, Lena Schwartz=host, Yuri Sokolov=player 2, Seung Jeong=host
+[0220.59] UnitedResistance: Received load mission request
+[0220.59] UnitedResistance: Load mission: waiting (requested=True, history=False)
+[0220.59] UnitedResistance: AUTOTEST INFO: net: in 11, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/461 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/461 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/461 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/461 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0221.57] UnitedResistance: Received full history: 210 frames, map 'Plot_WLD_GP_PsiGate_02'
+[0221.57] UnitedResistance: Load mission: 'open Plot_WLD_GP_PsiGate_02?game=XComGame.XComMPTacticalGame'
+[0221.58] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0222.44] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0222.50] UnitedResistance: AUTOTEST CAMERA t=126 frame=209 vis=-1 turn=XCom cams=[] focus=none near=nobody ctx=none
+[0222.50] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0239.06] UnitedResistance: AUTOTEST CAMERA t=126 frame=209 vis=-1 turn=XCom cams=[FollowMouseCursor] focus=none near=nobody ctx=none
+[0239.23] UnitedResistance: ClientRuleset: test client, 0 DLC body part(s) replaced before creating the units
+[0240.64] UnitedResistance: Tactical HUD ready on the client, waiting for the ruleset to finish loading
+[0241.45] UnitedResistance: AUTOTEST CAMERA t=127 frame=209 vis=208 turn=XCom cams=[FollowMouseCursor] focus=(0,0) near=nobody ctx=CC UpdateAlertData [66 eAC_DetectedSound 21]
+[0249.13] UnitedResistance: Client replay: ruleset=UR_ClientRuleset state=PerformingReplay replayMgr=XComMPReplayMgr
+[0249.13] UnitedResistance: Client replay: started (history frames=210)
+[0249.13] UnitedResistance: Client replay: told the host we are ready
+[0249.13] UnitedResistance: ClientRuleset: input Multiplayer_Inactive -> ActiveUnit_Moving
+[0249.14] UnitedResistance: ClientRuleset: selected Yuri Sokolov
+[0249.14] UnitedResistance: ClientRuleset: interactive=True (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
+[0249.14] UnitedResistance: Synchronized with the host, your actions are sent to the host
+[0249.16] UnitedResistance: Ownership (received from the host): Kathleen McGregor=player 2, Lena Schwartz=host, Yuri Sokolov=player 2, Seung Jeong=host
+[0249.34] UnitedResistance: AUTOTEST CAMERA t=135 frame=209 vis=209 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-26,-3) near=Kathleen McGregor [XCom] ctx=CC Analytics Unit Taken Shot
+[0252.13] UnitedResistance: AUTOTEST PASS: client: synchronized again with the host 20 s after the connection loss
+[0252.13] UnitedResistance: AUTOTEST PASS: reconnection: the selected soldier is one of the client's
+[0252.13] UnitedResistance: AUTOTEST PASS: reconnection: the ownership table was received again (4 units)
+[0252.13] UnitedResistance: AUTOTEST PASS: unit flags tag the partner's soldiers (2 partners, 0 wrong, 4 XCOM flags)
+[0252.15] UnitedResistance: AUTOTEST CAMERA SUMMARY (client): 47 camera changes logged, 7 focus moves onto non-XCOM units during non-XCOM turns
+[0252.15] UnitedResistance: AUTOTEST INFO: framing: cameras added on the source of abilities the MP rule did not frame: 4
+[0252.15] UnitedResistance: AUTOTEST RESULT (client): 49 passed, 0 failed, 138 s
+[0252.16] UnitedResistance: Connection closed (index 0), role now=client, connections=1
+[0252.16] UnitedResistance: ClientRuleset: interactive=False (input state=ActiveUnit_Moving, controller=UR_MPTacticalController)
+[0252.16] UnitedResistance: Connection to the host lost: back to the main menu to join again
+[0252.16] UnitedResistance: ClientRuleset: connection closed, base MP reaction skipped (co-op client)
+[0252.16] UnitedResistance: Leave: disconnected
+[0255.16] UnitedResistance: ClientRuleset: back to the main menu
+[0255.17] UnitedResistance: MPTacticalController: 'disconnect' let through (co-op client)
+[0255.17] UnitedResistance: AUTOTEST quitting the game
+[0257.12] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.

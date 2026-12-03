@@ -1,7 +1,7 @@
 Sourcing C:\Users\Fx\Documents\My Projects\XCOM_Multi\.scripts\X2ModBuildCommon\build_common.ps1
 Build Common Loading
 Sourcing C:\Users\Fx\Documents\My Projects\XCOM_Multi\.scripts\X2ModBuildCommon\clean_cooker_output.ps1
-Build id: a63ee84
+Build id: b292f25
 SDK Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK
 Game Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen
 Preparing content options
@@ -10,7 +10,7 @@ No packages to make SF
 No umaps to cook
 No collection maps to cook
 Cleaning additional mods...
-Cleaned additional mods in 0.01s
+Cleaned additional mods in 0.00s
 Mirroring mod to SDK...
 Copying mod project to staging...
 Copied project to staging.
@@ -20,7 +20,7 @@ Writing mod metadata...
 Written.
 Mirrored mod to SDK in 0.07s
 Converting Localization UTF-8 -> UTF-16...
-Converted Localization UTF-8 -> UTF-16 in 0.03s
+Converted Localization UTF-8 -> UTF-16 in 0.02s
 Populating Development\Src folder...
 Mirroring SrcOrig to Src...
 Mirrored SrcOrig to Src.
@@ -28,7 +28,7 @@ Copying dependency sources to Src...
 Copied dependency sources to Src.
 Copying the mod's sources to Src...
 Copied mod sources to Src.
-Populated Development\Src folder in 0.34s
+Populated Development\Src folder in 0.31s
 Running Pre-Make hooks...
 Ran Pre-Make hooks in 0.00s
 Verifying compiled script packages...
@@ -81,10 +81,10 @@ C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Devel
 
 Success - 0 error(s), 8 warning(s) (0 Unique Errors, 8 Unique Warnings)
 
-Execution of commandlet took:  7.21 seconds
+Execution of commandlet took:  7.25 seconds
 
 
-Compiled base-game script packages in 10.64s
+Compiled base-game script packages in 10.60s
 Compiling mod script packages...
 Log: Executing Class UnrealEd.MakeCommandlet
 --------------------Core - Release--------------------
@@ -121,10 +121,9 @@ Analyzing...
 Scripts successfully compiled - saving package 'C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\binaries\Win64\..\..\XComGame\Script\TLE.u'
 --------------------UnitedResistance - Release--------------------
 Analyzing...
-C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_AutoTest.uc(960) : Warning, 'NoNewIDs' : local variable used before assigned a value
 Scripts successfully compiled - saving package 'C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\binaries\Win64\..\..\XComGame\Script\UnitedResistance.u'
-Warning/Error Summary
 
+Warning/Error Summary
 ---------------------
 Warning, Can't find files matching C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\binaries\Win64\..\..\Development\Src\XCom_DLC_Day0\Classes\*.uc
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\X2Character_DLC_Day60Characters.uc(379) : Warning, Unresolved reference to XComNarrativeMoment 'DLC_60_NarrativeMoments.DLC2_T_Neophytes_Spotted'
@@ -134,14 +133,13 @@ C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Devel
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\XComGameState_PointOfInterestHunterWeapons.uc(22) : Warning, Unresolved reference to StaticMesh 'Materials_DLC2.3DUI.Skyranger_X1_POI'
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_3\Classes\X2Character_DLC_Day90Characters.uc(389) : Warning, Unresolved reference to XComNarrativeMoment 'DLC_90_NarrativeMoments.DLC3_T_First_Feral_Mec'
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_3\Classes\XComGameState_PointOfInterestLostTowers.uc(63) : Warning, Unresolved reference to StaticMesh 'Materials_DLC3.3DUI.ShenLastGift'
-C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_AutoTest.uc(960) : Warning, 'NoNewIDs' : local variable used before assigned a value
 
-Success - 0 error(s), 9 warning(s) (0 Unique Errors, 9 Unique Warnings)
-
-Execution of commandlet took:  10.23 seconds
+Success - 0 error(s), 8 warning(s) (0 Unique Errors, 8 Unique Warnings)
+Execution of commandlet took:  10.12 seconds
 
 
-Compiled mod script packages in 13.64s
+
+Compiled mod script packages in 13.62s
 Copying compiled script packages...
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\XComGame\Script\UnitedResistance.u
 Copied compiled script packages in 0.01s
@@ -151,11 +149,11 @@ No content files, skipping PrecompileShaders.
 Precompiled shaders in 0.01s
 Cooking mod assets...
 No asset cooking is requested, skipping
-Cooked mod assets in 0.01s
+Cooked mod assets in 0.02s
 Copying requested uncooked packages...
 Skipping Missing Uncooked logic
 Copied requested uncooked packages in 0.01s
 Copying built mod to game directory...
-Copied built mod to game directory in 0.05s
-*** SUCCESS! (25.18s) ***
+Copied built mod to game directory in 0.04s
+*** SUCCESS! (25.08s) ***
 UnitedResistance ready to run.

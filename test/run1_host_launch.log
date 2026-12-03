@@ -1,222 +1,225 @@
-﻿[0006.99] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
-[0009.12] Log: Checking DLC installation for C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance ...
-[0017.65] UnitedResistance: Mod loaded - templates created.
-[0017.65] UnitedResistance: StandardAim hit calcs replaced in 13 ability templates (4 distinct objects)
-[0017.65] UnitedResistance: Overwatch visualization replaced in 5 ability templates
-[0017.65] UnitedResistance: NetSpike created
-[0017.65] UnitedResistance: Framing: visualization wrapped in 386 ability templates
-[0017.65] UnitedResistance: FinalizeHack rule replaced in 8 ability templates
-[0025.88] Log: NVAPI Error Couldn't initialize or not an Nvidia card: 
-[0027.18] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0056.58] UnitedResistance: AUTOTEST config: role=host save=save_UR_Test_Geoscape validUntil=202612031651 now=202612031632 -> ACTIVE
-[0056.58] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
-[0056.59] UnitedResistance: Shell: co-op box: no session, 
-[0061.59] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame before hosting = False
-[0061.59] UnitedResistance: AUTOTEST PASS: host: the main menu box has HOST and JOIN, no LEAVE
-[0061.59] UnitedResistance: Host: CreateServer on port 7777 (no Steam) -> OK 
-[0061.72] UnitedResistance: Settings: new player id A3FCF28E3D7242DE
-[0061.72] UnitedResistance: Shell: hosting a co-op session
-[0061.72] UnitedResistance: Shell: co-op box: in a session, Session h�berg�e (port 7777), players: Joueurs :<br/><font color='#3A6EE8'>H�te</font> (vous)
-[0061.72] UnitedResistance: AUTOTEST PASS: host: HOST opens the session, the box shows LEAVE
-[0061.72] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame after CreateServer = True
-[0082.43] UnitedResistance: Player 2 (SteamworksNotInitialized#Fx@SUPER-PC-FX) joined
-[0082.58] UnitedResistance: Shell: co-op box: in a session, Session h�berg�e (port 7777), players: Joueurs :<br/><font color='#3A6EE8'>H�te</font> (vous)<br/><font color='#FDCE2B'>Joueur 2</font>
-[0084.42] UnitedResistance: AUTOTEST PASS: host: the 1 client(s) joined the session on the main menu, players 2 to 2 (1 joined)
-[0084.42] UnitedResistance: AUTOTEST PASS: host: the box lists the players, each in its colour (<font size='20' color='#9acbcb'>Joueurs :<br/><font color='#3A6EE8'>H�te</font> (vous)<br/><font color='#FDCE2B'>Joueur 2</font></font>)
-[0084.42] UnitedResistance: AUTOTEST host: loading 'save_UR_Test_Geoscape' (id 43)
-[0091.60] UnitedResistance: AUTOTEST host: save read OK
-[0091.62] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
-[0098.20] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
-[0098.20] UnitedResistance: Strategy: the host is on the Avenger (screen UIMessageMgr)
-[0098.20] UnitedResistance: Players: connection closed, roll call
-[0098.20] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
-[0107.04] UnitedResistance: Host: a player answered, the server survived the map change
-[0109.04] UnitedResistance: Strategy: sending the campaign (435770 frames) to 1 player(s), they open the Avenger
-[0109.68] UnitedResistance: HistorySender: 7297 history pieces taken over (7297 waiting, 592 bytes each), sending at 300 KB/s
-[0109.68] UnitedResistance: HistorySender: 9/7297 pieces given
-[0114.49] UnitedResistance: HistorySender: 2477/7297 pieces given
-[0118.48] UnitedResistance: AUTOTEST PASS: avenger: the player got our Avenger (1 share(s))
-[0118.48] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
-[0119.50] UnitedResistance: HistorySender: 4946/7297 pieces given
-[0124.27] UnitedResistance: HistorySender: all 7297 pieces given to the network in 14 s
-[0124.79] UnitedResistance: Strategy: partial history 435770 -> 435771
-[0125.45] UnitedResistance: HistorySender: 738 history pieces taken over (738 waiting, 482 bytes each), sending at 300 KB/s
-[0125.45] UnitedResistance: HistorySender: 7308/8035 pieces given
-[0126.75] UnitedResistance: HistorySender: all 8035 pieces given to the network in 1 s
-[0173.92] UnitedResistance: AUTOTEST INFO: net: in 17, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/17 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/17 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/17 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/17 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
-[0173.93] UnitedResistance: StrategyChanges: change of the player 2 applied (AUTOTEST: rename a soldier: XComGameState_Unit 409), frames now 435772
-[0173.94] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0174.44] UnitedResistance: Strategy: partial history 435771 -> 435772
-[0175.15] UnitedResistance: HistorySender: 707 history pieces taken over (707 waiting, 407 bytes each), sending at 300 KB/s
-[0175.15] UnitedResistance: HistorySender: 8045/8742 pieces given
-[0176.38] UnitedResistance: HistorySender: all 8742 pieces given to the network in 1 s
-[0178.33] UnitedResistance: AUTOTEST INFO: net: in 15, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/15 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/15 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/15 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/15 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
-[0178.34] UnitedResistance: StrategyChanges: change of the player 2 refused (AUTOTEST: forced rename): soldier Karl Vogel is not the player's
-[0178.34] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0181.61] UnitedResistance: AUTOTEST INFO: net: in 127, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/130 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/130 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/130 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/130 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
-[0181.88] UnitedResistance: StrategyChanges: change of the player 2 applied (Equip Item: XComGameState_Unit 409, XComGameState_Item 90923, XComGameState_HeadquartersXCom 362, XComGameState_Item 88248), frames now 435773
-[0181.89] UnitedResistance: AUTOTEST INFO: net: queues empty again
-[0182.40] UnitedResistance: Strategy: partial history 435772 -> 435773
-[0183.13] UnitedResistance: HistorySender: 628 history pieces taken over (628 waiting, 71 bytes each), sending at 300 KB/s
-[0183.13] UnitedResistance: HistorySender: 8750/9370 pieces given
-[0184.20] UnitedResistance: HistorySender: all 9370 pieces given to the network in 1 s
-[0220.01] UnitedResistance: AUTOTEST PASS: avenger: the player's change of its soldier was applied (2), the one of our soldier refused (1)
-[0220.01] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
-[0220.02] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
-[0220.02] UnitedResistance: AUTOTEST INFO: avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)
-[0220.52] UnitedResistance: Strategy: partial history 435773 -> 435775
-[0221.22] UnitedResistance: HistorySender: 648 history pieces taken over (648 waiting, 28 bytes each), sending at 300 KB/s
-[0221.23] UnitedResistance: HistorySender: 9380/10018 pieces given
-[0222.33] UnitedResistance: HistorySender: all 10018 pieces given to the network in 1 s
-[0225.54] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
-[0225.54] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_SubwayExit_Guerilla_TLE
-[0225.54] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
-[0225.54] UnitedResistance: AUTOTEST INFO: avenger: launching MissionSource_GuerillaOp (Plot_TUN_SubwayExit_Guerilla_TLE)
-[0226.06] UnitedResistance: Strategy: partial history 435775 -> 435784
-[0226.78] UnitedResistance: HistorySender: 775 history pieces taken over (775 waiting, 435 bytes each), sending at 300 KB/s
-[0226.78] UnitedResistance: HistorySender: 10041/10793 pieces given
-[0228.12] UnitedResistance: HistorySender: all 10793 pieces given to the network in 1 s
-[0231.07] UnitedResistance: AUTOTEST PASS: avenger: the squad screen can launch the mission
-[0231.07] UnitedResistance: AUTOTEST PASS: avenger: the squad screen has the CO-OP SOLDIERS button
-[0231.08] UnitedResistance: Co-op screen opened
-[0232.08] UnitedResistance: AUTOTEST PASS: avenger: the button opens the Co-op screen in planning mode
-[0232.08] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
-[0232.08] UnitedResistance: Ownership: Spark-005 planned for the player 2
-[0232.08] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
-[0232.08] UnitedResistance: Ownership: Spark-003 planned for the player 2
-[0232.08] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
-[0232.08] UnitedResistance: Ownership: Nikolai Novikov planned for the player 2
-[0232.08] UnitedResistance: AUTOTEST PASS: avenger: 3 soldier(s) of the squad (6) planned for player 2 with the Co-op screen
-[0232.08] UnitedResistance: AUTOTEST PASS: avenger: the plan is stored on the soldiers, in the campaign (3 with player 2's id)
-[0232.58] UnitedResistance: Strategy: partial history 435784 -> 435789
-[0233.30] UnitedResistance: HistorySender: 674 history pieces taken over (674 waiting, 272 bytes each), sending at 300 KB/s
-[0233.30] UnitedResistance: HistorySender: 10803/11467 pieces given
-[0234.46] UnitedResistance: HistorySender: all 11467 pieces given to the network in 1 s
-[0236.15] UnitedResistance: Strategy: partial history 435789 -> 435790
-[0236.86] UnitedResistance: HistorySender: 750 history pieces taken over (750 waiting, 254 bytes each), sending at 300 KB/s
-[0238.18] UnitedResistance: HistorySender: all 12217 pieces given to the network in 1 s
-[0247.77] UnitedResistance: Strategy: partial history 435790 -> 435794
-[0248.50] UnitedResistance: HistorySender: 783 history pieces taken over (783 waiting, 115 bytes each), sending at 300 KB/s
-[0248.50] UnitedResistance: HistorySender: 12226/13000 pieces given
-[0249.89] UnitedResistance: HistorySender: all 13000 pieces given to the network in 1 s
-[0256.69] UnitedResistance: AUTOTEST INFO: avenger: no Skyranger arrival screen after 20 s, confirming the mission directly
-[0271.36] UnitedResistance: AUTOTEST runner started on the host's ruleset (role host)
-[0271.40] UnitedResistance: Connection closed (index 0), role now=host, connections=1
-[0271.40] UnitedResistance: Players: connection closed, roll call
-[0271.40] UnitedResistance: Host: server closed while the mission is created (single player game now: True)
-[0271.44] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state CreateTacticalGame, continue flag True, paused False, movie True (loading movie False)
-[0273.06] UnitedResistance: AUTOTEST CAMERA t=177 frame=435803 vis=-1 turn= cams=[] focus=(-883,70) near=nobody ctx=none
-[0276.18] UnitedResistance: AUTOTEST CAMERA t=178 frame=435803 vis=-1 turn= cams=[] focus=(-1137,91) near=nobody ctx=none
-[0277.21] UnitedResistance: AUTOTEST CAMERA t=180 frame=435803 vis=-1 turn= cams=[] focus=(-1400,123) near=nobody ctx=none
-[0278.45] UnitedResistance: AUTOTEST CAMERA t=181 frame=435803 vis=-1 turn= cams=[] focus=(-1806,175) near=nobody ctx=none
-[0279.11] UnitedResistance: AUTOTEST INFO: host: end of the loading screen, a key pressed to start the mission
-[0280.32] UnitedResistance: AUTOTEST CAMERA t=182 frame=435803 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=none near=nobody ctx=none
-[0280.58] UnitedResistance: AUTOTEST CAMERA t=182 frame=435803 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+Matinee] focus=none near=nobody ctx=none
-[0283.73] UnitedResistance: AUTOTEST CAMERA t=185 frame=435803 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+Matinee] focus=(-5,22) near=nobody ctx=none
-[0285.17] UnitedResistance: AUTOTEST CAMERA t=186 frame=436043 vis=436013 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-8,-19) near=Tareq Hashim [XCom] ctx=Kismet: SeqAct_DisplayMissionObjective_2
-[0285.18] UnitedResistance: Host: the mission is created, opening the server again
-[0285.18] UnitedResistance: Host: server restarted after the mission on port 7777 -> OK 
-[0285.62] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
-[0287.39] UnitedResistance: Players: player 2 is back on the main menu after the mission
-[0287.64] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-005 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.12] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-004 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.12] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-003 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Tareq Hashim message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Nikolai Novikov message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-002 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Maria Sidorova message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.13] UnitedResistance: AUTOTEST TRACE flyover: unit=Soldat d'�lite message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
-[0288.25] UnitedResistance: AUTOTEST CAMERA t=189 frame=436070 vis=436036 turn=XCom cams=[FollowMouseCursor+FrameAbility] focus=(-8,-19) near=Tareq Hashim [XCom] ctx=CC Set Squad Concealment True
-[0295.63] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
-[0302.46] UnitedResistance: AUTOTEST host: mission ready (hosting since the main menu)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: StandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback, effect X2Effect_Persistent)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: SniperStandardFire uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: PistolStandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: ThrowGrenade uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: Suppression uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect UR_Effect_Suppression, effect X2Effect_HoloTarget)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: SKULLJACKAbility uses the mod's classes (hit calc UR_AbilityToHitCalc_StasisLance, effect X2Effect_ApplyWeaponDamage, effect X2Effect_RemoveEffects)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: Shadowbind uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect X2Effect_RemoveEffects, effect X2Effect_OverrideDeathAction, effect X2Effect_Persistent, effect UR_Effect_SpawnShadowbindUnit)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: overwatch uses the mod's overwatch visualization
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: PistolOverwatch uses the mod's overwatch visualization
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: BlazingPinionsStage1 uses the mod's sync visualization
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: PsiBombStage1 uses the mod's sync visualization
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: PsiDimensionalRiftStage1 uses the mod's sync visualization
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: CocoonGestationTimeStage1 uses the mod's sync visualization
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: ability visualizations wrapped for the client's framing (386 templates, StandardShot included)
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: FinalizeHack uses the mod's hack reward rule
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: FinalizeIntrusion uses the mod's hack reward rule
-[0302.46] UnitedResistance: AUTOTEST PASS: rules: the host's ruleset is UR_HostRuleset (UR_HostRuleset)
-[0302.46] UnitedResistance: AUTOTEST PASS: host: co-op session active in the mission (solo rules restored)
-[0302.46] UnitedResistance: AUTOTEST PASS: host: the server was closed while the new mission was created, then opened again (1)
-[0302.46] UnitedResistance: AUTOTEST PASS: host: the new mission has enemies (10; units by team: 8 13, 16 10)
-[0302.46] UnitedResistance: Ownership (first share of the mission): Nikolai Novikov=player 2, Tareq Hashim=host, Spark-002=host, Spark-003=player 2, Spark-004=host, Spark-005=player 2, Maria Sidorova=host, Soldat d'�lite=host
-[0302.46] UnitedResistance: Ownership: table sent (8 units)
-[0302.46] UnitedResistance: Share: sending full history (436072 frames, map 'Plot_TUN_SubwayExit_Guerilla_TLE') for 1 player(s)
-[0303.10] UnitedResistance: HistorySender: 7222 history pieces taken over (7222 waiting, 157 bytes each), sending at 300 KB/s
-[0303.10] UnitedResistance: HostSync spawned
-[0303.11] UnitedResistance: HostSync: full history sent (436072 frames), waiting for the players to be ready
-[0303.11] UnitedResistance: Share: load request sent (first share of this mission)
-[0303.11] UnitedResistance: Host: wait screen opened (players loading the mission)
-[0303.11] UnitedResistance: HistorySender: 11/7222 pieces given
-[0303.13] UnitedResistance: AUTOTEST CAMERA t=204 frame=436071 vis=436070 turn=XCom cams=[FollowMouseCursor] focus=(-8,-18) near=Tareq Hashim [XCom] ctx=XComGameStateContext_TickEffect
-[0303.13] UnitedResistance: AUTOTEST PASS: host: the players of the session are loading the mission (1)
-[0303.13] UnitedResistance: AUTOTEST PASS: host: the mission was shared automatically after 0 s (connections: 1)
-[0303.13] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame with a client connected = True, NetMode=NM_Standalone
-[0303.13] UnitedResistance: AUTOTEST PASS: host: the mission starts with the split planned on the squad screen (3 soldier(s) to player 2, 3 planned)
-[0303.13] UnitedResistance: AUTOTEST PASS: host: the host waits for the players at the first share
-[0304.17] UnitedResistance: AUTOTEST CAMERA t=205 frame=436071 vis=436071 turn=XCom cams=[FollowMouseCursor] focus=(-12,-23) near=Spark-004 [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (146565)
-[0307.94] UnitedResistance: HistorySender: 2483/7222 pieces given
-[0312.94] UnitedResistance: HistorySender: 4953/7222 pieces given
-[0317.55] UnitedResistance: HistorySender: all 7222 pieces given to the network in 14 s
-[0333.36] UnitedResistance: Received ready from player 2
-[0333.36] UnitedResistance: Ownership: table sent (8 units)
-[0333.36] UnitedResistance: HostSync: player 2 ready, live sync (history=436072 frames, 1 player(s) synchronized)
-[0333.37] UnitedResistance: AUTOTEST PASS: mission end: every client synchronized in the first mission (slot 0 raw=3 get=3 present=True slot 1 raw=3 get=3 present=True)
-[0333.46] UnitedResistance: Pause menu: Co-op entry added (item 1)
-[0334.86] UnitedResistance: AUTOTEST PASS: mission end: the host's pause menu is open
-[0334.86] UnitedResistance: AUTOTEST INFO: mission end: the host wins the campaign mission (EndBattle)
-[0335.21] UnitedResistance: HostSync: send #1: frames 436072 -> 436079 (7 new), ruleset state=EndTacticalGame
-[0335.91] UnitedResistance: HistorySender: 780 history pieces taken over (780 waiting, 536 bytes each), sending at 300 KB/s
-[0335.93] UnitedResistance: HistorySender: 7286/8002 pieces given
-[0337.31] UnitedResistance: HistorySender: all 8002 pieces given to the network in 1 s
-[0339.20] UnitedResistance: HostSync: send #1 acknowledged after 3450 ms
-[0340.38] UnitedResistance: AUTOTEST PASS: mission end: the end-of-mission screen is shown
-[0341.56] UnitedResistance: HostSync: send #2: frames 436079 -> 436081 (2 new), ruleset state=EndTacticalGame
-[0343.23] UnitedResistance: HistorySender: 5619 history pieces taken over (5619 waiting, 143 bytes each), sending at 300 KB/s
-[0343.24] UnitedResistance: HistorySender: 8066/13621 pieces given
-[0347.68] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
-[0347.68] UnitedResistance: Strategy: the host is on the Avenger (screen UIMessageMgr)
-[0347.68] UnitedResistance: Co-op: the shared mission is over, the players go back to the main menu
-[0347.68] UnitedResistance: Players: connection closed, roll call
-[0347.68] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
-[0347.73] UnitedResistance: AUTOTEST PASS: mission end: the host is back on the Avenger after 0 s
-[0347.73] UnitedResistance: AUTOTEST PASS: mission end: on the Avenger, the host still hosts the session, the soldiers forgotten
-[0347.73] UnitedResistance: AUTOTEST PASS: mission end: back on the Avenger, the campaign still has the plan (3 soldier(s) with player 2's id, 3 planned before the mission)
-[0354.73] UnitedResistance: Connection closed (index 0), role now=host, connections=1
-[0354.73] UnitedResistance: Players: connection closed, roll call
-[0354.73] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (1)
-[0356.24] UnitedResistance: Host: a player answered, the server survived the map change
-[0356.74] UnitedResistance: Players: player 2 is back on the main menu after the mission
-[0356.74] UnitedResistance: AUTOTEST PASS: mission end: every client is back on the main menu, still in the session, 2 s after the host reached the Avenger
-[0356.74] UnitedResistance: AUTOTEST INFO: mission end: the return to the Avenger kept the host's server (players answered the roll call)
-[0358.73] UnitedResistance: Strategy: sending the campaign (436092 frames) to 1 player(s), they open the Avenger
-[0359.35] UnitedResistance: HistorySender: 7307 history pieces taken over (7307 waiting, 375 bytes each), sending at 300 KB/s
-[0359.35] UnitedResistance: HistorySender: 9/7307 pieces given
-[0364.17] UnitedResistance: HistorySender: 2479/7307 pieces given
-[0365.75] UnitedResistance: Connection closed (index 0), role now=host, connections=1
-[0365.75] UnitedResistance: Players: connection closed, roll call
-[0365.75] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (2)
-[0366.25] UnitedResistance: Players: player 2 reconnected
-[0368.96] UnitedResistance: Connection closed (index 0), role now=host, connections=1
-[0368.96] UnitedResistance: Players: connection closed, roll call
-[0368.96] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (3)
-[0369.17] UnitedResistance: HistorySender: 4949/7307 pieces given
-[0373.96] UnitedResistance: HistorySender: all 7307 pieces given to the network in 14 s
-[0375.98] UnitedResistance: Strategy: sending the campaign (436092 frames) to 1 player(s), they open the Avenger
-[0376.54] UnitedResistance: HistorySender: 7307 history pieces taken over (7307 waiting, 282 bytes each), sending at 300 KB/s
-[0376.54] UnitedResistance: HistorySender: 7321/14614 pieces given
-[0381.35] UnitedResistance: HistorySender: 9789/14614 pieces given
-[0384.32] UnitedResistance: AUTOTEST CAMERA SUMMARY (host): 11 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
-[0384.32] UnitedResistance: AUTOTEST RESULT (host): 43 passed, 0 failed, 273 s
-[0386.35] UnitedResistance: HistorySender: 12258/14614 pieces given
-[0387.34] UnitedResistance: AUTOTEST quitting the game
+﻿[0006.96] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0009.13] Log: Checking DLC installation for C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen\XComGame\Mods\UnitedResistance ...
+[0017.64] UnitedResistance: Mod loaded - templates created.
+[0017.64] UnitedResistance: StandardAim hit calcs replaced in 13 ability templates (4 distinct objects)
+[0017.64] UnitedResistance: Overwatch visualization replaced in 5 ability templates
+[0017.64] UnitedResistance: NetSpike created
+[0017.64] UnitedResistance: Framing: visualization wrapped in 386 ability templates
+[0017.64] UnitedResistance: FinalizeHack rule replaced in 8 ability templates
+[0025.89] Log: NVAPI Error Couldn't initialize or not an Nvidia card: 
+[0027.23] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0056.61] UnitedResistance: AUTOTEST config: role=host save=save_UR_Test_Geoscape validUntil=202612031709 now=202612031650 -> ACTIVE
+[0056.61] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0056.61] UnitedResistance: Shell: co-op box: no session, 
+[0061.60] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame before hosting = False
+[0061.60] UnitedResistance: AUTOTEST PASS: host: the main menu box has HOST and JOIN, no LEAVE
+[0061.60] UnitedResistance: Host: CreateServer on port 7777 (no Steam) -> OK 
+[0061.79] UnitedResistance: Settings: new player id 3C72578AF88E73FA
+[0061.79] UnitedResistance: Shell: hosting a co-op session
+[0061.79] UnitedResistance: Shell: co-op box: in a session, Session h�berg�e (port 7777), players: Joueurs :<br/><font color='#3A6EE8'>H�te</font> (vous)
+[0061.79] UnitedResistance: AUTOTEST PASS: host: HOST opens the session, the box shows LEAVE
+[0061.79] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame after CreateServer = True
+[0082.11] UnitedResistance: Player 2 (SteamworksNotInitialized#Fx@SUPER-PC-FX) joined
+[0082.60] UnitedResistance: Shell: co-op box: in a session, Session h�berg�e (port 7777), players: Joueurs :<br/><font color='#3A6EE8'>H�te</font> (vous)<br/><font color='#FDCE2B'>Joueur 2</font>
+[0084.12] UnitedResistance: AUTOTEST PASS: host: the 1 client(s) joined the session on the main menu, players 2 to 2 (1 joined)
+[0084.12] UnitedResistance: AUTOTEST PASS: host: the box lists the players, each in its colour (<font size='20' color='#9acbcb'>Joueurs :<br/><font color='#3A6EE8'>H�te</font> (vous)<br/><font color='#FDCE2B'>Joueur 2</font></font>)
+[0084.12] UnitedResistance: AUTOTEST host: loading 'save_UR_Test_Geoscape' (id 43)
+[0091.32] UnitedResistance: AUTOTEST host: save read OK
+[0091.33] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0097.86] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0097.86] UnitedResistance: Strategy: the host is on the Avenger (screen UIMessageMgr)
+[0097.86] UnitedResistance: Players: connection closed, roll call
+[0097.86] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0106.72] UnitedResistance: Host: a player answered, the server survived the map change
+[0108.72] UnitedResistance: Strategy: sending the campaign (435770 frames) to 1 player(s), they open the Avenger
+[0109.35] UnitedResistance: HistorySender: 7298 history pieces taken over (7298 waiting, 2 bytes each), sending at 300 KB/s
+[0109.35] UnitedResistance: HistorySender: 10/7298 pieces given
+[0114.17] UnitedResistance: HistorySender: 2482/7298 pieces given
+[0118.16] UnitedResistance: AUTOTEST PASS: avenger: the player got our Avenger (1 share(s))
+[0118.16] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0119.18] UnitedResistance: HistorySender: 4953/7298 pieces given
+[0123.93] UnitedResistance: HistorySender: all 7298 pieces given to the network in 14 s
+[0124.45] UnitedResistance: Strategy: partial history 435770 -> 435771
+[0125.12] UnitedResistance: HistorySender: 738 history pieces taken over (738 waiting, 345 bytes each), sending at 300 KB/s
+[0125.12] UnitedResistance: HistorySender: 7309/8036 pieces given
+[0126.42] UnitedResistance: HistorySender: all 8036 pieces given to the network in 1 s
+[0173.61] UnitedResistance: AUTOTEST INFO: net: in 17, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/17 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/17 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/17 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/17 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0173.62] UnitedResistance: StrategyChanges: change of the player 2 applied (AUTOTEST: rename a soldier: XComGameState_Unit 409), frames now 435772
+[0173.62] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0174.13] UnitedResistance: Strategy: partial history 435771 -> 435772
+[0174.81] UnitedResistance: HistorySender: 707 history pieces taken over (707 waiting, 426 bytes each), sending at 300 KB/s
+[0174.81] UnitedResistance: HistorySender: 8045/8743 pieces given
+[0176.04] UnitedResistance: HistorySender: all 8743 pieces given to the network in 1 s
+[0177.66] UnitedResistance: AUTOTEST INFO: net: in 15, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/15 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/15 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/15 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/15 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0177.67] UnitedResistance: StrategyChanges: change of the player 2 refused (AUTOTEST: forced rename): soldier Karl Vogel is not the player's
+[0177.68] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0180.95] UnitedResistance: AUTOTEST INFO: net: in 127, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/130 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/130 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/130 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/130 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0181.01] UnitedResistance: StrategyChanges: change of the player 2 refused (Equip Item): unknown object XComGameState_Item 146562
+[0181.01] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0219.15] UnitedResistance: AUTOTEST PASS: avenger: the player's change of its soldier was applied (1), the one of our soldier refused (2)
+[0219.15] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0219.15] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0219.15] UnitedResistance: AUTOTEST INFO: avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)
+[0219.66] UnitedResistance: Strategy: partial history 435772 -> 435774
+[0220.37] UnitedResistance: HistorySender: 646 history pieces taken over (646 waiting, 197 bytes each), sending at 300 KB/s
+[0220.37] UnitedResistance: HistorySender: 8754/9389 pieces given
+[0221.48] UnitedResistance: HistorySender: all 9389 pieces given to the network in 1 s
+[0224.67] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0224.67] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_SubwayExit_Guerilla_TLE
+[0224.67] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
+[0224.67] UnitedResistance: AUTOTEST INFO: avenger: launching MissionSource_GuerillaOp (Plot_TUN_SubwayExit_Guerilla_TLE)
+[0225.18] UnitedResistance: Strategy: partial history 435774 -> 435783
+[0225.91] UnitedResistance: HistorySender: 878 history pieces taken over (878 waiting, 606 bytes each), sending at 300 KB/s
+[0225.91] UnitedResistance: HistorySender: 9412/10267 pieces given
+[0227.47] UnitedResistance: HistorySender: all 10267 pieces given to the network in 1 s
+[0230.22] UnitedResistance: AUTOTEST PASS: avenger: the squad screen can launch the mission
+[0230.22] UnitedResistance: AUTOTEST PASS: avenger: the squad screen has the CO-OP SOLDIERS button
+[0230.23] UnitedResistance: Co-op screen opened
+[0231.22] UnitedResistance: AUTOTEST PASS: avenger: the button opens the Co-op screen in planning mode
+[0231.22] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0231.23] UnitedResistance: Ownership: Spark-005 planned for the player 2
+[0231.23] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0231.23] UnitedResistance: Ownership: Spark-003 planned for the player 2
+[0231.23] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0231.23] UnitedResistance: Ownership: Spark-002 planned for the player 2
+[0231.23] UnitedResistance: AUTOTEST PASS: avenger: 3 soldier(s) of the squad (6) planned for player 2 with the Co-op screen
+[0231.23] UnitedResistance: AUTOTEST PASS: avenger: the plan is stored on the soldiers, in the campaign (3 with player 2's id)
+[0231.72] UnitedResistance: Strategy: partial history 435783 -> 435788
+[0232.45] UnitedResistance: HistorySender: 796 history pieces taken over (796 waiting, 518 bytes each), sending at 300 KB/s
+[0232.45] UnitedResistance: HistorySender: 10277/11063 pieces given
+[0233.86] UnitedResistance: HistorySender: all 11063 pieces given to the network in 1 s
+[0235.29] UnitedResistance: Strategy: partial history 435788 -> 435789
+[0236.06] UnitedResistance: HistorySender: 750 history pieces taken over (750 waiting, 385 bytes each), sending at 300 KB/s
+[0237.38] UnitedResistance: HistorySender: all 11813 pieces given to the network in 1 s
+[0245.85] UnitedResistance: Strategy: partial history 435789 -> 435793
+[0246.58] UnitedResistance: HistorySender: 682 history pieces taken over (682 waiting, 186 bytes each), sending at 300 KB/s
+[0246.58] UnitedResistance: HistorySender: 11822/12495 pieces given
+[0247.76] UnitedResistance: HistorySender: all 12495 pieces given to the network in 1 s
+[0255.91] UnitedResistance: AUTOTEST INFO: avenger: no Skyranger arrival screen after 20 s, confirming the mission directly
+[0270.55] UnitedResistance: AUTOTEST runner started on the host's ruleset (role host)
+[0270.59] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0270.59] UnitedResistance: Players: connection closed, roll call
+[0270.59] UnitedResistance: Host: server closed while the mission is created (single player game now: True)
+[0270.63] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state CreateTacticalGame, continue flag True, paused False, movie True (loading movie False)
+[0272.26] UnitedResistance: AUTOTEST CAMERA t=177 frame=435802 vis=-1 turn= cams=[] focus=(-886,70) near=nobody ctx=none
+[0275.47] UnitedResistance: AUTOTEST CAMERA t=178 frame=435802 vis=-1 turn= cams=[] focus=(-1133,91) near=nobody ctx=none
+[0276.49] UnitedResistance: AUTOTEST CAMERA t=179 frame=435802 vis=-1 turn= cams=[] focus=(-1393,122) near=nobody ctx=none
+[0277.58] UnitedResistance: AUTOTEST CAMERA t=180 frame=435802 vis=-1 turn= cams=[] focus=(-1739,169) near=nobody ctx=none
+[0278.45] UnitedResistance: AUTOTEST INFO: host: end of the loading screen, a key pressed to start the mission
+[0279.87] UnitedResistance: AUTOTEST CAMERA t=181 frame=435802 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=none near=nobody ctx=none
+[0280.18] UnitedResistance: AUTOTEST CAMERA t=182 frame=435802 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+Matinee] focus=none near=nobody ctx=none
+[0283.25] UnitedResistance: AUTOTEST CAMERA t=185 frame=435802 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+Matinee] focus=(0,-31) near=nobody ctx=none
+[0284.47] Log: Kismet:  X : Critical reinforcements queued
+[0284.75] UnitedResistance: AUTOTEST CAMERA t=186 frame=436088 vis=436047 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-12,-29) near=Spark-005 [XCom] ctx=Kismet: SeqAct_DisplayMissionObjective_12
+[0284.75] UnitedResistance: Host: the mission is created, opening the server again
+[0284.75] UnitedResistance: Host: server restarted after the mission on port 7777 -> OK 
+[0284.95] UnitedResistance: AUTOTEST CAMERA t=186 frame=436088 vis=436055 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+LookAtLocationTimed+LookAtLocation] focus=(-12,-29) near=Spark-005 [XCom] ctx=Kismet: SeqCond_IsZipModeEnabled_2
+[0285.20] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0286.38] UnitedResistance: Players: player 2 is back on the main menu after the mission
+[0287.29] UnitedResistance: AUTOTEST CAMERA t=188 frame=436129 vis=436055 turn=XCom cams=[FollowMouseCursor+LookAtLocationTimed+LookAtLocation] focus=(-12,-29) near=Spark-005 [XCom] ctx=Kismet: SeqCond_IsZipModeEnabled_2
+[0288.30] UnitedResistance: AUTOTEST CAMERA t=189 frame=436129 vis=436055 turn=XCom cams=[FollowMouseCursor+LookAtLocationTimed+LookAtLocation] focus=(-5,-1) near=nobody ctx=Kismet: SeqCond_IsZipModeEnabled_2
+[0289.32] UnitedResistance: AUTOTEST CAMERA t=190 frame=436129 vis=436056 turn=XCom cams=[FollowMouseCursor+LookAtLocationTimed+LookAtLocation] focus=(-1,18) near=Lancier d'�lite [Alien] ctx=Kismet: SeqAct_XComCameraLookAt_4
+[0291.16] UnitedResistance: AUTOTEST CAMERA t=192 frame=436129 vis=436080 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-1,18) near=Lancier d'�lite [Alien] ctx=Kismet: SeqAct_AddLootToStateObject_0
+[0292.22] UnitedResistance: AUTOTEST CAMERA t=193 frame=436129 vis=436080 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-8,-12) near=nobody ctx=Kismet: SeqAct_AddLootToStateObject_0
+[0292.89] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-005 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0293.26] UnitedResistance: AUTOTEST CAMERA t=194 frame=436129 vis=436080 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-12,-29) near=Spark-005 [XCom] ctx=Kismet: SeqAct_AddLootToStateObject_0
+[0293.39] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-004 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0293.40] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-003 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0293.40] UnitedResistance: AUTOTEST TRACE flyover: unit=Tareq Hashim message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0293.40] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-002 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0293.40] UnitedResistance: AUTOTEST TRACE flyover: unit=Nikolai Novikov message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0293.40] UnitedResistance: AUTOTEST TRACE flyover: unit=Jun Xiao message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0293.52] UnitedResistance: AUTOTEST CAMERA t=195 frame=436129 vis=436081 turn=XCom cams=[FollowMouseCursor+FrameAbility] focus=(-12,-29) near=Spark-005 [XCom] ctx=CC Set Squad Concealment True
+[0295.21] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0305.22] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0307.75] UnitedResistance: AUTOTEST host: mission ready (hosting since the main menu)
+[0307.75] UnitedResistance: AUTOTEST PASS: rules: StandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback, effect X2Effect_Persistent)
+[0307.75] UnitedResistance: AUTOTEST PASS: rules: SniperStandardFire uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: PistolStandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: ThrowGrenade uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim)
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: Suppression uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect UR_Effect_Suppression, effect X2Effect_HoloTarget)
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: SKULLJACKAbility uses the mod's classes (hit calc UR_AbilityToHitCalc_StasisLance, effect X2Effect_ApplyWeaponDamage, effect X2Effect_RemoveEffects)
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: Shadowbind uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect X2Effect_RemoveEffects, effect X2Effect_OverrideDeathAction, effect X2Effect_Persistent, effect UR_Effect_SpawnShadowbindUnit)
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: overwatch uses the mod's overwatch visualization
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: PistolOverwatch uses the mod's overwatch visualization
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: BlazingPinionsStage1 uses the mod's sync visualization
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: PsiBombStage1 uses the mod's sync visualization
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: PsiDimensionalRiftStage1 uses the mod's sync visualization
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: CocoonGestationTimeStage1 uses the mod's sync visualization
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: ability visualizations wrapped for the client's framing (386 templates, StandardShot included)
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: FinalizeHack uses the mod's hack reward rule
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: FinalizeIntrusion uses the mod's hack reward rule
+[0307.76] UnitedResistance: AUTOTEST PASS: rules: the host's ruleset is UR_HostRuleset (UR_HostRuleset)
+[0307.76] UnitedResistance: AUTOTEST PASS: host: co-op session active in the mission (solo rules restored)
+[0307.76] UnitedResistance: AUTOTEST PASS: host: the server was closed while the new mission was created, then opened again (1)
+[0307.76] UnitedResistance: AUTOTEST PASS: host: the new mission has enemies (11; units by team: 8 12, 16 11)
+[0307.94] UnitedResistance: AUTOTEST CAMERA t=209 frame=436130 vis=436130 turn=XCom cams=[FollowMouseCursor] focus=(-13,-31) near=Spark-002 [XCom] ctx=eGameRule_UnitGroupTurnBegin '' (146565)
+[0308.02] UnitedResistance: Ownership (first share of the mission): Nikolai Novikov=host, Tareq Hashim=host, Spark-002=player 2, Spark-003=player 2, Spark-004=host, Spark-005=player 2, Jun Xiao=host
+[0308.02] UnitedResistance: Ownership: table sent (7 units)
+[0308.03] UnitedResistance: Share: sending full history (436131 frames, map 'Plot_TUN_SubwayExit_Guerilla_TLE') for 1 player(s)
+[0308.62] UnitedResistance: HistorySender: 7265 history pieces taken over (7265 waiting, 561 bytes each), sending at 300 KB/s
+[0308.62] UnitedResistance: HostSync spawned
+[0308.62] UnitedResistance: HostSync: full history sent (436131 frames), waiting for the players to be ready
+[0308.62] UnitedResistance: Share: load request sent (first share of this mission)
+[0308.62] UnitedResistance: Host: wait screen opened (players loading the mission)
+[0308.62] UnitedResistance: HistorySender: 8/7265 pieces given
+[0308.64] UnitedResistance: AUTOTEST PASS: host: the players of the session are loading the mission (1)
+[0308.64] UnitedResistance: AUTOTEST PASS: host: the mission was shared automatically after 0 s (connections: 1)
+[0308.64] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame with a client connected = True, NetMode=NM_Standalone
+[0308.64] UnitedResistance: AUTOTEST PASS: host: the mission starts with the split planned on the squad screen (3 soldier(s) to player 2, 3 planned)
+[0308.64] UnitedResistance: AUTOTEST PASS: host: the host waits for the players at the first share
+[0313.44] UnitedResistance: HistorySender: 2477/7265 pieces given
+[0318.45] UnitedResistance: HistorySender: 4946/7265 pieces given
+[0323.15] UnitedResistance: HistorySender: all 7265 pieces given to the network in 14 s
+[0339.22] UnitedResistance: Received ready from player 2
+[0339.23] UnitedResistance: Ownership: table sent (7 units)
+[0339.23] UnitedResistance: HostSync: player 2 ready, live sync (history=436131 frames, 1 player(s) synchronized)
+[0339.23] UnitedResistance: AUTOTEST PASS: mission end: every client synchronized in the first mission (slot 0 raw=3 get=3 present=True slot 1 raw=3 get=3 present=True)
+[0339.31] UnitedResistance: Pause menu: Co-op entry added (item 1)
+[0340.73] UnitedResistance: AUTOTEST PASS: mission end: the host's pause menu is open
+[0340.73] UnitedResistance: AUTOTEST INFO: mission end: the host wins the campaign mission (EndBattle)
+[0341.10] UnitedResistance: HostSync: send #1: frames 436131 -> 436138 (7 new), ruleset state=EndTacticalGame
+[0341.81] UnitedResistance: HistorySender: 782 history pieces taken over (782 waiting, 409 bytes each), sending at 300 KB/s
+[0341.82] UnitedResistance: HistorySender: 7329/8047 pieces given
+[0343.21] UnitedResistance: HistorySender: all 8047 pieces given to the network in 1 s
+[0345.02] UnitedResistance: HostSync: send #1 acknowledged after 3381 ms
+[0346.27] UnitedResistance: AUTOTEST PASS: mission end: the end-of-mission screen is shown
+[0347.50] UnitedResistance: HostSync: send #2: frames 436138 -> 436140 (2 new), ruleset state=EndTacticalGame
+[0349.19] UnitedResistance: HistorySender: 5827 history pieces taken over (5827 waiting, 561 bytes each), sending at 300 KB/s
+[0349.21] UnitedResistance: HistorySender: 8111/13874 pieces given
+[0353.79] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0353.79] UnitedResistance: Strategy: the host is on the Avenger (screen UIMessageMgr)
+[0353.79] UnitedResistance: Co-op: the shared mission is over, the players go back to the main menu
+[0353.79] UnitedResistance: Players: connection closed, roll call
+[0353.79] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0353.84] UnitedResistance: AUTOTEST PASS: mission end: the host is back on the Avenger after 0 s
+[0353.84] UnitedResistance: AUTOTEST PASS: mission end: on the Avenger, the host still hosts the session, the soldiers forgotten
+[0353.84] UnitedResistance: AUTOTEST PASS: mission end: back on the Avenger, the campaign still has the plan (3 soldier(s) with player 2's id, 3 planned before the mission)
+[0360.69] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0360.69] UnitedResistance: Players: connection closed, roll call
+[0360.69] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (1)
+[0362.42] UnitedResistance: Host: a player answered, the server survived the map change
+[0362.71] UnitedResistance: Players: player 2 is back on the main menu after the mission
+[0362.71] UnitedResistance: AUTOTEST PASS: mission end: every client is back on the main menu, still in the session, 2 s after the host reached the Avenger
+[0362.71] UnitedResistance: AUTOTEST INFO: mission end: the return to the Avenger kept the host's server (players answered the roll call)
+[0364.70] UnitedResistance: Strategy: sending the campaign (436151 frames) to 1 player(s), they open the Avenger
+[0365.30] UnitedResistance: HistorySender: 7300 history pieces taken over (7300 waiting, 263 bytes each), sending at 300 KB/s
+[0365.30] UnitedResistance: HistorySender: 9/7300 pieces given
+[0370.12] UnitedResistance: HistorySender: 2480/7300 pieces given
+[0371.71] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0371.71] UnitedResistance: Players: connection closed, roll call
+[0371.71] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (2)
+[0372.21] UnitedResistance: Players: player 2 reconnected
+[0374.88] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0374.88] UnitedResistance: Players: connection closed, roll call
+[0374.88] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (3)
+[0375.13] UnitedResistance: HistorySender: 4953/7300 pieces given
+[0379.90] UnitedResistance: HistorySender: all 7300 pieces given to the network in 14 s
+[0381.90] UnitedResistance: Strategy: sending the campaign (436151 frames) to 1 player(s), they open the Avenger
+[0382.46] UnitedResistance: HistorySender: 7300 history pieces taken over (7300 waiting, 150 bytes each), sending at 300 KB/s
+[0382.46] UnitedResistance: HistorySender: 7311/14600 pieces given
+[0387.29] UnitedResistance: HistorySender: 9786/14600 pieces given
+[0390.24] UnitedResistance: AUTOTEST CAMERA SUMMARY (host): 17 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
+[0390.24] UnitedResistance: AUTOTEST RESULT (host): 43 passed, 0 failed, 279 s
+[0392.31] UnitedResistance: HistorySender: 12263/14600 pieces given
+[0393.24] UnitedResistance: AUTOTEST quitting the game
