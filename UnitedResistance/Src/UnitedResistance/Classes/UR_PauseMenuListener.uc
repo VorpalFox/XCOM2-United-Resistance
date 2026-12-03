@@ -1,9 +1,10 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_PauseMenuListener.uc
-//  PURPOSE: During a co-op mission (host or client), a "Co-op" entry at the end of the pause menu opens the
-//           Co-op screen (UR_UICoopScreen: players, soldiers; the host gives the soldiers there).
-//           The menu's own clicks go through its list's OnItemClicked (UIPauseMenu.OnChildClicked, by index):
-//           ours is checked first, every other item goes to the game's function.
+//  PURPOSE: During a co-op mission (host or client), a "Co-op" entry, second in the pause menu (after "Return to
+//           game"), opens the Co-op screen (UR_UICoopScreen: players, soldiers; the host gives the soldiers there).
+//           The menu runs its entries by index (UIPauseMenu.OnChildClicked: m_optSave...): the game's indices after
+//           ours are moved down by one, so the keyboard and the clicks reach the right entry. The menu's clicks go
+//           through its list's OnItemClicked: ours is checked first, every other item goes to the game's function.
 //  NOTE:    no reference to the menu or its panels is kept (listeners live for the whole game, see
 //           UR_ShellListener): CoopItemIndex is a plain int.
 //---------------------------------------------------------------------------------------
@@ -11,6 +12,8 @@
 class UR_PauseMenuListener extends UIScreenListener;
 
 var localized string m_strCoop;
+
+const COOP_ITEM_POSITION = 1; // right after "Return to game"
 
 var int CoopItemIndex;
 
@@ -65,11 +68,55 @@ function AddCoopItem()
 	Item = UIListItemString(Menu.List.CreateItem());
 	Item.InitPanel('UR_CoopItem'); // like InitListItem, with our MCName for the lookups above
 	Item.SetText(m_strCoop);
+	MoveItemTo(Menu.List, Item, COOP_ITEM_POSITION);
+	ShiftGameOptions(Menu, COOP_ITEM_POSITION);
 	CoopItemIndex = Menu.List.GetItemIndex(Item);
 	Menu.MAX_OPTIONS = Menu.List.ItemCount; // keyboard / pad navigation reaches it
 	Menu.List.OnItemClicked = OnItemClicked;
 	Menu.List.OnItemDoubleClicked = OnItemClicked;
 	`log("Pause menu: Co-op entry added (item " $ CoopItemIndex $ ")",, 'UnitedResistance');
+}
+
+/// Like UIList.MoveItemToTop, to any position.
+static function MoveItemTo(UIList List, UIPanel Item, int Position)
+{
+	local int Idx;
+
+	Idx = List.GetItemIndex(Item);
+	if (Idx == INDEX_NONE || Position >= List.ItemCount)
+		return;
+	if (List.SelectedIndex > INDEX_NONE && List.SelectedIndex < List.ItemCount)
+		List.GetSelectedItem().OnLoseFocus();
+	while (Idx > Position)
+	{
+		List.ItemContainer.SwapChildren(Idx, Idx - 1);
+		--Idx;
+	}
+	List.RealizeItems();
+	if (List.SelectedIndex > INDEX_NONE && List.SelectedIndex < List.ItemCount)
+		List.GetSelectedItem().OnReceiveFocus();
+}
+
+/// The game's entries at or after Position moved down by one: their indices too.
+static function ShiftGameOptions(UIPauseMenu Menu, int Position)
+{
+	ShiftOption(Menu.m_optReturnToGame, Position);
+	ShiftOption(Menu.m_optSave, Position);
+	ShiftOption(Menu.m_optLoad, Position);
+	ShiftOption(Menu.m_optRestart, Position);
+	ShiftOption(Menu.m_optChangeDifficulty, Position);
+	ShiftOption(Menu.m_optViewSecondWave, Position);
+	ShiftOption(Menu.m_optControllerMap, Position);
+	ShiftOption(Menu.m_optOptions, Position);
+	ShiftOption(Menu.m_optExitGame, Position);
+	ShiftOption(Menu.m_optQuitGame, Position);
+	ShiftOption(Menu.m_optAcceptInvite, Position);
+}
+
+static function ShiftOption(out int Option, int Position)
+{
+	if (Option >= Position)
+		++Option;
 }
 
 function OnItemClicked(UIList ContainerList, int ItemIndex)

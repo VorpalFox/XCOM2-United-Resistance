@@ -15,6 +15,9 @@ class UR_HostTacticalListener extends UIScreenListener;
 const POLL_INTERVAL = 0.5;
 
 var localized string m_strLoading;   // "%PLAYERS"
+var localized string m_strLoadFailed; // "%PLAYER": did not finish loading the mission in time (UR_Players.LOADING_TIMEOUT)
+
+const NOTICE_DURATION = 15.0;
 
 var string LastText; // status shown (a plain string: no screen reference)
 
@@ -77,6 +80,8 @@ function Poll()
 	// Once the host plays (no wait screen): a line while someone loads the mission (joined or came back).
 	if (!Spike.bWaitForPlayers && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0)
 		Text = Repl(m_strLoading, "%PLAYERS", class'UR_UIWaitPlayers'.static.LoadingPlayersText());
+	else if (Spike.HostNoticeLabel != "" && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.HostNoticeTime < NOTICE_DURATION)
+		Text = Repl(m_strLoadFailed, "%PLAYER", Spike.HostNoticeLabel);
 	SetStatus(Text);
 }
 

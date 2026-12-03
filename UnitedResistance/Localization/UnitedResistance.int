@@ -29,6 +29,7 @@ m_strClientBlocked="Leave the co-op session to start a game"
 
 [UR_HostTacticalListener]
 m_strLoading="Co-op: %PLAYERS loading the mission"
+m_strLoadFailed="Co-op: %PLAYER could not load the mission (they can join again)"
 
 [UR_UIWaitPlayers]
 m_strTitle="WAITING FOR THE PLAYERS"

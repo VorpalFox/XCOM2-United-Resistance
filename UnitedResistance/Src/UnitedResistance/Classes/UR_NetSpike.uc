@@ -70,6 +70,8 @@ var bool bJoining;                    // a join is in progress (retries until co
 var bool bJoinAttemptClosed;          // client: the connection of the join attempt closed before the welcome: try again at once
 var float LastJoinTime;               // client: RealTimeSeconds of the last Join (closes right after it are our own Leave's)
 var bool bOwnLeave;                   // client: inside our own Disconnect (its close notification is not a failed attempt)
+var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
+var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
 var int NumServerSuspends;            // host: SuspendServer calls (automated test)
 var bool bLostHost;                   // client: welcomed, then the connection closed on the main menu: reconnect (PollJoin)

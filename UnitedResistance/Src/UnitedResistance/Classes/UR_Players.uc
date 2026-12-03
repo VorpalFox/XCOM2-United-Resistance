@@ -219,11 +219,22 @@ static function OnHello(string PlayerId, string PlayerName, string Token, string
 		Welcome(Slot);
 		return;
 	}
-	// Same id as the host, or as a player connected on the main menu (a player who left is removed by the roll
-	// call 3 s after its connection closed): two games share an id.
-	if (Slot == HOST_SLOT || (Slot != INDEX_NONE && SlotState == STATE_LOBBY))
+	// Same id as the host: two games share an id (a Sandboxie box reads the host's config until it has its own copy).
+	if (Slot == HOST_SLOT)
 	{
 		Refuse(PlayerId, REASON_DUPLICATE_ID);
+		return;
+	}
+	// A player of the main menu on a new connection: it lost the old one and reconnected (UR_NetSpike.StartReconnect;
+	// measured: during the host's campaign intro, before the roll call removed it). The same player, same slot (it was
+	// refused as a duplicate and came back as a new player).
+	if (Slot != INDEX_NONE && SlotState == STATE_LOBBY)
+	{
+		Spike.PlayerNames[Slot] = PlayerName;
+		Spike.PlayerTokens[Slot] = Token;
+		SetState(Slot, STATE_LOBBY); // changed since the roll call of its old connection: not counted absent
+		`log("Players: player " $ (Slot + 1) $ " reconnected",, 'UnitedResistance');
+		Welcome(Slot);
 		return;
 	}
 	if (Slot != INDEX_NONE && SlotState != STATE_EMPTY)
@@ -326,6 +337,8 @@ static function UpdatePresence()
 		}
 		else if (PlayerState == STATE_LOADING && GetStateAge(Slot) > LOADING_TIMEOUT)
 		{
+			Spike.HostNoticeLabel = ColoredSlotLabel(Slot); // shown for a while on the host's HUD (UR_HostTacticalListener)
+			Spike.HostNoticeTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 			`log("Players: player " $ (Slot + 1) $ " did not finish loading the mission",, 'UnitedResistance');
 			OnPlayerLost(Slot);
 			bChanged = true;

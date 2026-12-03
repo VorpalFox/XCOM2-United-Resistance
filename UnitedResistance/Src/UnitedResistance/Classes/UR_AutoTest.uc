@@ -774,6 +774,10 @@ function bool HostCoopTick()
 			CoopStep = 4;
 			return false;
 		}
+		// Second, after "Return to game"; the game's entries after it keep their action (indices moved down).
+		Check(Idx == class'UR_PauseMenuListener'.const.COOP_ITEM_POSITION && Menu.m_optReturnToGame == 0 && Menu.m_optSave == Idx + 1
+			&& Menu.MAX_OPTIONS == Menu.List.ItemCount,
+			"host: the Co-op entry is second in the pause menu, the game's entries moved down (save: " $ Menu.m_optSave $ ", " $ Menu.MAX_OPTIONS $ " entries)");
 		Menu.List.OnItemClicked(Menu.List, Idx); // a click on it
 		CoopStep = 3;
 		return false;
