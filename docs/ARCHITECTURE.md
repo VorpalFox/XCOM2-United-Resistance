@@ -139,6 +139,8 @@ Vue d'ensemble :
 | `UR_TurnSync` | `Object` (statique) | hôte + client | — | Chantier 3 : le tour XCOM se termine quand les deux joueurs sont prêts |
 | `UR_ShellListener`, `UR_HostTacticalListener`, `UR_PauseMenuListener`, `UR_TurnStatusListener` | `UIScreenListener` | hôte + client | toute la partie | Chantier 4 : session co-op au menu principal (Héberger, Rejoindre, joueurs, Quitter), partage automatique, entrée « Co-op » du menu pause, ligne de fin de tour |
 | `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | `UIScreenListener`, `Actor` | hôte | toute la partie / une carte | Campagne : retour à l'Avenger après une mission partagée, vérification que le serveur a survécu (section 4.14) |
+| `UR_HQGame` | `XComHeadquartersGame` | les deux (Avenger) | une carte | Niveau 3 : chez un client, ouvre l'Avenger de l'hôte depuis l'historique reçu, en lecture seule (section 4.16) ; identique au jeu chez l'hôte |
+| `UR_StrategyClientRuleset`, `UR_StrategyClientListener` | `X2StrategyGameRuleset`, `UIScreenListener` | client (Avenger) | une carte / toute la partie | Niveau 3 : bloque toute modification de la campagne ; ligne « consultation seulement », écrans d'achat et armurerie grisés (section 4.16) |
 | `UR_HistorySender` | `Actor` | hôte | une carte | Envoi au goutte-à-goutte des historiques (complets, et partiels quand ils sont gros) : sans lui, l'historique d'une campagne est perdu en route |
 | `UR_UICoopScreen`, `UR_UIWaitPlayers` | `UIScreen` | hôte + client / hôte | un écran | Écran « Co-op » (joueurs, soldats, attribution par l'hôte) ; attente des joueurs au premier partage d'une mission |
 | `UR_Settings` | `Object` (config) | hôte + client | — | Dernière adresse saisie, identifiant de joueur |
@@ -492,6 +494,7 @@ Jusqu'à 4 joueurs (`MAX_PLAYERS`) : l'hôte et 3 clients. Plan et choix : `docs
 | `AWAY` | Parti pendant la mission (soldats tenus par l'hôte). |
 | `RETURNING` | Revenu, l'hôte va re-partager la mission. |
 | `ENDING` | L'hôte a quitté la mission, le joueur revient au menu (puis `UR_InMenu` : `LOBBY`). |
+| `AVENGER` | Niveau 3 : sur l'Avenger de l'hôte, en lecture seule (`UR_NetSpike.ShareStrategy`) ; passe en `ENDING` quand l'hôte crée une mission ; ignoré par l'appel (il charge l'Avenger) ; peut recevoir des soldats (écran Co-op en préparation). |
 
 | Fonction | Côté | Description |
 |---|---|---|
@@ -509,6 +512,18 @@ Jusqu'à 4 joueurs (`MAX_PLAYERS`) : l'hôte et 3 clients. Plan et choix : `docs
 | `SlotHtmlColor(Place)`, `ColorForSlot(Texte, Place)`, `ColoredSlotLabel(Place)`, `RosterText(PlaceLocale)` | — | Couleur de chaque joueur (hôte bleu foncé, joueur 2 jaune, joueur 3 vert, joueur 4 violet), nom à l'écran (« Hôte », « Joueur 2 », localisés), liste des joueurs pour les salons (« (vous) », « (absent) »). |
 
 Repère sur les soldats (`UR_UIUnitFlag`) : « PARTENAIRE » à deux joueurs, « JOUEUR n » au-delà.
+
+### 4.16 Niveau 3 : l'Avenger partagé (étapes 1 et 2)
+
+Feuille de route : [level3_plan.md](level3_plan.md).
+
+| Élément | Rôle |
+|---|---|
+| `UR_NetSpike.HostStrategyTick` (appelé par `UR_StrategyMarker`, `bAlwaysTick`) | Hôte sur l'Avenger, serveur ouvert, pas de vérification du serveur en cours : un joueur au menu (`LOBBY`) depuis 2 s reçoit la campagne (`ShareStrategy` : historique complet par `SendHistoryThrottled`, puis `UR_LoadStrategy`, état `AVENGER`). Ensuite, chaque fois que l'historique grandit et reste stable 0,5 s, un historique partiel part aux joueurs sur l'Avenger (gros : `UR_HistorySender`). |
+| `UR_NetSpike.TryLoadStrategy` | Client : `UR_LoadStrategy` et l'historique reçus, `bIsStrategyClient`, puis `open Avenger_Root`. Le paramètre `game=` est ignoré pour cette carte (`XComGameInfo.SetGameType` impose `XComHeadquartersGame`) : d'où le remplacement de classe `UR_HQGame`. |
+| `UR_HQGame.StartMatch` | Chez le client (`bIsStrategyClient`) : comme le chargement d'une sauvegarde mais sans fichier (`XComHeadquartersGame.StartMatch` sans `FinishLoadGame`) : `XGStrategy.OnLoadedGame`, état `LoadingGame`, qui reconstruit géoscape, base et équipage depuis l'historique en mémoire (mesuré : 435 770 états, Avenger identique à celui de l'hôte). Lève `bIgnoreNetworkMessages` : la fermeture de la connexion quand l'hôte part en mission ne doit pas renvoyer à l'écran titre (mesuré : le message « profil changé » apparaissait même plus tard, dans la mission). `GetGameRulesetClass` : `UR_StrategyClientRuleset`. Chez l'hôte : le jeu d'origine. |
+| `UR_StrategyClientRuleset` | Filet de sécurité : tous les écrans de la stratégie modifient la partie par `` `GAMERULES.SubmitGameState`` (états `ChangeContainer`), qui aboutit à `SubmitGameStates` ; ici, refusé, noté dans le log, compté (`NumStrategyBlocked`). Seuls le lancement de mission et le menu principal écrivent directement dans l'historique. Mesuré : au chargement, le jeu tente seul 1 à 2 modifications (« Pre Mission End UI Sequence Hook », une alerte en file). Les historiques partiels de l'hôte, eux, sont ajoutés par la couche réseau. `ReturnToMainMenu` : la connexion perdue (l'hôte crée une mission, serveur fermé), retour au menu 1 s plus tard (connexion morte fermée d'abord, comme en mission), où `OnBackToMainMenu` rejoint de nouveau la session. |
+| `UR_StrategyClientListener` | Ce que le client ne peut pas faire, écran par écran (réappliqué toutes les 0,25 s, les écrans reconstruisent leurs listes) : ligne en haut de chaque écran « AVENGER DE L'HÔTE : CONSULTATION SEULEMENT », remplacée 3 s par « Réservé à l'hôte » après un clic refusé ; écrans d'achat (`UISimpleCommodityScreen` : recherche, atelier d'expérimentation, marché noir, choix de classe et de capacité psi, École de tactique, biens et opérations de la résistance) : entrées grisées, la confirmation (double clic de la liste, utilisé aussi par le bouton de l'entrée et la touche Entrée) n'affiche que l'avertissement ; menu de l'armurerie (`UIArmory_MainMenu`) : actions grisées (le jeu ignore une entrée grisée). Pas encore couverts (bloqués sans rien montrer) : installations, personnel, opérations secrètes, ordres de la résistance, géoscape. |
 
 ## 5. Protocole réseau
 
@@ -542,6 +557,7 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | `UR_HackChoice` | C → H | int unité, int option de récompense | Choix fait sur l'écran de piratage du client (section 4.10). Pas de réponse : le résultat arrive par l'historique. |
 | `UR_HackCancel` | C → H | int unité | Le client annule son piratage. |
 | `UR_TurnStatus` | H → C (tous) | int nombre, puis les places des joueurs prêts | Chantier 3 : qui est prêt à finir le tour. |
+| `UR_LoadStrategy` | H → C (place) | — | Niveau 3 : ouvrir l'Avenger depuis l'historique complet envoyé juste avant (`UR_NetSpike.TryLoadStrategy`). |
 | `UR_Plan` | H → C (tous) | int nombre, puis (int place, string nom du soldat) | Campagne : les soldats de la prochaine escouade prévus pour chaque client (écran d'escouade), affichés dans sa boîte du menu. |
 | `UR_Ownership` | H → C (tous) | int nombre, puis (int ObjectID, int place du propriétaire) | Table de propriété des soldats (section 4.11), envoyée au partage avant `UR_LoadMission`, à chaque changement et quand un joueur a fini de charger. |
 | `UR_MoveRequest` | C → H | int ObjectID, int dx, int dy | **(dev)** Déplacement par la console. |

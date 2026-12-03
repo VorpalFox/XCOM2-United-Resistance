@@ -24,6 +24,7 @@ const CMD_MSG  = "UR_Msg";
 const CMD_PING = "UR_Ping";
 const CMD_PONG = "UR_Pong";
 const CMD_LOAD_MISSION = "UR_LoadMission";
+const CMD_LOAD_STRATEGY = "UR_LoadStrategy"; // H -> C (slot): level 3, open the Avenger from the history just sent
 const CMD_CLIENT_READY = "UR_ClientReady";
 const CMD_MOVE_REQUEST = "UR_MoveRequest";
 const CMD_MOVE_RESULT = "UR_MoveResult";
@@ -70,6 +71,16 @@ var bool bJoining;                    // a join is in progress (retries until co
 var bool bJoinAttemptClosed;          // client: the connection of the join attempt closed before the welcome: try again at once
 var float LastJoinTime;               // client: RealTimeSeconds of the last Join (closes right after it are our own Leave's)
 var bool bOwnLeave;                   // client: inside our own Disconnect (its close notification is not a failed attempt)
+// Level 3, step 1: the players on the Avenger with the host, read only (see docs/level3_plan.md)
+var bool bLoadStrategyRequested;      // client: UR_LoadStrategy received, the Avenger opens once the history is there
+var bool bIsStrategyClient;           // client: on the host's Avenger (UR_HQGame)
+var int NumStrategyShares;            // host: strategy histories sent (automated test)
+var int StrategySentStates;           // host: history size at the last strategy send
+var int StrategySeenStates;           // host: history size at the last check
+var float StrategySettle, StrategyShareWait;
+var int NumStrategyPartials;          // client: partial histories received on the Avenger
+var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
+var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -674,6 +685,100 @@ function StopWaitingForPlayers()
 	bWaitForPlayers = false;
 }
 
+//---------------------------------------------------------------------------------------
+// Level 3, step 1: the Avenger shared, read only (docs/level3_plan.md)
+//---------------------------------------------------------------------------------------
+
+const STRATEGY_SHARE_DELAY = 2.0;   // seconds a player waits on the main menu before the Avenger is sent
+const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged before a partial history is sent
+
+/// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
+/// then UR_LoadStrategy); later changes go to the players on it as partial histories.
+function HostStrategyTick(float DeltaTime)
+{
+	local UR_ServerProbe Probe;
+	local int NumStates, QueuedBefore;
+
+	if (!bHostingServer || bServerSuspended || `TACTICALRULES != none || GetRole() != "host")
+		return;
+	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
+		return; // the server may be restarted: wait for the check
+	if (GetOrSpawnHistorySender().IsSending())
+		return;
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) > 0)
+	{
+		StrategyShareWait += DeltaTime;
+		if (StrategyShareWait >= STRATEGY_SHARE_DELAY)
+		{
+			StrategyShareWait = 0;
+			ShareStrategy();
+		}
+		return;
+	}
+	StrategyShareWait = 0;
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == 0)
+		return;
+	NumStates = `XCOMHISTORY.GetNumGameStates();
+	if (NumStates != StrategySeenStates)
+	{
+		StrategySeenStates = NumStates;
+		StrategySettle = 0;
+		return;
+	}
+	StrategySettle += DeltaTime;
+	if (NumStates <= StrategySentStates || StrategySettle < STRATEGY_SETTLE_DELAY)
+		return;
+	`log("Strategy: partial history " $ StrategySentStates $ " -> " $ NumStates,, 'UnitedResistance');
+	QueuedBefore = GetNetMgr().OutGameData.Length;
+	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
+	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
+		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	StrategySentStates = NumStates;
+}
+
+/// Host on the Avenger: the players of the main menu get the campaign (full history) and open the Avenger.
+function ShareStrategy()
+{
+	local array<byte> Params;
+	local array<int> Targets;
+	local int Slot;
+
+	for (Slot = 1; Slot < PlayerStates.Length; ++Slot)
+	{
+		if (PlayerStates[Slot] == class'UR_Players'.const.STATE_LOBBY)
+			Targets.AddItem(Slot);
+	}
+	if (Targets.Length == 0)
+		return;
+	StartListening();
+	foreach Targets(Slot)
+		class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_AVENGER);
+	++NumStrategyShares;
+	`log("Strategy: sending the campaign (" $ `XCOMHISTORY.GetNumGameStates() $ " frames) to " $ Targets.Length $ " player(s), they open the Avenger",, 'UnitedResistance');
+	SendHistoryThrottled(`XCOMHISTORY);
+	StrategySentStates = `XCOMHISTORY.GetNumGameStates();
+	StrategySeenStates = StrategySentStates;
+	Params.Length = 0;
+	foreach Targets(Slot)
+		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_STRATEGY, Params);
+	class'UR_Players'.static.SendRoster();
+}
+
+/// Client: UR_LoadStrategy and the full history both arrived: open the Avenger from the history (UR_HQGame: the
+/// strategy layer starts like a loaded save, its changes blocked by UR_StrategyClientRuleset).
+function TryLoadStrategy()
+{
+	if (!bLoadStrategyRequested || !bHistoryReceived)
+		return;
+	bLoadStrategyRequested = false;
+	bHistoryReceived = false;
+	bIsStrategyClient = true;
+	NumStrategyPartials = 0;
+	NumStrategyBlocked = 0;
+	`log("Strategy: opening the host's Avenger (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)",, 'UnitedResistance');
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root"); // UR_HQGame (forced class of this map)
+}
+
 /// Host: the game's SendHistory, paced. SendHistory cuts the history into pieces of 608 bytes and hands them all to the
 /// network at once, without flow control: a campaign's history (7 MB, 12 000 pieces) was lost but for 51 pieces and
 /// the client waited forever (measured). The pieces wait in the manager's OutGameData queue, readable from script: they
@@ -724,8 +829,16 @@ function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventMa
 		`log("Full history received while in the mission (" $ NumFullHistoriesInMission $ ")",, 'UnitedResistance');
 		return;
 	}
+	if (bIsStrategyClient)
+	{
+		`log("Strategy: full history received while on the Avenger",, 'UnitedResistance');
+		return;
+	}
 	bHistoryReceived = true;
-	TryLoadSharedMission();
+	if (bLoadStrategyRequested)
+		TryLoadStrategy();
+	else
+		TryLoadSharedMission();
 }
 
 /// Client side: load the host's map once we have both its history and its load request.
@@ -821,6 +934,8 @@ function SetClientGameClass(string GameClass)
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
+	if (bIsStrategyClient)
+		++NumStrategyPartials;
 }
 
 /// Both sides.
@@ -837,6 +952,13 @@ function OnConnectionClosed(int ConnectionIdx)
 		bJoinAttemptClosed = true; // a join attempt failed: PollJoin tries again (not our own Leave just before a Join)
 	else if (GetRole() != "host" && LocalSlot > 0 && `TACTICALRULES == none && !bOwnLeave && !bIsSharedMissionClient)
 		bLostHost = true; // welcomed, the connection to the host closed on the main menu: PollJoin reconnects
+	if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
+	{
+		// The host left the Avenger (it creates a mission: SuspendServer) or stopped: back to the main menu, join again.
+		bRejoinPending = true;
+		Say("Connection to the host lost on the Avenger: back to the main menu to join again");
+		UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(1.0, false, 'ReturnToMainMenu');
+	}
 	if (UR_ClientRuleset(`TACTICALRULES) != none && bIsSharedMissionClient && !bRejoinPending)
 	{
 		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
@@ -880,6 +1002,20 @@ function OnBackToMainMenu()
 {
 	local array<byte> Params;
 
+	if (bIsStrategyClient)
+	{
+		// Back from the host's Avenger: join the session again (the host will send the mission, or the Avenger again).
+		`log("Back to the main menu from the host's Avenger (" $ NumStrategyBlocked $ " change(s) blocked, " $ NumStrategyPartials $ " partial histories received)",, 'UnitedResistance');
+		bIsStrategyClient = false;
+		bRejoinPending = false;
+		LocalSlot = -1;
+		Leave();
+		if (JoinAddress != "")
+			StartJoin(JoinAddress $ (JoinPort > 0 ? ":" $ JoinPort : ""));
+		else
+			StartJoin(class'UR_Settings'.static.GetLastJoinAddress());
+		return;
+	}
 	if (!bIsSharedMissionClient)
 		return;
 	`log("Back to the main menu from a shared mission (mission ended=" $ bMissionEnded $ ", rejoin=" $ bRejoinPending $ ")",, 'UnitedResistance');
@@ -1248,6 +1384,12 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{
 		class'UR_Players'.static.OnBackInMenu(SenderSlot);
+	}
+	else if (Command == CMD_LOAD_STRATEGY)
+	{
+		`log("Received load strategy request",, 'UnitedResistance');
+		bLoadStrategyRequested = true;
+		TryLoadStrategy();
 	}
 	else if (Command == CMD_LOAD_MISSION)
 	{

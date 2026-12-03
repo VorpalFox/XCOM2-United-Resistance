@@ -67,7 +67,11 @@ var int AvStep;           // -FromAvenger: mission launch from the Avenger (Aven
 var int AvMissionID;
 var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
-var bool bCheckedPlanShown;    // client: the main menu showed the soldiers planned for us
+var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
+var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
+var int AvClientStep;          // client on the host's Avenger: read-only checks (AvengerClientTick); 10: done
+var float AvClientTime;
+var float HostAvengerSince;    // host: Elapsed when a player was first on its Avenger (the launch waits for its checks)
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
 var float NoSoldierSince;
 var float NetLogTime;     // last LogNetTransfer line (Elapsed)
@@ -1115,6 +1119,7 @@ function LatecomerTick()
 function ClientTick()
 {
 	local UR_NetSpike Spike;
+	local XComPlayerController PC;
 
 	if (Role == "latecomer")
 	{
@@ -1152,12 +1157,27 @@ function ClientTick()
 				"client: in the session, the box shows LEAVE instead of HOST / JOIN");
 			Check(class'UR_ShellListener'.static.AreGameButtonsBlocked(), "client: in the session, the main menu's game buttons (new game, load...) are disabled");
 		}
-		// -FromAvenger: the soldiers the host planned for us on the squad screen are shown in the box.
+		// Level 3, step 1: in the session, the host on the Avenger sends it; we open it, read only.
+		PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+		if (Spike.bIsStrategyClient && !bCheckedAvenger && PC != none && XComHQPresentationLayer(PC.Pres) != none
+			&& UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none && PC.bIgnoreNetworkMessages)
+		{
+			bCheckedAvenger = true;
+			AvClientTime = Elapsed;
+			Pass("client: on the host's Avenger, loaded from its history (" $ `XCOMHISTORY.GetNumGameStates() $ " frames), changes blocked, network errors silenced");
+		}
+		// -FromAvenger: the soldiers the host planned for us on the squad screen arrive (shown in the main menu box;
+		// on the Avenger, the box is not there).
 		if (FromAvenger && !bCheckedPlanShown && Spike.MyPlannedSoldiers != ""
-			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), Repl(Spike.MyPlannedSoldiers, ", ", "<br/>")) >= 0)
+			&& (Spike.bIsStrategyClient || InStr(class'UR_ShellListener'.static.GetShownRoster(), Repl(Spike.MyPlannedSoldiers, ", ", "<br/>")) >= 0))
 		{
 			bCheckedPlanShown = true;
-			Pass("client: the main menu box shows the soldiers planned for us (" $ Spike.MyPlannedSoldiers $ ")");
+			Pass("client: the soldiers planned for us arrived (" $ Spike.MyPlannedSoldiers $ ")");
+		}
+		if (bCheckedAvenger && Spike.bIsStrategyClient)
+		{
+			AvengerClientTick(PC);
+			return;
 		}
 		// Main menu: join the host (retry until the host is up), then wait for the shared mission.
 		if (Spike.bIsSharedMissionClient)
@@ -1218,7 +1238,11 @@ function ClientTick()
 		Pass("mission end: client synchronized in the first mission");
 		if (FromAvenger)
 		{
-			Check(bCheckedPlanShown, "client: the planned soldiers were shown on the main menu before the mission");
+			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
+			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
+			Check(AvClientStep >= 10, "client: the read-only checks of the Avenger ran before the mission (step " $ AvClientStep $ ")");
+			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
+				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
 			Check(CountSoldiersOf(Spike.LocalSlot) > 0, "client: the soldiers planned on the squad screen are ours from the start ("
 				$ CountSoldiersOf(Spike.LocalSlot) $ ")");
 		}
@@ -2205,6 +2229,85 @@ function LogNetTransfer()
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
 /// (XComGameState_MissionSite.SelectSquad, as a click on it), the squad screen's Launch button, then the Skyranger
 /// arrival screen's Confirm. The mission loads, then the usual flow (shared by itself, -CampaignEnd).
+/// Client on the host's Avenger (level 3, steps 1 and 2): the line says it is read only; the research screen's
+/// entries are greyed and a click on one only warns; the armory's actions are greyed.
+function AvengerClientTick(XComPlayerController PC)
+{
+	local XComHQPresentationLayer HQPres;
+	local UIChooseResearch Research;
+	local UIArmory_MainMenu Armory;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local int Idx, NumEnabled, NumStates, NumBlocked;
+
+	if (AvClientStep >= 10)
+		return;
+	HQPres = XComHQPresentationLayer(PC.Pres);
+	switch (AvClientStep)
+	{
+	case 0:
+		if (Elapsed - AvClientTime < 8 || HQPres.IsBusy())
+			return;
+		Check(class'UR_StrategyClientListener'.static.LineShows(class'UR_StrategyClientListener'.default.m_strReadOnly),
+			"client avenger: the screen says the Avenger is the host's, view only (" $ class'UR_StrategyClientListener'.static.LineDesc() $ ")");
+		HQPres.UIChooseResearch(true);
+		AvClientStep = 1;
+		AvClientTime = Elapsed;
+		break;
+	case 1:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Research = UIChooseResearch(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseResearch'));
+		// (A finished campaign has nothing left to research: the confirmation is still checked.)
+		if (!Check(Research != none, "client avenger: the research screen opens (" $ (Research != none ? Research.List.ItemCount : -1) $ " entries)"))
+		{
+			AvClientStep = 2;
+			break;
+		}
+		for (Idx = 0; Idx < Research.List.ItemCount; ++Idx)
+		{
+			if (!UIListItemString(Research.List.GetItem(Idx)).bDisabled)
+				++NumEnabled;
+		}
+		Check(NumEnabled == 0, "client avenger: every research entry is greyed (" $ NumEnabled $ " not)");
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		NumBlocked = GetSpike().NumStrategyBlocked;
+		Research.List.OnItemDoubleClicked(Research.List, 0); // the entry's confirmation (button, double click, Enter)
+		Check(`XCOMHISTORY.GetNumGameStates() == NumStates && GetSpike().NumStrategyBlocked == NumBlocked
+			&& class'UR_StrategyClientListener'.static.LineShows(class'UR_StrategyClientListener'.default.m_strHostOnly),
+			"client avenger: confirming a research only says it is reserved to the host (nothing submitted)");
+		Research.CloseScreen();
+		AvClientStep = 2;
+		AvClientTime = Elapsed;
+		break;
+	case 2:
+		if (Elapsed - AvClientTime < 1)
+			return;
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		if (XComHQ.Crew.Length > 0)
+			HQPres.UIArmory_MainMenu(XComHQ.Squad.Length > 0 ? XComHQ.Squad[0] : XComHQ.Crew[0],,,,,, true);
+		AvClientStep = 3;
+		AvClientTime = Elapsed;
+		break;
+	case 3:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+		if (Check(Armory != none && Armory.List.ItemCount > 0, "client avenger: the armory opens (" $ (Armory != none ? Armory.List.ItemCount : -1) $ " actions)"))
+		{
+			for (Idx = 0; Idx < Armory.List.ItemCount; ++Idx)
+			{
+				if (!UIListItemString(Armory.List.GetItem(Idx)).bDisabled)
+					++NumEnabled;
+			}
+			Check(NumEnabled == 0, "client avenger: every armory action is greyed (" $ NumEnabled $ " not)");
+			Armory.CloseScreen();
+		}
+		Info("client avenger: " $ GetSpike().NumStrategyBlocked $ " change(s) of our game blocked so far, " $ GetSpike().NumStrategyPartials $ " partial histories received");
+		AvClientStep = 10;
+		break;
+	}
+}
+
 function AvengerLaunchTick()
 {
 	local XComPlayerController PC;
@@ -2218,6 +2321,14 @@ function AvengerLaunchTick()
 	{
 	case 0:
 		if (WaitTime < 15)
+			return;
+		// Level 3: the player opens our Avenger and checks it is read only (AvengerClientTick): give it 45 s.
+		if (HostAvengerSince == 0 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) > 0)
+		{
+			HostAvengerSince = Elapsed;
+			Pass("avenger: the player got our Avenger (" $ GetSpike().NumStrategyShares $ " share(s))");
+		}
+		if (WaitTime < 120 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 45))
 			return;
 		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
 		{

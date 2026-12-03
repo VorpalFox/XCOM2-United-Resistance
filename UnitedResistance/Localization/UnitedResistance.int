@@ -63,3 +63,7 @@ m_strLoadingTag="(loading)"
 
 [UR_SquadSelectListener]
 m_strButton="CO-OP SOLDIERS"
+
+[UR_StrategyClientListener]
+m_strReadOnly="HOST'S AVENGER: VIEW ONLY"
+m_strHostOnly="Reserved to the host"

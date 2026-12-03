@@ -62,6 +62,7 @@ const STATE_SYNCED = 3;     // synchronized
 const STATE_AWAY = 4;      // left during the mission (soldiers controlled by the host)
 const STATE_RETURNING = 5; // came back, the host will share the mission again (UR_NetSpike.HostAutoShare)
 const STATE_ENDING = 6;    // the host left the mission, this player goes back to the main menu (then UR_InMenu: LOBBY)
+const STATE_AVENGER = 7;   // level 3: on the Avenger with the host (strategy layer, read only; UR_NetSpike.ShareStrategy)
 
 //---------------------------------------------------------------------------------------
 // Roster (host)
@@ -238,7 +239,7 @@ static function OnHello(string PlayerId, string PlayerName, string Token, string
 	// A player of the main menu on a new connection: it lost the old one and reconnected (UR_NetSpike.StartReconnect;
 	// measured: during the host's campaign intro, before the roll call removed it). The same player, same slot (it was
 	// refused as a duplicate and came back as a new player).
-	if (Slot != INDEX_NONE && SlotState == STATE_LOBBY)
+	if (Slot != INDEX_NONE && (SlotState == STATE_LOBBY || SlotState == STATE_AVENGER))
 	{
 		Spike.PlayerNames[Slot] = PlayerName;
 		Spike.PlayerTokens[Slot] = Token;
@@ -363,7 +364,7 @@ static function UpdatePresence()
 			// a player loading the map or coming back from the mission is checked by its own delay; a player whose
 			// state changed since the call (joined again meanwhile: the call went to its old connection) is there
 			if (Spike.RollCallAnswers.Find(Slot) != INDEX_NONE || PlayerState == STATE_LOADING || PlayerState == STATE_EMPTY || PlayerState == STATE_AWAY
-				|| PlayerState == STATE_ENDING || Spike.PlayerStateTimes[Slot] > Spike.RollCallStart)
+				|| PlayerState == STATE_ENDING || PlayerState == STATE_AVENGER || Spike.PlayerStateTimes[Slot] > Spike.RollCallStart)
 				continue;
 			if (PlayerState == STATE_LOBBY || `TACTICALRULES == none)
 			{
@@ -438,7 +439,7 @@ static function SuspendPlayers()
 	EndSharedMission();
 	for (Slot = HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
 	{
-		if (Spike.PlayerStates[Slot] == STATE_LOBBY)
+		if (Spike.PlayerStates[Slot] == STATE_LOBBY || Spike.PlayerStates[Slot] == STATE_AVENGER)
 			SetState(Slot, STATE_ENDING);
 	}
 }
@@ -614,7 +615,7 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_NetSpike'.const.CMD_MOVE_RESULT || Command == class'UR_TurnSync'.const.CMD_TURN_STATUS
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
 		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == class'UR_Ownership'.const.CMD_PLAN
-		|| Command == CMD_SESSION_CLOSED;
+		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.

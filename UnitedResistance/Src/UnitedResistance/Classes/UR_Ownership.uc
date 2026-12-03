@@ -94,7 +94,8 @@ static function bool IsAssignableSlot(int Slot)
 		return true;
 	SlotState = class'UR_Players'.static.GetState(Slot);
 	return SlotState == class'UR_Players'.const.STATE_LOBBY || SlotState == class'UR_Players'.const.STATE_LOADING
-		|| SlotState == class'UR_Players'.const.STATE_SYNCED || SlotState == class'UR_Players'.const.STATE_RETURNING;
+		|| SlotState == class'UR_Players'.const.STATE_SYNCED || SlotState == class'UR_Players'.const.STATE_RETURNING
+		|| SlotState == class'UR_Players'.const.STATE_AVENGER;
 }
 
 /// Host, Co-op screen: give the unit to the next player (host, player 2, player 3... and back to the host).

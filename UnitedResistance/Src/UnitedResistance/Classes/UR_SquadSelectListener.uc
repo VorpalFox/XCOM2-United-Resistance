@@ -59,7 +59,8 @@ function Poll()
 	Button = Screen != none ? UIButton(Screen.GetChildByName('UR_SquadCoopButton', false)) : none;
 	if (Button == none)
 		return;
-	if (!class'UR_AutosaveMgr'.static.IsHostingSession() || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) == 0)
+	if (!class'UR_AutosaveMgr'.static.IsHostingSession() || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY)
+		+ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == 0)
 	{
 		Button.Hide();
 		LastSquad = "";
