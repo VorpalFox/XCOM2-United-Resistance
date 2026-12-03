@@ -18,6 +18,8 @@ class UR_Ownership extends Object;
 
 const CMD_OWNERSHIP = "UR_Ownership"; // H -> C (all): int count, then (int ObjectID, int owner slot) pairs
 const CMD_PLAN = "UR_Plan";           // H -> C (all): int count, then (int owner slot, string soldier name) pairs
+const PLAYER_ID_VALUE = "UR_CoopPlayer"; // unit values UR_CoopPlayer0 to 3: the soldier's planned player (GetStoredPlayerId)
+const PLAYER_ID_PARTS = 4;               // a player id is 16 hex digits, 4 per unit value
 
 /// (automated test) The split the test makes with the soldiers panel: one soldier each in turn between the players
 /// (UR_Players.GetPlayingSlots), in ObjectID order, the first one to the first client (the test save's grenadier),
@@ -240,33 +242,178 @@ static function string OwnerName(int Owner)
 // Plan (campaign squad screen): the soldiers' players for the next missions
 //---------------------------------------------------------------------------------------
 
-/// Host: the player planned for this soldier (the host if none, or if that player left).
+/// Host: the player planned for this soldier (the host if none, or if that player is not in the session). A change
+/// made during the mission (pending, see SetPlannedOwner) comes first, then the player stored on the soldier.
 static function int GetPlannedOwner(int UnitID)
 {
 	local UR_NetSpike Spike;
-	local int Idx;
+	local XComGameState_Unit Unit;
+	local string PlayerId;
+	local int Idx, Slot;
 
 	Spike = GetSpike();
-	Idx = Spike != none ? Spike.PlannedUnitIDs.Find(UnitID) : INDEX_NONE;
-	return (Idx == INDEX_NONE || !IsAssignableSlot(Spike.PlannedOwners[Idx])) ? class'UR_Players'.const.HOST_SLOT : Spike.PlannedOwners[Idx];
-}
-
-static function SetPlannedOwner(int UnitID, int NewOwner)
-{
-	local UR_NetSpike Spike;
-	local int Idx;
-
-	Spike = GetSpike();
-	Idx = Spike.PlannedUnitIDs.Find(UnitID);
-	if (Idx == INDEX_NONE)
+	if (Spike == none)
+		return class'UR_Players'.const.HOST_SLOT;
+	Idx = Spike.PendingPlanUnitIDs.Find(UnitID);
+	if (Idx != INDEX_NONE)
 	{
-		Spike.PlannedUnitIDs.AddItem(UnitID);
-		Spike.PlannedOwners.AddItem(NewOwner);
+		PlayerId = Spike.PendingPlanPlayerIds[Idx];
 	}
 	else
 	{
-		Spike.PlannedOwners[Idx] = NewOwner;
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+		PlayerId = Unit != none ? GetStoredPlayerId(Unit) : "";
 	}
+	Slot = PlayerIdToSlot(PlayerId);
+	return IsAssignableSlot(Slot) ? Slot : class'UR_Players'.const.HOST_SLOT;
+}
+
+/// Host: this soldier goes to this player for the next missions. Kept in the campaign, on the soldier itself
+/// (GetStoredPlayerId). In a mission, kept aside and written back on the Avenger (FlushPendingPlans): the strategy
+/// state objects come back from the mission (XComGameStateContext_StrategyGameRule.CreateStrategyGameStartFromTactical).
+static function SetPlannedOwner(int UnitID, int NewOwner)
+{
+	local UR_NetSpike Spike;
+	local array<int> UnitIDs;
+	local array<string> PlayerIds;
+	local string PlayerId;
+	local int Idx;
+
+	Spike = GetSpike();
+	PlayerId = SlotToPlayerId(NewOwner);
+	if (`TACTICALRULES != none || `XCOMGAME == none || `XCOMGAME.GameRuleset == none)
+	{
+		if (Spike.PendingPlanCampaign != GetCampaignId())
+		{
+			// left aside in another game (the host quit that mission to the main menu): its ObjectIDs mean nothing here
+			Spike.PendingPlanUnitIDs.Length = 0;
+			Spike.PendingPlanPlayerIds.Length = 0;
+			Spike.PendingPlanCampaign = GetCampaignId();
+		}
+		Idx = Spike.PendingPlanUnitIDs.Find(UnitID);
+		if (Idx == INDEX_NONE)
+		{
+			Spike.PendingPlanUnitIDs.AddItem(UnitID);
+			Spike.PendingPlanPlayerIds.AddItem(PlayerId);
+		}
+		else
+		{
+			Spike.PendingPlanPlayerIds[Idx] = PlayerId;
+		}
+		return;
+	}
+	UnitIDs.AddItem(UnitID);
+	PlayerIds.AddItem(PlayerId);
+	StorePlannedPlayers(UnitIDs, PlayerIds);
+}
+
+/// Host, back on the Avenger after a mission (X2DownloadableContentInfo.OnPostMission): the soldiers given during the
+/// mission keep their player for the next ones.
+static function FlushPendingPlans()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	if (Spike == none || Spike.PendingPlanUnitIDs.Length == 0)
+		return;
+	if (Spike.PendingPlanCampaign != "" && Spike.PendingPlanCampaign == GetCampaignId())
+		StorePlannedPlayers(Spike.PendingPlanUnitIDs, Spike.PendingPlanPlayerIds);
+	Spike.PendingPlanUnitIDs.Length = 0;
+	Spike.PendingPlanPlayerIds.Length = 0;
+}
+
+/// The campaign's unique id (XComGameState_CampaignSettings.StartTime), "" out of a campaign.
+static function string GetCampaignId()
+{
+	local XComGameState_CampaignSettings Settings;
+
+	Settings = XComGameState_CampaignSettings(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_CampaignSettings', true));
+	return Settings != none ? Settings.StartTime : "";
+}
+
+/// Host, strategy: writes the soldiers' players in the campaign, in one game state (the players on the Avenger get it
+/// with the next partial history). The soldiers that already have this player are left out.
+static function StorePlannedPlayers(array<int> UnitIDs, array<string> PlayerIds)
+{
+	local XComGameState NewGameState;
+	local XComGameState_Unit Unit;
+	local int Idx, Part, NumChanged;
+
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("United Resistance: players of the soldiers");
+	for (Idx = 0; Idx < UnitIDs.Length; ++Idx)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitIDs[Idx]));
+		if (Unit == none || GetStoredPlayerId(Unit) == PlayerIds[Idx])
+			continue;
+		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', UnitIDs[Idx]));
+		for (Part = 0; Part < PLAYER_ID_PARTS; ++Part)
+		{
+			if (PlayerIds[Idx] == "")
+				Unit.ClearUnitValue(PlayerIdValueName(Part));
+			else
+				Unit.SetUnitFloatValue(PlayerIdValueName(Part), ParseHex(Mid(PlayerIds[Idx], Part * 4, 4)), eCleanup_Never);
+		}
+		++NumChanged;
+	}
+	if (NumChanged == 0)
+	{
+		`XCOMHISTORY.CleanupPendingGameState(NewGameState);
+		return;
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	`log("Ownership: players of " $ NumChanged $ " soldier(s) stored in the campaign",, 'UnitedResistance');
+}
+
+/// The player id (UR_Settings.CoopPlayerId) stored on the soldier, "" if none (the host). Stored as unit values of the
+/// base game, 16 bits each, so that a save stays readable by the game without the mod (a state object class of the
+/// mod would not be).
+static function string GetStoredPlayerId(XComGameState_Unit Unit)
+{
+	local UnitValue Value;
+	local string PlayerId;
+	local int Part;
+
+	for (Part = 0; Part < PLAYER_ID_PARTS; ++Part)
+	{
+		if (!Unit.GetUnitValue(PlayerIdValueName(Part), Value))
+			return "";
+		PlayerId $= Right("0000" $ ToHex(int(Value.fValue)), 4);
+	}
+	return PlayerId;
+}
+
+static function name PlayerIdValueName(int Part)
+{
+	return name(PLAYER_ID_VALUE $ Part);
+}
+
+static function int ParseHex(string Hex)
+{
+	local int Idx, Value;
+
+	for (Idx = 0; Idx < Len(Hex); ++Idx)
+		Value = Value * 16 + Max(0, InStr("0123456789ABCDEF", Caps(Mid(Hex, Idx, 1))));
+	return Value;
+}
+
+/// The player id of a slot of the session, "" for the host (a soldier of the host carries no player id).
+static function string SlotToPlayerId(int Slot)
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	if (Slot == class'UR_Players'.const.HOST_SLOT || Slot < 0 || Slot >= Spike.PlayerIds.Length)
+		return "";
+	return Spike.PlayerIds[Slot];
+}
+
+/// The slot of this player in the session, the host's if "" or not in the session.
+static function int PlayerIdToSlot(string PlayerId)
+{
+	local int Slot;
+
+	Slot = PlayerId != "" ? GetSpike().PlayerIds.Find(PlayerId) : INDEX_NONE;
+	return Slot == INDEX_NONE ? class'UR_Players'.const.HOST_SLOT : Slot;
 }
 
 /// Host, Co-op screen out of a mission (squad screen): the soldier goes to the next player; the players learn it.

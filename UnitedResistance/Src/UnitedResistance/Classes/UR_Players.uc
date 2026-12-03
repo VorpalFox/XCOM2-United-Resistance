@@ -85,8 +85,8 @@ static function ResetRoster()
 	Spike.OwnedUnitIDs.Length = 0;
 	Spike.OwnedUnitOwners.Length = 0;
 	Spike.bOwnershipSet = false;
-	Spike.PlannedUnitIDs.Length = 0;
-	Spike.PlannedOwners.Length = 0;
+	Spike.PendingPlanUnitIDs.Length = 0; // the plan itself stays in the campaign (UR_Ownership.GetStoredPlayerId)
+	Spike.PendingPlanPlayerIds.Length = 0;
 	SetPlayer(HOST_SLOT, class'UR_Settings'.static.GetPlayerId(), class'UR_NetSpike'.static.GetLocalPlayerName(), STATE_SYNCED);
 }
 

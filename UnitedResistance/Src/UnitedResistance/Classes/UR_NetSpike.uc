@@ -49,10 +49,11 @@ var int NumActionResults;             // client: number of UR_ActionResult recei
 // Work item 2: unit ownership (see UR_Ownership). Parallel arrays: unit ObjectID, owner (EUROwner as int).
 var array<int> OwnedUnitIDs;
 var array<int> OwnedUnitOwners;
-// The soldiers' players planned for the next missions (campaign squad screen, UR_UICoopScreen out of a mission; also
-// what the host gave during a mission). Host; kept for the whole session. Applied at the first share of a mission.
-var array<int> PlannedUnitIDs;
-var array<int> PlannedOwners;
+// The soldiers' players planned for the next missions are stored on the soldiers, in the campaign (UR_Ownership.
+// GetStoredPlayerId). Host: what was given during a mission, written back on the Avenger (UR_Ownership.FlushPendingPlans).
+var array<int> PendingPlanUnitIDs;
+var array<string> PendingPlanPlayerIds;
+var string PendingPlanCampaign;       // the campaign of those changes (UR_Ownership.GetCampaignId)
 var string MyPlannedSoldiers;         // client: names of the soldiers planned for us (UR_Plan), shown on the main menu
 
 // Co-op session (UR_ShellListener: Host / Join on the main menu). The host shares each mission it plays by itself

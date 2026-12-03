@@ -25,6 +25,12 @@ static event OnLoadedSavedGame()
 static event InstallNewCampaign(XComGameState StartState)
 {}
 
+/// Back on the Avenger after a mission (XComGameStateContext_StrategyGameRule.CompleteStrategyFromTacticalTransfer).
+static event OnPostMission()
+{
+	class'UR_Ownership'.static.FlushPendingPlans();
+}
+
 /// Called once all templates have been created, at game startup.
 static event OnPostTemplatesCreated()
 {

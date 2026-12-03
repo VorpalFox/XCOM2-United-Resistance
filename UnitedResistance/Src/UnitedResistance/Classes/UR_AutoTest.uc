@@ -872,6 +872,40 @@ function CheckReassignDuringMission(UR_UICoopScreen Screen)
 }
 
 /// Soldiers of a player (-1: every living XCOM soldier).
+/// The soldiers whose stored player (the campaign's plan, UR_Ownership.GetStoredPlayerId) is this one.
+static function int CountStoredFor(array<XComGameState_Unit> Units, string PlayerId)
+{
+	local XComGameState_Unit Unit;
+	local int Idx, Count;
+
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Units[Idx].ObjectID)); // the latest state
+		if (Unit != none && PlayerId != "" && class'UR_Ownership'.static.GetStoredPlayerId(Unit) == PlayerId)
+			++Count;
+	}
+	return Count;
+}
+
+/// The Avenger's crew (campaign), empty out of a campaign.
+static function GetCrewUnits(out array<XComGameState_Unit> Units)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Unit;
+	local int Idx;
+
+	Units.Length = 0;
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	if (XComHQ == none)
+		return;
+	for (Idx = 0; Idx < XComHQ.Crew.Length; ++Idx)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Crew[Idx].ObjectID));
+		if (Unit != none)
+			Units.AddItem(Unit);
+	}
+}
+
 static function int CountSoldiersOf(int Slot)
 {
 	local array<XComGameState_Unit> Units;
@@ -1121,6 +1155,7 @@ function ClientTick()
 {
 	local UR_NetSpike Spike;
 	local XComPlayerController PC;
+	local array<XComGameState_Unit> Units;
 
 	if (Role == "latecomer")
 	{
@@ -1246,6 +1281,9 @@ function ClientTick()
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
 			Check(CountSoldiersOf(Spike.LocalSlot) > 0, "client: the soldiers planned on the squad screen are ours from the start ("
 				$ CountSoldiersOf(Spike.LocalSlot) $ ")");
+			class'UR_NetSpike'.static.GetXComUnits(Units);
+			Check(CountStoredFor(Units, class'UR_Settings'.static.GetPlayerId()) == CountSoldiersOf(Spike.LocalSlot),
+				"client: the host's history carries the plan, our id on our soldiers (" $ CountStoredFor(Units, class'UR_Settings'.static.GetPlayerId()) $ ")");
 		}
 		MEStep = 1;
 		WaitTime = 0;
@@ -2002,6 +2040,7 @@ function CheckClientCoopScreen()
 function HostMissionEndTick()
 {
 	local int SaveID;
+	local array<XComGameState_Unit> Units;
 
 	switch (MEStep)
 	{
@@ -2091,6 +2130,14 @@ function HostMissionEndTick()
 		}
 		Pass("mission end: the host is back on the Avenger after " $ int(WaitTime) $ " s");
 		Check(GetSpike().bHostingServer && !GetSpike().bOwnershipSet, "mission end: on the Avenger, the host still hosts the session, the soldiers forgotten");
+		if (FromAvenger)
+		{
+			// Level 3, step 3: the plan came back from the mission with the soldiers (campaign).
+			GetCrewUnits(Units);
+			Check(CountStoredFor(Units, GetSpike().PlayerIds[1]) > 0,
+				"mission end: back on the Avenger, the campaign still has the plan (" $ CountStoredFor(Units, GetSpike().PlayerIds[1])
+				$ " soldier(s) with player 2's id, " $ NumPlannedForClient $ " planned before the mission)");
+		}
 		MEStep = 22;
 		NextPhase();
 		return;
@@ -2540,6 +2587,9 @@ function PlanSquadWithCoopScreen()
 			++NumWrong;
 	}
 	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") planned for player 2 with the Co-op screen");
+	// Level 3, step 3: the plan is kept in the campaign, on the soldiers (unit values of the base game).
+	Check(CountStoredFor(Units, GetSpike().PlayerIds[1]) == NumPlannedForClient,
+		"avenger: the plan is stored on the soldiers, in the campaign (" $ CountStoredFor(Units, GetSpike().PlayerIds[1]) $ " with player 2's id)");
 	Screen.CloseScreen();
 }
 
