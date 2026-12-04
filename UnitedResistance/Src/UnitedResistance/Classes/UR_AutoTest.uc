@@ -2264,6 +2264,51 @@ function HostMissionEndTick()
 		Pass("mission end: every client is back on the main menu, still in the session, " $ int(WaitTime) $ " s after the host reached the Avenger");
 		Info("mission end: the return to the Avenger " $ (GetSpike().NumServerProbesAlive > 0 ? "kept the host's server (players answered the roll call)"
 			: (GetSpike().NumServerRestarts > 0 ? "shut the host's server down (restarted, " $ GetSpike().NumServerRestarts $ " restart(s))" : "left no trace (neither answer nor restart)")));
+		MEStep = 23;
+		NextPhase();
+		return;
+	case 23: // the after-action screen, validated like the player; then the clients open the Avenger (campaign shared)
+		// The Skyranger's screen first (UIDropShipBriefing_MissionEnd, "press any key"): the key sets this flag.
+		if (!class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination && WaitTime > 5)
+		{
+			Info("mission end: end of the Skyranger's screen, a key pressed");
+			class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination = true;
+			WaitTime = 0;
+			return;
+		}
+		if (AfterActionScreen() != none)
+		{
+			if (WaitTime > 5)
+			{
+				Info("mission end: the host validates the after-action screen");
+				AfterActionScreen().OnContinue();
+				WaitTime = 0;
+			}
+			return;
+		}
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients)
+		{
+			if (Elapsed - NetLogTime > 20)
+			{
+				NetLogTime = Elapsed;
+				Info("mission end: waiting for the share, host screens: " $ DescribeScreenStack());
+			}
+			if (WaitTime > 240)
+			{
+				Fail("mission end: the clients did not get the Avenger 240 s after the after-action screen (" $ class'UR_Players'.static.DescribeStates() $ ")");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: the campaign was shared with every client after the after-action screen (" $ int(WaitTime) $ " s)");
+		MEStep = 24;
+		NextPhase();
+		return;
+	case 24: // the clients' games survive the Avenger (crash measured after Gatecrasher)
+		if (WaitTime < 45)
+			return;
+		Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == NumClients,
+			"mission end: every client is still on the Avenger 45 s later (" $ class'UR_Players'.static.DescribeStates() $ ")");
 		MEStep = 6;
 		NextPhase();
 		return;
@@ -2943,7 +2988,7 @@ function ClientMissionEndTick()
 		Check(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') != none
 			&& InStr(class'UR_ShellListener'.static.GetShownRoster(), class'UR_Players'.static.SlotHtmlColor(Spike.LocalSlot)) >= 0,
 			"mission end: the box shows the session (LEAVE, players: " $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
-		MEStep = CampaignEnd ? 4 : 3; // -CampaignEnd: the next mission would start from the Avenger (not automated)
+		MEStep = CampaignEnd ? 5 : 3; // -CampaignEnd: the host's Avenger next (the next mission is not automated)
 		NextPhase();
 		return;
 	case 3: // the second mission
@@ -2964,7 +3009,51 @@ function ClientMissionEndTick()
 		if (WaitTime > 8)
 			Finish();
 		return;
+	case 5: // -CampaignEnd: the host's Avenger, once its after-action screen is over
+		if (!Spike.bIsStrategyClient || XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres) == none)
+		{
+			if (WaitTime > 300)
+			{
+				Fail("mission end: the host's Avenger did not open 300 s after the return to the main menu");
+				Finish();
+			}
+			return;
+		}
+		Pass("mission end: the host's Avenger opened after the mission");
+		MEStep = 7;
+		NextPhase();
+		return;
+	case 7: // still alive on it (crash measured after Gatecrasher, while the rooms filled with the crew)
+		if (WaitTime < 35)
+			return;
+		Pass("mission end: still running on the host's Avenger 35 s later");
+		MEStep = 4;
+		NextPhase();
+		return;
 	}
+}
+
+/// (diagnosis) The classes of the screen stack, top first.
+static function string DescribeScreenStack()
+{
+	local XComPlayerController PC;
+	local string Text;
+	local int Idx;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (PC == none || PC.Pres == none || PC.Pres.ScreenStack == none)
+		return "none";
+	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+		Text $= (Idx > 0 ? ", " : "") $ PC.Pres.ScreenStack.Screens[Idx].Class.Name;
+	return Text;
+}
+
+static function UIAfterAction AfterActionScreen()
+{
+	local XComPlayerController PC;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return (PC != none && PC.Pres != none) ? UIAfterAction(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAfterAction')) : none;
 }
 
 function Abort(string Reason)
