@@ -11,7 +11,7 @@
 
 class UR_PostMission extends Object;
 
-const CMD_POST_MISSION = "UR_PostMission"; // H -> C (all): int stage, int the host's history size then, string squad (HostSquadKey)
+const CMD_POST_MISSION = "UR_PostMission"; // H -> C (all): int stage, int the host's history size then, string squad (HostSquadKey), string loot (HostLootKey)
 const STAGE_NONE = 0;
 const STAGE_AFTER_ACTION = 1;
 const STAGE_LOOT = 2;
@@ -41,14 +41,16 @@ static function HostTick(bool bAlways)
 	local UR_NetSpike Spike;
 	local array<byte> Params;
 	local int Stage;
-	local string SquadKey;
+	local string SquadKey, LootKey;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Stage = HostStage();
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
-	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && !bAlways)
+	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
+	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey && !bAlways)
 		return;
 	Spike.HostSquadKey = SquadKey;
+	Spike.HostLootKey = LootKey;
 	if (SquadKey != "")
 		`log("PostMission: the host's squad: " $ SquadKey,, 'UnitedResistance');
 	if (Stage != Spike.HostPostMissionStage)
@@ -57,7 +59,50 @@ static function HostTick(bool bAlways)
 	class'UR_Players'.static.AddInt(Stage, Params);
 	class'UR_Players'.static.AddInt(`XCOMHISTORY.GetNumGameStates(), Params); // the client opens the screen once its history is there
 	class'UR_Players'.static.AddString(SquadKey, Params); // the squad screen's squad: not in the history before the launch
+	class'UR_Players'.static.AddString(LootKey, Params); // the loot screen's items: emptied in the history once it opened
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_POST_MISSION, Params);
+}
+
+/// Host: the items of its loot screen (ObjectIDs, "," between them): XComHQ.LootRecovered, emptied right after the screen
+/// opened (measured: 0 left, 2 entries shown): the last version of the HQ that had them.
+static function string HostLootKey()
+{
+	local XComGameState_HeadquartersXCom HQ;
+	local string Key;
+	local int Idx, Guard;
+
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	while (HQ != none && HQ.LootRecovered.Length == 0 && Guard++ < 100)
+		HQ = XComGameState_HeadquartersXCom(HQ.GetPreviousVersion());
+	if (HQ == none)
+		return "";
+	for (Idx = 0; Idx < HQ.LootRecovered.Length; ++Idx)
+		Key $= (Idx > 0 ? "," : "") $ HQ.LootRecovered[Idx].ObjectID;
+	return Key;
+}
+
+/// Client: the loot screen with the host's items (its list is read when it opens, from our HQ: put the items there for
+/// the moment, then as it was).
+static function OpenLootScreen(XComHQPresentationLayer Pres, string LootKey)
+{
+	local XComGameState_HeadquartersXCom HQ;
+	local array<StateObjectReference> Saved;
+	local array<string> Parts;
+	local StateObjectReference ItemRef;
+	local int Idx;
+
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Saved = HQ.LootRecovered;
+	ParseStringIntoArray(LootKey, Parts, ",", true);
+	HQ.LootRecovered.Length = 0;
+	for (Idx = 0; Idx < Parts.Length; ++Idx)
+	{
+		ItemRef.ObjectID = int(Parts[Idx]);
+		HQ.LootRecovered.AddItem(ItemRef);
+	}
+	Pres.UIInventory_LootRecovered();
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	HQ.LootRecovered = Saved;
 }
 
 /// Host: the squad of its squad screen (ObjectIDs, "," between them, 0 for an empty slot). The screen works on a pending
@@ -85,6 +130,7 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientPostMissionTarget = class'UR_Players'.static.GetInt(Params);
 	Spike.ClientPostMissionFrames = class'UR_Players'.static.GetInt(Params);
 	Spike.ClientSquadKey = class'UR_Players'.static.GetString(Params);
+	Spike.ClientLootKey = class'UR_Players'.static.GetString(Params);
 	if (UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')) != none && Spike.bIsStrategyClient)
 		UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).UpdateData(false); // the host changed its squad
 	`log("PostMission: the host is at stage " $ Spike.ClientPostMissionTarget,, 'UnitedResistance');
@@ -96,7 +142,7 @@ static function ClientTick()
 	local UR_NetSpike Spike;
 	local XComHQPresentationLayer Pres;
 	local UR_UIAfterAction AfterAction;
-	local UR_UIInventory_LootRecovered Loot;
+	local UIInventory_LootRecovered Loot;
 	local UISquadSelect Squad;
 	local int Target, Shown;
 
@@ -107,10 +153,10 @@ static function ClientTick()
 		|| class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < class'UR_StrategyClientListener'.const.START_DELAY)
 		return;
 	AfterAction = UR_UIAfterAction(Pres.ScreenStack.GetFirstInstanceOf(class'UIAfterAction'));
-	Loot = UR_UIInventory_LootRecovered(Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_LootRecovered'));
+	Loot = UIInventory_LootRecovered(Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_LootRecovered'));
 	Squad = UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	// The screens build their navigation help again and again (the line-up's animation): keep Continue greyed.
-	if (AfterAction != none || Loot != none)
+	if (AfterAction != none)
 		GreyContinue();
 	// The host's squad on its squad screen (step 5), shown again when a history of the host replaced it.
 	if (UR_UISquadSelect(Squad) != none && Squad.bIsInited && Spike.ClientSquadKey != "" && !UR_UISquadSelect(Squad).ShowsHostSquad()
@@ -138,13 +184,14 @@ static function ClientTick()
 		if (Squad == none)
 		{
 			`log("PostMission: the host's squad screen, opened here",, 'UnitedResistance');
-			Pres.UISquadSelect();
+			Pres.ScreenStack.Push(Pres.Spawn(class'UR_UISquadSelect', Pres)); // as XComHQPresentationLayer.UISquadSelect, with our class
 		}
 	}
 	else if (Target == STAGE_AFTER_ACTION && Shown == STAGE_NONE)
 	{
 		`log("PostMission: the host's after-action screen, opened here",, 'UnitedResistance');
-		Pres.UIAfterAction();
+		Pres.ScreenStack.Push(Pres.Spawn(class'UR_UIAfterAction', Pres)); // as XComHQPresentationLayer.UIAfterAction, with our class
+		`XSTRATEGYSOUNDMGR.PlayAfterActionMusic();
 	}
 	else if (Target == STAGE_LOOT)
 	{
@@ -152,8 +199,8 @@ static function ClientTick()
 			AfterAction.CloseLikeHost();
 		if (Loot == none)
 		{
-			`log("PostMission: the host's loot screen, opened here",, 'UnitedResistance');
-			Pres.UIInventory_LootRecovered();
+			`log("PostMission: the host's loot screen, opened here (items " $ Spike.ClientLootKey $ ")",, 'UnitedResistance');
+			OpenLootScreen(Pres, Spike.ClientLootKey);
 		}
 	}
 	else if (Target == STAGE_NONE && (Shown == STAGE_AFTER_ACTION || Shown == STAGE_LOOT))
@@ -161,9 +208,11 @@ static function ClientTick()
 		`log("PostMission: the host is back on the Avenger, the screens of the return close here",, 'UnitedResistance');
 		if (AfterAction != none)
 			AfterAction.CloseLikeHost();
+		// The loot screen: its own closing ends the return (ExitPostMissionSequence; its game states are blocked here).
 		if (Loot != none)
-			Loot.CloseLikeHost();
-		ExitLikeHost(Pres);
+			Loot.CloseScreen();
+		else if (Shown == STAGE_AFTER_ACTION)
+			ExitLikeHost(Pres);
 	}
 	Spike.ClientPostMissionShown = Target;
 }

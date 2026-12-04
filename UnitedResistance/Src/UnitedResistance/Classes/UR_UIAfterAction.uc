@@ -1,7 +1,8 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_UIAfterAction.uc
-//  PURPOSE: Replaces UIAfterAction (ModClassOverrides in XComEngine.ini). Exactly the original, except on a client on the
-//           host's Avenger (level 3, UR_PostMission): Continue (button, keys) is the host's; the screen closes when the
+//  PURPOSE: The after-action screen of a client on the host's Avenger (level 3): opened by UR_PostMission instead of the
+//           game's (not a class override: the game looks for UIAfterAction by its exact class, e.g. the promotion
+//           screen; the host keeps the original). Continue (button, keys) is the host's; the screen closes when the
 //           host's does (CloseLikeHost).
 //---------------------------------------------------------------------------------------
 

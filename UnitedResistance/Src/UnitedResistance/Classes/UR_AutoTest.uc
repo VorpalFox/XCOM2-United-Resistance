@@ -2305,7 +2305,7 @@ function HostMissionEndTick()
 		{
 			if (WaitTime > 15)
 			{
-				Info("mission end: the host closes the loot screen");
+				Info("mission end: the host closes the loot screen (" $ class'UIUtilities_Strategy'.static.GetXComHQ().LootRecovered.Length $ " recovered, " $ LootScreen().List.ItemCount $ " entries)");
 				LootScreen().CloseScreen();
 				WaitTime = 0;
 			}
@@ -3328,9 +3328,7 @@ function ClientMissionEndTick()
 			return;
 		}
 		Pass("mission end: the host's loot screen is shown here too");
-		Check(ContinueGreyed(), "mission end: the loot screen's Continue button is greyed here");
-		LootScreen().CloseScreen();
-		Check(LootScreen() != none, "mission end: closing the loot screen is the host's (the screen stays)");
+		Info("mission end: loot here: " $ class'UIUtilities_Strategy'.static.GetXComHQ().LootRecovered.Length $ " recovered, " $ LootScreen().List.ItemCount $ " entries");
 		MEStep = 11;
 		NextPhase();
 		return;

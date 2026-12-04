@@ -107,6 +107,7 @@ static function OnHostReceived(XComGameState GameState)
 	local XComGameStateContext_ChangeContainer Context;
 	local XComGameState NewGameState;
 	local UISquadSelect SquadScreen;
+	local int Idx;
 	local UR_NetSpike Spike;
 	local array<string> Parts;
 	local array<int> NewIDs;
@@ -171,6 +172,13 @@ static function OnHostReceived(XComGameState GameState)
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
 	if (SquadScreen != none)
 		SquadScreen.UpdateData(false); // its copy of the HQ and the soldiers' gear, as they are now
+	// The host's armory screens show the inventory as it is now (measured: a loadout list left as before let the host
+	// equip the medikit the player had just taken: the same item on two soldiers).
+	for (Idx = 0; Idx < `HQPRES.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (UIArmory(`HQPRES.ScreenStack.Screens[Idx]) != none && `HQPRES.ScreenStack.Screens[Idx].bIsInited)
+			class'UR_StrategyClientListener'.static.RefreshArmoryScreen(`HQPRES.ScreenStack.Screens[Idx]);
+	}
 	// Never give the new objects' ObjectIDs again.
 	while (NewIDs.Length > 0 && NextID <= MaxNewID && Guard++ < MAX_ID_RESERVE)
 		NextID = History.GetNextObjectID();

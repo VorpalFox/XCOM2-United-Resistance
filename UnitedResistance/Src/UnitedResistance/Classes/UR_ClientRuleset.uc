@@ -121,6 +121,26 @@ function CheckMissionEnd()
 		`PRES.UIChosenMissionSummaryScreen();
 	else
 		`PRES.UIMissionSummaryScreen();
+	HideSummaryButtons();
+}
+
+/// The summary's Continue and poster buttons: the host moves everyone on (here they only hid our own summary); the screen
+/// goes with the map when the host leaves the mission. (Keys may still close it here: harmless.)
+function HideSummaryButtons()
+{
+	local UIMissionSummary Summary;
+	local UIChosenMissionSummary ChosenSummary;
+
+	Summary = UIMissionSummary(`PRES.ScreenStack.GetFirstInstanceOf(class'UIMissionSummary'));
+	if (Summary != none)
+	{
+		Summary.NavHelp.ClearButtonHelp();
+		if (Summary.m_PosterButton != none)
+			Summary.m_PosterButton.Hide();
+	}
+	ChosenSummary = UIChosenMissionSummary(`PRES.ScreenStack.GetFirstInstanceOf(class'UIChosenMissionSummary'));
+	if (ChosenSummary != none)
+		ChosenSummary.NavHelp.ClearButtonHelp();
 }
 
 /// The mission's source (the ruleset's IsLostAndAbandonedMission and IsChosenShowdownMission exist only in its

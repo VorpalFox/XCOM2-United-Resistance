@@ -26,6 +26,11 @@ const MAX_DEPTH = 40;    // the panels' tree is walked through ChildPanels (only
 var localized string m_strReadOnly;   // the line on every screen
 var localized string m_strHostOnly;   // the warning after an action, and the greyed entries' tooltip
 
+// The armory screens' soldier, by screen (its name: no reference kept): from another player's soldier to ours (the
+// arrows at the bottom), the controls greyed for the previous one are given back (measured: they looked active, stayed blocked).
+var array<string> ArmoryScreenNames;
+var array<int> ArmoryUnitIDs;
+
 
 static function bool IsStrategyClient()
 {
@@ -88,6 +93,11 @@ function ApplyTo(UIScreen Screen)
 		return;
 	// Level 3, step 4: our own soldier's armory screens stay active (the changes go to the host, UR_StrategyChanges),
 	// except dismissing the soldier (a change of the crew: the host's).
+	if (UIArmory(Screen) != none && ArmorySoldierChanged(Screen) && IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
+	{
+		EnableControls(Screen, 0);
+		RefreshArmoryScreen(Screen); // the game greys again what it greys itself
+	}
 	if (UIArmory(Screen) != none && IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
 	{
 		DisableDismiss(Screen);
@@ -110,6 +120,69 @@ static function bool IsOwnSoldier(int UnitID)
 
 	Unit = UnitID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) : none;
 	return Unit != none && class'UR_Ownership'.static.GetStoredPlayerId(Unit) == class'UR_Settings'.static.GetPlayerId();
+}
+
+/// The armory screen shows another soldier than at the previous check (recorded, by screen).
+function bool ArmorySoldierChanged(UIScreen Screen)
+{
+	local string Key;
+	local int Idx, UnitID;
+
+	Key = string(Screen.Name);
+	UnitID = UIArmory(Screen).GetUnitRef().ObjectID;
+	Idx = ArmoryScreenNames.Find(Key);
+	if (Idx == INDEX_NONE)
+	{
+		if (ArmoryScreenNames.Length > 20) // screens come and go: keep the list short
+		{
+			ArmoryScreenNames.Remove(0, 1);
+			ArmoryUnitIDs.Remove(0, 1);
+		}
+		ArmoryScreenNames.AddItem(Key);
+		ArmoryUnitIDs.AddItem(UnitID);
+		return false;
+	}
+	if (ArmoryUnitIDs[Idx] == UnitID)
+		return false;
+	ArmoryUnitIDs[Idx] = UnitID;
+	return true;
+}
+
+/// What DisableControls did, undone (buttons, list entries, mouse and fading).
+function EnableControls(UIPanel Panel, int Depth)
+{
+	local UIPanel Child;
+
+	if (Depth > MAX_DEPTH)
+		return;
+	foreach Panel.ChildPanels(Child)
+	{
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || Child.MCName == 'UR_ReadOnlyLine')
+			continue;
+		if (UIButton(Child) != none && UIButton(Child).IsDisabled)
+			UIButton(Child).SetDisabled(false);
+		else if (UIMechaListItem(Child) != none && UIMechaListItem(Child).bDisabled)
+			UIMechaListItem(Child).SetDisabled(false);
+		else if (UIListItemString(Child) != none && UIListItemString(Child).bDisabled)
+			UIListItemString(Child).SetDisabled(false);
+		else if (UIArmory_LoadoutItem(Child) != none || UIArmory_PromotionItem(Child) != none)
+		{
+			Child.EnableMouseHit();
+			Child.SetAlpha(100);
+		}
+		EnableControls(Child, Depth + 1);
+	}
+}
+
+/// The armory screen rebuilt by the game (its own greyed entries come back).
+static function RefreshArmoryScreen(UIScreen Screen)
+{
+	if (UIArmory_Loadout(Screen) != none)
+		UIArmory_Loadout(Screen).UpdateData(true);
+	else if (UIArmory_MainMenu(Screen) != none)
+		UIArmory_MainMenu(Screen).PopulateData();
+	else if (UIArmory_Promotion(Screen) != none)
+		UIArmory_Promotion(Screen).PopulateData();
 }
 
 /// Armory main menu of our soldier: only its "dismiss" entry greyed.
@@ -344,6 +417,13 @@ static function ShowLine(UIScreen Screen)
 	local bool bWarning;
 
 	Line = UIText(Screen.GetChildByName('UR_ReadOnlyLine', false));
+	// Only on the top screen: the screens below often stay visible (measured: two lines over each other in the armory).
+	if (Screen.Movie != none && Screen.Movie.Pres != none && Screen != Screen.Movie.Pres.ScreenStack.GetCurrentScreen())
+	{
+		if (Line != none)
+			Line.Hide();
+		return;
+	}
 	if (Line == none)
 	{
 		Line = Screen.Spawn(class'UIText', Screen).InitText('UR_ReadOnlyLine');

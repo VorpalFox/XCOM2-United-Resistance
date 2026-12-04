@@ -60,15 +60,17 @@ Bilan : la boucle complète marche (mission avec un soldat donné au client, fin
 
 | # | Constat | Piste |
 |---|---------|-------|
-| B1 | **Bilan de mission** : le client peut appuyer sur « Continuer », ce qui cache seulement son bilan. | Le cacher ou le griser chez le client (l'hôte fait avancer tout le monde). |
+| B1 ✅ | **Bilan de mission** : le client peut appuyer sur « Continuer », ce qui cache seulement son bilan. | Le cacher ou le griser chez le client (l'hôte fait avancer tout le monde). |
 | B2 | **Après-mission** : les promotions faites par l'hôte n'arrivent pas chez le client (son icône « promouvoir » reste). | Rafraîchir l'écran à chaque historique reçu. |
-| B3 | **Après-mission** : en revenant de l'écran de promotion, tous les modèles 3D ont disparu (chez les deux). | À vérifier en solo sans le mod (bug du jeu ?). |
-| B4 | **Butins** : vides chez le client (« No items recovered »), pleins chez l'hôte. | Les butins sont lus au moment de l'ouverture : chez le client, l'état n'est pas encore là, ou déjà vidé. |
-| B5 | **Armurerie** : la ligne « AVENGER DE L'HÔTE : CONSULTATION SEULEMENT » apparaît deux fois, superposée. | Ne l'afficher que sur l'écran du dessus. |
-| B6 | **Armurerie** : en passant d'un soldat à l'autre avec les flèches du bas, d'un soldat d'un autre joueur vers le sien, les boutons ont l'air actifs mais restent bloqués. | Réappliquer le grisage quand le soldat affiché change (vérifier aussi chez l'hôte : bug du jeu ?). |
-| B7 | **Conflit d'équipement** : client puis hôte sur le même medikit : la liste de l'hôte ne se met pas à jour, les deux l'équipent (deux medikits équipés ; au déséquipement, le stock n'augmente pas : pas de duplication durable, mais un état faux). | Rafraîchir les écrans de l'hôte quand il applique un changement d'un client ; refuser chez l'hôte un objet qui n'est plus dans l'inventaire. |
+| B3 🔶 | **Après-mission** : en revenant de l'écran de promotion, tous les modèles 3D ont disparu (chez les deux). | À vérifier en solo sans le mod (bug du jeu ?). |
+| B4 ✅ | **Butins** : vides chez le client (« No items recovered »), pleins chez l'hôte. | Les butins sont lus au moment de l'ouverture : chez le client, l'état n'est pas encore là, ou déjà vidé. |
+| B5 ✅ | **Armurerie** : la ligne « AVENGER DE L'HÔTE : CONSULTATION SEULEMENT » apparaît deux fois, superposée. | Ne l'afficher que sur l'écran du dessus. |
+| B6 ✅ | **Armurerie** : en passant d'un soldat à l'autre avec les flèches du bas, d'un soldat d'un autre joueur vers le sien, les boutons ont l'air actifs mais restent bloqués. | Réappliquer le grisage quand le soldat affiché change (vérifier aussi chez l'hôte : bug du jeu ?). |
+| B7 ✅ | **Conflit d'équipement** : client puis hôte sur le même medikit : la liste de l'hôte ne se met pas à jour, les deux l'équipent (deux medikits équipés ; au déséquipement, le stock n'augmente pas : pas de duplication durable, mais un état faux). | Rafraîchir les écrans de l'hôte quand il applique un changement d'un client ; refuser chez l'hôte un objet qui n'est plus dans l'inventaire. |
 | B8 | **Géoscape** : le client peut y aller seul, faire défiler le temps (horloges désynchronisées), lancer un scan (le temps défile chez lui, le scan ne progresse pas), cliquer un lieu (le client reste bloqué jusqu'au déplacement suivant de l'hôte). Les événements de l'hôte (enquêtes, mission qui apparaît, combat) n'apparaissent pas chez le client. | Voir « Géoscape et temps » : à décider. |
 | B9 | Un soldat sans bras chez le client. | Probablement le client de test (pièces de DLC retirées, `UR_DlcParts`) : à confirmer avec un vrai joueur. |
+
+Corrigés le 2026-12-04 : B1 (boutons du bilan retirés chez le client), B4 (l'hôte envoie les objets de son écran de butins : la liste de l'Avenger est vidée juste après l'ouverture), B5 (ligne sur l'écran du dessus seulement), B6 (commandes rendues en arrivant sur un soldat à soi), B7 (l'hôte rafraîchit ses écrans d'armurerie après un changement d'un client). B3 : cause probable trouvée, à revérifier en jeu : les écrans d'escouade, d'après-mission et de butins étaient remplacés pour tout le monde (`ModClassOverrides`), or le jeu les cherche par leur classe exacte (`IsInStack`, `GetScreen` : écran de promotion, liens, liste du personnel...) ; l'hôte garde maintenant les originaux, le client ouvre lui-même nos sous-classes. Le client peut aussi fermer l'écran des butins quand il veut.
 
 ### Réactivité (le défaut le plus fréquent)
 

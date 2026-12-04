@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_UISquadSelect.uc
-//  PURPOSE: Replaces UISquadSelect (ModClassOverrides in XComEngine.ini). Exactly the original, except on a client on the
-//           host's Avenger (level 3, step 5, UR_PostMission): the client sees the host's squad screen while the host is
+//  PURPOSE: The squad screen of a client on the host's Avenger (level 3, step 5): opened by UR_PostMission (not a class
+//           override: the game looks for UISquadSelect by its exact class in many places; the host keeps the original): the client sees the host's squad screen while the host is
 //           on it, refreshed with the host's changes. The squad (who goes) and the launch are the host's; on the client's
 //           own soldiers, the loadout and the armory stay usable (their changes go to the host, UR_StrategyChanges),
 //           removing them from the squad does not; the other soldiers are locked.

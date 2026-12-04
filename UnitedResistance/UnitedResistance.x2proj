@@ -70,7 +70,6 @@
     <Content Include="Src\UnitedResistance\Classes\UR_ContentCheck.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIAfterAction.uc" />
-    <Content Include="Src\UnitedResistance\Classes\UR_UIInventory_LootRecovered.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Players.uc" />
     <Content Include="Localization\UnitedResistance.int" />
