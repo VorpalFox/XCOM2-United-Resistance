@@ -20,7 +20,8 @@ event OnInit(UIScreen Screen)
 {
 	local UIButton Button;
 
-	if (UISquadSelect(Screen) == none || class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() == none)
+	if (UISquadSelect(Screen) == none || class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() == none
+		|| class'UR_HQGame'.static.IsStrategyClient()) // the host plans; a client sees the host's squad screen (UR_UISquadSelect)
 		return;
 	Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_SquadCoopButton', m_strButton, OnButtonClicked);
 	Button.AnchorTopCenter();
@@ -85,5 +86,5 @@ function OnButtonClicked(UIButton Button)
 
 defaultproperties
 {
-	ScreenClass = class'UISquadSelect'
+	ScreenClass = none // any screen, UISquadSelect checked in OnInit: the screen is our subclass (UR_UISquadSelect), ScreenClass wants the exact class
 }

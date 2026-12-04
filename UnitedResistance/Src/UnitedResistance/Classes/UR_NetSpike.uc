@@ -124,7 +124,9 @@ var string ContentCheckedHost;        // client: address:port of the host whose 
 var int NumContentPopups;             // client: popups shown (automated test)
 var string LastRefusal;               // host: the reason of the last UR_Refused (UR_Players.Refuse)
 var int HostPostMissionStage;         // host: UR_PostMission stage sent last (after-action, loot, none)
-var int ClientPostMissionTarget, ClientPostMissionShown; // client: the host's stage, the one shown here (UR_PostMission)
+var string HostSquadKey, ClientSquadKey;  // the host's squad on its squad screen, sent last / received (UR_PostMission)
+var float ClientSquadShownTime;        // client: RealTimeSeconds of the last time the host's squad was shown again (UR_PostMission)
+var int ClientPostMissionTarget, ClientPostMissionShown, ClientPostMissionFrames; // client: the host's stage, the one shown here (UR_PostMission)
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change

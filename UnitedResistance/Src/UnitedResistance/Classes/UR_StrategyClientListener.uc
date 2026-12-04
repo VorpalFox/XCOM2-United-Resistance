@@ -143,6 +143,11 @@ static function RefreshArmoryScreens()
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 	{
 		Screen = PC.Pres.ScreenStack.Screens[Idx];
+		if (UR_UISquadSelect(Screen) != none && Screen.bIsInited && Screen.bIsVisible)
+		{
+			UR_UISquadSelect(Screen).UpdateData(false); // the host's squad (step 5)
+			continue;
+		}
 		if (Screen == none || !Screen.bIsInited || UIArmory(Screen) == none || !IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
 			continue;
 		if (UIArmory_Loadout(Screen) != none)
@@ -166,6 +171,9 @@ function DisableControls(UIPanel Panel, int Depth)
 	{
 		// The after-action line-up: our own soldiers' entries (promote) stay active, see UR_PostMission.
 		if (UIAfterAction_ListItem(Child) != none && IsOwnSoldier(UIAfterAction_ListItem(Child).UnitReference.ObjectID))
+			continue;
+		// The squad screen: our own soldiers' entries (loadout, utility items) too (UR_UISquadSelect locks the rest).
+		if (UISquadSelect_ListItem(Child) != none && IsOwnSoldier(UISquadSelect_ListItem(Child).GetUnitRef().ObjectID))
 			continue;
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
 			|| Child.MCName == 'UR_ReadOnlyLine' || UIScrollbar(Child) != none)

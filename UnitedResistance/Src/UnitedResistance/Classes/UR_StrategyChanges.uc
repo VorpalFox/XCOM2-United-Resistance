@@ -106,6 +106,7 @@ static function OnHostReceived(XComGameState GameState)
 	local XComGameStateHistory History;
 	local XComGameStateContext_ChangeContainer Context;
 	local XComGameState NewGameState;
+	local UISquadSelect SquadScreen;
 	local UR_NetSpike Spike;
 	local array<string> Parts;
 	local array<int> NewIDs;
@@ -157,9 +158,19 @@ static function OnHostReceived(XComGameState GameState)
 		SendResult(Slot, false, Reason);
 		return;
 	}
+	// The host's squad screen may hold a pending change of the Avenger HQ (its squad, UISquadSelect.UpdateState): submitted
+	// after ours it would put back the HQ's inventory as it was (the item the player took would be in both places).
+	SquadScreen = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	if (SquadScreen != none && SquadScreen.UpdateState != none)
+	{
+		`log("StrategyChanges: the host's squad screen had a pending change, stored first",, 'UnitedResistance');
+		SquadScreen.StoreGameStateChanges();
+	}
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(OriginalInfo);
 	GameState.CopyGameState(NewGameState, true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	if (SquadScreen != none)
+		SquadScreen.UpdateData(false); // its copy of the HQ and the soldiers' gear, as they are now
 	// Never give the new objects' ObjectIDs again.
 	while (NewIDs.Length > 0 && NextID <= MaxNewID && Guard++ < MAX_ID_RESERVE)
 		NextID = History.GetNextObjectID();

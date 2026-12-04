@@ -78,6 +78,9 @@ var int AvClientStep;          // client on the host's Avenger (AvengerClientTic
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
+var bool bCheckedSquad;         // client: the host's squad screen was checked here (ClientSquadTick, level 3 step 5)
+var float SquadSeenTime;
+var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
@@ -1326,6 +1329,7 @@ function ClientTick()
 		}
 		if (bCheckedAvenger && Spike.bIsStrategyClient)
 		{
+			ClientSquadTick(PC);
 			AvengerClientTick(PC);
 			return;
 		}
@@ -1390,6 +1394,7 @@ function ClientTick()
 		{
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
+			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -2287,7 +2292,7 @@ function HostMissionEndTick()
 				return;
 			if (AfterActionSince == 0)
 				AfterActionSince = Elapsed;
-			if (Elapsed - AfterActionSince > 40)
+			if (Elapsed - AfterActionSince > 60) // the clients load the Avenger, then open the screen
 			{
 				Info("mission end: the host validates the after-action screen");
 				AfterActionScreen().OnContinue();
@@ -2447,6 +2452,54 @@ function LogNetTransfer()
 		Text @= "CONN[" $ Idx $ "] send " $ NetMgr.Connections[Idx].CurrentSendHistoryIndex $ " recv " $ NetMgr.Connections[Idx].CurrentRecvHistoryIndex
 			$ " full " $ NetMgr.Connections[Idx].bHasFullHistory $ ";";
 	Info(Text);
+}
+
+/// Client on the host's Avenger, level 3 step 5: the host's squad screen opens here while the host is on it; the launch
+/// is greyed, our soldiers' entries editable (not removable), the others locked. Checked once.
+function ClientSquadTick(XComPlayerController PC)
+{
+	local UR_UISquadSelect Squad;
+	local UISquadSelect_ListItem Item;
+	local int Idx, NumOurs, NumOursOk, NumOthers, NumOthersOk;
+
+	if (bCheckedSquad)
+		return;
+	Squad = UR_UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	if (Squad == none || !Squad.bIsVisible)
+	{
+		SquadSeenTime = 0;
+		return;
+	}
+	if (SquadSeenTime == 0)
+		SquadSeenTime = Elapsed;
+	if (Elapsed - SquadSeenTime < 8)
+		return; // the walk-up of the squad, then the entries
+	bCheckedSquad = true;
+	Pass("client avenger: the host's squad screen opened here too (step 5)");
+	Check(Squad.LaunchButton != none && Squad.LaunchButton.IsDisabled, "client avenger: its launch button is greyed");
+	for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
+		if (Item == none || Item.GetUnitRef().ObjectID <= 0)
+			continue;
+		if (class'UR_StrategyClientListener'.static.IsOwnSoldier(Item.GetUnitRef().ObjectID))
+		{
+			++NumOurs;
+			if (!Item.bDisabledLoadout && Item.bDisabledDismiss)
+				++NumOursOk;
+		}
+		else
+		{
+			++NumOthers;
+			if (Item.bDisabledLoadout && Item.bDisabledEdit && Item.bDisabledDismiss)
+				++NumOthersOk;
+		}
+	}
+	Info("client avenger: squad screen entries: " $ Squad.m_kSlotList.ItemCount $ " (" $ (Squad.m_kSlotList.ItemCount > 0 ? string(Squad.m_kSlotList.GetItem(0).Class.Name) : "none")
+		$ "), our soldiers " $ NumOurs $ ", others " $ NumOthers $ ", screen's squad " $ Squad.XComHQ.Squad.Length $ " (first " $ (Squad.XComHQ.Squad.Length > 0 ? Squad.XComHQ.Squad[0].ObjectID : -1) $ "), item 0 slot " $ UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)).SlotIndex);
+	Check(NumOurs > 0 && NumOursOk == NumOurs, "client avenger: our soldiers in the squad keep their loadout, not removable ("
+		$ NumOursOk $ "/" $ NumOurs $ ")");
+	Check(NumOthers > 0 && NumOthersOk == NumOthers, "client avenger: the host's soldiers in the squad are locked (" $ NumOthersOk $ "/" $ NumOthers $ ")");
 }
 
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
@@ -3009,7 +3062,7 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	case 11:
-		if (WaitTime < 3) // the client gets the plan (UR_Plan) and shows it
+		if (WaitTime < 25) // the client gets the plan (UR_Plan) and shows it; it sees our squad screen (step 5)
 			return;
 		SquadScreen = UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 		SquadScreen.OnLaunchMission(none);
@@ -3237,7 +3290,9 @@ function ClientMissionEndTick()
 			}
 			return;
 		}
-		if (WaitTime < 15)
+		if (AfterActionSeenTime == 0)
+			AfterActionSeenTime = Elapsed;
+		if (Elapsed - AfterActionSeenTime < 12)
 			return; // the squad's line-up first, then the screen's buttons
 		Pass("mission end: the host's after-action screen is shown here too");
 		Check(ContinueGreyed(), "mission end: its Continue button is greyed here");
