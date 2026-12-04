@@ -32,7 +32,6 @@
     <Content Include="Src\UnitedResistance\Classes\UR_ServerProbe.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyMarker.uc" />
-    <Content Include="Config\XComUnitedResistance.ini" />
     <Content Include="Src\UnitedResistance\Classes\UR_PauseMenuListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UICoopScreen.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIWaitPlayers.uc" />

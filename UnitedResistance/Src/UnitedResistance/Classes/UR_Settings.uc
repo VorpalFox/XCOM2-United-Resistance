@@ -1,10 +1,13 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_Settings.uc
-//  PURPOSE: Settings kept between game sessions (user config: XComUnitedResistance.ini in the user's
-//           Documents\My Games\...\Config folder, written by SaveConfig).
+//  PURPOSE: Settings kept between game sessions (user config: XComUnitedResistanceUser.ini in the user's
+//           Documents\My Games\...\Config folder, written by SaveConfig). No default file in the mod on purpose:
+//           with one (XComUnitedResistance.ini, until 2026-12-04), once the mod's file was newer than the user's, the
+//           game read none of the user's values and drew a new player id at each launch (the soldiers stored for a
+//           client went back to the host).
 //---------------------------------------------------------------------------------------
 
-class UR_Settings extends Object config(UnitedResistance);
+class UR_Settings extends Object config(UnitedResistanceUser);
 
 var config string LastJoinAddress; // last address typed in the "Join (co-op)" box
 var config string CoopPlayerId;        // this game's player id (UR_Players), drawn once
