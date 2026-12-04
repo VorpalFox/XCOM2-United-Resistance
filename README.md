@@ -20,7 +20,7 @@ Two players (more later) control the XCOM squad together during a tactical missi
 |---|---|---|
 | **1** | Co-op on a standalone mission (Skirmish, Challenge) | ✅ Playable (testing) |
 | **2** | Co-op launched from a campaign: the host manages the Avenger, the guest joins for missions | 🚧 Works in automated tests |
-| **3** | Strategy-layer co-op (the players on the Avenger: their own soldiers, shared squad screen) | 📝 Under study ([plan](docs/level3_plan.md), in French) |
+| **3** | Strategy-layer co-op: the players see the host's Avenger (read only), manage their own soldiers (loadout, promotions, customization), see the host's squad screen and the screens after a mission | 🚧 Works in automated tests ([plan](docs/level3_plan.md), in French) |
 
 ## How it works
 
