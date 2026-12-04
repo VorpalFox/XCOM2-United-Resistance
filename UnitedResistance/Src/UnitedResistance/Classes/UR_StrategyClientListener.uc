@@ -87,6 +87,7 @@ function ApplyTo(UIScreen Screen)
 	if (UIStrategyMap(Screen) != none)
 	{
 		HideScanButtons(Screen, 0);
+		DisableMapItems(Screen, 0);
 		return;
 	}
 	if (IsFreeScreen(Screen))
@@ -183,6 +184,27 @@ static function RefreshArmoryScreen(UIScreen Screen)
 		UIArmory_MainMenu(Screen).PopulateData();
 	else if (UIArmory_Promotion(Screen) != none)
 		UIArmory_Promotion(Screen).PopulateData();
+}
+
+/// Geoscape: its places (map items) do not answer the mouse (measured: a click selected a place, the camera flew there,
+/// the client stayed stuck: the travel is the host's).
+function DisableMapItems(UIPanel Panel, int Depth)
+{
+	local UIPanel Child;
+
+	if (Depth > MAX_DEPTH)
+		return;
+	foreach Panel.ChildPanels(Child)
+	{
+		if (Child == none || Child.ParentPanel != Panel)
+			continue;
+		if (UIStrategyMapItem(Child) != none)
+		{
+			Child.DisableMouseHit();
+			continue;
+		}
+		DisableMapItems(Child, Depth + 1);
+	}
 }
 
 /// Armory main menu of our soldier: only its "dismiss" entry greyed.

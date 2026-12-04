@@ -16,6 +16,9 @@ const STAGE_NONE = 0;
 const STAGE_AFTER_ACTION = 1;
 const STAGE_LOOT = 2;
 const STAGE_SQUAD = 3;         // the squad screen (level 3, step 5, UR_UISquadSelect)
+const STAGE_GEOSCAPE = 4;      // the geoscape: the host's time and map (the client follows, its time paused)
+const CMD_GEOSCAPE_TIME = "UR_GeoTime"; // H -> C (all): int year, month, day, seconds of the day (the host's geoscape clock)
+const TIME_SEND_INTERVAL = 0.5;
 
 /// The host's stage, from its screens (GetFirstInstanceOf: the screens are our subclasses, GetScreen wants the exact class).
 static function int HostStage()
@@ -32,6 +35,8 @@ static function int HostStage()
 	// (not bIsVisible: it hides for a moment during the walk-up of the squad; bLaunched: hidden, the mission goes)
 	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none && !UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).bLaunched)
 		return STAGE_SQUAD;
+	if (Pres.StrategyMap2D != none) // (set when the geoscape opens, none when it closes)
+		return STAGE_GEOSCAPE;
 	return STAGE_NONE;
 }
 
@@ -45,6 +50,7 @@ static function HostTick(bool bAlways)
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Stage = HostStage();
+	HostTimeTick(Spike, Stage == STAGE_GEOSCAPE || bAlways);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
 	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey && !bAlways)
@@ -121,6 +127,64 @@ static function string HostSquadKey()
 	return Key;
 }
 
+/// Host: its geoscape clock to the clients (their geoscape stays paused: one time, the host's), when it changed, at
+/// most every TIME_SEND_INTERVAL.
+static function HostTimeTick(UR_NetSpike Spike, bool bOnGeoscape)
+{
+	local array<byte> Params;
+	local string Key;
+	local float Now;
+
+	if (!bOnGeoscape || `STRATEGYRULES == none)
+		return;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	Key = `STRATEGYRULES.GameTime.m_iYear $ "-" $ `STRATEGYRULES.GameTime.m_iMonth $ "-" $ `STRATEGYRULES.GameTime.m_iDay $ " " $ int(`STRATEGYRULES.GameTime.m_fTime);
+	if (Key == Spike.HostTimeKey || Now - Spike.HostTimeSentAt < TIME_SEND_INTERVAL)
+		return;
+	Spike.HostTimeKey = Key;
+	Spike.HostTimeSentAt = Now;
+	class'UR_Players'.static.AddInt(`STRATEGYRULES.GameTime.m_iYear, Params);
+	class'UR_Players'.static.AddInt(`STRATEGYRULES.GameTime.m_iMonth, Params);
+	class'UR_Players'.static.AddInt(`STRATEGYRULES.GameTime.m_iDay, Params);
+	class'UR_Players'.static.AddInt(int(`STRATEGYRULES.GameTime.m_fTime), Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_GEOSCAPE_TIME, Params);
+}
+
+/// Client: the host's geoscape clock.
+static function OnReceiveTime(array<byte> Params)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Spike.ClientHostTime.m_iYear = class'UR_Players'.static.GetInt(Params);
+	Spike.ClientHostTime.m_iMonth = class'UR_Players'.static.GetInt(Params);
+	Spike.ClientHostTime.m_iDay = class'UR_Players'.static.GetInt(Params);
+	Spike.ClientHostTime.m_fTime = class'UR_Players'.static.GetInt(Params);
+	Spike.bClientHostTime = true;
+	++Spike.NumHostTimes;
+}
+
+/// Client: our geoscape never runs its own time (its clock, its alien AI and calendar are the host's: measured, a client
+/// let the time run and the clocks parted); the host's clock shown.
+static function ClientTimeTick(UR_NetSpike Spike)
+{
+	local XGGeoscape Geoscape;
+
+	if (`GAME == none)
+		return;
+	Geoscape = `GAME.GetGeoscape();
+	if (Geoscape == none)
+		return;
+	Geoscape.m_fTimeScale = 0; // paused
+	if (!Spike.bClientHostTime || (Geoscape.m_kDateTime.m_iYear == Spike.ClientHostTime.m_iYear && Geoscape.m_kDateTime.m_iMonth == Spike.ClientHostTime.m_iMonth
+		&& Geoscape.m_kDateTime.m_iDay == Spike.ClientHostTime.m_iDay && int(Geoscape.m_kDateTime.m_fTime) == int(Spike.ClientHostTime.m_fTime)))
+		return;
+	Geoscape.m_kDateTime = Spike.ClientHostTime;
+	`STRATEGYRULES.GameTime = Spike.ClientHostTime;
+	if (`EARTH != none)
+		`EARTH.SetTime(Spike.ClientHostTime);
+}
+
 /// Client: the host's stage.
 static function OnReceive(array<byte> Params)
 {
@@ -144,6 +208,7 @@ static function ClientTick()
 	local UR_UIAfterAction AfterAction;
 	local UIInventory_LootRecovered Loot;
 	local UISquadSelect Squad;
+	local UIStrategyMap StrategyMap;
 	local int Target, Shown;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
@@ -155,6 +220,18 @@ static function ClientTick()
 	AfterAction = UR_UIAfterAction(Pres.ScreenStack.GetFirstInstanceOf(class'UIAfterAction'));
 	Loot = UIInventory_LootRecovered(Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_LootRecovered'));
 	Squad = UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	ClientTimeTick(Spike);
+	StrategyMap = UIStrategyMap(Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap'));
+	// The geoscape is the host's: on it with the host only (measured: a client went alone, ran the time, got stuck
+	// selecting a place).
+	if (StrategyMap != none && Spike.ClientPostMissionTarget == STAGE_NONE && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.ClientMapExitTime > 3.0)
+	{
+		Spike.ClientMapExitTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+		`log("PostMission: the host is not on the geoscape, ours closes",, 'UnitedResistance');
+		if (Spike.ClientPostMissionShown != STAGE_GEOSCAPE)
+			class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		StrategyMap.CloseScreen(); // pops it, then the camera goes back (ExitStrategyMap alone left the screen)
+	}
 	// The screens build their navigation help again and again (the line-up's animation): keep Continue greyed.
 	if (AfterAction != none)
 		GreyContinue();
@@ -179,7 +256,15 @@ static function ClientTick()
 		`log("PostMission: the host left its squad screen, closed here",, 'UnitedResistance');
 		Squad.CloseScreen();
 	}
-	if (Target == STAGE_SQUAD)
+	if (Target == STAGE_GEOSCAPE)
+	{
+		if (StrategyMap == none)
+		{
+			`log("PostMission: the host's geoscape, opened here",, 'UnitedResistance');
+			Pres.UIEnterStrategyMap();
+		}
+	}
+	else 	if (Target == STAGE_SQUAD)
 	{
 		if (Squad == none)
 		{

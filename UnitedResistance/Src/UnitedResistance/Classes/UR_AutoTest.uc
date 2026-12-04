@@ -80,6 +80,10 @@ var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
 var bool bCheckedSquad;         // client: the host's squad screen was checked here (ClientSquadTick, level 3 step 5)
 var float SquadSeenTime;
+var bool bAvGeoscapeDone;        // -FromAvenger, host: went to the geoscape before the mission
+var bool bCheckedGeoscape, bCheckedGeoscapeClosed; // client: the host's geoscape followed (ClientGeoscapeTick)
+var float GeoscapeSeenTime, GeoscapeLeftTime;
+var int GeoscapeTimesBefore;
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
@@ -1330,6 +1334,7 @@ function ClientTick()
 		if (bCheckedAvenger && Spike.bIsStrategyClient)
 		{
 			ClientSquadTick(PC);
+			ClientGeoscapeTick(PC);
 			AvengerClientTick(PC);
 			return;
 		}
@@ -1395,6 +1400,7 @@ function ClientTick()
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
+			Check(bCheckedGeoscape && bCheckedGeoscapeClosed, "client: followed the host's geoscape before the mission");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -2454,6 +2460,47 @@ function LogNetTransfer()
 	Info(Text);
 }
 
+/// Client on the host's Avenger: the host's geoscape opens here while the host is on it; our time paused, the host's
+/// clock shown (several times received while the host's time runs); it closes when the host leaves it. Checked once.
+function ClientGeoscapeTick(XComPlayerController PC)
+{
+	local UR_NetSpike Spike;
+	local XGGeoscape Geoscape;
+
+	Spike = GetSpike();
+	if (bCheckedGeoscapeClosed || Spike.ClientPostMissionTarget != class'UR_PostMission'.const.STAGE_GEOSCAPE && GeoscapeSeenTime == 0)
+		return;
+	if (!bCheckedGeoscape)
+	{
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none)
+			return;
+		if (GeoscapeSeenTime == 0)
+		{
+			GeoscapeSeenTime = Elapsed;
+			GeoscapeTimesBefore = Spike.NumHostTimes;
+		}
+		if (Elapsed - GeoscapeSeenTime < 18)
+			return;
+		bCheckedGeoscape = true;
+		Geoscape = `GAME.GetGeoscape();
+		Pass("client avenger: the host's geoscape opened here too");
+		Check(Geoscape.m_fTimeScale == 0, "client avenger: our geoscape's time does not run (" $ Geoscape.m_fTimeScale $ ")");
+		// (the test save's campaign is at its final mission: the game does not run the time then, the host sends its clock
+		// once; the clock running is checked in a real game)
+		Check(Spike.bClientHostTime && Geoscape.m_kDateTime.m_iDay == Spike.ClientHostTime.m_iDay && int(Geoscape.m_kDateTime.m_fTime) == int(Spike.ClientHostTime.m_fTime),
+			"client avenger: our clock is the host's (" $ Spike.NumHostTimes $ " time(s) received, " $ (Spike.NumHostTimes - GeoscapeTimesBefore) $ " on the geoscape, day " $ Geoscape.m_kDateTime.m_iDay $ " " $ int(Geoscape.m_kDateTime.m_fTime) $ " s)");
+		return;
+	}
+	if (Spike.ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_GEOSCAPE)
+		return;
+	if (GeoscapeLeftTime == 0)
+		GeoscapeLeftTime = Elapsed;
+	if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') != none && Elapsed - GeoscapeLeftTime < 15)
+		return;
+	bCheckedGeoscapeClosed = true;
+	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none, "client avenger: our geoscape closed with the host's");
+}
+
 /// Client on the host's Avenger, level 3 step 5: the host's squad screen opens here while the host is on it; the launch
 /// is greyed, our soldiers' entries editable (not removable), the others locked. Checked once.
 function ClientSquadTick(XComPlayerController PC)
@@ -2605,7 +2652,10 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		if (Elapsed - AvClientTime < 3)
 			return;
-		CheckScreenInactive(PC, AvScreenOpened);
+		if (AvScreenOpened == "UIStrategyMap")
+			Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none, "client avenger: the geoscape opened alone closes (the host's)");
+		else
+			CheckScreenInactive(PC, AvScreenOpened);
 		AvScreenOpened = "";
 		++AvClientStep;
 		AvClientTime = Elapsed;
@@ -3020,6 +3070,16 @@ function AvengerLaunchTick()
 			Finish();
 			return;
 		}
+		if (!bAvGeoscapeDone)
+		{
+			// Level 3: the geoscape is the host's; the player follows it, with our clock (UR_PostMission).
+			bAvGeoscapeDone = true;
+			Info("avenger: the host goes to the geoscape and lets the time run");
+			XComHQPresentationLayer(PC.Pres).UIEnterStrategyMap();
+			AvStep = 30;
+			NextPhase();
+			return;
+		}
 		AvMissionID = Chosen.ObjectID;
 		Info("avenger: launching " $ Chosen.GetMissionSource().DataName $ " (" $ Chosen.GeneratedMission.Plot.MapName $ ")");
 		Chosen.SelectSquad();
@@ -3053,6 +3113,29 @@ function AvengerLaunchTick()
 		SquadScreen.OnLaunchMission(none);
 		AvStep = 2;
 		NextPhase();
+		return;
+	case 30: // on the geoscape: the time runs
+		if (WaitTime < 8)
+			return;
+		AvStep = 31;
+		NextPhase();
+		return;
+	case 31:
+		if (WaitTime < 20)
+		{
+			`GAME.GetGeoscape().m_fTimeScale = 1800; // 30 min a second, like a scan
+			return;
+		}
+		`GAME.GetGeoscape().Pause();
+		XComHQPresentationLayer(PC.Pres).StrategyMap2D.CloseScreen();
+		AvStep = 32;
+		NextPhase();
+		return;
+	case 32: // back on the Avenger, then the mission
+		if (WaitTime < 10)
+			return;
+		AvStep = 0;
+		WaitTime = 200;
 		return;
 	case 10: // plan: one soldier in two to player 2, with the Co-op screen
 		if (WaitTime < 1)

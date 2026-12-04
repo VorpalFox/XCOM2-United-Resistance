@@ -126,6 +126,12 @@ var string LastRefusal;               // host: the reason of the last UR_Refused
 var int HostPostMissionStage;         // host: UR_PostMission stage sent last (after-action, loot, none)
 var string HostSquadKey, ClientSquadKey;  // the host's squad on its squad screen, sent last / received (UR_PostMission)
 var string HostLootKey, ClientLootKey;    // the host's loot screen items, sent last / received (UR_PostMission)
+var string HostTimeKey;                 // host: geoscape clock sent last (UR_PostMission.HostTimeTick)
+var float HostTimeSentAt;
+var X2StrategyGameRulesetDataStructures.TDateTime ClientHostTime; // client: the host's geoscape clock
+var bool bClientHostTime;
+var int NumHostTimes;                   // client: host clocks received (automated test)
+var float ClientMapExitTime;              // client: last time our geoscape was closed (the host not on it)
 var float ClientSquadShownTime;        // client: RealTimeSeconds of the last time the host's squad was shown again (UR_PostMission)
 var int ClientPostMissionTarget, ClientPostMissionShown, ClientPostMissionFrames; // client: the host's stage, the one shown here (UR_PostMission)
 var array<string> PlayerNames;
@@ -1458,6 +1464,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{
 		class'UR_Players'.static.OnBackInMenu(SenderSlot);
+	}
+	else if (Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME)
+	{
+		class'UR_PostMission'.static.OnReceiveTime(RawParams);
 	}
 	else if (Command == class'UR_PostMission'.const.CMD_POST_MISSION)
 	{
