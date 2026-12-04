@@ -51,3 +51,44 @@ Avant l'usage réel : le test avec un ami via Steam (mode Steam, DLC différents
 **Vu en test manuel (2026-12-04), à reprendre plus tard** :
 - ✅ **Écran de retour de mission et écran des butins** partagés (2026-12-04, `UR_PostMission`).
 - **Cinématiques de première visite d'une salle** (ex. le labo) : ne se jouent pas chez le client.
+
+## Playtest du 2026-12-04 (retour de l'utilisateur, `TESTING.md` section 7)
+
+Bilan : la boucle complète marche (mission avec un soldat donné au client, fin de mission, retour, après-mission, butins, Avenger, labo avec sa cinématique sans perte de connexion, recherche, ingénierie, construction, armurerie, commandement, recrutement, géoscape, escouade, mission suivante). Ce qu'il faut reprendre :
+
+### Bugs
+
+| # | Constat | Piste |
+|---|---------|-------|
+| B1 | **Bilan de mission** : le client peut appuyer sur « Continuer », ce qui cache seulement son bilan. | Le cacher ou le griser chez le client (l'hôte fait avancer tout le monde). |
+| B2 | **Après-mission** : les promotions faites par l'hôte n'arrivent pas chez le client (son icône « promouvoir » reste). | Rafraîchir l'écran à chaque historique reçu. |
+| B3 | **Après-mission** : en revenant de l'écran de promotion, tous les modèles 3D ont disparu (chez les deux). | À vérifier en solo sans le mod (bug du jeu ?). |
+| B4 | **Butins** : vides chez le client (« No items recovered »), pleins chez l'hôte. | Les butins sont lus au moment de l'ouverture : chez le client, l'état n'est pas encore là, ou déjà vidé. |
+| B5 | **Armurerie** : la ligne « AVENGER DE L'HÔTE : CONSULTATION SEULEMENT » apparaît deux fois, superposée. | Ne l'afficher que sur l'écran du dessus. |
+| B6 | **Armurerie** : en passant d'un soldat à l'autre avec les flèches du bas, d'un soldat d'un autre joueur vers le sien, les boutons ont l'air actifs mais restent bloqués. | Réappliquer le grisage quand le soldat affiché change (vérifier aussi chez l'hôte : bug du jeu ?). |
+| B7 | **Conflit d'équipement** : client puis hôte sur le même medikit : la liste de l'hôte ne se met pas à jour, les deux l'équipent (deux medikits équipés ; au déséquipement, le stock n'augmente pas : pas de duplication durable, mais un état faux). | Rafraîchir les écrans de l'hôte quand il applique un changement d'un client ; refuser chez l'hôte un objet qui n'est plus dans l'inventaire. |
+| B8 | **Géoscape** : le client peut y aller seul, faire défiler le temps (horloges désynchronisées), lancer un scan (le temps défile chez lui, le scan ne progresse pas), cliquer un lieu (le client reste bloqué jusqu'au déplacement suivant de l'hôte). Les événements de l'hôte (enquêtes, mission qui apparaît, combat) n'apparaissent pas chez le client. | Voir « Géoscape et temps » : à décider. |
+| B9 | Un soldat sans bras chez le client. | Probablement le client de test (pièces de DLC retirées, `UR_DlcParts`) : à confirmer avec un vrai joueur. |
+
+### Réactivité (le défaut le plus fréquent)
+
+Chez le client, un écran ouvert ne se met pas à jour quand l'hôte change quelque chose : recherche choisie, achat, construction, recrue, apparence d'un soldat. Il faut quitter et revenir. Pareil chez l'hôte pour un changement du client (apparence, équipement : d'où B7). À traiter en une fois : à chaque historique reçu (client) ou changement d'un client appliqué (hôte), rafraîchir l'écran ouvert (chaque écran a sa fonction de mise à jour ; à défaut, le fermer et le rouvrir).
+
+### Qui contrôle quels soldats (décisions à valider)
+
+- **Liste des soldats** (armurerie, caserne) : le nom de chaque soldat dans la couleur de son joueur. Plus tard, pour deux joueurs seulement : deux colonnes.
+- **L'hôte ne modifie plus les soldats des clients** (armurerie, escouade, promotions, renvoi), comme les clients pour les siens. Le renvoi d'un soldat : à son joueur ?
+- **Attribuer un soldat depuis sa fiche** : un bouton avant « Renvoyer » qui le donne au joueur suivant. Remplacerait le bouton « SOLDATS CO-OP » de l'écran d'escouade.
+- **Escouade : des places par joueur.** Les places de l'escouade sont réparties entre les joueurs présents, l'hôte d'abord, puis chaque client, au plus juste (4 places, 2 joueurs : hôte, hôte, client 1, client 1 ; 3 joueurs : hôte, hôte, client 1, client 2 ; 5 places, 3 joueurs : hôte, hôte, client 1, client 1, client 2). Chacun retire et choisit les soldats de **ses** places, parmi **ses** soldats (les autres absents de la liste de choix, ou grisés). Calcul : chaque joueur reçoit `places / joueurs` places, les `places % joueurs` restantes vont aux premiers (l'hôte d'abord).
+
+### Géoscape et temps (à discuter)
+
+Constat : le géoscape n'est pas partagé du tout (voir B8). Proposition : le temps et le géoscape appartiennent à l'hôte ; le client voit le géoscape de l'hôte quand l'hôte y est (comme l'écran d'escouade), en lecture seule : pas de scan, pas de déplacement, pas de défilement du temps, l'horloge de l'hôte ; les fenêtres de l'hôte (mission trouvée, enquête, combat) affichées chez lui, sans action. Le client ne va plus seul sur le géoscape (ou y va en lecture seule, l'horloge figée sur celle de l'hôte). Le niveau 4 pourra ensuite lui permettre de proposer une destination.
+
+### Fluidité et confort (plus tard)
+
+- Les passages mission → Avenger et Avenger → mission font passer le client par le menu principal : à supprimer (charger directement).
+- Au lancement d'une mission : chez le client, pas de vol ni d'écran de confirmation, les animations d'attente rechargées.
+- Les butins : un écran en lecture seule, que le client pourrait fermer quand il veut, sans attendre l'hôte.
+- Les cinématiques de première visite d'une salle ne se jouent pas chez le client ; les discussions de l'équipage (aléatoires) diffèrent entre les deux : à synchroniser si possible.
+- Les boutons du bas de l'écran d'escouade (fabrication, « rendre dispo ») restent accessibles au client, mais ce qu'ils ouvrent est grisé : acceptable.
