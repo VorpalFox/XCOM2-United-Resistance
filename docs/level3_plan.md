@@ -87,6 +87,18 @@ Chez le client, un écran ouvert ne se met pas à jour quand l'hôte change quel
 
 Fait le 2026-12-05 (`UR_PostMission`, étape `STAGE_GEOSCAPE`) : le géoscape est celui de l'hôte. Le client y entre et en sort avec l'hôte ; seul, il en est ressorti (« Réservé à l'hôte ») ; son temps reste en pause (`XGGeoscape.m_fTimeScale`), l'horloge affichée est celle de l'hôte (`CMD_GEOSCAPE_TIME`, toutes les 0,5 s quand elle change) ; les lieux de la carte ne répondent plus à sa souris. Reste : les fenêtres de l'hôte sur le géoscape (mission trouvée, enquête, combat) chez le client ; vérifier en jeu le défilement de l'horloge (la sauvegarde de test est à la mission finale : le jeu n'y fait pas avancer le temps) et le vol de l'Avenger.
 
+**Plan du géoscape (2026-12-05)** : ce qu'il reste pour que le client vive le géoscape de l'hôte.
+
+| # | Étape | Contenu |
+|---|-------|---------|
+| G1 | **Alertes de l'hôte** | Presque toutes les fenêtres du géoscape (mission trouvée, demande de la résistance, recherche terminée, installation construite, événement…) sont un même écran, `UIAlert`, construit à partir d'un nom d'alerte et d'un jeu de propriétés (`DynamicPropertySet` : noms, nombres, textes). L'hôte l'envoie quand il ouvre une alerte ; le client ouvre la même, en lecture seule (ses boutons d'action grisés, il peut la fermer), et elle se ferme chez lui quand l'hôte ferme la sienne. |
+| G2 | **Fenêtres de mission** | Quand l'hôte ouvre une mission sur la carte (`UIMission_*` : guérilla, conseil, retaliation…), la même fenêtre chez le client, en lecture seule, fermée avec celle de l'hôte ; le lancement mène à l'écran d'escouade (déjà partagé). |
+| G3 | **Mouvement** | Le vol de l'Avenger et la progression d'un scan chez le client : aujourd'hui son temps est en pause, il voit l'Avenger arriver d'un coup à destination. À étudier : envoyer la position et la progression, ou laisser son géoscape avancer en « visuel seulement ». |
+| G4 | **Autres écrans du géoscape** | Ceux qui ne sont pas des `UIAlert` (rapport de la résistance en fin de mois, opérations ADVENT, cinématiques des Élus…) : recenser en jeu, puis traiter comme G1 ou G2. |
+| G5 | **Vérification en jeu** | Horloge qui défile, scan, vol, alertes, mission lancée depuis le géoscape. |
+
+Ordre : G1 (le plus visible : les alertes arrivent sans cesse), G2, G5 (un playtest), puis G3 et G4 selon ce que le playtest montre.
+
 Proposition d'origine :
 
 Constat : le géoscape n'est pas partagé du tout (voir B8). Proposition : le temps et le géoscape appartiennent à l'hôte ; le client voit le géoscape de l'hôte quand l'hôte y est (comme l'écran d'escouade), en lecture seule : pas de scan, pas de déplacement, pas de défilement du temps, l'horloge de l'hôte ; les fenêtres de l'hôte (mission trouvée, enquête, combat) affichées chez lui, sans action. Le client ne va plus seul sur le géoscape (ou y va en lecture seule, l'horloge figée sur celle de l'hôte). Le niveau 4 pourra ensuite lui permettre de proposer une destination.
