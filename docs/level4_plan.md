@@ -15,7 +15,13 @@ Pour la campagne, ça ne marche pas :
 
 Chaque action demande donc : côté client, intercepter le geste de l'écran (comme `UR_UISquadSelect` intercepte le lancement) et envoyer l'intention ; côté hôte, une fonction qui refait ce que fait l'écran du jeu.
 
-## Questions à trancher (avec toi)
+## Décisions (2026-12-04, avec l'utilisateur)
+
+- **Droits** : décidés au fur et à mesure, action par action.
+- **Exécution** : immédiate, dès que le droit est donné (une confirmation seulement si une action le demande vraiment).
+- **Temps et missions** : en discussion, à partir du playtest du 2026-12-04 ([niveau 3, « Géoscape et temps »](level3_plan.md)).
+
+## Questions de départ
 
 1. **Qui a le droit de quoi ?** Proposition : un réglage de l'hôte par catégorie (recherche, fabrication, installations, personnel, opérations, résistance), désactivé par défaut. Ou bien tout ouvert, l'hôte gardant seulement le temps et les missions.
 2. **Faut-il une validation par l'hôte** (fenêtre « Joueur 2 veut construire une Infirmerie : accepter / refuser ») ou une exécution directe ? Proposition : directe, avec une notification chez tous (« Joueur 2 a lancé la recherche Armure… »). La validation pourrait être une option pour les actions coûteuses.
