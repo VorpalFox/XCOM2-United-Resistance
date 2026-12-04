@@ -77,6 +77,7 @@ var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the
 var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
+var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
@@ -2281,10 +2282,26 @@ function HostMissionEndTick()
 		}
 		if (AfterActionScreen() != none)
 		{
-			if (WaitTime > 5)
+			// The campaign is shared during it: the clients show it too (UR_PostMission); give them time to load it.
+			if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients && WaitTime < 180)
+				return;
+			if (AfterActionSince == 0)
+				AfterActionSince = Elapsed;
+			if (Elapsed - AfterActionSince > 40)
 			{
 				Info("mission end: the host validates the after-action screen");
 				AfterActionScreen().OnContinue();
+				AfterActionSince = 0;
+				WaitTime = 0;
+			}
+			return;
+		}
+		if (LootScreen() != none)
+		{
+			if (WaitTime > 15)
+			{
+				Info("mission end: the host closes the loot screen");
+				LootScreen().CloseScreen();
 				WaitTime = 0;
 			}
 			return;
@@ -3027,22 +3044,26 @@ function PlanSquadWithCoopScreen()
 	local UR_UICoopScreen Screen;
 	local array<XComGameState_Unit> Units;
 	local UIButton Button;
-	local int Idx, NumWrong;
+	local int Idx, NumWrong, Wanted, Clicks;
 
 	Screen = class'UR_UICoopScreen'.static.FindScreen();
 	if (!Check(Screen != none && class'UR_UICoopScreen'.static.IsPlanning(), "avenger: the button opens the Co-op screen in planning mode"))
 		return;
 	class'UR_Ownership'.static.GetSquadUnits(Units);
 	NumPlannedForClient = 0;
-	for (Idx = 0; Idx < Units.Length; Idx += 2)
+	// One in two to player 2, the others to the host (a soldier given to player 2 earlier, e.g. for the promotion test on
+	// the Avenger, may be in the squad: it goes back to the host).
+	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
+		Wanted = (Idx % 2 == 0) ? 1 : 0;
 		Button = Screen.FindSoldierButton(Units[Idx].ObjectID);
-		if (Button != none && class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != 1)
+		for (Clicks = 0; Button != none && Clicks < 4 && class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted; ++Clicks)
 			Button.OnClickedDelegate(Button);
-		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) == 1
-			&& InStr(Screen.GetOwnerShown(Units[Idx].ObjectID), class'UR_Players'.static.SlotHtmlColor(1)) >= 0)
+		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted)
+			++NumWrong;
+		else if (Wanted == 1 && InStr(Screen.GetOwnerShown(Units[Idx].ObjectID), class'UR_Players'.static.SlotHtmlColor(1)) >= 0)
 			++NumPlannedForClient;
-		else
+		else if (Wanted == 1)
 			++NumWrong;
 	}
 	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") planned for player 2 with the Co-op screen");
@@ -3202,6 +3223,74 @@ function ClientMissionEndTick()
 			return;
 		}
 		Pass("mission end: the host's Avenger opened after the mission");
+		MEStep = 8;
+		NextPhase();
+		return;
+	case 8: // the host's after-action screen here too (UR_PostMission), its Continue the host's
+		if (AfterActionScreen() == none)
+		{
+			if (WaitTime > 60)
+			{
+				Fail("mission end: no after-action screen here 60 s after the Avenger opened");
+				MEStep = 7;
+				NextPhase();
+			}
+			return;
+		}
+		if (WaitTime < 15)
+			return; // the squad's line-up first, then the screen's buttons
+		Pass("mission end: the host's after-action screen is shown here too");
+		Check(ContinueGreyed(), "mission end: its Continue button is greyed here");
+		AfterActionScreen().OnContinue();
+		Check(AfterActionScreen() != none, "mission end: its Continue is the host's (the screen stays)");
+		MEStep = 9;
+		NextPhase();
+		return;
+	case 9: // it closes when the host's does, then the loot screen
+		if (AfterActionScreen() != none)
+		{
+			if (WaitTime > 120)
+			{
+				Fail("mission end: the after-action screen did not close with the host's within 120 s");
+				MEStep = 7;
+				NextPhase();
+			}
+			return;
+		}
+		Pass("mission end: the after-action screen closed with the host's");
+		MEStep = 10;
+		NextPhase();
+		return;
+	case 10:
+		if (LootScreen() == none)
+		{
+			if (WaitTime > 30)
+			{
+				Fail("mission end: the host's loot screen was not shown here within 30 s");
+				MEStep = 7;
+				NextPhase();
+			}
+			return;
+		}
+		Pass("mission end: the host's loot screen is shown here too");
+		Check(ContinueGreyed(), "mission end: the loot screen's Continue button is greyed here");
+		LootScreen().CloseScreen();
+		Check(LootScreen() != none, "mission end: closing the loot screen is the host's (the screen stays)");
+		MEStep = 11;
+		NextPhase();
+		return;
+	case 11:
+		if (LootScreen() != none)
+		{
+			if (WaitTime > 60)
+			{
+				Fail("mission end: the loot screen did not close with the host's within 60 s");
+				MEStep = 7;
+				NextPhase();
+			}
+			return;
+		}
+		Pass("mission end: the loot screen closed with the host's");
 		MEStep = 7;
 		NextPhase();
 		return;
@@ -3228,6 +3317,24 @@ static function string DescribeScreenStack()
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 		Text $= (Idx > 0 ? ", " : "") $ PC.Pres.ScreenStack.Screens[Idx].Class.Name;
 	return Text;
+}
+
+/// The Avenger HUD's Continue button is there, greyed (UR_PostMission.GreyContinue).
+static function bool ContinueGreyed()
+{
+	local XComHQPresentationLayer Pres;
+
+	Pres = `HQPRES;
+	return Pres != none && Pres.m_kAvengerHUD != none && Pres.m_kAvengerHUD.NavHelp.ContinueButton != none
+		&& Pres.m_kAvengerHUD.NavHelp.ContinueButton.IsDisabled;
+}
+
+static function UIInventory_LootRecovered LootScreen()
+{
+	local XComPlayerController PC;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return (PC != none && PC.Pres != none) ? UIInventory_LootRecovered(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_LootRecovered')) : none;
 }
 
 static function UIAfterAction AfterActionScreen()

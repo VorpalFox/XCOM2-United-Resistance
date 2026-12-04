@@ -49,6 +49,5 @@ D'où l'architecture proposée, symétrique du tactique : le client fait tourner
 Avant l'usage réel : le test avec un ami via Steam (mode Steam, DLC différents).
 
 **Vu en test manuel (2026-12-04), à reprendre plus tard** :
-- **Écran de retour de mission** (soldats qui montent en grade, `UIAfterAction`) : pas encore partagé ; le client n'ouvre l'Avenger qu'après (l'hôte attend la fin de cet écran). À synchroniser.
-- **Écran des butins** : absent chez le client. Accessoire, en lecture seule : à reproduire.
+- ✅ **Écran de retour de mission et écran des butins** partagés (2026-12-04, `UR_PostMission`).
 - **Cinématiques de première visite d'une salle** (ex. le labo) : ne se jouent pas chez le client.

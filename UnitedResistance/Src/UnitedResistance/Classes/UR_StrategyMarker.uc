@@ -5,11 +5,13 @@
 
 class UR_StrategyMarker extends Actor;
 
-/// Level 3: the host shares the Avenger with the players (UR_NetSpike.HostStrategyTick).
+/// Level 3: the host shares the Avenger with the players (UR_NetSpike.HostStrategyTick); a client follows the host's screens
+/// of the return from a mission (UR_PostMission).
 event Tick(float DeltaTime)
 {
 	super.Tick(DeltaTime);
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().HostStrategyTick(DeltaTime);
+	class'UR_PostMission'.static.ClientTick();
 }
 
 defaultproperties

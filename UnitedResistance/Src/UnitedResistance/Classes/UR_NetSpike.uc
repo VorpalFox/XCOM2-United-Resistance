@@ -123,6 +123,8 @@ var bool bHostContentReceived;        // client: they arrived (before UR_Welcome
 var string ContentCheckedHost;        // client: address:port of the host whose lists were compared (popup once per host)
 var int NumContentPopups;             // client: popups shown (automated test)
 var string LastRefusal;               // host: the reason of the last UR_Refused (UR_Players.Refuse)
+var int HostPostMissionStage;         // host: UR_PostMission stage sent last (after-action, loot, none)
+var int ClientPostMissionTarget, ClientPostMissionShown; // client: the host's stage, the one shown here (UR_PostMission)
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
@@ -727,6 +729,7 @@ function HostStrategyTick(float DeltaTime)
 
 	if (!bHostingServer || bServerSuspended || `TACTICALRULES != none || GetRole() != "host")
 		return;
+	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
 	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
 		return; // the server may be restarted: wait for the check
 	if (GetOrSpawnHistorySender().IsSending())
@@ -778,9 +781,6 @@ function bool HostStrategyReady()
 	Pres = `HQPRES;
 	if (Pres == none || Pres.ScreenStack == none)
 		return false;
-	// Back from a mission: wait for the end of the after-action screen (the campaign changes a lot meanwhile).
-	if (Pres.ScreenStack.GetScreen(class'UIAfterAction') != none)
-		return false;
 	return Pres.ScreenStack.GetScreen(class'UIAvengerHUD') != none || Pres.ScreenStack.GetScreen(class'UIStrategyMap') != none;
 }
 
@@ -809,6 +809,7 @@ function ShareStrategy()
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_STRATEGY, Params);
 	class'UR_Players'.static.SendRoster();
+	class'UR_PostMission'.static.HostTick(true); // where the host is in the screens of the return (after-action, loot)
 }
 
 /// Client: UR_LoadStrategy and the full history both arrived: open the Avenger from the history (UR_HQGame: the
@@ -820,6 +821,7 @@ function TryLoadStrategy()
 	bLoadStrategyRequested = false;
 	bHistoryReceived = false;
 	bIsStrategyClient = true;
+	ClientPostMissionShown = class'UR_PostMission'.const.STAGE_NONE;
 	NumStrategyPartials = 0;
 	NumStrategyBlocked = 0;
 	NumStrategyForwarded = 0;
@@ -1453,6 +1455,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{
 		class'UR_Players'.static.OnBackInMenu(SenderSlot);
+	}
+	else if (Command == class'UR_PostMission'.const.CMD_POST_MISSION)
+	{
+		class'UR_PostMission'.static.OnReceive(RawParams);
 	}
 	else if (Command == CMD_LOAD_STRATEGY)
 	{

@@ -18,8 +18,8 @@ event OnInit(UIScreen Screen)
 	local WorldInfo World;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike == none || !Spike.bHostingServer)
-		return;
+	if (Spike == none || (!Spike.bHostingServer && !Spike.bIsStrategyClient))
+		return; // the marker's tick: the host shares, a client on the host's Avenger follows (UR_PostMission)
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none || XComHQPresentationLayer(PC.Pres) == none)
 		return;
@@ -27,6 +27,8 @@ event OnInit(UIScreen Screen)
 	foreach World.AllActors(class'UR_StrategyMarker', Marker)
 		return; // this map was handled already
 	World.Spawn(class'UR_StrategyMarker');
+	if (!Spike.bHostingServer)
+		return;
 	`log("Strategy: the host is on the Avenger (screen " $ Screen.Class.Name $ ")",, 'UnitedResistance');
 	Spike.OnHostLeftMission();
 }

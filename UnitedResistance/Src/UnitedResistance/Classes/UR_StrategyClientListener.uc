@@ -164,6 +164,9 @@ function DisableControls(UIPanel Panel, int Depth)
 		return;
 	foreach Panel.ChildPanels(Child)
 	{
+		// The after-action line-up: our own soldiers' entries (promote) stay active, see UR_PostMission.
+		if (UIAfterAction_ListItem(Child) != none && IsOwnSoldier(UIAfterAction_ListItem(Child).UnitReference.ObjectID))
+			continue;
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
 			|| Child.MCName == 'UR_ReadOnlyLine' || UIScrollbar(Child) != none)
 			continue;
