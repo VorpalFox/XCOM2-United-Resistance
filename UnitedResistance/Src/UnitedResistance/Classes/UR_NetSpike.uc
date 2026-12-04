@@ -778,6 +778,9 @@ function bool HostStrategyReady()
 	Pres = `HQPRES;
 	if (Pres == none || Pres.ScreenStack == none)
 		return false;
+	// Back from a mission: wait for the end of the after-action screen (the campaign changes a lot meanwhile).
+	if (Pres.ScreenStack.GetScreen(class'UIAfterAction') != none)
+		return false;
 	return Pres.ScreenStack.GetScreen(class'UIAvengerHUD') != none || Pres.ScreenStack.GetScreen(class'UIStrategyMap') != none;
 }
 
@@ -981,6 +984,10 @@ function SetClientGameClass(string GameClass)
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
+	// (automated test client only) the host's new unit states bring back the DLC body parts (measured after Gatecrasher:
+	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier), see UR_DlcParts.
+	if (bIsStrategyClient && class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		`log("Strategy: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced in the new frames",, 'UnitedResistance');
 	if (bIsStrategyClient)
 	{
 		++NumStrategyPartials;
