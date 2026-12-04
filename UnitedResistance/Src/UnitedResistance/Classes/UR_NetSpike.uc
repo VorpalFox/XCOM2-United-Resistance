@@ -114,6 +114,15 @@ var int NumTablesSent;                // host: UR_Ownership tables sent (automat
 var array<name> FramingTemplateNames;
 var array<UR_VisualizationHolder> FramingHolders;
 var int NumFramingLookAts;            // client: look-ats added by UR_Visualizations.AddSoloSourceLookAt
+
+// UR_ContentCheck: the DLCs and mods of each side
+var array<string> ContentPlayerIds, ContentDlcs, ContentMods; // host: the lists of each client, by player id
+var array<string> ContentWarnedIds;   // host: players whose popup was shown (once per player)
+var string HostContentDlcs, HostContentMods; // client: the host's lists
+var bool bHostContentReceived;        // client: they arrived (before UR_Welcome / UR_Refused)
+var string ContentCheckedHost;        // client: address:port of the host whose lists were compared (popup once per host)
+var int NumContentPopups;             // client: popups shown (automated test)
+var string LastRefusal;               // host: the reason of the last UR_Refused (UR_Players.Refuse)
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
@@ -234,6 +243,7 @@ function StartJoin(string Text)
 	bJoining = true;
 	JoinRefusal = "";
 	bReconnecting = false;
+	bHostContentReceived = false;
 	bLostHost = false;
 	bHostClosedSession = false;
 	if (class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController() != none)
@@ -1371,6 +1381,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		Sender = class'UR_Players'.static.GetString(RawParams); // build id
 		class'UR_Players'.static.OnHello(PlayerId, Message, Reason, Sender, class'UR_Players'.static.GetString(RawParams));
 	}
+	else if (Command == class'UR_ContentCheck'.const.CMD_CONTENT_CLIENT || Command == class'UR_ContentCheck'.const.CMD_CONTENT_HOST)
+	{
+		class'UR_ContentCheck'.static.OnReceive(Command, RawParams);
+	}
 	else if (Command == class'UR_Players'.const.CMD_WELCOME)
 	{
 		PlayerId = class'UR_Players'.static.GetString(RawParams);
@@ -1378,6 +1392,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		{
 			LocalSlot = class'UR_Players'.static.GetInt(RawParams);
 			Say("Welcomed by the host: you are player " $ (LocalSlot + 1));
+			class'UR_ContentCheck'.static.ClientCheck("");
 		}
 	}
 	else if (Command == class'UR_Players'.const.CMD_REFUSED)
@@ -1395,6 +1410,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			else
 			{
 				JoinRefusal = Reason;
+				class'UR_ContentCheck'.static.ClientCheck(Reason);
 				Say("Refused by the host: " $ JoinRefusal);
 				bJoining = false;
 				Leave();

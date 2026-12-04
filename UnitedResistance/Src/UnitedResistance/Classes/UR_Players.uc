@@ -194,6 +194,17 @@ static function bool IsPresent(int Slot)
 /// id already in use).
 static function OnHello(string PlayerId, string PlayerName, string Token, string BuildId, string Dlcs)
 {
+	// Our DLCs and mods first (the same connection keeps the order): the client compares them with its own when the
+	// answer comes (UR_ContentCheck). Then our popup, once per player.
+	class'UR_ContentCheck'.static.SendLocal(class'UR_ContentCheck'.const.CMD_CONTENT_HOST, PlayerId);
+	GetSpike().LastRefusal = "";
+	AnswerHello(PlayerId, PlayerName, Token, BuildId, Dlcs);
+	if (GetSpike().LastRefusal != REASON_DUPLICATE_ID)
+		class'UR_ContentCheck'.static.HostCheck(PlayerId, PlayerName, GetSpike().LastRefusal);
+}
+
+static function AnswerHello(string PlayerId, string PlayerName, string Token, string BuildId, string Dlcs)
+{
 	local UR_NetSpike Spike;
 	local int Slot, SlotState;
 
@@ -288,6 +299,7 @@ static function Refuse(string PlayerId, string Reason)
 	local array<byte> Params;
 
 	class'UR_NetSpike'.static.Say("Player refused (" $ Reason $ ")");
+	GetSpike().LastRefusal = Reason;
 	AddString(PlayerId, Params);
 	AddString(Reason, Params);
 	SendToSlot(ALL_SLOTS, CMD_REFUSED, Params);
@@ -537,6 +549,7 @@ static function SendHello()
 {
 	local array<byte> Params;
 
+	class'UR_ContentCheck'.static.SendLocal(class'UR_ContentCheck'.const.CMD_CONTENT_CLIENT, class'UR_Settings'.static.GetPlayerId()); // before the hello
 	AddString(class'UR_Settings'.static.GetPlayerId(), Params);
 	AddString(class'UR_NetSpike'.static.GetLocalPlayerName(), Params);
 	AddString(GetSpike().HelloToken, Params);

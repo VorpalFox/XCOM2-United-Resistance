@@ -54,6 +54,16 @@ m_strReady="Ready to end the turn: %NAMES"
 m_strHost="the host"
 m_strPlayer="player %N"
 
+[UR_ContentCheck]
+m_strTitle="Different content from the host"
+m_strHostTitle="Different content: %PLAYER"
+m_strBlocking="<font color='#bf1e2e'>BLOCKING</font>: %REASON"
+m_strMods="<font color='#e69831'>Different mods</font>: a mod that changes the gameplay (units, items, rules) on one side only can desync the game; a visual mod is harmless."
+m_strDlcs="<font color='#fdce2b'>Different cosmetic DLCs</font>: no effect on the game (a body part from a DLC a player lacks shows as a basic one on their side)."
+m_strOnlyHost="Only the host has: %LIST"
+m_strOnlyYou="Only you have: %LIST"
+m_strOnlyPlayer="Only %PLAYER has: %LIST"
+
 [UR_Players]
 m_strHost="Host"
 m_strPlayer="Player %N"

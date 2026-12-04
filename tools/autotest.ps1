@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-CampaignEnd] [-FromAvenger] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -18,6 +18,7 @@ param(
     [switch]$LoadInMission,
     [switch]$CampaignEnd,
     [switch]$FromAvenger,
+    [switch]$ContentDiff,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -79,7 +80,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
         "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "CampaignEnd=$(if ($CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "FromAvenger=$(if ($FromAvenger) { 'True' } else { 'False' })",
-        "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })"
+        "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
+        "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
 

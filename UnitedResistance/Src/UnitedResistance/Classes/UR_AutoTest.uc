@@ -40,6 +40,7 @@ var config bool LoadInMission; // with MissionEnd: the host loads the save again
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
 var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
+var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
 const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2Camera_FrameAbility,X2Camera_FrameVisualizationActions,X2Camera_LookAtActor_AIReveal,X2Camera_LookAtActorTimed,X2Camera_LookAtActor,X2Camera_LookAtLocationTimed,X2Camera_LookAtLocation,X2Camera_LookAtEnemyHead,X2Camera_MidpointTimed,X2Camera_Midpoint,X2Camera_OTSTargeting,X2Camera_OTSReactionFireShooter,X2Camera_OTSReactionFireTarget,X2Camera_OverTheShoulder,X2Camera_MatineePodReveal,X2Camera_Matinee,X2Camera_Cinescript,X2Camera_ReflexActionReveal,X2Camera_TheLostReveal,X2Camera_RushCam,X2Camera_Fixed,X2Camera_FollowCursor";

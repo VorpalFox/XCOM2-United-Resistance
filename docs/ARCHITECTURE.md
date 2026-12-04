@@ -145,6 +145,7 @@ Vue d'ensemble :
 | `UR_UICoopScreen`, `UR_UIWaitPlayers` | `UIScreen` | hôte + client / hôte | un écran | Écran « Co-op » (joueurs, soldats, attribution par l'hôte) ; attente des joueurs au premier partage d'une mission |
 | `UR_Settings` | `Object` (config) | hôte + client | — | Dernière adresse saisie, identifiant de joueur |
 | `UR_Players` | `Object` (statique) | hôte + client | — | Plusieurs joueurs : liste des joueurs et places, adressage des commandes, appel après une fermeture |
+| `UR_ContentCheck` | `Object` (statique) | hôte + client | — | DLC et mods de chaque côté (`Helpers.GetInstalledDLCNames` / `GetInstalledModNames`), échangés à la connexion : une fenêtre, une fois (client : par hôte ; hôte : par joueur), un paragraphe par gravité : bloquant (raison du refus), mods différents (un mod de gameplay d'un seul côté peut désynchroniser), DLC cosmétiques différents (sans effet). Couleur de la fenêtre : rouge si bloquant, jaune si des mods diffèrent |
 | `UR_AbilityRules` | `Object` (statique) | hôte | — | Règle du piratage qui retrouve `UR_UIHackingScreen` |
 | `UR_Visualizations` | `Object` (statique) | hôte + client | — | Copies de fonctions de visualisation du jeu, avec le comportement solo en session (mise en overwatch) |
 | `UR_HostRuleset` | `X2TacticalGameRuleset` | hôte (tout jeu solo) | une mission | Capacités des unités apparues en cours de mission, comme en solo ; serveur fermé pendant la création d'une nouvelle mission |
@@ -541,6 +542,7 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | `UR_Hello` | C → H | string identifiant, string nom, string jeton, string build, string DLC de gameplay | Le client se présente (sans préfixe : il n'a pas encore de place). La connexion existe dès `CreateClient`, mais une commande envoyée avant que l'hôte l'ait acceptée est perdue : le client répète `UR_Hello` toutes les 2 s (`HELLO_RETRY_INTERVAL`) jusqu'à la réponse, 60 s au plus. Même identifiant et même jeton : l'hôte répond de nouveau `UR_Welcome`, sans rien changer. |
 | `UR_Welcome` | H → C (tous) | string identifiant, int place | Accepté : le client dont c'est l'identifiant prend cette place. |
 | `UR_Refused` | H → C (tous) | string identifiant, string raison | Refusé : ce client (s'il n'a pas encore de place) se déconnecte et affiche la raison. Pour `REASON_DUPLICATE_ID`, il tire un nouvel identifiant et renvoie `UR_Hello`. |
+| `UR_ContentC` / `UR_ContentH` | C → H avant `UR_Hello` / H → C avant `UR_Welcome` ou `UR_Refused` | string identifiant, string DLC (`|` entre eux, sans ceux de gameplay), string mods | Listes de DLC et de mods de chaque côté, comparées par `UR_ContentCheck` (même connexion : l'ordre est gardé) |
 | `UR_Roster` | H → C (tous) | int nombre, puis (string nom, int état) par place | Liste des joueurs. |
 | `UR_RollCall` / `UR_Present` | H → C (tous) / C → H | — | Appel après une fermeture de connexion. |
 | `UR_MissionEnd` | H → C (tous) | — | L'hôte a quitté la mission partagée : les clients reviennent au menu en restant dans la session. |
