@@ -21,6 +21,9 @@ var bool bLastSelectedUnitCouldAct;
 var int MissionEndCheckedIndex;
 var bool bMissionEndSeen;
 var bool bMissionEndShown;
+var float MissionEndSeenTime;
+
+const MISSION_END_MAX_WAIT = 8.0; // CheckMissionEnd: seconds the summary waits for the end's visualization at most
 
 const CONTROL_CHECK_INTERVAL = 0.25;
 
@@ -103,11 +106,15 @@ function CheckMissionEnd()
 		MissionEndCheckedIndex = LastIndex;
 		if (!bMissionEndSeen)
 			return;
+		MissionEndSeenTime = WorldInfo.RealTimeSeconds;
+		`log("ClientRuleset: the host's mission ended (frame " $ Index $ "), the summary shows once the visualization is done",, 'UnitedResistance');
 	}
-	if (!`XCOMVISUALIZATIONMGR.VisualizerIdleAndUpToDateWithHistory())
+	// The end may never be "idle" on the client (measured: black screen until the host left): show it anyway after a while.
+	if (!`XCOMVISUALIZATIONMGR.VisualizerIdleAndUpToDateWithHistory() && WorldInfo.RealTimeSeconds - MissionEndSeenTime < MISSION_END_MAX_WAIT)
 		return;
 	bMissionEndShown = true;
-	`log("ClientRuleset: the host's mission ended, showing the mission summary",, 'UnitedResistance');
+	`log("ClientRuleset: showing the mission summary (visualization idle=" $ `XCOMVISUALIZATIONMGR.VisualizerIdleAndUpToDateWithHistory()
+		$ ", waited " $ int(WorldInfo.RealTimeSeconds - MissionEndSeenTime) $ " s)",, 'UnitedResistance');
 	if (`REPLAY.bInTutorial || MissionSourceIs('MissionSource_Final') || MissionSourceIs('MissionSource_LostAndAbandoned'))
 		return;
 	if (class'XComGameState_HeadquartersAlien'.static.WasChosenOnMission() && !MissionSourceIs('MissionSource_ChosenStronghold'))
