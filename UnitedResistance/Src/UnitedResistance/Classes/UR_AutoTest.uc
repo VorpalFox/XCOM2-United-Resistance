@@ -50,8 +50,9 @@ const TILE_SIZE = 96.0;
 const GRENADE_ABILITIES = "ThrowGrenade,LaunchGrenade";
 const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hack_Scan,IntrusionProtocol,IntrusionProtocol_Chest,IntrusionProtocol_Workstation,IntrusionProtocol_ObjectiveChest,IntrusionProtocol_Scan,HaywireProtocol";
 const MAX_HACKS = 2;
+const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
-const AV_CLIENT_DONE = 15;     // AvClientStep once the checks on the Avenger are over
+const AV_CLIENT_DONE = 21;     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
 var bool bActive;
@@ -73,7 +74,9 @@ var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the player changed its soldier)
-var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14); AV_CLIENT_DONE: over
+var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20); AV_CLIENT_DONE: over
+var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
+var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
@@ -946,7 +949,7 @@ static function SubmitNickname(XComGameState_Unit Unit, string Nickname)
 }
 
 /// Level 3, step 4: the same change sent to the host without our checks (as a bug would): the host must refuse it.
-static function ForceSendNickname(XComGameState_Unit Unit, string Nickname)
+static function ForceSendNickname(XComGameState_Unit Unit, string Nickname, optional int BaseFrame = -1)
 {
 	local XComGameState NewGameState;
 	local XComGameStateContext_ChangeContainer Context;
@@ -959,7 +962,7 @@ static function ForceSendNickname(XComGameState_Unit Unit, string Nickname)
 	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
 	Unit.SetUnitName(Unit.GetFirstName(), Unit.GetLastName(), Nickname);
 	Context = XComGameStateContext_ChangeContainer(NewGameState.GetContext());
-	Context.ChangeInfo = class'UR_StrategyChanges'.static.MakeTag(GetSpike().LocalSlot, `XCOMHISTORY.GetNumGameStates(), NoNewIDs) $ Context.ChangeInfo;
+	Context.ChangeInfo = class'UR_StrategyChanges'.static.MakeTag(GetSpike().LocalSlot, BaseFrame >= 0 ? BaseFrame : `XCOMHISTORY.GetNumGameStates(), NoNewIDs) $ Context.ChangeInfo;
 	class'UR_NetSpike'.static.GetNetMgr().SendGameState(NewGameState, `XCOMHISTORY.GetCurrentHistoryIndex());
 	`XCOMHISTORY.CleanupPendingGameState(NewGameState);
 }
@@ -2442,6 +2445,7 @@ function AvengerClientTick(XComPlayerController PC)
 	local XComGameState_HeadquartersXCom XComHQ;
 	local int Idx, NumEnabled, NumStates, NumBlocked;
 	local UIArmory_Loadout Loadout;
+	local UICustomize Customize;
 	local string Found;
 	local XComGameState_Unit Unit;
 
@@ -2644,9 +2648,185 @@ function AvengerClientTick(XComPlayerController PC)
 		Loadout = UIArmory_Loadout(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_Loadout'));
 		if (Loadout != none)
 			Loadout.CloseScreen();
+		AvClientStep = 15;
+		AvClientTime = Elapsed;
+		break;
+	case 15:
+		// A change of our soldier built on an old version of the campaign (the soldier changed since): the host refuses it.
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Unit = CrewSoldier(0);
+		AvNumRefused = GetSpike().NumStrategyRefused;
+		ForceSendNickname(Unit, TEST_STALE_NICKNAME, Unit.GetParentGameState().HistoryIndex);
+		AvClientStep = 16;
+		AvClientTime = Elapsed;
+		break;
+	case 16:
+		if (GetSpike().NumStrategyRefused == AvNumRefused)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: the host did not answer the change built on an old version within 15 s");
+				AvClientStep = AV_CLIENT_DONE;
+			}
+			return;
+		}
+		Check(CrewSoldier(0).GetNickName(true) != TEST_STALE_NICKNAME, "client avenger: the host refused a change of our soldier built on an old version of the campaign");
+		// Our soldier's customization (appearance, name...), opened from its armory like the menu's entry.
+		HQPres.UIArmory_MainMenu(CrewSoldier(0).GetReference());
+		AvClientStep = 17;
+		AvClientTime = Elapsed;
+		break;
+	case 17:
+		if (Elapsed - AvClientTime < 3)
+			return;
+		Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+		if (!Check(Armory != none, "client avenger: our soldier's armory opens"))
+		{
+			AvClientStep = 19;
+			break;
+		}
+		PC.Pres.UICustomize_Menu(CrewSoldier(0), Armory.ActorPawn);
+		AvClientStep = 18;
+		AvClientTime = Elapsed;
+		break;
+	case 18:
+		if (Elapsed - AvClientTime < 3)
+			return;
+		Customize = UICustomize(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize'));
+		if (Check(Customize != none, "client avenger: our soldier's customization opens"))
+		{
+			Check(class'UR_StrategyClientListener'.static.CountActiveControls(Customize, Found) > 0,
+				"client avenger: our soldier's customization is active, not greyed (" $ Found $ ")");
+			Customize.CloseScreen();
+		}
+		Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+		if (Armory != none)
+			Armory.CloseScreen();
+		AvClientStep = 19;
+		AvClientTime = Elapsed;
+		break;
+	case 19:
+		// A promotion (an ability bought), like the promotion screen's confirmation, if our soldier has one to choose.
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Unit = OwnPromotableSoldier();
+		if (Unit == none)
+		{
+			Info("client avenger: none of our soldiers has an ability to choose, promotion not tested");
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
+		AvPromoUnitID = Unit.ObjectID;
+		AvNumAbilities = Unit.m_SoldierProgressionAbilties.Length;
+		AvNumAccepted = GetSpike().NumStrategyAccepted;
+		if (!SubmitPromotion(Unit))
+		{
+			Info("client avenger: our soldier has no ability to choose (rank " $ Unit.GetRank() $ "), promotion not tested");
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
+		AvClientStep = 20;
+		AvClientTime = Elapsed;
+		break;
+	case 20:
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AvPromoUnitID));
+		if (Unit.m_SoldierProgressionAbilties.Length == AvNumAbilities)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: the ability bought for our soldier did not come back from the host within 15 s ("
+					$ (GetSpike().NumStrategyAccepted - AvNumAccepted) $ " accepted, see the log)");
+				AvClientStep = AV_CLIENT_DONE;
+			}
+			return;
+		}
+		Pass("client avenger: the promotion of our soldier applied by the host (" $ AvNumAbilities $ " -> " $ Unit.m_SoldierProgressionAbilties.Length
+			$ " abilities), back after " $ int(Elapsed - AvClientTime) $ " s");
 		AvClientStep = AV_CLIENT_DONE;
 		break;
 	}
+}
+
+/// Host, level 3 step 4: a crew soldier (not the first two: renamed by the player, kept by the host) with an ability to
+/// choose goes to player 2; one with a class and room for a rank is ranked up first if none has one.
+function GivePromotableSoldier()
+{
+	local XComGameState NewGameState;
+	local XComGameState_Unit Unit, Candidate;
+	local int Idx;
+
+	for (Idx = 2; CrewSoldier(Idx) != none; ++Idx)
+	{
+		Unit = CrewSoldier(Idx);
+		if (Unit.HasAvailablePerksToAssign())
+		{
+			Candidate = Unit;
+			break;
+		}
+		if (Candidate == none && Unit.GetRank() >= 1 && Unit.GetSoldierClassTemplate() != none
+			&& Unit.GetRank() < Unit.GetSoldierClassTemplate().GetMaxConfiguredRank())
+			Candidate = Unit;
+	}
+	if (Candidate == none)
+	{
+		Info("avenger: no soldier to promote for the player, promotion not tested");
+		return;
+	}
+	if (!Candidate.HasAvailablePerksToAssign())
+	{
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: rank up a soldier");
+		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Candidate.ObjectID));
+		Unit.RankUpSoldier(NewGameState, Unit.GetSoldierClassTemplate().DataName);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+		Info("avenger: " $ Unit.GetFullName() $ " ranked up (rank " $ Unit.GetRank() $ ") for the player's promotion");
+	}
+	class'UR_Ownership'.static.SetPlannedOwner(Candidate.ObjectID, 1);
+}
+
+/// Client: our first soldier with an ability to choose, none if none.
+static function XComGameState_Unit OwnPromotableSoldier()
+{
+	local XComGameState_Unit Unit;
+	local int Idx;
+
+	for (Idx = 0; CrewSoldier(Idx) != none; ++Idx)
+	{
+		Unit = CrewSoldier(Idx);
+		if (Unit.HasAvailablePerksToAssign() && class'UR_Ownership'.static.GetStoredPlayerId(Unit) == class'UR_Settings'.static.GetPlayerId())
+			return Unit;
+	}
+	return none;
+}
+
+/// Level 3, step 4: buys the first ability our soldier may choose, like UIArmory_Promotion.ConfirmAbilitySelection.
+/// False if it has none to choose.
+static function bool SubmitPromotion(XComGameState_Unit Unit)
+{
+	local XComGameState NewGameState;
+	local XComGameState_Unit UpdatedUnit;
+	local int Rank, Branch;
+
+	if (Unit == none || !Unit.HasAvailablePerksToAssign())
+		return false;
+	for (Rank = 0; Rank < Unit.GetRank(); ++Rank)
+	{
+		// BuySoldierProgressionAbility says yes, changing nothing, to an ability already bought: skip the ranks chosen.
+		if (Unit.m_SoldierProgressionAbilties.Find('iRank', Rank) != INDEX_NONE)
+			continue;
+		for (Branch = 0; Branch < 4; ++Branch)
+		{
+			NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: soldier promotion");
+			UpdatedUnit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+			if (UpdatedUnit.BuySoldierProgressionAbility(NewGameState, Rank, Branch))
+			{
+				`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+				return true;
+			}
+			`XCOMHISTORY.CleanupPendingGameState(NewGameState);
+		}
+	}
+	return false;
 }
 
 /// The screen (by class name) is open, nothing in it is active; then closed (except the geoscape: the host goes on).
@@ -2733,8 +2913,10 @@ function AvengerLaunchTick()
 			// Level 3, step 4: the crew's first soldier is the player's, it renames it (AvengerClientTick).
 			if (CrewSoldier(0) != none)
 				class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(0).ObjectID, 1);
+			// And a soldier with a promotion to choose (ranked up here if needed): the player buys an ability.
+			GivePromotableSoldier();
 		}
-		if (WaitTime < 150 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 100))
+		if (WaitTime < 190 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 140))
 			return;
 		if (HostAvengerSince > 0 && !bAvChangesChecked)
 		{

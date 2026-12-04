@@ -93,6 +93,10 @@ function ApplyTo(UIScreen Screen)
 		DisableDismiss(Screen);
 		return;
 	}
+	// Its customization too (appearance, name, country, voice, weapon): on leaving, the game submits the soldier ("Unit
+	// Customize") and its weapon ("Weapon Customize"), which go to the host like the armory's changes.
+	if (UICustomize(Screen) != none && IsOwnSoldier(UICustomize(Screen).UnitRef.ObjectID))
+		return;
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
