@@ -176,6 +176,10 @@ var int PendingRemoteHackOption;      // host: the client's choice, if it arrive
 
 // Disconnection / reconnection
 var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
+var int TransferKind;                  // client: on the way with the host (1 to its mission, 2 back to its Avenger): UR_UITransfer over the main menu
+var int NumTransferScreens;            // client: transfer screens shown (tests)
+var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s) with the transfer screen up
+var int HostPlace;                     // client: where the host is (UR_Players.CMD_HOST_PLACE: 0 main menu, 1 mission, 2 Avenger; -1 unknown)
 var bool bRejoinPending;              // client: the connection to the host was lost in a mission, join it again from the main menu
 var int NumFullHistoriesInMission;    // client: full histories received while already in the shared mission (URResendHistory)
 
@@ -855,6 +859,7 @@ function TryLoadStrategy()
 	bLoadStrategyRequested = false;
 	bHistoryReceived = false;
 	bIsStrategyClient = true;
+	TransferKind = 0; // (its screen goes with the main menu)
 	ClientGeoscapeSent = -1; // tell the host where we are
 	ClientPostMissionShown = class'UR_PostMission'.const.STAGE_NONE;
 	NumStrategyPartials = 0;
@@ -952,6 +957,7 @@ function TryLoadSharedMission()
 	// rebuilding everything from the history exactly like a saved game.
 	MapCommand = "open" @ GetPlotMapName() $ "?game=" $ ClientGameClass;
 	bIsSharedMissionClient = true;
+	TransferKind = 0; // (its screen goes with the main menu)
 	`log("Load mission: '" $ MapCommand $ "'",, 'UnitedResistance');
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
 	PC.ConsoleCommand(MapCommand);
@@ -1054,8 +1060,11 @@ function OnConnectionClosed(int ConnectionIdx)
 		bLostHost = true; // welcomed, the connection to the host closed on the main menu: PollJoin reconnects
 	if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
 	{
-		// The host left the Avenger (it creates a mission: SuspendServer) or stopped: back to the main menu, join again.
+		// The host left the Avenger (it creates a mission: SuspendServer) or stopped: back to the main menu, join again
+		// (hidden by UR_UITransfer).
 		bRejoinPending = true;
+		TransferKind = 1;
+		HostPlace = -1;
 		Say("Connection to the host lost on the Avenger: back to the main menu to join again");
 		UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(1.0, false, 'ReturnToMainMenu');
 	}
@@ -1064,6 +1073,8 @@ function OnConnectionClosed(int ConnectionIdx)
 		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
 			UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
 		bRejoinPending = true;
+		TransferKind = 2;
+		HostPlace = -1;
 		Say("Connection to the host lost: back to the main menu to join again");
 		UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
 	}
@@ -1080,6 +1091,8 @@ function OnMissionEnd()
 	if (!bIsSharedMissionClient)
 		return; // on the main menu already
 	bMissionEnded = true;
+	TransferKind = 2; // back with the host (its Avenger; its main menu after a skirmish: UR_ShellListener then shows the menu)
+	HostPlace = -1;
 	if (`TACTICALRULES != none)
 		ReturnToMenuAfterMissionEnd();
 	// else: the map is loading, StartClientReplay goes back once it is there
@@ -1504,6 +1517,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_AlertSync'.const.CMD_ALERT)
 	{
 		class'UR_AlertSync'.static.OnReceiveAlert(RawParams);
+	}
+	else if (Command == class'UR_Players'.const.CMD_HOST_PLACE)
+	{
+		HostPlace = class'UR_Players'.static.GetInt(RawParams);
+		`log("The host is " $ (HostPlace == 0 ? "on its main menu" : (HostPlace == 1 ? "in a mission" : "on its Avenger")),, 'UnitedResistance');
 	}
 	else if (Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT)
 	{

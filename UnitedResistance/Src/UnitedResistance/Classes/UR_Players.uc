@@ -35,6 +35,7 @@ const CMD_REFUSED = "UR_Refused";   // H -> C (all): string player id, string re
 const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string name, int state) per slot
 const CMD_ROLL_CALL = "UR_RollCall"; // H -> C (all)
 const CMD_PRESENT = "UR_Present";   // C -> H
+const CMD_HOST_PLACE = "UR_HostPlace"; // H -> C (all): int where the host is: 0 main menu, 1 mission, 2 Avenger (UR_UITransfer)
 const CMD_SUMMARY_SHOWN = "UR_Summary"; // H -> C (all): the host's mission summary is on screen (UR_HostSync): the clients show theirs
 const CMD_MISSION_END = "UR_MissionEnd"; // H -> C (all): the host left the mission, back to the main menu (session kept)
 const CMD_IN_MENU = "UR_InMenu";    // C -> H: back on the main menu after a mission, ready for the next one
@@ -200,8 +201,20 @@ static function OnHello(string PlayerId, string PlayerName, string Token, string
 	class'UR_ContentCheck'.static.SendLocal(class'UR_ContentCheck'.const.CMD_CONTENT_HOST, PlayerId);
 	GetSpike().LastRefusal = "";
 	AnswerHello(PlayerId, PlayerName, Token, BuildId, Dlcs);
+	if (GetSpike().LastRefusal == "")
+		SendHostPlace();
 	if (GetSpike().LastRefusal != REASON_DUPLICATE_ID)
 		class'UR_ContentCheck'.static.HostCheck(PlayerId, PlayerName, GetSpike().LastRefusal);
+}
+
+/// Host: where we are, to the players (a player on the way with us hides its main menu until it gets there:
+/// UR_UITransfer).
+static function SendHostPlace()
+{
+	local array<byte> Params;
+
+	AddInt(`TACTICALRULES != none ? 1 : (`HQPRES != none ? 2 : 0), Params);
+	SendToSlot(ALL_SLOTS, CMD_HOST_PLACE, Params);
 }
 
 static function AnswerHello(string PlayerId, string PlayerName, string Token, string BuildId, string Dlcs)
@@ -632,7 +645,7 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
 		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == CMD_SUMMARY_SHOWN || Command == class'UR_Ownership'.const.CMD_PLAN
 		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY
-		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN || Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE || Command == class'UR_SquadReady'.const.CMD_READY_STATE || Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT;
+		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN || Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE || Command == class'UR_SquadReady'.const.CMD_READY_STATE || Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT || Command == CMD_HOST_PLACE;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.

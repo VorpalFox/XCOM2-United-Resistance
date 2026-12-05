@@ -63,9 +63,36 @@ event OnInit(UIScreen Screen)
 	if (Spike.bHostingServer)
 		Spike.OnHostLeftMission();
 	CreateBox(Shell);
+	// On the way with the host (its mission, or back to its Avenger): our main menu stays hidden.
+	if (Spike.TransferKind != 0 && Shell.Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UITransfer') == none)
+	{
+		Shell.Movie.Pres.ScreenStack.Push(Shell.Spawn(class'UR_UITransfer', Shell.Movie.Pres));
+		++Spike.NumTransferScreens;
+		`log("Transfer: on the way with the host (" $ (Spike.TransferKind == 1 ? "its mission" : "back") $ "), our main menu hidden",, 'UnitedResistance');
+	}
 	LastSignature = "";
 	Shell.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the screen
 	Poll();
+}
+
+/// The transfer screen (UR_UITransfer) goes when the join fails, or once we are with a host that is on its main menu
+/// (a skirmish ended): then the main menu is the place.
+function UpdateTransferScreen(UR_NetSpike Spike, string JoinState)
+{
+	local UIScreen Transfer;
+
+	Transfer = FindShell() != none ? FindShell().Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UITransfer') : none;
+	if (Transfer == none)
+		return;
+	if (JoinState == "refused" || JoinState == "failed" || JoinState == "closed" || JoinState == ""
+		|| (JoinState == "connected" && Spike.HostPlace == 0)
+		|| ++Spike.TransferPolls > 480) // (4 minutes at most: never stuck behind it)
+	{
+		`log("Transfer: the main menu shown again (join " $ JoinState $ ", host place " $ Spike.HostPlace $ ")",, 'UnitedResistance');
+		Spike.TransferKind = 0;
+		Spike.TransferPolls = 0;
+		Transfer.CloseScreen();
+	}
 }
 
 static function UIShell FindShell()
@@ -140,6 +167,7 @@ function Poll()
 	if ((Spike.bHostingServer || Spike.IsJoiningOrConnected()) && class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController() != none)
 		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().bIgnoreNetworkMessages = true;
 	JoinState = Spike.PollJoin(POLL_INTERVAL);
+	UpdateTransferScreen(Spike, JoinState);
 	if (Spike.bHostingServer)
 		class'UR_Players'.static.UpdatePresence(); // players who left the session (roll call)
 

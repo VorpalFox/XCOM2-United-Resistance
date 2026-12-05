@@ -91,3 +91,8 @@ m_strReady="READY"
 m_strNotReady="NOT READY AFTER ALL"
 m_strReadyLine="READY: %READY  -  WAITING FOR: %WAITING"
 m_strNobody="nobody"
+
+[UR_UITransfer]
+m_strToMission="ON THE WAY TO THE MISSION WITH THE HOST"
+m_strToAvenger="ON THE WAY BACK WITH THE HOST"
+m_strConnecting="Joining the host, one moment..."
