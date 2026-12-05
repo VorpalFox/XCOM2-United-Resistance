@@ -134,6 +134,9 @@ var bool bClientHostTime;
 var int NumHostTimes;                   // client: host clocks received (automated test)
 // UR_GeoscapeSync: the time waits for every player on the geoscape
 var array<string> HostMissionKeys;       // host: its mission windows' missions sent ("screen:mission")
+var array<string> HostNarrativeKeys;     // host: the narrative moments in its queues at the last tick, already sent (UR_NarrativeSync)
+var int NumNarrativesSent, NumNarrativesPlayed; // host: narrative moments sent; client: played (UR_NarrativeSync)
+var array<string> NarrativesPlayed;      // client: the host's narrative moments played here (paths)
 var array<string> HostAlertIds;          // host: its alerts sent to the clients (UR_AlertSync)
 var array<string> ClientAlertHostIds, ClientAlertScreenNames; // client: the host's alerts shown here, and our screens
 var array<int> GeoscapeReadySlots;
@@ -1503,6 +1506,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_AlertSync'.static.OnReceiveAlert(RawParams);
 	}
+	else if (Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE)
+	{
+		class'UR_NarrativeSync'.static.OnReceive(RawParams);
+	}
 	else if (Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN)
 	{
 		class'UR_AlertSync'.static.OnReceiveHostScreen(RawParams);
@@ -1514,6 +1521,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE)
 	{
 		class'UR_AlertSync'.static.OnReceiveClose(RawParams);
+	}
+	else if (Command == class'UR_StrategyChanges'.const.CMD_DISMISS)
+	{
+		if (GetRole() == "host")
+			class'UR_StrategyChanges'.static.OnDismiss(SenderSlot, RawParams);
 	}
 	else if (Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT)
 	{

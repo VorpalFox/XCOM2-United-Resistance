@@ -38,6 +38,9 @@ simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool b
 {
 	local UR_NetSpike Spike;
 
+	// The dismissal of our own soldier: the host runs it (only its player may dismiss a soldier).
+	if (class'UR_StrategyChanges'.static.TryForwardDismiss(Context))
+		return false;
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike != none)
 		++Spike.NumStrategyBlocked;

@@ -24,6 +24,7 @@
 
 class UR_StrategyChanges extends Object;
 
+const CMD_DISMISS = "UR_Dismiss";              // C -> H (slot): int soldier: the player dismisses its soldier (armory "Dismiss")
 const CMD_SQUAD_SLOT = "UR_SquadSlot";          // C -> H (slot): int squad slot, int soldier (0: empty) (level 3, squad slots)
 const CMD_STRATEGY_RESULT = "UR_StrategyResult"; // H -> C (slot): int accepted (0/1), string reason
 const TAG_PREFIX = "UR|";                        // ChangeInfo of a forwarded state: UR|slot|base frame|new ObjectIDs (a,b)|original info
@@ -95,6 +96,73 @@ static function ReceiveResult(array<byte> Params)
 	++Spike.NumStrategyRefused;
 	`log("StrategyChanges: the host refused our change: " $ Reason,, 'UnitedResistance');
 	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+}
+
+/// Client, the armory's "Dismiss" confirmed for one of our soldiers: the game's order (XComGameStateContext_HeadquartersOrder,
+/// FireStaff: crew, staff slot, items back in the Avenger's inventory) is the host's to run (UR_StrategyClientRuleset
+/// catches it here). True if sent.
+static function bool TryForwardDismiss(XComGameStateContext Context)
+{
+	local XComGameStateContext_HeadquartersOrder Order;
+	local array<byte> Params;
+
+	Order = XComGameStateContext_HeadquartersOrder(Context);
+	if (Order == none || Order.InputContext.OrderType != eHeadquartersOrderType_FireStaff
+		|| !class'UR_StrategyClientListener'.static.IsOwnSoldier(Order.InputContext.AcquireObjectReference.ObjectID))
+		return false;
+	`log("StrategyChanges: dismissing our soldier " $ Order.InputContext.AcquireObjectReference.ObjectID $ ", sent to the host",, 'UnitedResistance');
+	class'UR_Players'.static.AddInt(Order.InputContext.AcquireObjectReference.ObjectID, Params);
+	class'UR_Players'.static.SendToHost(CMD_DISMISS, Params);
+	++GetSpike().NumStrategyForwarded;
+	return true;
+}
+
+/// Host: a player dismisses one of its soldiers (only its player may: the host's armory greys it for the others).
+static function OnDismiss(int PlayerSlot, array<byte> Params)
+{
+	local XComGameState_Unit Unit;
+	local StateObjectReference UnitRef;
+	local string Reason;
+
+	UnitRef.ObjectID = class'UR_Players'.static.GetInt(Params);
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitRef.ObjectID));
+	if (Unit == none || !Unit.IsSoldier())
+		Reason = "soldier " $ UnitRef.ObjectID $ " not found";
+	else if (class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID) != PlayerSlot)
+		Reason = Unit.GetFullName() $ " is not the player's";
+	else if (class'XComGameState_HeadquartersXCom'.static.AnyTutorialObjectivesInProgress())
+		Reason = "the tutorial is in progress";
+	else if (`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none && UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).XComHQ.Squad.Find('ObjectID', UnitRef.ObjectID) != INDEX_NONE)
+		Reason = Unit.GetFullName() $ " is in the squad being prepared";
+	if (Reason != "")
+	{
+		`log("StrategyChanges: dismissal by the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " refused: " $ Reason,, 'UnitedResistance');
+		++GetSpike().NumStrategyRefused;
+		SendResult(PlayerSlot, false, Reason);
+		return;
+	}
+	// our screens showing it go first (an armory of a dismissed soldier would point at nothing)
+	CloseScreensOfUnit(UnitRef.ObjectID);
+	class'UIUtilities_Strategy'.static.GetXComHQ().FireStaff(UnitRef);
+	++GetSpike().NumStrategyApplied;
+	`log("StrategyChanges: " $ Unit.GetFullName() $ " dismissed by the " $ class'UR_Players'.static.SlotName(PlayerSlot),, 'UnitedResistance');
+	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
+	SendResult(PlayerSlot, true, "");
+}
+
+/// Host: closes our armory and customization screens of this soldier (from the top).
+static function CloseScreensOfUnit(int UnitID)
+{
+	local UIScreen Screen;
+	local int Idx;
+
+	for (Idx = `HQPRES.ScreenStack.Screens.Length - 1; Idx >= 0; --Idx)
+	{
+		Screen = `HQPRES.ScreenStack.Screens[Idx];
+		if ((UIArmory(Screen) != none && UIArmory(Screen).GetUnitRef().ObjectID == UnitID)
+			|| (UICustomize(Screen) != none && UICustomize(Screen).UnitRef.ObjectID == UnitID))
+			Screen.CloseScreen();
+	}
 }
 
 /// Client: put this soldier (0: none) in this slot of the host's squad screen (one of our slots, one of our soldiers).

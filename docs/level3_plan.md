@@ -50,7 +50,7 @@ Avant l'usage réel : le test avec un ami via Steam (mode Steam, DLC différents
 
 **Vu en test manuel (2026-12-04), à reprendre plus tard** :
 - ✅ **Écran de retour de mission et écran des butins** partagés (2026-12-04, `UR_PostMission`).
-- **Cinématiques de première visite d'une salle** (ex. le labo) : ne se jouent pas chez le client.
+- ✅ **Cinématiques de première visite d'une salle** (ex. le labo) et autres moments narratifs (répliques des conseillers, vidéos) : joués chez le client avec l'hôte (2026-12-05, `UR_NarrativeSync`, voir ARCHITECTURE).
 
 ## Playtest du 2026-12-04 (retour de l'utilisateur, `TESTING.md` section 7)
 
@@ -85,6 +85,7 @@ Chez le client, un écran ouvert ne se met pas à jour quand l'hôte change quel
 Fait le 2026-12-05 (test `-FromAvenger`, à revoir en jeu) :
 - **Noms en couleur** : dans toutes les listes de soldats, le nom dans la couleur de son joueur (`UR_UIPersonnel_SoldierListItem`, entrée de liste remplacée : sans risque, le jeu ne la cherche pas par sa classe).
 - **L'hôte ne modifie plus les soldats des clients** : leur armurerie et leur personnalisation sont grisées chez lui (rendues en passant sur un des siens), comme chez le client pour ceux des autres. Le renvoi reste à l'hôte.
+- **Renvoi d'un soldat** (décision du 2026-12-05) : réservé à son joueur. Chez le client, « Renvoyer » est actif sur ses soldats ; l'ordre du jeu (`FireStaff`) est intercepté et envoyé à l'hôte (`UR_StrategyChanges.CMD_DISMISS`), qui vérifie le joueur et renvoie le soldat. L'hôte ne peut pas renvoyer ceux des clients (leur armurerie est grisée chez lui).
 - **Bouton « JOUEUR : … »** sur la fiche d'un soldat, chez l'hôte : donne le soldat au joueur suivant (`UR_Ownership.CyclePlannedOwner`). Le bouton « SOLDATS CO-OP » de l'écran d'escouade reste pour l'instant.
 - **Places d'escouade par joueur** (`UR_Ownership.SquadSlotOwner`, réparties comme ci-dessous) : chacun retire et choisit les soldats de ses places, parmi ses soldats ; les places des autres sont verrouillées et estompées, leurs soldats grisés dans la liste de choix. Le choix du client part à l'hôte (`UR_StrategyChanges.CMD_SQUAD_SLOT`), qui vérifie place et soldat puis l'applique sur son écran.
 

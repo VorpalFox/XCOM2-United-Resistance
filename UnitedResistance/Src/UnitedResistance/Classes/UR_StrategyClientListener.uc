@@ -123,17 +123,14 @@ function ApplyTo(UIScreen Screen)
 	if (IsFreeScreen(Screen))
 		return;
 	// Level 3, step 4: our own soldier's armory screens stay active (the changes go to the host, UR_StrategyChanges),
-	// except dismissing the soldier (a change of the crew: the host's).
+	// dismissing it too (the host runs it: UR_StrategyChanges.TryForwardDismiss).
 	if (UIArmory(Screen) != none && ArmorySoldierChanged(Screen) && IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
 	{
 		EnableControls(Screen, 0);
 		RefreshArmoryScreen(Screen); // the game greys again what it greys itself
 	}
 	if (UIArmory(Screen) != none && IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
-	{
-		DisableDismiss(Screen);
 		return;
-	}
 	// Its customization too (appearance, name, country, voice, weapon): on leaving, the game submits the soldier ("Unit
 	// Customize") and its weapon ("Weapon Customize"), which go to the host like the armory's changes.
 	if (UICustomize(Screen) != none && IsOwnSoldier(UICustomize(Screen).UnitRef.ObjectID))
@@ -345,24 +342,6 @@ function DisableMapItems(UIPanel Panel, int Depth)
 			continue;
 		}
 		DisableMapItems(Child, Depth + 1);
-	}
-}
-
-/// Armory main menu of our soldier: only its "dismiss" entry greyed.
-function DisableDismiss(UIScreen Screen)
-{
-	local UIArmory_MainMenu MainMenu;
-	local UIListItemString Entry;
-	local int Idx;
-
-	MainMenu = UIArmory_MainMenu(Screen);
-	if (MainMenu == none || MainMenu.List == none)
-		return;
-	for (Idx = 0; Idx < MainMenu.List.ItemCount; ++Idx)
-	{
-		Entry = UIListItemString(MainMenu.List.GetItem(Idx));
-		if (Entry != none && Entry.Text == MainMenu.m_strDismiss && !Entry.bDisabled)
-			Entry.SetDisabled(true, m_strHostOnly);
 	}
 }
 

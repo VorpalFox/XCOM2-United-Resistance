@@ -52,7 +52,8 @@ const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hac
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
-const AV_CLIENT_DONE = 21;     // AvClientStep once the checks on the Avenger are over
+const AV_CLIENT_DONE = 23;
+const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
 var bool bActive;
@@ -74,10 +75,12 @@ var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the player changed its soldier)
-var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20); AV_CLIENT_DONE: over
+var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20), dismissal (21, 22); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
+var int AvDismissID, AvHostSoldierID; // AvengerClientTick: our soldier dismissed, the host's soldier we try to dismiss
 var bool bCheckedClientSummary; // client, mission end: its summary checked against the host's
+var bool bHostNarrativePlayed;  // host on the Avenger: TEST_NARRATIVE played
 var int HostCustomizeStep;     // host on the Avenger: the player's soldier's customization watched while the player renames it (1 armory, 2 customization)
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
 var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
@@ -1437,6 +1440,8 @@ function ClientTick()
 			Check(bCheckedAlertShown && bCheckedAlertClosed, "client: saw the host's alert open and close before the mission");
 			Check(bCheckedMissionWindowShown && bCheckedMissionWindowClosed, "client: saw the host's mission window open and close before the mission");
 			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
+			Check(Spike.NarrativesPlayed.Find(TEST_NARRATIVE) != INDEX_NONE,
+				"client: the host's narrative moment played here too (" $ Spike.NumNarrativesPlayed $ " played)");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -3093,9 +3098,75 @@ function AvengerClientTick(XComPlayerController PC)
 			$ (GetSpike().NumScreenRefreshes - AvNumRefreshes) $ " refresh(es))");
 		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel') != none)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel').CloseScreen();
+		AvClientStep = 21;
+		AvClientTime = Elapsed;
+		break;
+	case 21:
+		// Dismissal: only its player may (the host runs it). Like the armory's "Dismiss" confirmed: XComHQ.FireStaff.
+		if (Elapsed - AvClientTime < 2)
+			return;
+		PickDismissSoldiers();
+		if (AvDismissID == 0)
+		{
+			Info("client avenger: no soldier of ours out of the squad to dismiss, dismissal not tested");
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		if (AvHostSoldierID > 0)
+			XComHQ.FireStaff(MakeRef(AvHostSoldierID)); // blocked here: not ours
+		XComHQ.FireStaff(MakeRef(AvDismissID));
+		AvClientStep = 22;
+		AvClientTime = Elapsed;
+		break;
+	case 22:
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		if (XComHQ.Crew.Find('ObjectID', AvDismissID) != INDEX_NONE)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: our soldier was not dismissed by the host within 15 s (see the log)");
+				AvClientStep = AV_CLIENT_DONE;
+			}
+			return;
+		}
+		Pass("client avenger: our soldier dismissed, done by the host (" $ int(Elapsed - AvClientTime) $ " s)");
+		if (AvHostSoldierID > 0)
+			Check(XComHQ.Crew.Find('ObjectID', AvHostSoldierID) != INDEX_NONE, "client avenger: a soldier of the host cannot be dismissed from here");
 		AvClientStep = AV_CLIENT_DONE;
 		break;
 	}
+}
+
+/// Client, dismissal test: one of our soldiers out of the squad (not the first of the crew, renamed earlier), and one
+/// of the host's out of the squad.
+function PickDismissSoldiers()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local int Idx;
+
+	AvDismissID = 0;
+	AvHostSoldierID = 0;
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	GetCrewUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (!Units[Idx].IsSoldier() || XComHQ.Squad.Find('ObjectID', Units[Idx].ObjectID) != INDEX_NONE || Units[Idx].ObjectID == CrewSoldier(0).ObjectID)
+			continue;
+		if (AvDismissID == 0 && class'UR_StrategyClientListener'.static.IsOwnSoldier(Units[Idx].ObjectID))
+			AvDismissID = Units[Idx].ObjectID;
+		else if (AvHostSoldierID == 0 && class'UR_Ownership'.static.OwnerSlotOf(Units[Idx].ObjectID) == class'UR_Players'.const.HOST_SLOT)
+			AvHostSoldierID = Units[Idx].ObjectID;
+	}
+}
+
+static function StateObjectReference MakeRef(int ObjectID)
+{
+	local StateObjectReference Ref;
+
+	Ref.ObjectID = ObjectID;
+	return Ref;
 }
 
 /// The visible scan buttons of the panel's tree (UIScanButton).
@@ -3310,6 +3381,13 @@ function AvengerLaunchTick()
 			HostCustomizeStep = 2;
 			PC.Pres.UICustomize_Menu(CrewSoldier(0), UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu')).ActorPawn);
 		}
+		// The host's narrative moments (room cinematics, advisors' lines) play on the players' games too.
+		if (HostAvengerSince > 0 && !bHostNarrativePlayed && Elapsed - HostAvengerSince > 30)
+		{
+			bHostNarrativePlayed = true;
+			Check(PC.Pres.UINarrative(XComNarrativeMoment(DynamicLoadObject(TEST_NARRATIVE, class'XComNarrativeMoment'))),
+				"avenger: we play a narrative moment (" $ TEST_NARRATIVE $ ")");
+		}
 		if (WaitTime < 190 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 140))
 			return;
 		if (HostAvengerSince > 0 && !bAvChangesChecked)
@@ -3475,6 +3553,8 @@ function AvengerLaunchTick()
 	case 32: // back on the Avenger: the soldier detail of the player's soldier (greyed here, its "player" button)
 		if (WaitTime < 10)
 			return;
+		if (CrewSoldierOf(1) == none && CrewSoldier(1) != none)
+			class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(1).ObjectID, 1); // (the player dismissed its other one)
 		if (!Check(CrewSoldierOf(1) != none, "avenger: the player has a soldier"))
 		{
 			AvStep = 0;
