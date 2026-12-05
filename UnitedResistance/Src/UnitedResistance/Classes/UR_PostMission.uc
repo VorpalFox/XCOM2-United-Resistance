@@ -303,10 +303,9 @@ static function ClientTick()
 		`log("PostMission: the host is back on the Avenger, the screens of the return close here",, 'UnitedResistance');
 		if (AfterAction != none)
 			AfterAction.CloseLikeHost();
-		// The loot screen: its own closing ends the return (ExitPostMissionSequence; its game states are blocked here).
-		if (Loot != none)
-			Loot.CloseScreen();
-		else if (Shown == STAGE_AFTER_ACTION)
+		// The loot screen: an overlay, closed by the player when it wants (rule of playtest 3; its own closing ends the
+		// return: ExitPostMissionSequence, its game states blocked here).
+		if (Loot == none && Shown == STAGE_AFTER_ACTION)
 			ExitLikeHost(Pres);
 	}
 	Spike.ClientPostMissionShown = Target;

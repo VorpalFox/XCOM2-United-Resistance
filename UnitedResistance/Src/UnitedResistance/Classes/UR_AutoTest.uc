@@ -2510,7 +2510,7 @@ function LogNetTransfer()
 function HostCheckPlayerSoldierDetail(XComPlayerController PC)
 {
 	local UIArmory_MainMenu Armory;
-	local UIButton Give;
+	local UIListItemString Give;
 	local int Idx, NumEnabled, UnitID;
 
 	Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
@@ -2523,12 +2523,12 @@ function HostCheckPlayerSoldierDetail(XComPlayerController PC)
 			++NumEnabled;
 	}
 	Check(class'UR_Ownership'.static.OwnerSlotOf(UnitID) == 1 && NumEnabled == 0, "avenger: the player's soldier is greyed here (" $ NumEnabled $ " entries not)");
-	Give = UIButton(Armory.GetChildByName('UR_GiveSoldier', false));
-	if (Check(Give != none && Give.bIsVisible, "avenger: the soldier detail has the player button (" $ (Give != none ? Give.Text : "none") $ ")"))
+	Give = class'UR_StrategyClientListener'.static.GiveEntry(Armory);
+	if (Check(Give != none && Give.bIsVisible, "avenger: the soldier detail has the player entry, last in its list (" $ (Give != none ? Give.Text : "none") $ ")"))
 	{
 		// each player gives its own soldiers (decision of 2026-12-05): greyed here, a click does nothing
-		Check(Give.IsDisabled, "avenger: the player button is greyed on the player's soldier here");
-		Give.OnClickedDelegate(Give);
+		Check(Give.bDisabled, "avenger: the player entry is greyed on the player's soldier here");
+		Armory.List.OnItemClicked(Armory.List, Armory.List.GetItemIndex(Give));
 		Check(class'UR_Ownership'.static.GetPlannedOwner(UnitID) == 1, "avenger: the host cannot give the player's soldier");
 	}
 	Armory.CloseScreen();
@@ -3239,15 +3239,15 @@ function AvengerClientTick(XComPlayerController PC)
 		Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
 		if (Elapsed - AvClientTime < 3)
 			return;
-		if (AvClientTime > 0 && Armory != none && UIButton(Armory.GetChildByName('UR_GiveSoldier', false)) != none && AvNumAccepted >= 0)
+		if (AvClientTime > 0 && Armory != none && class'UR_StrategyClientListener'.static.GiveEntry(Armory) != none && AvNumAccepted >= 0)
 		{
-			if (!Check(!UIButton(Armory.GetChildByName('UR_GiveSoldier', false)).IsDisabled, "client avenger: our soldier's detail has an active player button"))
+			if (!Check(!class'UR_StrategyClientListener'.static.GiveEntry(Armory).bDisabled, "client avenger: our soldier's detail has an active player entry"))
 			{
 				Armory.CloseScreen();
 				AvClientStep = AV_CLIENT_DONE;
 				break;
 			}
-			UIButton(Armory.GetChildByName('UR_GiveSoldier', false)).OnClickedDelegate(UIButton(Armory.GetChildByName('UR_GiveSoldier', false)));
+			Armory.List.OnItemClicked(Armory.List, Armory.List.GetItemIndex(class'UR_StrategyClientListener'.static.GiveEntry(Armory)));
 			AvNumAccepted = -1; // clicked
 			AvClientTime = Elapsed;
 			return;
@@ -4009,17 +4009,23 @@ function ClientMissionEndTick()
 		NextPhase();
 		return;
 	case 11:
-		if (LootScreen() != none)
+		// an overlay: it stays when the host closes its own (rule of playtest 3); we close it, with our CLOSE button
+		if (GetSpike().ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_LOOT || WaitTime < 5)
 		{
-			if (WaitTime > 60)
+			if (WaitTime > 90)
 			{
-				Fail("mission end: the loot screen did not close with the host's within 60 s");
+				Fail("mission end: the host did not leave its loot screen within 90 s");
 				MEStep = 7;
 				NextPhase();
 			}
 			return;
 		}
-		Pass("mission end: the loot screen closed with the host's");
+		if (Check(LootScreen() != none, "mission end: the loot screen stays here after the host closed its own"))
+		{
+			if (Check(UIButton(LootScreen().GetChildByName('UR_DismissButton', false)) != none, "mission end: it has a CLOSE button here"))
+				UIButton(LootScreen().GetChildByName('UR_DismissButton', false)).OnClickedDelegate(UIButton(LootScreen().GetChildByName('UR_DismissButton', false)));
+			Check(LootScreen() == none, "mission end: we closed it");
+		}
 		MEStep = 7;
 		NextPhase();
 		return;

@@ -97,8 +97,7 @@ function Poll()
 static function bool IsFreeScreen(UIScreen Screen)
 {
 	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none
-		|| UIInventory_LootRecovered(Screen) != none // an overlay: shown with the host's, closed when the player wants (C2)
-		|| UIResearchReport(Screen) != none // idem (C12)
+		|| (IsOverlayScreen(Screen) && UIStrategyPolicy(Screen) == none) // overlays: their own buttons only close them
 		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
 		|| UIPersonnel_Armory(Screen) != none
 		|| (Screen.Class == class'UIPersonnel' && UIPersonnel(Screen).onSelectedDelegate == none) // a soldier list to look at
@@ -280,21 +279,31 @@ function ArrangeClientAlert(UIAlert Alert)
 	`log("StrategyClient: the host's alert " $ Alert.DisplayPropertySet.SecondaryRoutingKey $ ": its action is the host's, a close button here",, 'UnitedResistance');
 }
 
-/// Client, a window of the host here (UR_AlertSync: end of month, a faction, a research report...) that is not an alert:
-/// a CLOSE button at the bottom (its own button may need the Avenger's navigation, absent on the geoscape: measured, a
-/// research report could not be closed).
+/// The game's overlay windows (rule of 2026-12-05, playtest 3: shown with the host's, closed by each player on its own
+/// game, never with the host's): alerts, the loot screen, research report, faction, end of month, Chosen...
+static function bool IsOverlayScreen(UIScreen Screen)
+{
+	return UIAlert(Screen) != none || UIInventory_LootRecovered(Screen) != none || UIResearchReport(Screen) != none
+		|| UIFactionPopup(Screen) != none || UIRewardsRecap(Screen) != none || UIAdventOperations(Screen) != none
+		|| UIResistanceReport_ChosenEvents(Screen) != none || UIResistanceReport_FactionEvents(Screen) != none
+		|| UIChosenLevelUp(Screen) != none || UIChosenFragmentRecovered(Screen) != none || UIStrategyPolicy(Screen) != none;
+}
+
+/// Client, an overlay (IsOverlayScreen) or a window of the host here (UR_AlertSync) that is not an alert: a CLOSE button
+/// at the top, under the read-only line (its own button may need the Avenger's navigation, absent on the geoscape:
+/// measured, a research report and two faction windows could not be closed; at the bottom it was not seen).
 function AddDismissButton(UIScreen Screen)
 {
 	local UIButton Button;
 	local UR_NetSpike Spike;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike == none || Spike.ClientAlertScreenNames.Find(string(Screen.Name)) == INDEX_NONE
-		|| Screen.GetChildByName('UR_DismissButton', false) != none)
+	if (Spike == none || Screen.GetChildByName('UR_DismissButton', false) != none
+		|| (!IsOverlayScreen(Screen) && Spike.ClientAlertScreenNames.Find(string(Screen.Name)) == INDEX_NONE))
 		return;
 	Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_DismissButton', class'UR_AlertSync'.default.m_strClose, OnClientAlertClose);
-	Button.AnchorBottomCenter();
-	Button.SetPosition(-60, -60);
+	Button.AnchorTopCenter();
+	Button.SetPosition(-60, 75);
 }
 
 function OnClientAlertClose(UIButton Button)
@@ -382,39 +391,57 @@ static function LockOthersInPicker(UIPersonnel Picker)
 	}
 }
 
-/// Soldier detail, every player: "PLAYER: <name>" (whose soldier it is); on our own soldiers a click gives it to the
-/// next player (for the next missions); greyed on the others' (each player gives its own: decision of 2026-12-05).
+/// Soldier detail, every player: an entry "PLAYER: <name>" at the end of its list, after Dismiss (the game knows its
+/// entries by their place: one before Dismiss would run the dismissal; playtest: the button at the top was not seen).
+/// On our own soldiers a click gives it to the next player (for the next missions); greyed on the others' (each player
+/// gives its own: decision of 2026-12-05).
 function UpdateGiveButton(UIArmory_MainMenu Screen)
 {
-	local UIButton Button;
+	local UIListItemString Entry;
 	local string Label;
 	local bool bOurs;
+	local int Idx;
 
-	Button = UIButton(Screen.GetChildByName('UR_GiveSoldier', false));
+	if (Screen.List == none || Screen.List.ItemCount == 0)
+		return;
+	for (Idx = 0; Idx < Screen.List.ItemCount; ++Idx)
+	{
+		if (Screen.List.GetItem(Idx).Tag == 'UR_GiveEntry')
+			Entry = UIListItemString(Screen.List.GetItem(Idx));
+	}
 	Label = Repl(default.m_strGiveTo, "%PLAYER", class'UR_Players'.static.ColoredSlotLabel(class'UR_Ownership'.static.OwnerSlotOf(Screen.GetUnitRef().ObjectID)));
 	bOurs = IsOwnSoldier(Screen.GetUnitRef().ObjectID);
-	if (Button == none)
+	if (Entry == none)
 	{
-		Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_GiveSoldier', Label, OnGiveSoldierClicked);
-		Button.AnchorTopCenter();
-		Button.SetPosition(-90, 34);
+		Entry = Screen.Spawn(class'UIListItemString', Screen.List.ItemContainer);
+		Entry.Tag = 'UR_GiveEntry';
+		Entry.InitListItem(Label);
 	}
-	else if (Button.Text != Label)
+	else if (Entry.Text != Label)
 	{
-		Button.SetText(Label);
+		Entry.SetText(Label);
 	}
-	if (Button.IsDisabled == bOurs)
-		Button.SetDisabled(!bOurs, default.m_strOtherPlayer);
+	if (Entry.bDisabled == bOurs)
+		Entry.SetDisabled(!bOurs, default.m_strOtherPlayer);
+	// its click (the list's: the game's handler knows its own entries by their place, ours is past them)
+	if (bOurs && Screen.List.OnItemClicked != OnArmoryEntryClicked)
+		Screen.List.OnItemClicked = OnArmoryEntryClicked;
 }
 
-function OnGiveSoldierClicked(UIButton Button)
+/// The soldier detail's list, our soldier: our entry gives it; the game's entries as the game (UIArmory_MainMenu.OnItemClicked).
+function OnArmoryEntryClicked(UIList List, int ItemIndex)
 {
 	local UIArmory_MainMenu Screen;
 	local int UnitID;
 
-	Screen = UIArmory_MainMenu(Button.ParentPanel);
+	Screen = UIArmory_MainMenu(List.Screen);
 	if (Screen == none)
 		return;
+	if (List.GetItem(ItemIndex) == none || List.GetItem(ItemIndex).Tag != 'UR_GiveEntry')
+	{
+		Screen.OnItemClicked(List, ItemIndex);
+		return;
+	}
 	UnitID = Screen.GetUnitRef().ObjectID;
 	if (!IsOwnSoldier(UnitID))
 		return;
@@ -425,11 +452,24 @@ function OnGiveSoldierClicked(UIButton Button)
 	UpdateGiveButton(Screen);
 }
 
-/// Our own panels on the game's screens (the line, the geoscape line, the player button, READY): left as they are.
+/// The soldier detail's "player" entry (UpdateGiveButton), none if not there.
+static function UIListItemString GiveEntry(UIArmory_MainMenu Screen)
+{
+	local int Idx;
+
+	for (Idx = 0; Screen.List != none && Idx < Screen.List.ItemCount; ++Idx)
+	{
+		if (Screen.List.GetItem(Idx).Tag == 'UR_GiveEntry')
+			return UIListItemString(Screen.List.GetItem(Idx));
+	}
+	return none;
+}
+
+/// Our own panels on the game's screens (the line, the geoscape line, READY, CLOSE): left as they are.
 static function bool IsOurPanel(UIPanel Panel)
 {
-	return Panel.MCName == 'UR_ReadOnlyLine' || Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_GiveSoldier'
-		|| Panel.MCName == 'UR_ReadyButton' || Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_DismissButton';
+	return Panel.MCName == 'UR_ReadOnlyLine' || Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_ReadyButton'
+		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_DismissButton';
 }
 
 function OnHostReadyClicked(UIButton Button)
