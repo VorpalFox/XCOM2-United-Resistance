@@ -1,0 +1,42 @@
+# Ce que le mode multi change au comportement solo (audit du code du jeu)
+
+En session, le jeu se croit en partie multijoueur : `IsSinglePlayerGame()` est faux et `IsMultiplayerGame()` vrai dès qu'une connexion existe. Tout ce que le jeu réserve au solo disparaît alors, chez l'hôte comme chez le client. Cet audit recense ces tests dans le code source du jeu (`SrcOrig`, environ 340 occurrences) et les classe. Il ne couvre pas le code natif (C++), invisible ; ce qui s'y cache ne se verra qu'en jeu.
+
+Rappel : pendant la **création** d'une mission, l'hôte ferme son serveur (`UR_NetSpike.SuspendServer`) ; les tests faits à ce moment-là voient donc une partie solo. Ce sont ceux faits **pendant** la mission (serveur rouvert) qui posent problème.
+
+## Déjà traité par le mod
+
+| Comportement | Où (jeu) | Traitement |
+|---|---|---|
+| Création de la mission : aliens, cinématiques d'arrivée, objectifs, introduction | `X2TacticalGameRuleset` (2548, 2780), `XComParcelManager` (1963), `XComGameStateContext_TacticalGameRule` (375) | Serveur fermé pendant la création |
+| Chances de toucher, lance de stase, suppression, capacité de l'ombre liée | `X2AbilityToHitCalc_StandardAim`, `_StasisLance`, `X2Effect_Suppression`, `X2Effect_SpawnShadowbindUnit` | Remplacements de classes `UR_…` |
+| Caméra qui suit l'unité, sortie de couvert | `X2Action_CameraFollowUnit`, `X2Action_ExitCover` | Remplacements `UR_Action_…` |
+| Capacités des unités apparues en cours de mission (filtre « disponible en multi ») | `X2TacticalGameRuleset` (877) | `UR_HostRuleset` |
+| Piratage | `X2Action_Hack` | `UR_UIHackingScreen` |
+| Perte de connexion, messages de déconnexion | `XComTacticalController` (2690, 2760, 2961, 3042), `XComMPTacticalController` | Gestion du mod (reconnexion, retour au menu) |
+
+## À rétablir (perdu en co-op)
+
+| # | Comportement solo perdu | Où (jeu) | Piste |
+|---|---|---|---|
+| S1 | **Fenêtres d'aide « première fois »** en mission, à la sélection d'une unité : Skirmisher, Reaper, Templier, aperçu des cibles, étourdi, liens, tir de pistage… (constaté par l'utilisateur pour le Skirmisher) | `XComTacticalController.CheckForTutorialMoments` (316) | Copie de la fonction sans le test, dans `UR_TacticalController` (hôte) ; la fenêtre passe par l'historique (`XComGameStateContext_TutorialBox`), donc le client la verrait aussi |
+| S2 | **Visualisations de certaines capacités ennemies** : envol de l'Archonte (Blazing Pinions), Roi Archonte (DLC), bombe psi du Codex (Cyberus), faille dimensionnelle de l'Avatar, cocon de Chryssalide (le double qui apparaît) | `X2Ability_Archon` (420), `X2Ability_DLC_60ArchonKing` (299), `X2Ability_Cyberus` (867), `X2Ability_PsiWitch` (280), `X2Ability_ChryssalidCocoon` (151) | Copies des fonctions de visualisation sans le test (comme `UR_Visualizations`) ; seulement visuel, mais l'ennemi peut sembler se téléporter |
+| S3 | Texte de la pénalité de suppression : la valeur du multi dans la description | `X2AbilityTag` (189) | Corriger le texte (le mod applique déjà la valeur solo) |
+| S4 | Bouton « Évacuer » de l'interface de combat, **à la manette** seulement | `UITacticalHUD` (323) | Mineur ; à faire si on joue à la manette |
+
+## À décider
+
+| # | Comportement | Où | Remarque |
+|---|---|---|---|
+| D1 | **Succès Steam** désactivés en session | `X2AchievementTracker`, `X2HackRewardTemplateManager`, DLC | Acceptable ? Les rétablir demanderait de copier le suivi des succès |
+| D2 | Le menu pause ne met plus le jeu en pause | `UIPauseMenu` (88) | Voulu en co-op (l'autre joueur continue) |
+| D3 | Pendant le tour ennemi, la caméra peut défiler à la souris | `X2Camera_FollowMouseCursor` (150) | Plutôt un confort |
+| D4 | Pendant les cinématiques, le compteur des missions minutées reste affiché | `XComPresentationLayer` (1375) | Mineur |
+
+## À vérifier : `WorldInfo.NetMode`
+
+Une soixantaine de tests du jeu portent sur `WorldInfo.NetMode` (narration, sauvegarde depuis le menu pause, caméras de mise en scène, messages, entrées…). La connexion du mod passe par le gestionnaire réseau du jeu ; si `NetMode` reste « solo » (`NM_Standalone`) en session, tous ces tests se comportent comme en solo. Pas encore su : `UR_NarrativeSync` crée le gestionnaire de narration du client s'il manque, par précaution, sans avoir mesuré si c'était nécessaire. À mesurer (une ligne de journal en mission, chez l'hôte et le client), puis à trier comme ci-dessus si besoin. Les plus visibles : `XComPresentationLayerBase` (narration), `UIPauseMenu` (280 : sauvegarder), `XGLevel` (361 : caméras de mise en scène), `UITacticalHUD` (359), `XComTacticalInput` (233, 3153).
+
+## Sans objet
+
+Écrans et règles du multijoueur classé (salon, escouades à points, minuteur de tour, statistiques en ligne, abandon), personnages réservés au multi, bilan de mission (`BattleData.IsMultiplayer()` : faux en co-op, la bataille est celle du solo), `X2TacticalMPGameRuleset` chez le client (il rejoue l'historique de l'hôte : ses phases de tour et son placement des unités ne servent pas).
