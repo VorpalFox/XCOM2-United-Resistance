@@ -629,7 +629,7 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
 		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == class'UR_Ownership'.const.CMD_PLAN
 		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY
-		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME;
+		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.

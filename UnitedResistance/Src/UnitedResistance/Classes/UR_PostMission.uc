@@ -52,6 +52,7 @@ static function HostTick(bool bAlways)
 	Stage = HostStage();
 	HostTimeTick(Spike, Stage == STAGE_GEOSCAPE || bAlways);
 	class'UR_GeoscapeSync'.static.HostTick(Spike, Stage);
+	class'UR_AlertSync'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
 	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey

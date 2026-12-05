@@ -132,6 +132,8 @@ var X2StrategyGameRulesetDataStructures.TDateTime ClientHostTime; // client: the
 var bool bClientHostTime;
 var int NumHostTimes;                   // client: host clocks received (automated test)
 // UR_GeoscapeSync: the time waits for every player on the geoscape
+var array<string> HostAlertIds;          // host: its alerts sent to the clients (UR_AlertSync)
+var array<string> ClientAlertHostIds, ClientAlertScreenNames; // client: the host's alerts shown here, and our screens
 var array<int> GeoscapeReadySlots;      // host: clients on the geoscape
 var bool bGeoscapeForced, HostGeoscapeForcedSent; // host: forced (this visit of the geoscape), as sent last
 var bool bHostTimeHeld;                 // host: its time held (a player is missing)
@@ -1478,6 +1480,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{
 		class'UR_Players'.static.OnBackInMenu(SenderSlot);
+	}
+	else if (Command == class'UR_AlertSync'.const.CMD_ALERT)
+	{
+		class'UR_AlertSync'.static.OnReceiveAlert(RawParams);
+	}
+	else if (Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE)
+	{
+		class'UR_AlertSync'.static.OnReceiveClose(RawParams);
 	}
 	else if (Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE)
 	{

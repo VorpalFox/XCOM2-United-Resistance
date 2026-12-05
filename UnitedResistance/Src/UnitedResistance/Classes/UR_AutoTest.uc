@@ -86,6 +86,8 @@ var float GeoscapeSeenTime, GeoscapeLeftTime;
 var int GeoscapeTimesBefore;
 var bool bAvGeoscapeWaitChecked, bCheckedJoin; // the host's time waited; the client's join button
 var float JoinSeenTime;
+var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the geoscape (G1)
+var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then closed
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
@@ -1337,6 +1339,7 @@ function ClientTick()
 		{
 			ClientSquadTick(PC);
 			ClientGeoscapeTick(PC);
+			ClientAlertTick(PC);
 			AvengerClientTick(PC);
 			return;
 		}
@@ -1403,6 +1406,7 @@ function ClientTick()
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
 			Check(bCheckedGeoscape && bCheckedGeoscapeClosed, "client: followed the host's geoscape before the mission");
+			Check(bCheckedAlertShown && bCheckedAlertClosed, "client: saw the host's alert open and close before the mission");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -2462,6 +2466,26 @@ function LogNetTransfer()
 	Info(Text);
 }
 
+/// Client: the host's alert (G1, UR_AlertSync) opens here, then closes with the host's. Checked once.
+function ClientAlertTick(XComPlayerController PC)
+{
+	if (bCheckedAlertClosed)
+		return;
+	if (!bCheckedAlertShown)
+	{
+		if (GetSpike().ClientAlertHostIds.Length == 0)
+			return;
+		bCheckedAlertShown = true;
+		Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) != none,
+			"client avenger: the host's alert is shown here (" $ (UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) != none ? string(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName) : "none") $ ")");
+		return;
+	}
+	if (GetSpike().ClientAlertHostIds.Length > 0)
+		return;
+	bCheckedAlertClosed = true;
+	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') == none, "client avenger: the alert closed with the host's");
+}
+
 /// Client on the host's Avenger: the host's geoscape opens here while the host is on it; our time paused, the host's
 /// clock shown (several times received while the host's time runs); it closes when the host leaves it. Checked once.
 function ClientGeoscapeTick(XComPlayerController PC)
@@ -3152,6 +3176,19 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	case 31:
+		// An alert (G1, UR_AlertSync): shown here, then closed: the player sees it, then sees it close.
+		if (!bAvAlertShown && WaitTime > 2)
+		{
+			bAvAlertShown = true;
+			Info("avenger: the host gets an alert (force understrength)");
+			XComHQPresentationLayer(PC.Pres).UIForceUnderstrength();
+		}
+		if (bAvAlertShown && !bAvAlertClosed && WaitTime > 14 && UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) != none)
+		{
+			bAvAlertClosed = true;
+			Info("avenger: the host closes its alert");
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		}
 		if (WaitTime < 20)
 		{
 			`GAME.GetGeoscape().m_fTimeScale = 1800; // 30 min a second, like a scan
