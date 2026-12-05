@@ -25,6 +25,8 @@ const MAX_DEPTH = 40;    // the panels' tree is walked through ChildPanels (only
 
 var localized string m_strReadOnly;   // the line on every screen
 var localized string m_strHostOnly;   // the warning after an action, and the greyed entries' tooltip
+var localized string m_strGiveTo;     // host, soldier detail: "%PLAYER" (the soldier's player; a click gives it to the next)
+var localized string m_strOtherPlayer; // a soldier of another player (greyed in the picker)
 
 // The armory screens' soldier, by screen (its name: no reference kept): from another player's soldier to ours (the
 // arrows at the bottom), the controls greyed for the previous one are given back (measured: they looked active, stayed blocked).
@@ -37,8 +39,21 @@ static function bool IsStrategyClient()
 	return class'UR_HQGame'.static.IsStrategyClient() && `TACTICALRULES == none;
 }
 
+/// The host with players on its Avenger (UR_UIPersonnel_SoldierListItem.IsCoopSession): its soldier screens follow the
+/// players' soldiers too (HostApplyTo).
+static function bool IsCoopHost()
+{
+	return !class'UR_HQGame'.static.IsStrategyClient() && `TACTICALRULES == none && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession();
+}
+
 event OnInit(UIScreen Screen)
 {
+	if (IsCoopHost())
+	{
+		HostApplyTo(Screen);
+		Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self);
+		return;
+	}
 	if (!IsStrategyClient())
 		return;
 	ApplyTo(Screen);
@@ -58,7 +73,15 @@ function Poll()
 	local int Idx;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
-	if (PC == none || PC.Pres == none || !IsStrategyClient())
+	if (PC == none || PC.Pres == none)
+		return;
+	if (IsCoopHost())
+	{
+		for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+			HostApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
+		return;
+	}
+	if (!IsStrategyClient())
 		return;
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 		ApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
@@ -91,6 +114,12 @@ function ApplyTo(UIScreen Screen)
 		DisableMapItems(Screen, 0);
 		return;
 	}
+	// The soldier picker of the squad screen: our soldiers only (the squad is shared out by slots, UR_UISquadSelect).
+	if (UIPersonnel_SquadSelect(Screen) != none)
+	{
+		LockOthersInPicker(UIPersonnel(Screen));
+		return;
+	}
 	if (IsFreeScreen(Screen))
 		return;
 	// Level 3, step 4: our own soldier's armory screens stay active (the changes go to the host, UR_StrategyChanges),
@@ -115,13 +144,124 @@ function ApplyTo(UIScreen Screen)
 	DisableControls(Screen, 0);
 }
 
+/// Host, every screen (OnInit, Poll): the players' soldiers are theirs. Their armory and customization greyed (the
+/// navigation stays: look at them); the soldier detail has a "player: ..." button to give a soldier to another player
+/// (UR_Ownership.CyclePlannedOwner); on the squad screen, the other players' slots do not answer; the soldier picker
+/// shows ours only.
+function HostApplyTo(UIScreen Screen)
+{
+	local int UnitID;
+
+	if (Screen == none || !Screen.bIsInited)
+		return;
+	if (UIArmory_MainMenu(Screen) != none)
+		UpdateGiveButton(UIArmory_MainMenu(Screen));
+	if (UIArmory(Screen) != none || UICustomize(Screen) != none)
+	{
+		UnitID = UIArmory(Screen) != none ? UIArmory(Screen).GetUnitRef().ObjectID : UICustomize(Screen).UnitRef.ObjectID;
+		if (UIArmory(Screen) != none && ArmorySoldierChanged(Screen) && IsOwnSoldier(UnitID))
+		{
+			EnableControls(Screen, 0);
+			RefreshArmoryScreen(Screen);
+		}
+		if (!IsOwnSoldier(UnitID))
+			DisableControls(Screen, 0);
+		return;
+	}
+	if (UISquadSelect(Screen) != none)
+	{
+		LockOtherSlots(UISquadSelect(Screen));
+		return;
+	}
+	if (UIPersonnel_SquadSelect(Screen) != none)
+		LockOthersInPicker(UIPersonnel(Screen));
+}
+
+/// Host's squad screen: the slots of the other players do not answer (each player fills its own, UR_UISquadSelect).
+static function LockOtherSlots(UISquadSelect Squad)
+{
+	local UISquadSelect_ListItem Item;
+	local int Idx;
+	local bool bOurs;
+
+	if (Squad.m_kSlotList == none)
+		return;
+	for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
+		if (Item == none)
+			continue;
+		bOurs = class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner();
+		if (bOurs)
+		{
+			Item.EnableMouseHit();
+			Item.SetAlpha(100);
+		}
+		else
+		{
+			Item.DisableMouseHit();
+			Item.SetAlpha(60);
+		}
+	}
+}
+
+/// The soldier picker: the other players' soldiers greyed (their clicks ignored).
+static function LockOthersInPicker(UIPersonnel Picker)
+{
+	local UIPersonnel_ListItem Item;
+	local int Idx;
+
+	if (Picker.m_kList == none)
+		return;
+	for (Idx = 0; Idx < Picker.m_kList.ItemCount; ++Idx)
+	{
+		Item = UIPersonnel_ListItem(Picker.m_kList.GetItem(Idx));
+		if (Item != none && !Item.IsDisabled && !IsOwnSoldier(Item.UnitRef.ObjectID))
+			Item.SetDisabled(true, default.m_strOtherPlayer);
+	}
+}
+
+/// Host, soldier detail: "PLAYER: <name>", a click gives the soldier to the next player (for the next missions).
+function UpdateGiveButton(UIArmory_MainMenu Screen)
+{
+	local UIButton Button;
+	local string Label;
+
+	Button = UIButton(Screen.GetChildByName('UR_GiveSoldier', false));
+	Label = Repl(default.m_strGiveTo, "%PLAYER", class'UR_Players'.static.ColoredSlotLabel(class'UR_Ownership'.static.OwnerSlotOf(Screen.GetUnitRef().ObjectID)));
+	if (Button == none)
+	{
+		Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_GiveSoldier', Label, OnGiveSoldierClicked);
+		Button.AnchorTopCenter();
+		Button.SetPosition(-90, 34);
+		return;
+	}
+	if (Button.Text != Label)
+		Button.SetText(Label);
+}
+
+function OnGiveSoldierClicked(UIButton Button)
+{
+	local UIArmory_MainMenu Screen;
+
+	Screen = UIArmory_MainMenu(Button.ParentPanel);
+	if (Screen == none)
+		return;
+	class'UR_Ownership'.static.CyclePlannedOwner(Screen.GetUnitRef().ObjectID);
+	UpdateGiveButton(Screen);
+}
+
 /// The soldier is ours (level 3, step 3: our player id stored on it).
 static function bool IsOwnSoldier(int UnitID)
 {
 	local XComGameState_Unit Unit;
 
 	Unit = UnitID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) : none;
-	return Unit != none && class'UR_Ownership'.static.GetStoredPlayerId(Unit) == class'UR_Settings'.static.GetPlayerId();
+	if (Unit == none)
+		return false;
+	if (!class'UR_HQGame'.static.IsStrategyClient()) // the host: the soldiers of no other player of the session
+		return class'UR_Ownership'.static.OwnerSlotOf(UnitID) == class'UR_Players'.const.HOST_SLOT;
+	return class'UR_Ownership'.static.GetStoredPlayerId(Unit) == class'UR_Settings'.static.GetPlayerId();
 }
 
 /// The armory screen shows another soldier than at the previous check (recorded, by screen).
@@ -159,7 +299,7 @@ function EnableControls(UIPanel Panel, int Depth)
 		return;
 	foreach Panel.ChildPanels(Child)
 	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape'))
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape' || Child.MCName == 'UR_GiveSoldier'))
 			continue;
 		if (UIButton(Child) != none && UIButton(Child).IsDisabled)
 			UIButton(Child).SetDisabled(false);
@@ -269,10 +409,10 @@ function DisableControls(UIPanel Panel, int Depth)
 		if (UIAfterAction_ListItem(Child) != none && IsOwnSoldier(UIAfterAction_ListItem(Child).UnitReference.ObjectID))
 			continue;
 		// The squad screen: our own soldiers' entries (loadout, utility items) too (UR_UISquadSelect locks the rest).
-		if (UISquadSelect_ListItem(Child) != none && IsOwnSoldier(UISquadSelect_ListItem(Child).GetUnitRef().ObjectID))
+		if (UISquadSelect_ListItem(Child) != none && UR_UISquadSelect(Child.Screen) != none && UR_UISquadSelect(Child.Screen).IsOurSlot(UISquadSelect_ListItem(Child).SlotIndex))
 			continue;
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
-			|| (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape') || UIScrollbar(Child) != none)
+			|| (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape' || Child.MCName == 'UR_GiveSoldier') || UIScrollbar(Child) != none)
 			continue;
 		if (UIButton(Child) != none)
 		{
@@ -334,7 +474,7 @@ static function int CountActiveControls(UIPanel Panel, out string Found, optiona
 		return 0;
 	foreach Panel.ChildPanels(Child)
 	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape')
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape' || Child.MCName == 'UR_GiveSoldier')
 			|| UIScrollbar(Child) != none || !Child.bIsVisible)
 			continue;
 		bActive = false;

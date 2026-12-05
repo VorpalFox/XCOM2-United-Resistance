@@ -416,6 +416,38 @@ static function int PlayerIdToSlot(string PlayerId)
 	return Slot == INDEX_NONE ? class'UR_Players'.const.HOST_SLOT : Slot;
 }
 
+/// The player (slot) a soldier belongs to on the Avenger: the player whose id is stored on it, the host if none (or not
+/// in the session). Same answer on the host and the clients (the roster carries the ids).
+static function int OwnerSlotOf(int UnitID)
+{
+	local XComGameState_Unit Unit;
+
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	if (Unit == none)
+		return class'UR_Players'.const.HOST_SLOT;
+	return PlayerIdToSlot(GetStoredPlayerId(Unit));
+}
+
+/// The squad's slots are shared out between the players there (the host first, then each client in order, as evenly as
+/// possible: 4 slots, 2 players: host host P2 P2; 5 slots, 3 players: host host P2 P2 P3): the player of a slot.
+static function int SquadSlotOwner(int SlotIndex, int NumSlots)
+{
+	local array<int> Players;
+	local int Idx, Start, Count;
+
+	GetAssignableSlots(Players);
+	if (Players.Length == 0 || NumSlots <= 0)
+		return class'UR_Players'.const.HOST_SLOT;
+	for (Idx = 0; Idx < Players.Length; ++Idx)
+	{
+		Count = NumSlots / Players.Length + (Idx < NumSlots % Players.Length ? 1 : 0);
+		if (SlotIndex < Start + Count)
+			return Players[Idx];
+		Start += Count;
+	}
+	return class'UR_Players'.const.HOST_SLOT;
+}
+
 /// Host, Co-op screen out of a mission (squad screen): the soldier goes to the next player; the players learn it.
 static function CyclePlannedOwner(int UnitID)
 {

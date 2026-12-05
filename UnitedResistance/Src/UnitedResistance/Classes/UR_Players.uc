@@ -320,6 +320,7 @@ static function SendRoster()
 	{
 		AddString(Spike.PlayerNames[Slot], Params);
 		AddInt(Spike.PlayerStates[Slot], Params);
+		AddString(Spike.PlayerIds[Slot], Params); // (the clients colour every player's soldiers, UR_Ownership.OwnerSlotOf)
 	}
 	SendToSlot(ALL_SLOTS, CMD_ROSTER, Params);
 }
@@ -562,18 +563,19 @@ static function SendHello()
 static function ReceiveRoster(array<byte> Params)
 {
 	local UR_NetSpike Spike;
-	local int Count, Slot;
-	local string PlayerName;
+	local int Count, Slot, PlayerState;
+	local string PlayerName, PlayerId;
 
 	Spike = GetSpike();
 	Count = GetInt(Params);
 	for (Slot = 0; Slot < Count; ++Slot)
 	{
 		PlayerName = GetString(Params);
-		if (Slot < Spike.PlayerStates.Length && Spike.PlayerIds[Slot] != "")
-			SetPlayer(Slot, Spike.PlayerIds[Slot], PlayerName, GetInt(Params));
-		else
-			SetPlayer(Slot, "", PlayerName, GetInt(Params));
+		PlayerState = GetInt(Params);
+		PlayerId = GetString(Params);
+		if (PlayerId == "" && Slot < Spike.PlayerStates.Length)
+			PlayerId = Spike.PlayerIds[Slot];
+		SetPlayer(Slot, PlayerId, PlayerName, PlayerState);
 	}
 	Spike.PlayerStates.Length = Count;
 	class'UR_UIUnitFlag'.static.RefreshAll();
@@ -618,7 +620,7 @@ static function bool IsClientCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION || Command == class'UR_Actions'.const.CMD_END_TURN
 		|| Command == class'UR_Actions'.const.CMD_HACK_CHOICE || Command == class'UR_Actions'.const.CMD_HACK_CANCEL
 		|| Command == class'UR_NetSpike'.const.CMD_CLIENT_READY || Command == class'UR_NetSpike'.const.CMD_MOVE_REQUEST
-		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE;
+		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT;
 }
 
 /// Commands sent by the host (prefixed with the slot they are for).

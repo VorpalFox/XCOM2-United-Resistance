@@ -24,6 +24,7 @@
 
 class UR_StrategyChanges extends Object;
 
+const CMD_SQUAD_SLOT = "UR_SquadSlot";          // C -> H (slot): int squad slot, int soldier (0: empty) (level 3, squad slots)
 const CMD_STRATEGY_RESULT = "UR_StrategyResult"; // H -> C (slot): int accepted (0/1), string reason
 const TAG_PREFIX = "UR|";                        // ChangeInfo of a forwarded state: UR|slot|base frame|new ObjectIDs (a,b)|original info
 const MAX_ID_RESERVE = 10000;                    // ObjectIDs the host reserves at most for one change
@@ -94,6 +95,18 @@ static function ReceiveResult(array<byte> Params)
 	++Spike.NumStrategyRefused;
 	`log("StrategyChanges: the host refused our change: " $ Reason,, 'UnitedResistance');
 	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+}
+
+/// Client: put this soldier (0: none) in this slot of the host's squad screen (one of our slots, one of our soldiers).
+static function SendSquadSlot(int SlotIndex, int UnitID)
+{
+	local array<byte> Params;
+
+	`log("StrategyChanges: squad slot " $ SlotIndex $ " <- soldier " $ UnitID $ ", sent to the host",, 'UnitedResistance');
+	class'UR_Players'.static.AddInt(SlotIndex, Params);
+	class'UR_Players'.static.AddInt(UnitID, Params);
+	class'UR_Players'.static.SendToHost(CMD_SQUAD_SLOT, Params);
+	++GetSpike().NumStrategyForwarded;
 }
 
 //---------------------------------------------------------------------------------------
@@ -187,6 +200,43 @@ static function OnHostReceived(XComGameState GameState)
 		$ DescribeObjects(NewGameState) $ "), frames now " $ History.GetNumGameStates()
 		$ (NewIDs.Length > 0 ? ", ObjectIDs reserved up to " $ NextID : ""),, 'UnitedResistance');
 	SendResult(Slot, true, "");
+}
+
+/// Host: a player puts a soldier in (or takes it out of) one of its slots of our squad screen: checked, then done like
+/// our own click (UISquadSelect.ChangeSlot on our screen, which holds the squad).
+static function OnSquadSlot(int PlayerSlot, array<byte> Params)
+{
+	local UISquadSelect Squad;
+	local XComGameState_Unit Unit;
+	local StateObjectReference UnitRef;
+	local string Reason;
+	local int SlotIndex;
+
+	SlotIndex = class'UR_Players'.static.GetInt(Params);
+	UnitRef.ObjectID = class'UR_Players'.static.GetInt(Params);
+	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	Unit = UnitRef.ObjectID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitRef.ObjectID)) : none;
+	if (Squad == none || Squad.bLaunched)
+		Reason = "the host is not on its squad screen";
+	else if (SlotIndex < 0 || SlotIndex >= Squad.SoldierSlotCount || class'UR_Ownership'.static.SquadSlotOwner(SlotIndex, Squad.SoldierSlotCount) != PlayerSlot)
+		Reason = "slot " $ SlotIndex $ " is not the player's";
+	else if (UnitRef.ObjectID > 0 && (Unit == none || class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID) != PlayerSlot))
+		Reason = "soldier " $ UnitRef.ObjectID $ " is not the player's";
+	else if (Unit != none && (!Unit.CanGoOnMission() || Squad.XComHQ.Squad.Find('ObjectID', UnitRef.ObjectID) != INDEX_NONE))
+		Reason = Unit.GetFullName() $ " cannot go (busy, hurt, or already in the squad)";
+	if (Reason != "")
+	{
+		`log("StrategyChanges: squad slot of the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " refused: " $ Reason,, 'UnitedResistance');
+		++GetSpike().NumStrategyRefused;
+		SendResult(PlayerSlot, false, Reason);
+		return;
+	}
+	Squad.m_iSelectedSlot = SlotIndex;
+	Squad.ChangeSlot(UnitRef);
+	Squad.UpdateData();
+	++GetSpike().NumStrategyApplied;
+	`log("StrategyChanges: squad slot " $ SlotIndex $ " <- " $ (Unit != none ? Unit.GetFullName() : "none") $ " for the " $ class'UR_Players'.static.SlotName(PlayerSlot),, 'UnitedResistance');
+	SendResult(PlayerSlot, true, "");
 }
 
 static function SendResult(int Slot, bool bAccepted, string Reason)

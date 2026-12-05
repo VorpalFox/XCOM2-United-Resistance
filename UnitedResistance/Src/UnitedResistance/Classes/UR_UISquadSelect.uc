@@ -2,9 +2,10 @@
 //  FILE:    UR_UISquadSelect.uc
 //  PURPOSE: The squad screen of a client on the host's Avenger (level 3, step 5): opened by UR_PostMission (not a class
 //           override: the game looks for UISquadSelect by its exact class in many places; the host keeps the original): the client sees the host's squad screen while the host is
-//           on it, refreshed with the host's changes. The squad (who goes) and the launch are the host's; on the client's
-//           own soldiers, the loadout and the armory stay usable (their changes go to the host, UR_StrategyChanges),
-//           removing them from the squad does not; the other soldiers are locked.
+//           on it, refreshed with the host's changes. The slots are shared out between the players (UR_Ownership
+//           .SquadSlotOwner): in its slots the client puts or removes its own soldiers (sent to the host, which applies
+//           them on its screen, UR_StrategyChanges.SendSquadSlot) and edits them (armory: the changes go to the host);
+//           the other slots are locked; the launch is the host's.
 //---------------------------------------------------------------------------------------
 
 class UR_UISquadSelect extends UISquadSelect;
@@ -62,7 +63,8 @@ simulated function bool ShowsHostSquad()
 	return Key == class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey;
 }
 
-/// Client: each soldier's entry: ours editable (but not removed from the squad), the others locked.
+/// Client: the squad's slots are shared out between the players (UR_Ownership.SquadSlotOwner): in ours, the soldier
+/// can be removed or changed (for one of ours: the picker shows ours only) and edited; the other slots are locked.
 simulated function LockForClient()
 {
 	local UISquadSelect_ListItem Item;
@@ -76,63 +78,41 @@ simulated function LockForClient()
 		Item = UISquadSelect_ListItem(m_kSlotList.GetItem(Idx));
 		if (Item == none)
 			continue;
-		bOurs = class'UR_StrategyClientListener'.static.IsOwnSoldier(Item.GetUnitRef().ObjectID);
-		Item.UpdateData(Item.SlotIndex, !bOurs, true, !bOurs, Item.CannotEditSlots);
+		bOurs = IsOurSlot(Item.SlotIndex);
+		Item.UpdateData(Item.SlotIndex, !bOurs, !bOurs, !bOurs, Item.CannotEditSlots);
+		if (bOurs)
+		{
+			Item.EnableMouseHit();
+			Item.SetAlpha(100);
+		}
+		else
+		{
+			Item.DisableMouseHit();
+			Item.SetAlpha(60);
+		}
 	}
 }
 
-/// Client: no pending copy of the HQ (the screen keeps making one, its XComHQ then pointing at it, and drops it: measured,
-/// the entries lost their soldiers within a second). Our changes are blocked anyway: the screen works on our HQ, which
-/// has the host's squad.
-simulated function CreatePendingStates()
+simulated function bool IsOurSlot(int SlotIndex)
 {
-	if (!class'UR_HQGame'.static.IsStrategyClient())
-	{
-		super.CreatePendingStates();
-		return;
-	}
-	UpdateState = none;
-	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	return class'UR_Ownership'.static.SquadSlotOwner(SlotIndex, SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner();
 }
 
-simulated function StoreGameStateChanges()
-{
-	if (!class'UR_HQGame'.static.IsStrategyClient())
-	{
-		super.StoreGameStateChanges();
-		return;
-	}
-	UpdateState = none;
-	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-}
-
-/// The original sets XComHQ from the pending copy (UpdateState.ModifyStateObject): without one (client), XComHQ became
-/// none (measured: called every second, the entries lost their soldiers). Client: the squad read as it is.
-function bool IsUnitOnSquad(StateObjectReference UnitRef)
-{
-	local XComGameState_HeadquartersXCom HQ;
-	local int Idx;
-
-	if (!class'UR_HQGame'.static.IsStrategyClient())
-		return super.IsUnitOnSquad(UnitRef);
-	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-	for (Idx = 0; Idx < HQ.Squad.Length; ++Idx)
-	{
-		if (HQ.Squad[Idx].ObjectID == UnitRef.ObjectID)
-			return true;
-	}
-	return false;
-}
-
-/// Client: a soldier put in or taken out of the squad: the host's.
+/// Client: a soldier put in, or taken out of, one of our slots goes to the host (UR_StrategyChanges.SendSquadSlot: the
+/// host's squad screen holds the squad); the other slots are the other players'.
 simulated function ChangeSlot(optional StateObjectReference UnitRef)
 {
-	if (class'UR_HQGame'.static.IsStrategyClient())
+	if (!class'UR_HQGame'.static.IsStrategyClient())
+	{
+		super.ChangeSlot(UnitRef);
+		return;
+	}
+	if (!IsOurSlot(m_iSelectedSlot) || (UnitRef.ObjectID > 0 && !class'UR_StrategyClientListener'.static.IsOwnSoldier(UnitRef.ObjectID)))
 	{
 		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
 		return;
 	}
-	super.ChangeSlot(UnitRef);
+	class'UR_StrategyChanges'.static.SendSquadSlot(m_iSelectedSlot, UnitRef.ObjectID);
 }
 
 simulated function OnLaunchMission(UIButton Button)

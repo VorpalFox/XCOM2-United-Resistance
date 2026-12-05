@@ -80,5 +80,7 @@ m_strLoadingTag="(loading)"
 m_strButton="CO-OP SOLDIERS"
 
 [UR_StrategyClientListener]
+m_strGiveTo="PLAYER: %PLAYER"
+m_strOtherPlayer="Another player's soldier"
 m_strReadOnly="HOST'S AVENGER: VIEW ONLY"
 m_strHostOnly="Reserved to the host"

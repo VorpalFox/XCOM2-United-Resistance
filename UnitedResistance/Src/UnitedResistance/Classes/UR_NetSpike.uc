@@ -1508,6 +1508,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_AlertSync'.static.OnReceiveClose(RawParams);
 	}
+	else if (Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT)
+	{
+		if (GetRole() == "host")
+			class'UR_StrategyChanges'.static.OnSquadSlot(SenderSlot, RawParams);
+	}
 	else if (Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE)
 	{
 		if (GetRole() == "host")

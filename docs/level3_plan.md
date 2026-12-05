@@ -76,7 +76,15 @@ Corrigés le 2026-12-04 : B1 (boutons du bilan retirés chez le client), B4 (l'h
 
 Chez le client, un écran ouvert ne se met pas à jour quand l'hôte change quelque chose : recherche choisie, achat, construction, recrue, apparence d'un soldat. Il faut quitter et revenir. Pareil chez l'hôte pour un changement du client (apparence, équipement : d'où B7). À traiter en une fois : à chaque historique reçu (client) ou changement d'un client appliqué (hôte), rafraîchir l'écran ouvert (chaque écran a sa fonction de mise à jour ; à défaut, le fermer et le rouvrir).
 
-### Qui contrôle quels soldats (décisions à valider)
+### Qui contrôle quels soldats
+
+Fait le 2026-12-05 (test `-FromAvenger`, à revoir en jeu) :
+- **Noms en couleur** : dans toutes les listes de soldats, le nom dans la couleur de son joueur (`UR_UIPersonnel_SoldierListItem`, entrée de liste remplacée : sans risque, le jeu ne la cherche pas par sa classe).
+- **L'hôte ne modifie plus les soldats des clients** : leur armurerie et leur personnalisation sont grisées chez lui (rendues en passant sur un des siens), comme chez le client pour ceux des autres. Le renvoi reste à l'hôte.
+- **Bouton « JOUEUR : … »** sur la fiche d'un soldat, chez l'hôte : donne le soldat au joueur suivant (`UR_Ownership.CyclePlannedOwner`). Le bouton « SOLDATS CO-OP » de l'écran d'escouade reste pour l'instant.
+- **Places d'escouade par joueur** (`UR_Ownership.SquadSlotOwner`, réparties comme ci-dessous) : chacun retire et choisit les soldats de ses places, parmi ses soldats ; les places des autres sont verrouillées et estompées, leurs soldats grisés dans la liste de choix. Le choix du client part à l'hôte (`UR_StrategyChanges.CMD_SQUAD_SLOT`), qui vérifie place et soldat puis l'applique sur son écran.
+
+Décisions d'origine :
 
 - **Liste des soldats** (armurerie, caserne) : le nom de chaque soldat dans la couleur de son joueur. Plus tard, pour deux joueurs seulement : deux colonnes.
 - **L'hôte ne modifie plus les soldats des clients** (armurerie, escouade, promotions, renvoi), comme les clients pour les siens. Le renvoi d'un soldat : à son joueur ?
@@ -97,13 +105,13 @@ Fait le 2026-12-05 (`UR_PostMission`, étape `STAGE_GEOSCAPE`) : le géoscape es
 | G2 ✅ | **Fenêtres de mission** | Quand l'hôte ouvre une mission sur la carte (`UIMission_*` : guérilla, conseil, retaliation…), la même fenêtre chez le client, en lecture seule, fermée avec celle de l'hôte ; le lancement mène à l'écran d'escouade (déjà partagé). |
 | G3 🔶 | **Mouvement** | Le vol de l'Avenger et la progression d'un scan chez le client : aujourd'hui son temps est en pause, il voit l'Avenger arriver d'un coup à destination. À étudier : envoyer la position et la progression, ou laisser son géoscape avancer en « visuel seulement ». |
 | G4 🔶 | **Autres écrans du géoscape** | Ceux qui ne sont pas des `UIAlert` (rapport de la résistance en fin de mois, opérations ADVENT, cinématiques des Élus…) : recenser en jeu, puis traiter comme G1 ou G2. |
+| G5 | **Vérification en jeu** | Horloge qui défile, scan, vol, alertes, mission lancée depuis le géoscape. |
 
 G3 fait (2026-12-05, à vérifier en jeu) : l'hôte envoie 4 fois par seconde la place et le cap de ses aéronefs en vol (Avenger, Skyranger, OVNI : le jeu ne les déplace que si le temps tourne, `XComStrategyMap.UpdateMovers`) ; le client les y fait glisser (`UR_GeoscapeSync`). Le test ne fait pas voler l'Avenger (à l'arrivée, le jeu enchaîne ses écrans). La progression d'un scan n'est pas transmise.
 
 G4 en partie (2026-12-05) : les écrans de fin de mois (opérations ADVENT, événements des Élus et des factions, ordres de la résistance, récapitulatif des récompenses), la montée en niveau d'un Élu, un fragment d'Élu récupéré et la fenêtre d'une faction s'ouvrent chez le client avec l'hôte (`UR_AlertSync.HostScreenParams` : la même fonction du jeu, mêmes paramètres) et se ferment avec lui ; testé : opérations ADVENT.
 
 À recenser au prochain playtest (un ou deux mois de jeu sur le géoscape, noter ce qui s'affiche chez l'hôte et pas chez le client). Candidats connus : rapport de fin de mois (résistance, ordres), opérations ADVENT (événements sombres), rapports d'opération secrète, marché noir, écrans des factions, embuscades et apparitions des Élus ; dialogues et cinématiques du géoscape (Bradford, Central, Élus) ; la caméra de l'hôte (aller sur un lieu) ; l'affichage du géoscape (ressources, objectifs, événements à venir, projet Avatar) qui ne se met peut-être à jour qu'au rafraîchissement.
-| G5 | **Vérification en jeu** | Horloge qui défile, scan, vol, alertes, mission lancée depuis le géoscape. |
 
 Ordre : G1 (le plus visible : les alertes arrivent sans cesse), G2, G5 (un playtest), puis G3 et G4 selon ce que le playtest montre.
 

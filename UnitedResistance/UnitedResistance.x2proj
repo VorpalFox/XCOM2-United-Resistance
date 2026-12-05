@@ -73,6 +73,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIAfterAction.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UIPersonnel_SoldierListItem.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Players.uc" />
     <Content Include="Localization\UnitedResistance.int" />
     <Content Include="Localization\UnitedResistance.fra" />

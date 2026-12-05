@@ -80,6 +80,8 @@ var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
 var bool bCheckedSquad;         // client: the host's squad screen was checked here (ClientSquadTick, level 3 step 5)
 var float SquadSeenTime;
+var int SquadStep, SquadSlotTested, SquadUnitTested, SquadHostSlot; // client, squad slots (ClientSquadTick)
+var float SquadStepTime;
 var bool bAvGeoscapeDone;        // -FromAvenger, host: went to the geoscape before the mission
 var bool bCheckedGeoscape, bCheckedGeoscapeClosed; // client: the host's geoscape followed (ClientGeoscapeTick)
 var float GeoscapeSeenTime, GeoscapeLeftTime;
@@ -947,6 +949,21 @@ static function XComGameState_Unit CrewSoldier(int Index)
 		if (Count == Index)
 			return Units[Idx];
 		++Count;
+	}
+	return none;
+}
+
+/// The first soldier of the crew that belongs to this player (UR_Ownership.OwnerSlotOf), none if none.
+static function XComGameState_Unit CrewSoldierOf(int Slot)
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx;
+
+	GetCrewUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (Units[Idx].IsSoldier() && class'UR_Ownership'.static.OwnerSlotOf(Units[Idx].ObjectID) == Slot)
+			return Units[Idx];
 	}
 	return none;
 }
@@ -2475,6 +2492,35 @@ function LogNetTransfer()
 	Info(Text);
 }
 
+/// Host: the detail of a player's soldier: its menu greyed (the soldier is the player's), a "player: ..." button that gives
+/// the soldier to the next player (twice: to the host, then back).
+function HostCheckPlayerSoldierDetail(XComPlayerController PC)
+{
+	local UIArmory_MainMenu Armory;
+	local UIButton Give;
+	local int Idx, NumEnabled, UnitID;
+
+	Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+	if (!Check(Armory != none, "avenger: the detail of the player's soldier opens"))
+		return;
+	UnitID = Armory.GetUnitRef().ObjectID;
+	for (Idx = 0; Idx < Armory.List.ItemCount; ++Idx)
+	{
+		if (UIListItemString(Armory.List.GetItem(Idx)) != none && !UIListItemString(Armory.List.GetItem(Idx)).bDisabled)
+			++NumEnabled;
+	}
+	Check(class'UR_Ownership'.static.OwnerSlotOf(UnitID) == 1 && NumEnabled == 0, "avenger: the player's soldier is greyed here (" $ NumEnabled $ " entries not)");
+	Give = UIButton(Armory.GetChildByName('UR_GiveSoldier', false));
+	if (Check(Give != none && Give.bIsVisible, "avenger: the soldier detail has the player button (" $ (Give != none ? Give.Text : "none") $ ")"))
+	{
+		Give.OnClickedDelegate(Give);
+		Check(class'UR_Ownership'.static.GetPlannedOwner(UnitID) == 0, "avenger: the button gives the soldier to the host");
+		Give.OnClickedDelegate(Give);
+		Check(class'UR_Ownership'.static.GetPlannedOwner(UnitID) == 1, "avenger: again: back to player 2");
+	}
+	Armory.CloseScreen();
+}
+
 /// Client: the host's ADVENT operations (G4) open here, then close with the host's. Checked once.
 function ClientHostScreenTick(XComPlayerController PC)
 {
@@ -2604,12 +2650,14 @@ function ClientGeoscapeTick(XComPlayerController PC)
 }
 
 /// Client on the host's Avenger, level 3 step 5: the host's squad screen opens here while the host is on it; the launch
-/// is greyed, our soldiers' entries editable (not removable), the others locked. Checked once.
+/// greyed; the slots shared out between the players: ours editable, the others locked; one of our soldiers taken out of
+/// our slot then put back (sent to the host, which applies it on its screen); a slot of the host refused here.
 function ClientSquadTick(XComPlayerController PC)
 {
 	local UR_UISquadSelect Squad;
 	local UISquadSelect_ListItem Item;
-	local int Idx, NumOurs, NumOursOk, NumOthers, NumOthersOk;
+	local StateObjectReference NoUnit;
+	local int Idx, NumOurs, NumOursOk, NumOthers, NumOthersOk, Forwarded;
 
 	if (bCheckedSquad)
 		return;
@@ -2621,34 +2669,91 @@ function ClientSquadTick(XComPlayerController PC)
 	}
 	if (SquadSeenTime == 0)
 		SquadSeenTime = Elapsed;
-	if (Elapsed - SquadSeenTime < 8)
-		return; // the walk-up of the squad, then the entries
-	bCheckedSquad = true;
-	Pass("client avenger: the host's squad screen opened here too (step 5)");
-	Check(Squad.LaunchButton != none && Squad.LaunchButton.IsDisabled, "client avenger: its launch button is greyed");
-	for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+	switch (SquadStep)
 	{
-		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
-		if (Item == none || Item.GetUnitRef().ObjectID <= 0)
-			continue;
-		if (class'UR_StrategyClientListener'.static.IsOwnSoldier(Item.GetUnitRef().ObjectID))
+	case 0:
+		if (Elapsed - SquadSeenTime < 15)
+			return; // the walk-up of the squad, the host's plan
+		SquadSlotTested = -1;
+		SquadHostSlot = -1;
+		Pass("client avenger: the host's squad screen opened here too (step 5)");
+		Check(Squad.LaunchButton != none && Squad.LaunchButton.IsDisabled, "client avenger: its launch button is greyed");
+		for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
 		{
-			++NumOurs;
-			if (!Item.bDisabledLoadout && Item.bDisabledDismiss)
-				++NumOursOk;
+			Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
+			if (Item == none || Item.SlotIndex >= Squad.SoldierSlotCount)
+				continue;
+			if (Squad.IsOurSlot(Item.SlotIndex))
+			{
+				++NumOurs;
+				if (!Item.bDisabledLoadout && !Item.bDisabledDismiss && !Item.bHitTestDisabled)
+					++NumOursOk;
+				if (SquadSlotTested < 0 && Item.GetUnitRef().ObjectID > 0 && class'UR_StrategyClientListener'.static.IsOwnSoldier(Item.GetUnitRef().ObjectID))
+				{
+					SquadSlotTested = Item.SlotIndex;
+					SquadUnitTested = Item.GetUnitRef().ObjectID;
+				}
+			}
+			else
+			{
+				++NumOthers;
+				if (Item.bDisabledLoadout && Item.bHitTestDisabled)
+					++NumOthersOk;
+				if (SquadHostSlot < 0)
+					SquadHostSlot = Item.SlotIndex;
+			}
 		}
-		else
+		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
+		Check(NumOurs == Squad.SoldierSlotCount / 2 && NumOursOk == NumOurs, "client avenger: our share of the squad's slots, editable (" $ NumOursOk $ "/" $ NumOurs $ ")");
+		Check(NumOthers > 0 && NumOthersOk == NumOthers, "client avenger: the host's slots are locked (" $ NumOthersOk $ "/" $ NumOthers $ ")");
+		// a slot of the host: refused here, nothing sent
+		Forwarded = GetSpike().NumStrategyForwarded;
+		Squad.m_iSelectedSlot = SquadHostSlot;
+		Squad.ChangeSlot(NoUnit);
+		Check(GetSpike().NumStrategyForwarded == Forwarded, "client avenger: a slot of the host cannot be changed here");
+		if (SquadSlotTested < 0)
 		{
-			++NumOthers;
-			if (Item.bDisabledLoadout && Item.bDisabledEdit && Item.bDisabledDismiss)
-				++NumOthersOk;
+			Info("client avenger: none of our soldiers in our slots, the slot change is not tested");
+			bCheckedSquad = true;
+			return;
 		}
+		// one of our soldiers out of our slot
+		Squad.m_iSelectedSlot = SquadSlotTested;
+		Squad.ChangeSlot(NoUnit);
+		SquadStep = 1;
+		SquadStepTime = Elapsed;
+		return;
+	case 1:
+		if (InStr("," $ GetSpike().ClientSquadKey $ ",", "," $ SquadUnitTested $ ",") != INDEX_NONE)
+		{
+			if (Elapsed - SquadStepTime > 15)
+			{
+				Fail("client avenger: our soldier did not leave our slot within 15 s (squad " $ GetSpike().ClientSquadKey $ ")");
+				bCheckedSquad = true;
+			}
+			return;
+		}
+		Pass("client avenger: our soldier taken out of our slot, done by the host (" $ int(Elapsed - SquadStepTime) $ " s)");
+		Squad.m_iSelectedSlot = SquadSlotTested;
+		NoUnit.ObjectID = SquadUnitTested;
+		Squad.ChangeSlot(NoUnit);
+		SquadStep = 2;
+		SquadStepTime = Elapsed;
+		return;
+	case 2:
+		if (InStr("," $ GetSpike().ClientSquadKey $ ",", "," $ SquadUnitTested $ ",") == INDEX_NONE)
+		{
+			if (Elapsed - SquadStepTime > 15)
+			{
+				Fail("client avenger: our soldier did not come back in our slot within 15 s (squad " $ GetSpike().ClientSquadKey $ ")");
+				bCheckedSquad = true;
+			}
+			return;
+		}
+		Pass("client avenger: our soldier put back in our slot, done by the host (" $ int(Elapsed - SquadStepTime) $ " s)");
+		bCheckedSquad = true;
+		return;
 	}
-	Info("client avenger: squad screen entries: " $ Squad.m_kSlotList.ItemCount $ " (" $ (Squad.m_kSlotList.ItemCount > 0 ? string(Squad.m_kSlotList.GetItem(0).Class.Name) : "none")
-		$ "), our soldiers " $ NumOurs $ ", others " $ NumOthers $ ", screen's squad " $ Squad.XComHQ.Squad.Length $ " (first " $ (Squad.XComHQ.Squad.Length > 0 ? Squad.XComHQ.Squad[0].ObjectID : -1) $ "), item 0 slot " $ UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)).SlotIndex);
-	Check(NumOurs > 0 && NumOursOk == NumOurs, "client avenger: our soldiers in the squad keep their loadout, not removable ("
-		$ NumOursOk $ "/" $ NumOurs $ ")");
-	Check(NumOthers > 0 && NumOthersOk == NumOthers, "client avenger: the host's soldiers in the squad are locked (" $ NumOthersOk $ "/" $ NumOthers $ ")");
 }
 
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
@@ -3291,9 +3396,23 @@ function AvengerLaunchTick()
 		AvStep = 32;
 		NextPhase();
 		return;
-	case 32: // back on the Avenger, then the mission
+	case 32: // back on the Avenger: the soldier detail of the player's soldier (greyed here, its "player" button)
 		if (WaitTime < 10)
 			return;
+		if (!Check(CrewSoldierOf(1) != none, "avenger: the player has a soldier"))
+		{
+			AvStep = 0;
+			WaitTime = 200;
+			return;
+		}
+		XComHQPresentationLayer(PC.Pres).UIArmory_MainMenu(CrewSoldierOf(1).GetReference());
+		AvStep = 33;
+		NextPhase();
+		return;
+	case 33:
+		if (WaitTime < 4)
+			return;
+		HostCheckPlayerSoldierDetail(PC);
 		AvStep = 0;
 		WaitTime = 200;
 		return;
@@ -3305,7 +3424,7 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	case 11:
-		if (WaitTime < 25) // the client gets the plan (UR_Plan) and shows it; it sees our squad screen (step 5)
+		if (WaitTime < 50) // the client gets the plan (UR_Plan) and shows it; it sees our squad screen and changes its slots (step 5)
 			return;
 		SquadScreen = UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 		SquadScreen.OnLaunchMission(none);
