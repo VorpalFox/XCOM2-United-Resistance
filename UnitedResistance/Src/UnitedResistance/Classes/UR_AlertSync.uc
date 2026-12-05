@@ -122,6 +122,8 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 		Object = UIChosenLevelUp(Screen).ChosenRef.ObjectID;
 	else if (UIChosenFragmentRecovered(Screen) != none)
 		Object = UIChosenFragmentRecovered(Screen).ChosenRef.ObjectID;
+	else if (UISoldierIntroCinematic(Screen) != none)
+		Object = UISoldierIntroCinematic(Screen).SoldierRef.ObjectID; // a class's first promotion (its class: from the soldier)
 	else if (UIResearchReport(Screen) != none)
 		Object = LastResearchedTech(); // (the screen keeps no reference: the last research done, the one it reports)
 	else if (UIFactionPopup(Screen) != none)
@@ -285,6 +287,13 @@ static function OnReceiveHostScreen(array<byte> Params)
 	case "UIRewardsRecap": Pres.UIRewardsRecap(true); break;
 	case "UIChosenLevelUp": Pres.UIChosenLevelUp(Ref); break;
 	case "UIResearchReport": if (Ref.ObjectID > 0) Pres.ResearchReportPopup(Ref, true); break;
+	case "UISoldierIntroCinematic":
+		if (XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)) != none)
+		{
+			Pres.UISoldierIntroCinematic(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)).GetSoldierClassTemplateName(), Ref, true);
+			++Spike.NumClassCinematics;
+		}
+		break;
 	case "UIChosenFragmentRecovered": Pres.UIChosenFragmentRecovered(Ref); break;
 	case "UIFactionPopup": Pres.UIFactionPopup(XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)), (Flags & 1) != 0); break;
 	default: return;

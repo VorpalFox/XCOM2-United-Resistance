@@ -1446,6 +1446,7 @@ function ClientTick()
 			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
 			Check(Spike.NarrativesPlayed.Find(TEST_NARRATIVE) != INDEX_NONE,
 				"client: the host's narrative moment played here too (" $ Spike.NumNarrativesPlayed $ " played)");
+			Check(Spike.NumClassCinematics > 0, "client: the host's class cinematic played here too (" $ Spike.NumClassCinematics $ ")");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -3678,6 +3679,17 @@ function AvengerLaunchTick()
 		if (WaitTime < 4)
 			return;
 		HostCheckPlayerSoldierDetail(PC);
+		// A class's first promotion: its cinematic (UISoldierIntroCinematic), played on the players' games too.
+		Info("avenger: the host plays a class cinematic (" $ CrewSoldier(1).GetSoldierClassTemplateName() $ ")");
+		XComHQPresentationLayer(PC.Pres).UISoldierIntroCinematic(CrewSoldier(1).GetSoldierClassTemplateName(), CrewSoldier(1).GetReference(), true);
+		AvStep = 34;
+		NextPhase();
+		return;
+	case 34:
+		if (WaitTime < 12)
+			return;
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierIntroCinematic') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierIntroCinematic').CloseScreen();
 		AvStep = 0;
 		WaitTime = 200;
 		return;

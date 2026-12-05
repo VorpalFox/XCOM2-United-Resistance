@@ -142,6 +142,7 @@ var bool bClientReady, ClientSquadLaunched; // client: we are ready; the host la
 var string ClientReadyLine;              // client: who is ready, from the host
 var float ClientFollowTime;              // client: when we last went to the geoscape after the launch
 var array<string> HostNarrativeKeys;     // host: the narrative moments in its queues at the last tick, already sent (UR_NarrativeSync)
+var int NumClassCinematics;              // client: the host's class cinematics played here (UR_AlertSync)
 var int NumNarrativesSent, NumNarrativesPlayed; // host: narrative moments sent; client: played (UR_NarrativeSync)
 var array<string> NarrativesPlayed;      // client: the host's narrative moments played here (paths)
 var array<string> HostAlertIds;          // host: its alerts sent to the clients (UR_AlertSync)
