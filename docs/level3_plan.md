@@ -133,3 +133,38 @@ Constat : le géoscape n'est pas partagé du tout (voir B8). Proposition : le te
 - Les butins : un écran en lecture seule, que le client pourrait fermer quand il veut, sans attendre l'hôte.
 - Les cinématiques de première visite d'une salle ne se jouent pas chez le client ; les discussions de l'équipage (aléatoires) diffèrent entre les deux : à synchroniser si possible.
 - Les boutons du bas de l'écran d'escouade (fabrication, « rendre dispo ») restent accessibles au client, mais ce qu'ils ouvrent est grisé : acceptable.
+## Playtest du 2026-12-05 (retour de l'utilisateur, `TESTING.md` section 7, « Retour de test 2 »)
+
+Bilan : fin de mission, butins, cinématique du labo, temps du géoscape qui attend, escouade par places : bons. Ce qu'il faut reprendre :
+
+### Bugs
+
+| # | Constat | Piste |
+|---|---------|-------|
+| C1 | **Après-mission** : l'hôte peut promouvoir tous les soldats, pas seulement les siens. | Griser chez l'hôte les entrées de l'après-mission des soldats des clients (comme l'armurerie). |
+| C2 | **Butins** : le client ne peut pas appuyer sur « Continuer » (on avait dit : il le ferme quand il veut). | Le bouton est grisé par la règle générale du client : l'exclure. |
+| C3 | **Avenger** : les raccourcis vers les salles en bas (recherche, ingénierie…) ne répondent pas chez le client. | Navigation : les exclure de la règle générale. |
+| C4 | **Réactivité** : après une recherche choisie par l'hôte, la liste suit chez le client mais pas la barre du bas (recherche en cours, alerte orange) tant qu'il ne sort pas. | Appeler les fonctions de rafraîchissement du jeu (barre de raccourcis, en-têtes), comme un clic invisible : laisser le jeu remettre ses valeurs. Chercher l'équivalent pour les autres écrans. |
+| C5 | **Armurerie** : la liste « Voir un soldat » n'a pas la couleur du joueur. | Cette liste utilise une autre entrée (`UIPersonnel_SoldierListItemDetailed` ?) : la remplacer aussi. |
+| C6 | **Escouade** : pas de couleur des joueurs sur les soldats de l'escouade. | Nom en couleur dans `UISquadSelect_ListItem`. |
+| C7 | **Escouade** : le jeu remplit les places du client avec les meilleurs soldats, pas les siens. | À l'ouverture chez l'hôte : place d'un joueur occupée par un soldat d'un autre → un soldat de ce joueur (le meilleur disponible) ou vide. |
+| C8 | **Escouade** : le bouton Retour du client le ramène à l'Avenger (l'hôte reste sur l'écran d'escouade). | Retirer Retour chez le client. |
+| C9 | **Géoscape** : le client peut cliquer la salle ou le raccourci du géoscape : l'animation se joue puis il revient à l'Avenger. | Voir « Géoscape, nouvelle règle ». |
+| C10 | **Géoscape** : l'hôte qui attend les joueurs peut cliquer un lieu : le vol démarre puis se bloque. | Caduc avec la nouvelle règle (plus d'attente), sinon bloquer la carte pendant l'attente. |
+| C11 | **Alertes** : chez le client, boutons pas grisés ; « Enquêter » ne fait rien ; « Nouvelle recherche » ne fait rien (il devrait mener au labo). | Par alerte : bouton à effet seulement local (aller au labo) → le laisser agir ; bouton à conséquence → retiré, et un bouton « Fermer » qui ferme juste la fenêtre. |
+| C12 | **Alertes manquantes chez le client** : 2e « recherche terminée », « nouvel objet disponible ». | À chercher : ouvertes hors du géoscape, ou en file pendant une autre ? |
+| C13 | Une fenêtre d'événement est arrivée peu après la sortie du géoscape, temps arrêté. | Vérifier qu'aucun temps ne tourne en cachette. |
+| C14 | **Après-mission** : modèles 3D tous disparus chez l'hôte après une promotion (B3, toujours là). | À étudier (en solo sans le mod d'abord ?). |
+| C15 | Bras manquant chez le client seulement (B9). | Client de test (pièces de DLC retirées) : probablement pas un bug réel. |
+
+### Géoscape, nouvelle règle (proposée par l'utilisateur, à confirmer)
+
+L'Avenger et le géoscape sont trop liés (allers-retours constants) pour forcer tout le monde à y être ensemble. Proposition : les clients peuvent aller au géoscape quand ils veulent, sans rien pouvoir y faire ni faire tourner le temps ; l'hôte y agit librement ; en haut, à la place du bouton « Rejoindre », un message « <joueur> est sur le géoscape ». Les fenêtres de l'hôte arrivent aux clients où qu'ils soient. L'attente de tous les joueurs et « Forcer » disparaissent.
+
+### Améliorations
+
+- **Prêt pour la mission** : sur l'écran d'escouade, un bouton « Prêt » pour chacun à la place du lancement ; quand tous sont prêts, la mission part pour tout le monde, et les clients suivent l'hôte (géoscape, vol). La confirmation finale reste à l'hôte.
+- **Donner un soldat** : le bouton « JOUEUR : … » n'apparaît que chez l'hôte (fiche du soldat) ; le joueur l'a cherché depuis l'escouade (« Modifier ») et chez le client. À décider : qui peut donner un soldat.
+- **Fin de mission chez le client** : cacher l'interface de combat avec le bilan (comme chez l'hôte) ; enchaînement menu → Avenger → après-mission peu fluide (déjà au chantier fluidité).
+- **Cinématique de classe** au premier passage de grade de chaque classe : à synchroniser ? (peut-être déjà couverte par `UR_NarrativeSync` si c'est un moment narratif).
+- **Début de mission** : l'animation des objectifs chez l'hôte semble retarder l'envoi de la mission au client, et le client ne l'a pas. Plus tard.
