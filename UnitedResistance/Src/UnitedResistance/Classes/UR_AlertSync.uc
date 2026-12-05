@@ -8,6 +8,10 @@
 //           G2, the same for the mission windows (UIMission_*, opened from the geoscape): the host sends which mission it
 //           shows, the client opens it the game's way (XComHQPresentationLayer.OnMissionSelected: the right window for the
 //           mission's source); launching is the host's (greyed, UR_StrategyClientListener).
+//           G4, other screens of the geoscape opened by the game's functions with simple parameters (the end of the month:
+//           ADVENT operations, Chosen and faction events, resistance orders, rewards; a Chosen levelling up, a fragment
+//           recovered; a faction's popup): the host sends the class and the parameters, the client calls the same function
+//           (OpenHostScreen); their actions greyed (UR_StrategyClientListener); closed with the host's.
 //---------------------------------------------------------------------------------------
 
 class UR_AlertSync extends Object;
@@ -15,6 +19,7 @@ class UR_AlertSync extends Object;
 const CMD_ALERT = "UR_Alert";           // H -> C (all): string id (the host's screen), the property set (WriteSet)
 const CMD_ALERT_CLOSE = "UR_AlertClose"; // H -> C (all): string id
 const CMD_MISSION_WINDOW = "UR_MissionWin"; // H -> C (all): string id (the host's screen), int the mission shown (G2)
+const CMD_HOST_SCREEN = "UR_HostScreen";  // H -> C (all): string id, string class, int object, int flags (G4: HostScreenParams)
 const MAX_DEPTH = 6;                     // nested property arrays (ValueArray)
 
 //---------------------------------------------------------------------------------------
@@ -30,13 +35,29 @@ static function HostTick(UR_NetSpike Spike)
 	local array<string> Open;
 	local array<byte> Params;
 	local string Id, Key;
-	local int Idx;
+	local int Idx, Object, Flags;
 
 	Pres = `HQPRES;
 	if (Pres == none || Pres.ScreenStack == none)
 		return;
 	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
 	{
+		if (HostScreenParams(Pres.ScreenStack.Screens[Idx], Object, Flags) && !Pres.ScreenStack.Screens[Idx].bIsRemoved)
+		{
+			Id = string(Pres.ScreenStack.Screens[Idx].Name);
+			Open.AddItem(Id);
+			if (Spike.HostAlertIds.Find(Id) != INDEX_NONE)
+				continue;
+			Spike.HostAlertIds.AddItem(Id);
+			`log("AlertSync: the host's screen " $ Pres.ScreenStack.Screens[Idx].Class.Name $ " to the players",, 'UnitedResistance');
+			Params.Length = 0;
+			class'UR_Players'.static.AddString(Id, Params);
+			class'UR_Players'.static.AddString(string(Pres.ScreenStack.Screens[Idx].Class.Name), Params);
+			class'UR_Players'.static.AddInt(Object, Params);
+			class'UR_Players'.static.AddInt(Flags, Params);
+			class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_HOST_SCREEN, Params);
+			continue;
+		}
 		Mission = UIMission(Pres.ScreenStack.Screens[Idx]);
 		if (Mission != none && !Mission.bIsRemoved)
 		{
@@ -79,6 +100,31 @@ static function HostTick(UR_NetSpike Spike)
 		ForgetMissionKeys(Spike, Spike.HostAlertIds[Idx]);
 		Spike.HostAlertIds.Remove(Idx, 1);
 	}
+}
+
+/// Host: a screen the clients get (G4), with its parameters: an object (a Chosen, a faction) and flags. False if not one.
+static function bool HostScreenParams(UIScreen Screen, out int Object, out int Flags)
+{
+	Object = 0;
+	Flags = 0;
+	if (UIAdventOperations(Screen) != none)
+		Flags = (UIAdventOperations(Screen).bResistanceReport ? 1 : 0) + (UIAdventOperations(Screen).bShowActiveEvents ? 2 : 0);
+	else if (UIResistanceReport_ChosenEvents(Screen) != none)
+		Flags = UIResistanceReport_ChosenEvents(Screen).bSimpleView ? 1 : 0;
+	else if (UIStrategyPolicy(Screen) != none)
+		Flags = UIStrategyPolicy(Screen).bResistanceReport ? 1 : 0;
+	else if (UIChosenLevelUp(Screen) != none)
+		Object = UIChosenLevelUp(Screen).ChosenRef.ObjectID;
+	else if (UIChosenFragmentRecovered(Screen) != none)
+		Object = UIChosenFragmentRecovered(Screen).ChosenRef.ObjectID;
+	else if (UIFactionPopup(Screen) != none)
+	{
+		Object = UIFactionPopup(Screen).FactionRef.ObjectID;
+		Flags = UIFactionPopup(Screen).bInfluenceIncreased ? 1 : 0;
+	}
+	else if (UIResistanceReport_FactionEvents(Screen) == none && UIRewardsRecap(Screen) == none)
+		return false;
+	return true;
 }
 
 /// Host: a closed mission window's choices forgotten.
@@ -153,6 +199,44 @@ static function OnReceiveMissionWindow(array<byte> Params)
 	Pres.OnMissionSelected(MissionSite, true);
 	`log("AlertSync: the host's mission window (mission " $ MissionSite.ObjectID $ ", " $ MissionSite.Source $ ") shown here",, 'UnitedResistance');
 	if (Pres.ScreenStack.Screens.Length > Before && UIMission(Pres.ScreenStack.GetCurrentScreen()) != none)
+	{
+		Spike.ClientAlertHostIds.AddItem(Id);
+		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));
+	}
+}
+
+/// Client: the host opened one of the G4 screens: the same here, by the game's function.
+static function OnReceiveHostScreen(array<byte> Params)
+{
+	local UR_NetSpike Spike;
+	local XComHQPresentationLayer Pres;
+	local StateObjectReference Ref;
+	local string Id, ClassName;
+	local int Flags, Before;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Id = class'UR_Players'.static.GetString(Params);
+	ClassName = class'UR_Players'.static.GetString(Params);
+	Ref.ObjectID = class'UR_Players'.static.GetInt(Params);
+	Flags = class'UR_Players'.static.GetInt(Params);
+	Pres = `HQPRES;
+	if (!Spike.bIsStrategyClient || Pres == none || Pres.ScreenStack == none)
+		return;
+	Before = Pres.ScreenStack.Screens.Length;
+	switch (ClassName)
+	{
+	case "UIAdventOperations": Pres.UIAdventOperations((Flags & 1) != 0, (Flags & 2) != 0); break;
+	case "UIResistanceReport_ChosenEvents": Pres.UIResistanceReport_ChosenEvents((Flags & 1) != 0); break;
+	case "UIResistanceReport_FactionEvents": Pres.UIResistanceReport_FactionEvents(); break;
+	case "UIStrategyPolicy": Pres.UIStrategyPolicy((Flags & 1) != 0, true); break;
+	case "UIRewardsRecap": Pres.UIRewardsRecap(true); break;
+	case "UIChosenLevelUp": Pres.UIChosenLevelUp(Ref); break;
+	case "UIChosenFragmentRecovered": Pres.UIChosenFragmentRecovered(Ref); break;
+	case "UIFactionPopup": Pres.UIFactionPopup(XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)), (Flags & 1) != 0); break;
+	default: return;
+	}
+	`log("AlertSync: the host's screen " $ ClassName $ " shown here",, 'UnitedResistance');
+	if (Pres.ScreenStack.Screens.Length > Before)
 	{
 		Spike.ClientAlertHostIds.AddItem(Id);
 		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));

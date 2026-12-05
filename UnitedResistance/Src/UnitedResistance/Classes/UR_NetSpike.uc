@@ -135,7 +135,13 @@ var int NumHostTimes;                   // client: host clocks received (automat
 var array<string> HostMissionKeys;       // host: its mission windows' missions sent ("screen:mission")
 var array<string> HostAlertIds;          // host: its alerts sent to the clients (UR_AlertSync)
 var array<string> ClientAlertHostIds, ClientAlertScreenNames; // client: the host's alerts shown here, and our screens
-var array<int> GeoscapeReadySlots;      // host: clients on the geoscape
+var array<int> GeoscapeReadySlots;
+var float HostMoversSentAt;                // host: airships in flight sent (UR_GeoscapeSync, G3)
+var int HostMoversSentCount;
+var array<int> ClientMoverIds;             // client: the host's airships in flight, their place and heading
+var array<Vector> ClientMoverPlaces;
+var array<Rotator> ClientMoverHeadings;
+var int NumMoverUpdates;      // host: clients on the geoscape
 var bool bGeoscapeForced, HostGeoscapeForcedSent; // host: forced (this visit of the geoscape), as sent last
 var bool bHostTimeHeld;                 // host: its time held (a player is missing)
 var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
@@ -1482,9 +1488,17 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Players'.static.OnBackInMenu(SenderSlot);
 	}
+	else if (Command == class'UR_GeoscapeSync'.const.CMD_MOVERS)
+	{
+		class'UR_GeoscapeSync'.static.OnReceiveMovers(RawParams);
+	}
 	else if (Command == class'UR_AlertSync'.const.CMD_ALERT)
 	{
 		class'UR_AlertSync'.static.OnReceiveAlert(RawParams);
+	}
+	else if (Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN)
+	{
+		class'UR_AlertSync'.static.OnReceiveHostScreen(RawParams);
 	}
 	else if (Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW)
 	{

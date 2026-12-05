@@ -91,6 +91,8 @@ var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then close
 var bool bAvMissionWindowShown, bAvMissionWindowClosed; // -FromAvenger, host: a mission window on the geoscape (G2)
 var bool bCheckedMissionWindowShown, bCheckedMissionWindowClosed; // client: it came, then closed
 var float MissionWindowSeenTime;
+var bool bAvHostScreenShown, bAvHostScreenClosed; // -FromAvenger, host: the ADVENT operations on the geoscape (G4)
+var bool bCheckedHostScreenShown, bCheckedHostScreenClosed; // client: they came, then closed
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
@@ -1344,6 +1346,7 @@ function ClientTick()
 			ClientGeoscapeTick(PC);
 			ClientAlertTick(PC);
 			ClientMissionWindowTick(PC);
+			ClientHostScreenTick(PC);
 			AvengerClientTick(PC);
 			return;
 		}
@@ -1412,6 +1415,7 @@ function ClientTick()
 			Check(bCheckedGeoscape && bCheckedGeoscapeClosed, "client: followed the host's geoscape before the mission");
 			Check(bCheckedAlertShown && bCheckedAlertClosed, "client: saw the host's alert open and close before the mission");
 			Check(bCheckedMissionWindowShown && bCheckedMissionWindowClosed, "client: saw the host's mission window open and close before the mission");
+			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -2471,6 +2475,28 @@ function LogNetTransfer()
 	Info(Text);
 }
 
+/// Client: the host's ADVENT operations (G4) open here, then close with the host's. Checked once.
+function ClientHostScreenTick(XComPlayerController PC)
+{
+	local UIScreen Screen;
+
+	if (bCheckedHostScreenClosed)
+		return;
+	Screen = PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations');
+	if (!bCheckedHostScreenShown)
+	{
+		if (Screen == none || GetSpike().ClientAlertScreenNames.Find(string(Screen.Name)) == INDEX_NONE)
+			return;
+		bCheckedHostScreenShown = true;
+		Pass("client avenger: the host's ADVENT operations are shown here");
+		return;
+	}
+	if (Screen != none)
+		return;
+	bCheckedHostScreenClosed = true;
+	Pass("client avenger: the ADVENT operations closed with the host's");
+}
+
 /// Client: the host's mission window (G2) opens here (its launch greyed), then closes with the host's. Checked once.
 function ClientMissionWindowTick(XComPlayerController PC)
 {
@@ -3242,7 +3268,20 @@ function AvengerLaunchTick()
 			Info("avenger: the host closes the mission's window");
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission').CloseScreen();
 		}
-		if (WaitTime < 36)
+		// A screen of the end of the month (G4): the ADVENT operations, opened then closed.
+		if (!bAvHostScreenShown && WaitTime > 32)
+		{
+			bAvHostScreenShown = true;
+			Info("avenger: the host opens the ADVENT operations");
+			XComHQPresentationLayer(PC.Pres).UIAdventOperations(false);
+		}
+		if (bAvHostScreenShown && !bAvHostScreenClosed && WaitTime > 44 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations') != none)
+		{
+			bAvHostScreenClosed = true;
+			Info("avenger: the host closes the ADVENT operations");
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations').CloseScreen();
+		}
+		if (WaitTime < 50)
 		{
 			`GAME.GetGeoscape().m_fTimeScale = 1800; // 30 min a second, like a scan
 			return;
