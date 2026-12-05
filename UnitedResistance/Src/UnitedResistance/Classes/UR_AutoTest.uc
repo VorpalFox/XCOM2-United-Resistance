@@ -88,6 +88,9 @@ var bool bAvGeoscapeWaitChecked, bCheckedJoin; // the host's time waited; the cl
 var float JoinSeenTime;
 var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the geoscape (G1)
 var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then closed
+var bool bAvMissionWindowShown, bAvMissionWindowClosed; // -FromAvenger, host: a mission window on the geoscape (G2)
+var bool bCheckedMissionWindowShown, bCheckedMissionWindowClosed; // client: it came, then closed
+var float MissionWindowSeenTime;
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
@@ -1340,6 +1343,7 @@ function ClientTick()
 			ClientSquadTick(PC);
 			ClientGeoscapeTick(PC);
 			ClientAlertTick(PC);
+			ClientMissionWindowTick(PC);
 			AvengerClientTick(PC);
 			return;
 		}
@@ -1407,6 +1411,7 @@ function ClientTick()
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
 			Check(bCheckedGeoscape && bCheckedGeoscapeClosed, "client: followed the host's geoscape before the mission");
 			Check(bCheckedAlertShown && bCheckedAlertClosed, "client: saw the host's alert open and close before the mission");
+			Check(bCheckedMissionWindowShown && bCheckedMissionWindowClosed, "client: saw the host's mission window open and close before the mission");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -2466,6 +2471,40 @@ function LogNetTransfer()
 	Info(Text);
 }
 
+/// Client: the host's mission window (G2) opens here (its launch greyed), then closes with the host's. Checked once.
+function ClientMissionWindowTick(XComPlayerController PC)
+{
+	local UIMission Window;
+	local string Found;
+
+	if (bCheckedMissionWindowClosed)
+		return;
+	// only a window opened for the host's (UR_AlertSync): the test save's geoscape opens its final mission's by itself
+	Window = UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission_GOps'));
+	if (Window != none && GetSpike().ClientAlertScreenNames.Find(string(Window.Name)) == INDEX_NONE && !bCheckedMissionWindowShown)
+		Window = none;
+	if (!bCheckedMissionWindowShown)
+	{
+		if (Window == none)
+		{
+			MissionWindowSeenTime = 0;
+			return;
+		}
+		if (MissionWindowSeenTime == 0)
+			MissionWindowSeenTime = Elapsed;
+		if (Elapsed - MissionWindowSeenTime < 4)
+			return;
+		bCheckedMissionWindowShown = true;
+		Pass("client avenger: the host's mission window is shown here (" $ Window.Class.Name $ ", mission " $ Window.MissionRef.ObjectID $ ")");
+		Check(class'UR_StrategyClientListener'.static.CountActiveControls(Window, Found) == 0, "client avenger: nothing to launch in it (" $ Found $ ")");
+		return;
+	}
+	if (Window != none)
+		return;
+	bCheckedMissionWindowClosed = true;
+	Pass("client avenger: the mission window closed with the host's");
+}
+
 /// Client: the host's alert (G1, UR_AlertSync) opens here, then closes with the host's. Checked once.
 function ClientAlertTick(XComPlayerController PC)
 {
@@ -3111,6 +3150,7 @@ function AvengerLaunchTick()
 		{
 			// Level 3: the geoscape is the host's; the player follows it, with our clock (UR_PostMission).
 			bAvGeoscapeDone = true;
+			AvMissionID = Chosen.ObjectID; // its window is opened on the geoscape (G2)
 			Info("avenger: the host goes to the geoscape and lets the time run");
 			XComHQPresentationLayer(PC.Pres).UIEnterStrategyMap();
 			AvStep = 30;
@@ -3189,7 +3229,20 @@ function AvengerLaunchTick()
 			Info("avenger: the host closes its alert");
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
 		}
-		if (WaitTime < 20)
+		// A mission window (G2): opened here like a click on the mission, then closed.
+		if (!bAvMissionWindowShown && WaitTime > 17)
+		{
+			bAvMissionWindowShown = true;
+			Info("avenger: the host opens the mission's window");
+			XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(AvMissionID)).MissionSelected();
+		}
+		if (bAvMissionWindowShown && !bAvMissionWindowClosed && WaitTime > 30 && UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission')) != none)
+		{
+			bAvMissionWindowClosed = true;
+			Info("avenger: the host closes the mission's window");
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission').CloseScreen();
+		}
+		if (WaitTime < 36)
 		{
 			`GAME.GetGeoscape().m_fTimeScale = 1800; // 30 min a second, like a scan
 			return;

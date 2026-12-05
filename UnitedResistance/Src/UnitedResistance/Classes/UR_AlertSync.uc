@@ -5,12 +5,16 @@
 //           and a DynamicPropertySet (names, numbers, texts; XComPresentationLayerBase.CallUIAlert). When the host opens
 //           one, its data goes to the clients, which open the same alert. Its callback (what a button does) stays on
 //           the host: on a client the buttons only close its own copy. It closes on the clients when the host's closes.
+//           G2, the same for the mission windows (UIMission_*, opened from the geoscape): the host sends which mission it
+//           shows, the client opens it the game's way (XComHQPresentationLayer.OnMissionSelected: the right window for the
+//           mission's source); launching is the host's (greyed, UR_StrategyClientListener).
 //---------------------------------------------------------------------------------------
 
 class UR_AlertSync extends Object;
 
 const CMD_ALERT = "UR_Alert";           // H -> C (all): string id (the host's screen), the property set (WriteSet)
 const CMD_ALERT_CLOSE = "UR_AlertClose"; // H -> C (all): string id
+const CMD_MISSION_WINDOW = "UR_MissionWin"; // H -> C (all): string id (the host's screen), int the mission shown (G2)
 const MAX_DEPTH = 6;                     // nested property arrays (ValueArray)
 
 //---------------------------------------------------------------------------------------
@@ -22,9 +26,10 @@ static function HostTick(UR_NetSpike Spike)
 {
 	local XComHQPresentationLayer Pres;
 	local UIAlert Alert;
+	local UIMission Mission;
 	local array<string> Open;
 	local array<byte> Params;
-	local string Id;
+	local string Id, Key;
 	local int Idx;
 
 	Pres = `HQPRES;
@@ -32,6 +37,24 @@ static function HostTick(UR_NetSpike Spike)
 		return;
 	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
 	{
+		Mission = UIMission(Pres.ScreenStack.Screens[Idx]);
+		if (Mission != none && !Mission.bIsRemoved)
+		{
+			Id = string(Mission.Name);
+			Open.AddItem(Id);
+			Key = Id $ ":" $ Mission.MissionRef.ObjectID;
+			if (Spike.HostMissionKeys.Find(Key) != INDEX_NONE || Mission.MissionRef.ObjectID <= 0)
+				continue;
+			if (Spike.HostAlertIds.Find(Id) == INDEX_NONE)
+				Spike.HostAlertIds.AddItem(Id);
+			Spike.HostMissionKeys.AddItem(Key); // (a guerrilla op's window shows 2 or 3 missions: each choice sent)
+			`log("AlertSync: the host's mission window " $ Mission.Class.Name $ " (mission " $ Mission.MissionRef.ObjectID $ ") to the players",, 'UnitedResistance');
+			Params.Length = 0;
+			class'UR_Players'.static.AddString(Id, Params);
+			class'UR_Players'.static.AddInt(Mission.MissionRef.ObjectID, Params);
+			class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_MISSION_WINDOW, Params);
+			continue;
+		}
 		Alert = UIAlert(Pres.ScreenStack.Screens[Idx]);
 		if (Alert == none || Alert.bIsRemoved)
 			continue;
@@ -53,7 +76,20 @@ static function HostTick(UR_NetSpike Spike)
 		Params.Length = 0;
 		class'UR_Players'.static.AddString(Spike.HostAlertIds[Idx], Params);
 		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_ALERT_CLOSE, Params);
+		ForgetMissionKeys(Spike, Spike.HostAlertIds[Idx]);
 		Spike.HostAlertIds.Remove(Idx, 1);
+	}
+}
+
+/// Host: a closed mission window's choices forgotten.
+static function ForgetMissionKeys(UR_NetSpike Spike, string Id)
+{
+	local int Idx;
+
+	for (Idx = Spike.HostMissionKeys.Length - 1; Idx >= 0; --Idx)
+	{
+		if (Left(Spike.HostMissionKeys[Idx], Len(Id) + 1) == (Id $ ":"))
+			Spike.HostMissionKeys.Remove(Idx, 1);
 	}
 }
 
@@ -84,6 +120,55 @@ static function OnReceiveAlert(array<byte> Params)
 		Spike.ClientAlertHostIds.AddItem(Id);
 		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));
 	}
+}
+
+/// Client: the host shows a mission window: the same here (the game's way), or the other mission of a guerrilla op's
+/// window already open.
+static function OnReceiveMissionWindow(array<byte> Params)
+{
+	local UR_NetSpike Spike;
+	local XComHQPresentationLayer Pres;
+	local XComGameState_MissionSite MissionSite;
+	local UIMission Window;
+	local string Id;
+	local int Idx, Before;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Id = class'UR_Players'.static.GetString(Params);
+	MissionSite = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UR_Players'.static.GetInt(Params)));
+	Pres = `HQPRES;
+	if (!Spike.bIsStrategyClient || Pres == none || Pres.ScreenStack == none || MissionSite == none)
+		return;
+	Idx = Spike.ClientAlertHostIds.Find(Id);
+	if (Idx != INDEX_NONE)
+	{
+		Window = UIMission(FindScreen(Pres, Spike.ClientAlertScreenNames[Idx]));
+		if (Window != none)
+		{
+			Window.SelectMission(MissionSite);
+			return;
+		}
+	}
+	Before = Pres.ScreenStack.Screens.Length;
+	Pres.OnMissionSelected(MissionSite, true);
+	`log("AlertSync: the host's mission window (mission " $ MissionSite.ObjectID $ ", " $ MissionSite.Source $ ") shown here",, 'UnitedResistance');
+	if (Pres.ScreenStack.Screens.Length > Before && UIMission(Pres.ScreenStack.GetCurrentScreen()) != none)
+	{
+		Spike.ClientAlertHostIds.AddItem(Id);
+		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));
+	}
+}
+
+static function UIScreen FindScreen(XComHQPresentationLayer Pres, string ScreenName)
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (string(Pres.ScreenStack.Screens[Idx].Name) == ScreenName && !Pres.ScreenStack.Screens[Idx].bIsRemoved)
+			return Pres.ScreenStack.Screens[Idx];
+	}
+	return none;
 }
 
 /// Client: the host closed an alert: ours too (if we have not closed it already).
