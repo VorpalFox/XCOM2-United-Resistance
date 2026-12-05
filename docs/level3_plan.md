@@ -97,6 +97,8 @@ Fait le 2026-12-05 (`UR_PostMission`, étape `STAGE_GEOSCAPE`) : le géoscape es
 | G2 ✅ | **Fenêtres de mission** | Quand l'hôte ouvre une mission sur la carte (`UIMission_*` : guérilla, conseil, retaliation…), la même fenêtre chez le client, en lecture seule, fermée avec celle de l'hôte ; le lancement mène à l'écran d'escouade (déjà partagé). |
 | G3 | **Mouvement** | Le vol de l'Avenger et la progression d'un scan chez le client : aujourd'hui son temps est en pause, il voit l'Avenger arriver d'un coup à destination. À étudier : envoyer la position et la progression, ou laisser son géoscape avancer en « visuel seulement ». |
 | G4 | **Autres écrans du géoscape** | Ceux qui ne sont pas des `UIAlert` (rapport de la résistance en fin de mois, opérations ADVENT, cinématiques des Élus…) : recenser en jeu, puis traiter comme G1 ou G2. |
+
+À recenser au prochain playtest (un ou deux mois de jeu sur le géoscape, noter ce qui s'affiche chez l'hôte et pas chez le client). Candidats connus : rapport de fin de mois (résistance, ordres), opérations ADVENT (événements sombres), rapports d'opération secrète, marché noir, écrans des factions, embuscades et apparitions des Élus ; dialogues et cinématiques du géoscape (Bradford, Central, Élus) ; la caméra de l'hôte (aller sur un lieu) ; l'affichage du géoscape (ressources, objectifs, événements à venir, projet Avatar) qui ne se met peut-être à jour qu'au rafraîchissement.
 | G5 | **Vérification en jeu** | Horloge qui défile, scan, vol, alertes, mission lancée depuis le géoscape. |
 
 Ordre : G1 (le plus visible : les alertes arrivent sans cesse), G2, G5 (un playtest), puis G3 et G4 selon ce que le playtest montre.
