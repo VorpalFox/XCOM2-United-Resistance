@@ -154,7 +154,7 @@ Bilan : fin de mission, butins, cinématique du labo, temps du géoscape qui att
 | C11 ✅ | **Alertes** : chez le client, boutons pas grisés ; « Enquêter » ne fait rien ; « Nouvelle recherche » ne fait rien (il devrait mener au labo). | Par alerte : bouton à effet seulement local (aller au labo) → le laisser agir ; bouton à conséquence → retiré, et un bouton « Fermer » qui ferme juste la fenêtre. |
 | C12 ✅ | **Alertes manquantes chez le client** : 2e « recherche terminée », « nouvel objet disponible ». | À chercher : ouvertes hors du géoscape, ou en file pendant une autre ? |
 | C13 ✅ | Une fenêtre d'événement est arrivée peu après la sortie du géoscape, temps arrêté. | Vérifier qu'aucun temps ne tourne en cachette. |
-| C14 | **Après-mission** : modèles 3D tous disparus chez l'hôte après une promotion (B3, toujours là). | À étudier (en solo sans le mod d'abord ?). |
+| C14 | **Après-mission** : modèles 3D disparus après une promotion (B3). | Pas revu chez l'hôte à ce playtest (correct) ; à surveiller aux prochains tests. |
 | C15 | Bras manquant chez le client seulement (B9). | Client de test (pièces de DLC retirées) : probablement pas un bug réel. |
 
 ### Géoscape, nouvelle règle (décidée le 2026-12-05)
