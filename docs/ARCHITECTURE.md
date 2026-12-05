@@ -551,6 +551,7 @@ Tout passe par le `XComGameStateNetworkManager` du jeu, en IP directe (port 7777
 | `UR_ContentC` / `UR_ContentH` | C → H avant `UR_Hello` / H → C avant `UR_Welcome` ou `UR_Refused` | string identifiant, string DLC (`|` entre eux, sans ceux de gameplay), string mods | Listes de DLC et de mods de chaque côté, comparées par `UR_ContentCheck` (même connexion : l'ordre est gardé) |
 | `UR_Roster` | H → C (tous) | int nombre, puis (string nom, int état) par place | Liste des joueurs. |
 | `UR_RollCall` / `UR_Present` | H → C (tous) / C → H | — | Appel après une fermeture de connexion. |
+| `UR_Summary` | H → C (tous) | — | Le bilan de mission de l'hôte est à l'écran (`UR_HostSync.CheckSummaryShown`, une fois par mission) : le client affiche le sien (`UR_ClientRuleset.CheckMissionEnd`, dès qu'il a reçu la fin de la mission ; sinon au bout de `MISSION_END_MAX_WAIT = 45` s). |
 | `UR_MissionEnd` | H → C (tous) | — | L'hôte a quitté la mission partagée : les clients reviennent au menu en restant dans la session. |
 | `UR_InMenu` | C → H | — | Le client est de retour au menu après la mission. |
 | `UR_Closed` | H → C (tous) | — | L'hôte a quitté la session (QUITTER) : les clients ne cherchent pas à se reconnecter. |

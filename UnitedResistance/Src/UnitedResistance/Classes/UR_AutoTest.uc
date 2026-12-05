@@ -77,6 +77,7 @@ var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the
 var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
+var bool bCheckedClientSummary; // client, mission end: its summary checked against the host's
 var int HostCustomizeStep;     // host on the Avenger: the player's soldier's customization watched while the player renames it (1 armory, 2 customization)
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
 var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
@@ -3660,6 +3661,12 @@ function ClientMissionEndTick()
 	case 1: // in the first mission, until the host leaves it
 		if (`TACTICALRULES != none)
 		{
+			// the end's summary comes with the host's (UR_HostSync.CheckSummaryShown), not on a delay
+			if (!bCheckedClientSummary && UR_ClientRuleset(`TACTICALRULES) != none && UR_ClientRuleset(`TACTICALRULES).bMissionEndShown)
+			{
+				bCheckedClientSummary = true;
+				Check(UR_ClientRuleset(`TACTICALRULES).bHostSummaryShown, "mission end: the summary shown here when the host's came on screen");
+			}
 			if (WaitTime > 240)
 			{
 				Fail("mission end: still in the first mission after 240 s");

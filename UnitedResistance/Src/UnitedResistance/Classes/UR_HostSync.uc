@@ -23,6 +23,25 @@ var float SettleTime;        // time since the history last changed
 var float AckWaitTime;       // time spent waiting for the acknowledgements
 var int NumSends;
 var bool bLoggedHold;
+var bool bSummarySent;       // the host's mission summary announced to the clients (CMD_SUMMARY_SHOWN), once per mission
+
+/// The host's mission summary just came on screen (after the end's cinematic): the clients show theirs now
+/// (UR_ClientRuleset.CheckMissionEnd; measured before: shown on a fixed delay, a second before the cinematic).
+function CheckSummaryShown()
+{
+	local array<byte> Params;
+
+	if (bSummarySent || `PRES == none)
+		return;
+	if (`PRES.ScreenStack.GetFirstInstanceOf(class'UIMissionSummary') == none && `PRES.ScreenStack.GetFirstInstanceOf(class'UIChosenMissionSummary') == none)
+		return;
+	bSummarySent = true;
+	Params.Length = 0; // no parameter
+	if (!`XCOMNETMANAGER.HasConnections())
+		return;
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, class'UR_Players'.const.CMD_SUMMARY_SHOWN, Params);
+	`log("HostSync: our mission summary is shown, told the players",, 'UnitedResistance');
+}
 
 /// Called when the full history has just been sent.
 function OnFullHistorySent()
@@ -71,6 +90,7 @@ event Tick(float DeltaTime)
 
 	super.Tick(DeltaTime);
 
+	CheckSummaryShown();
 	class'UR_Players'.static.UpdatePresence();
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == 0 || !`XCOMNETMANAGER.HasConnections())
 		return;

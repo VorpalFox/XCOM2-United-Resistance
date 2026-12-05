@@ -1475,6 +1475,12 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Players'.static.OnPresent(SenderSlot);
 	}
+	else if (Command == class'UR_Players'.const.CMD_SUMMARY_SHOWN)
+	{
+		`log("Received: the host's mission summary is shown",, 'UnitedResistance');
+		if (UR_ClientRuleset(`TACTICALRULES) != none)
+			UR_ClientRuleset(`TACTICALRULES).bHostSummaryShown = true;
+	}
 	else if (Command == class'UR_Players'.const.CMD_MISSION_END)
 	{
 		`log("Received mission end from the host",, 'UnitedResistance');

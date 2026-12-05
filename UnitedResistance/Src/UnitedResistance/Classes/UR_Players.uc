@@ -35,6 +35,7 @@ const CMD_REFUSED = "UR_Refused";   // H -> C (all): string player id, string re
 const CMD_ROSTER = "UR_Roster";     // H -> C (all): int count, then (string name, int state) per slot
 const CMD_ROLL_CALL = "UR_RollCall"; // H -> C (all)
 const CMD_PRESENT = "UR_Present";   // C -> H
+const CMD_SUMMARY_SHOWN = "UR_Summary"; // H -> C (all): the host's mission summary is on screen (UR_HostSync): the clients show theirs
 const CMD_MISSION_END = "UR_MissionEnd"; // H -> C (all): the host left the mission, back to the main menu (session kept)
 const CMD_IN_MENU = "UR_InMenu";    // C -> H: back on the main menu after a mission, ready for the next one
 const CMD_SESSION_CLOSED = "UR_Closed"; // H -> C (all): the host ended the session (LEAVE): do not try to reconnect
@@ -629,7 +630,7 @@ static function bool IsHostCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION_RESULT || Command == class'UR_NetSpike'.const.CMD_LOAD_MISSION
 		|| Command == class'UR_NetSpike'.const.CMD_MOVE_RESULT || Command == class'UR_TurnSync'.const.CMD_TURN_STATUS
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
-		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == class'UR_Ownership'.const.CMD_PLAN
+		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == CMD_SUMMARY_SHOWN || Command == class'UR_Ownership'.const.CMD_PLAN
 		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY
 		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN;
 }

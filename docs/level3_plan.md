@@ -123,6 +123,8 @@ Proposition d'origine :
 
 Constat : le géoscape n'est pas partagé du tout (voir B8). Proposition : le temps et le géoscape appartiennent à l'hôte ; le client voit le géoscape de l'hôte quand l'hôte y est (comme l'écran d'escouade), en lecture seule : pas de scan, pas de déplacement, pas de défilement du temps, l'horloge de l'hôte ; les fenêtres de l'hôte (mission trouvée, enquête, combat) affichées chez lui, sans action. Le client ne va plus seul sur le géoscape (ou y va en lecture seule, l'horloge figée sur celle de l'hôte). Le niveau 4 pourra ensuite lui permettre de proposer une destination.
 
+**Bilan de mission chez le client** (2026-12-05) : il s'affichait au bout d'un délai fixe, une seconde avant la cinématique de fin. Maintenant l'hôte prévient quand son bilan s'affiche (`UR_HostSync.CheckSummaryShown`, commande `UR_Summary`) et le client affiche le sien à ce moment ; le délai (45 s) ne sert plus que de secours.
+
 ### Fluidité et confort (plus tard)
 
 - Les passages mission → Avenger et Avenger → mission font passer le client par le menu principal : à supprimer (charger directement).

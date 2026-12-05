@@ -22,8 +22,9 @@ var int MissionEndCheckedIndex;
 var bool bMissionEndSeen;
 var bool bMissionEndShown;
 var float MissionEndSeenTime;
+var bool bHostSummaryShown;  // the host's summary is on screen (UR_Players.CMD_SUMMARY_SHOWN)
 
-const MISSION_END_MAX_WAIT = 8.0; // CheckMissionEnd: seconds the summary waits for the end's visualization at most
+const MISSION_END_MAX_WAIT = 45.0; // CheckMissionEnd: seconds the summary waits for the host's (CMD_SUMMARY_SHOWN) at most
 
 const CONTROL_CHECK_INTERVAL = 0.25;
 
@@ -109,11 +110,13 @@ function CheckMissionEnd()
 		MissionEndSeenTime = WorldInfo.RealTimeSeconds;
 		`log("ClientRuleset: the host's mission ended (frame " $ Index $ "), the summary shows once the visualization is done",, 'UnitedResistance');
 	}
-	// The end may never be "idle" on the client (measured: black screen until the host left): show it anyway after a while.
-	if (!`XCOMVISUALIZATIONMGR.VisualizerIdleAndUpToDateWithHistory() && WorldInfo.RealTimeSeconds - MissionEndSeenTime < MISSION_END_MAX_WAIT)
+	// Shown with the host's (its command comes once its end cinematic is over). The client's visualization is never "idle"
+	// here (measured: black screen until the host left), and a fixed delay showed it a second before the cinematic: the
+	// delay is only the fallback now (an older host, a lost command).
+	if (!bHostSummaryShown && WorldInfo.RealTimeSeconds - MissionEndSeenTime < MISSION_END_MAX_WAIT)
 		return;
 	bMissionEndShown = true;
-	`log("ClientRuleset: showing the mission summary (visualization idle=" $ `XCOMVISUALIZATIONMGR.VisualizerIdleAndUpToDateWithHistory()
+	`log("ClientRuleset: showing the mission summary (host's shown=" $ bHostSummaryShown
 		$ ", waited " $ int(WorldInfo.RealTimeSeconds - MissionEndSeenTime) $ " s)",, 'UnitedResistance');
 	if (`REPLAY.bInTutorial || MissionSourceIs('MissionSource_Final') || MissionSourceIs('MissionSource_LostAndAbandoned'))
 		return;
