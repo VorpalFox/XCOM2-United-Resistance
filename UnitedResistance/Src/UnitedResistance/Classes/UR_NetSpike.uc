@@ -141,6 +141,7 @@ var bool bSquadLaunched, HostSquadLaunchedSent; // host: the mission left from i
 var bool bClientReady, ClientSquadLaunched; // client: we are ready; the host launched (we follow it to the geoscape)
 var string ClientReadyLine;              // client: who is ready, from the host
 var float ClientFollowTime;              // client: when we last went to the geoscape after the launch
+var bool bAchCyberusKilled, bAchAllTiredAtStart; // host: this mission's data for the end's achievements (UR_Achievements)
 var array<string> HostNarrativeKeys;     // host: the narrative moments in its queues at the last tick, already sent (UR_NarrativeSync)
 var int NumNarrativesSent, NumNarrativesPlayed; // host: narrative moments sent; client: played (UR_NarrativeSync)
 var array<string> NarrativesPlayed;      // client: the host's narrative moments played here (paths)
@@ -1503,6 +1504,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_AlertSync'.const.CMD_ALERT)
 	{
 		class'UR_AlertSync'.static.OnReceiveAlert(RawParams);
+	}
+	else if (Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT)
+	{
+		class'UR_Achievements'.static.OnReceive(RawParams);
 	}
 	else if (Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE)
 	{

@@ -39,6 +39,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_BuildInfo.uc" />
     <Content Include="Localization\XComGame.int" />
     <Content Include="Src\UnitedResistance\Classes\X2DownloadableContentInfo_UnitedResistance.uc" />
+    <Content Include="Src\UnitedResistance\Classes\X2EventListener_UnitedResistance.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_NetSpike.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HostSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ClientTacticalListener.uc" />
@@ -69,6 +70,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyClientRuleset.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyClientListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ContentCheck.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Achievements.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AlertSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_NarrativeSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_GeoscapeSync.uc" />

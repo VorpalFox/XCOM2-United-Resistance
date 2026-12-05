@@ -34,6 +34,9 @@ event OnInit(UIScreen Screen)
 	LastText = "";
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
 	AddSkyrangerButton(UITacticalHUD(Screen));
+	// (audit: what the game's network tests see in a session)
+	`log("Audit: tactical HUD, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
+		$ ", single player game " $ `XENGINE.IsSinglePlayerGame(),, 'UnitedResistance');
 }
 
 /// With a controller, the HUD's EVAC button (top right): the game makes it in solo only (UITacticalHUD.OnInit; audit

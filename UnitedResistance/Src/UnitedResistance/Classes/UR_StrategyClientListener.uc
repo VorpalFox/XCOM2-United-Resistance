@@ -49,6 +49,10 @@ static function bool IsCoopHost()
 
 event OnInit(UIScreen Screen)
 {
+	// (audit: what the game's network tests see in a session, once per Avenger)
+	if (UIAvengerHUD(Screen) != none && (IsCoopHost() || IsStrategyClient()))
+		`log("Audit: Avenger, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
+			$ ", single player game " $ `XENGINE.IsSinglePlayerGame(),, 'UnitedResistance');
 	if (IsCoopHost())
 	{
 		HostApplyTo(Screen);

@@ -17,7 +17,7 @@ Rappel : pendant la **création** d'une mission, l'hôte ferme son serveur (`UR_
 
 ## À rétablir (perdu en co-op)
 
-Fait le 2026-12-05 : S1 (copie de `CheckForTutorialMoments` dans `UR_TacticalController`, test élargi ; l'hôte vérifie aussi tous les soldats XCOM toutes les 2 s pendant le tour XCOM, ceux des clients étant sélectionnés chez eux), S2 (Archonte, Codex, Avatar, cocon : déjà copiés dans `UR_Visualizations` ; ajouté : le Roi Archonte du DLC), S3 (`UR_Effect_Suppression.SyncDescriptionValue` : en session, la valeur multi lue par la description vaut celle du solo), S4 (`UR_TurnStatusListener.AddSkyrangerButton`).
+Fait le 2026-12-05 : S5, les succès (`UR_Achievements`, écouteurs du mod sur les mêmes événements que le suivi du jeu, chez l'hôte en session ; chaque succès débloqué l'est aussi chez les joueurs, sauf les deux comptés dans le profil de l'hôte : 500 tués, toutes les armes lourdes ; non rétablis : pirater un Sectopode, la meilleure récompense de piratage, ceux des DLC, les morts par voiture ou mine Claymore). S1 (copie de `CheckForTutorialMoments` dans `UR_TacticalController`, test élargi ; l'hôte vérifie aussi tous les soldats XCOM toutes les 2 s pendant le tour XCOM, ceux des clients étant sélectionnés chez eux), S2 (Archonte, Codex, Avatar, cocon : déjà copiés dans `UR_Visualizations` ; ajouté : le Roi Archonte du DLC), S3 (`UR_Effect_Suppression.SyncDescriptionValue` : en session, la valeur multi lue par la description vaut celle du solo), S4 (`UR_TurnStatusListener.AddSkyrangerButton`).
 
 
 | # | Comportement solo perdu | Où (jeu) | Piste |
@@ -31,14 +31,14 @@ Fait le 2026-12-05 : S1 (copie de `CheckForTutorialMoments` dans `UR_TacticalCon
 
 | # | Comportement | Où | Remarque |
 |---|---|---|---|
-| D1 → S5 | **Succès Steam** désactivés en session | `X2AchievementTracker`, `X2HackRewardTemplateManager`, DLC | Décidé : à rétablir (en cours) |
+| D1 → S5 ✅ | **Succès Steam** désactivés en session | `X2AchievementTracker`, `X2HackRewardTemplateManager`, DLC | Rétablis (`UR_Achievements`, voir plus haut) |
 | D2 | Le menu pause ne met plus le jeu en pause | `UIPauseMenu` (88) | Décidé : on garde (pas de pause en co-op) |
 | D3 | Pendant le tour ennemi, la caméra peut défiler à la souris | `X2Camera_FollowMouseCursor` (150) | Plutôt un confort |
 | D4 | Pendant les cinématiques, le compteur des missions minutées reste affiché | `XComPresentationLayer` (1375) | Décidé : on garde le comportement multi |
 
-## À vérifier : `WorldInfo.NetMode`
+## `WorldInfo.NetMode` : mesuré, sans objet
 
-Une soixantaine de tests du jeu portent sur `WorldInfo.NetMode` (narration, sauvegarde depuis le menu pause, caméras de mise en scène, messages, entrées…). La connexion du mod passe par le gestionnaire réseau du jeu ; si `NetMode` reste « solo » (`NM_Standalone`) en session, tous ces tests se comportent comme en solo. Pas encore su : `UR_NarrativeSync` crée le gestionnaire de narration du client s'il manque, par précaution, sans avoir mesuré si c'était nécessaire. À mesurer (une ligne de journal en mission, chez l'hôte et le client), puis à trier comme ci-dessus si besoin. Les plus visibles : `XComPresentationLayerBase` (narration), `UIPauseMenu` (280 : sauvegarder), `XGLevel` (361 : caméras de mise en scène), `UITacticalHUD` (359), `XComTacticalInput` (233, 3153).
+Une soixantaine de tests du jeu portent sur `WorldInfo.NetMode` (narration, sauvegarde depuis le menu pause, caméras de mise en scène, messages, entrées…). Mesuré le 2026-12-05 (journal « Audit: », hôte et client, Avenger et mission) : `NetMode` reste `NM_Standalone` en session (la connexion du mod passe par le gestionnaire réseau du jeu, pas par celui du moteur) ; tous ces tests se comportent comme en solo. Seuls comptent `IsMultiplayerGame` / `IsSinglePlayerGame` (vrais dès qu'une connexion existe ; chez l'hôte, au début d'une mission, le serveur est encore fermé : solo).
 
 ## Sans objet
 

@@ -1,0 +1,32 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    X2EventListener_UnitedResistance.uc
+//  PURPOSE: The mod's event listeners, registered by the game like its own (X2EventListenerTemplate): in a mission,
+//           the achievements of a co-op session (UR_Achievements, audit S5).
+//---------------------------------------------------------------------------------------
+
+class X2EventListener_UnitedResistance extends X2EventListener;
+
+static function array<X2DataTemplate> CreateTemplates()
+{
+	local array<X2DataTemplate> Templates;
+
+	Templates.AddItem(CreateCoopAchievements());
+	return Templates;
+}
+
+static function X2EventListenerTemplate CreateCoopAchievements()
+{
+	local X2EventListenerTemplate Template;
+
+	`CREATE_X2TEMPLATE(class'X2EventListenerTemplate', Template, 'UR_CoopAchievements');
+	Template.RegisterInTactical = true;
+	Template.AddEvent('OnTacticalBeginPlay', class'UR_Achievements'.static.OnTacticalBeginPlay);
+	Template.AddEvent('TacticalGameEnd', class'UR_Achievements'.static.OnTacticalGameEnd);
+	Template.AddEvent('UnitDied', class'UR_Achievements'.static.OnUnitDied);
+	Template.AddEvent('KillMail', class'UR_Achievements'.static.OnKillMail);
+	Template.AddEvent('WeaponKillType', class'UR_Achievements'.static.OnWeaponKillType);
+	Template.AddEvent('OnMissionObjectiveComplete', class'UR_Achievements'.static.OnMissionObjectiveComplete);
+	Template.AddEvent('FocusLevelChanged', class'UR_Achievements'.static.OnFocusLevelChanged);
+	Template.AddEvent('AbilityActivated', class'UR_Achievements'.static.OnAbilityActivated);
+	return Template;
+}
