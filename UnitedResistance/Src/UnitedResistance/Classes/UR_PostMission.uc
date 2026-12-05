@@ -56,9 +56,12 @@ static function HostTick(bool bAlways)
 	class'UR_NarrativeSync'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
+	if (Stage == STAGE_AFTER_ACTION || Stage == STAGE_LOOT)
+		Spike.bSquadLaunched = false; // (the next mission's)
 	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey
-		&& !bAlways)
+		&& Spike.bSquadLaunched == Spike.HostSquadLaunchedSent && !bAlways)
 		return;
+	Spike.HostSquadLaunchedSent = Spike.bSquadLaunched;
 	Spike.HostSquadKey = SquadKey;
 	Spike.HostLootKey = LootKey;
 	if (SquadKey != "")
@@ -70,7 +73,7 @@ static function HostTick(bool bAlways)
 	class'UR_Players'.static.AddInt(`XCOMHISTORY.GetNumGameStates(), Params); // the client opens the screen once its history is there
 	class'UR_Players'.static.AddString(SquadKey, Params); // the squad screen's squad: not in the history before the launch
 	class'UR_Players'.static.AddString(LootKey, Params); // the loot screen's items: emptied in the history once it opened
-	class'UR_Players'.static.AddInt(0, Params); // (was: the host forced the geoscape; no more since the rule of 2026-12-05)
+	class'UR_Players'.static.AddInt(Spike.bSquadLaunched ? 1 : 0, Params); // the mission left with everyone ready: the players follow to the geoscape (UR_SquadReady)
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_POST_MISSION, Params);
 }
 
@@ -200,7 +203,7 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientPostMissionFrames = class'UR_Players'.static.GetInt(Params);
 	Spike.ClientSquadKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientLootKey = class'UR_Players'.static.GetString(Params);
-	class'UR_Players'.static.GetInt(Params); // (unused: was the forced geoscape)
+	Spike.ClientSquadLaunched = class'UR_Players'.static.GetInt(Params) != 0;
 	if (UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')) != none && Spike.bIsStrategyClient)
 		UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).UpdateData(false); // the host changed its squad
 	`log("PostMission: the host is at stage " $ Spike.ClientPostMissionTarget,, 'UnitedResistance');
@@ -228,6 +231,14 @@ static function ClientTick()
 	ClientTimeTick(Spike);
 	class'UR_GeoscapeSync'.static.ClientTick(Spike, Pres);
 	// (the geoscape: the client goes and leaves when it wants, to look: rule of 2026-12-05, UR_GeoscapeSync)
+	// The mission left with everyone ready (UR_SquadReady): we follow the host to the geoscape (its flight).
+	if (Spike.ClientSquadLaunched && Spike.ClientPostMissionTarget == STAGE_GEOSCAPE && Pres.StrategyMap2D == none
+		&& class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.ClientFollowTime > 5.0)
+	{
+		Spike.ClientFollowTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+		`log("PostMission: the mission left, we follow the host to the geoscape",, 'UnitedResistance');
+		class'UR_GeoscapeSync'.static.Join();
+	}
 	// The screens build their navigation help again and again (the line-up's animation): keep Continue greyed.
 	if (AfterAction != none)
 		GreyContinue();

@@ -1,0 +1,202 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_SquadReady.uc
+//  PURPOSE: Level 3 (playtest of 2026-12-05): the mission leaves when everyone is ready. On the squad screen, in a
+//           co-op session, every player (the host too) has a READY button instead of the launch; a line says who is
+//           ready and who the squad waits for. When the host and every player on its Avenger are ready, the host's
+//           screen launches the mission (UISquadSelect.OnLaunchMission, its usual checks) and the players follow the
+//           host to the geoscape (UR_PostMission: the "launched" flag of its stage). The last confirmation (the mission
+//           window on the geoscape) stays the host's.
+//---------------------------------------------------------------------------------------
+
+class UR_SquadReady extends Object;
+
+const CMD_READY = "UR_Ready";             // C -> H (slot): int 1 ready, 0 not
+const CMD_READY_STATE = "UR_ReadyState";  // H -> C (all): int count, slots ready; int count, slots waited for
+
+var localized string m_strReady;          // the button, not ready yet
+var localized string m_strNotReady;       // the button, once ready (a click takes it back)
+var localized string m_strReadyLine;      // "%READY" / "%WAITING"
+var localized string m_strNobody;
+
+//---------------------------------------------------------------------------------------
+// Both
+//---------------------------------------------------------------------------------------
+
+/// The READY button and the line, on this squad screen (made once, updated).
+static function UpdatePanel(UISquadSelect Squad, bool bReady, string LineText, delegate<UIButton.OnClickedDelegate> OnClicked)
+{
+	local UIButton Button;
+	local UIText Line;
+
+	Button = UIButton(Squad.GetChildByName('UR_ReadyButton', false));
+	Line = UIText(Squad.GetChildByName('UR_ReadyLine', false));
+	if (Button == none)
+	{
+		Button = Squad.Spawn(class'UIButton', Squad).InitButton('UR_ReadyButton', default.m_strReady, OnClicked);
+		Button.AnchorBottomRight();
+		Button.SetPosition(-330, -150);
+		Line = Squad.Spawn(class'UIText', Squad).InitText('UR_ReadyLine');
+		Line.AnchorBottomRight();
+		Line.SetPosition(-620, -110);
+		Line.SetWidth(600);
+	}
+	if (Button.Text != (bReady ? default.m_strNotReady : default.m_strReady))
+		Button.SetText(bReady ? default.m_strNotReady : default.m_strReady);
+	if (Squad.LaunchButton != none && Squad.LaunchButton.bIsVisible)
+		Squad.LaunchButton.Hide(); // the launch is everyone's READY
+	Line.SetHtmlText(LineText); // (only when it changed)
+}
+
+/// "READY: host, player 2 - WAITING FOR: player 3" (coloured names).
+static function string LineText(array<int> Ready, array<int> Waiting)
+{
+	return class'UIUtilities_Text'.static.GetColoredText(Repl(Repl(default.m_strReadyLine, "%READY", Names(Ready)), "%WAITING", Names(Waiting)), eUIState_Normal, 20);
+}
+
+static function string Names(array<int> Slots)
+{
+	local string Text;
+	local int Idx;
+
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+		Text $= (Idx == 0 ? "" : ", ") $ class'UR_Players'.static.ColoredSlotLabel(Slots[Idx]);
+	return Text == "" ? default.m_strNobody : Text;
+}
+
+//---------------------------------------------------------------------------------------
+// Host
+//---------------------------------------------------------------------------------------
+
+/// Host, its squad screen (UR_StrategyClientListener.HostApplyTo, every 0.25 s): the panel, the state to the players,
+/// the launch once everyone is ready.
+static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listener)
+{
+	local UR_NetSpike Spike;
+	local array<int> Ready, Waiting;
+	local array<byte> Params;
+	local string Key;
+	local int Slot, Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || Squad.bLaunched || !Squad.bIsInited)
+		return;
+	if (Spike.SquadReadyScreen != Squad.Name)
+	{
+		// a new squad screen: nobody ready yet
+		Spike.SquadReadyScreen = Squad.Name;
+		Spike.SquadReadySlots.Length = 0;
+		Spike.SquadReadySent = "";
+	}
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Slot != class'UR_Players'.const.HOST_SLOT && class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER)
+			continue;
+		if (Spike.SquadReadySlots.Find(Slot) != INDEX_NONE)
+			Ready.AddItem(Slot);
+		else
+			Waiting.AddItem(Slot);
+	}
+	UpdatePanel(Squad, Spike.SquadReadySlots.Find(class'UR_Players'.const.HOST_SLOT) != INDEX_NONE, LineText(Ready, Waiting), Listener.OnHostReadyClicked);
+	Key = Names(Ready) $ "|" $ Names(Waiting);
+	if (Key != Spike.SquadReadySent)
+	{
+		Spike.SquadReadySent = Key;
+		class'UR_Players'.static.AddInt(Ready.Length, Params);
+		for (Idx = 0; Idx < Ready.Length; ++Idx)
+			class'UR_Players'.static.AddInt(Ready[Idx], Params);
+		class'UR_Players'.static.AddInt(Waiting.Length, Params);
+		for (Idx = 0; Idx < Waiting.Length; ++Idx)
+			class'UR_Players'.static.AddInt(Waiting[Idx], Params);
+		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_READY_STATE, Params);
+	}
+	if (Waiting.Length > 0)
+		return;
+	if (!Squad.CanLaunchMission())
+	{
+		`log("SquadReady: everyone is ready, but the squad cannot launch: the host's READY taken back",, 'UnitedResistance');
+		Spike.SquadReadySlots.RemoveItem(class'UR_Players'.const.HOST_SLOT);
+		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		return;
+	}
+	`log("SquadReady: everyone is ready, the mission leaves",, 'UnitedResistance');
+	Spike.bSquadLaunched = true;
+	Squad.OnLaunchMission(Squad.LaunchButton);
+}
+
+/// Host: our READY button.
+static function ToggleHostReady()
+{
+	ToggleSlot(class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike(), class'UR_Players'.const.HOST_SLOT);
+}
+
+static function ToggleSlot(UR_NetSpike Spike, int Slot)
+{
+	if (Spike.SquadReadySlots.Find(Slot) != INDEX_NONE)
+		Spike.SquadReadySlots.RemoveItem(Slot);
+	else
+		Spike.SquadReadySlots.AddItem(Slot);
+	`log("SquadReady: the " $ class'UR_Players'.static.SlotName(Slot) $ (Spike.SquadReadySlots.Find(Slot) != INDEX_NONE ? " is ready" : " is not ready any more"),, 'UnitedResistance');
+}
+
+/// Host: a player says it is ready, or not any more.
+static function OnReady(int Slot, array<byte> Params)
+{
+	local UR_NetSpike Spike;
+	local bool bReady;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	bReady = class'UR_Players'.static.GetInt(Params) != 0;
+	if ((Spike.SquadReadySlots.Find(Slot) != INDEX_NONE) != bReady)
+		ToggleSlot(Spike, Slot);
+}
+
+//---------------------------------------------------------------------------------------
+// Client
+//---------------------------------------------------------------------------------------
+
+/// Client, the host's squad screen here (UR_StrategyClientListener.ApplyTo): our READY and the host's line.
+static function ClientUpdate(UR_UISquadSelect Squad, UR_StrategyClientListener Listener)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || !Squad.bIsInited)
+		return;
+	if (Spike.SquadReadyScreen != Squad.Name)
+	{
+		Spike.SquadReadyScreen = Squad.Name;
+		Spike.bClientReady = false;
+	}
+	UpdatePanel(Squad, Spike.bClientReady, Spike.ClientReadyLine, Listener.OnClientReadyClicked);
+}
+
+/// Client: our READY button: to the host.
+static function ToggleClientReady()
+{
+	local UR_NetSpike Spike;
+	local array<byte> Params;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Spike.bClientReady = !Spike.bClientReady;
+	class'UR_Players'.static.AddInt(Spike.bClientReady ? 1 : 0, Params);
+	class'UR_Players'.static.SendToHost(CMD_READY, Params);
+	`log("SquadReady: we are " $ (Spike.bClientReady ? "ready" : "not ready any more") $ ", sent to the host",, 'UnitedResistance');
+}
+
+/// Client: who is ready on the host's squad screen.
+static function OnReadyState(array<byte> Params)
+{
+	local UR_NetSpike Spike;
+	local array<int> Ready, Waiting;
+	local int Count, Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Count = class'UR_Players'.static.GetInt(Params);
+	for (Idx = 0; Idx < Count; ++Idx)
+		Ready.AddItem(class'UR_Players'.static.GetInt(Params));
+	Count = class'UR_Players'.static.GetInt(Params);
+	for (Idx = 0; Idx < Count; ++Idx)
+		Waiting.AddItem(class'UR_Players'.static.GetInt(Params));
+	Spike.ClientReadyLine = LineText(Ready, Waiting);
+	Spike.bClientReady = Ready.Find(Spike.LocalSlot) != INDEX_NONE;
+}

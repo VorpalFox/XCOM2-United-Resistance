@@ -42,7 +42,10 @@ static function HostTick(UR_NetSpike Spike)
 	Pres = `HQPRES;
 	if (Pres == none || Pres.ScreenStack == none)
 		return;
-	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	// From the bottom of the stack up (its top is index 0): several windows opened at once reach the players in the same
+	// order, the host's top one on top there too (C12, measured: "new item available" sent last, under the next alert,
+	// closed with the host's before it was seen).
+	for (Idx = Pres.ScreenStack.Screens.Length - 1; Idx >= 0; --Idx)
 	{
 		if (HostScreenParams(Pres.ScreenStack.Screens[Idx], Object, Flags) && !Pres.ScreenStack.Screens[Idx].bIsRemoved)
 		{
@@ -119,6 +122,8 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 		Object = UIChosenLevelUp(Screen).ChosenRef.ObjectID;
 	else if (UIChosenFragmentRecovered(Screen) != none)
 		Object = UIChosenFragmentRecovered(Screen).ChosenRef.ObjectID;
+	else if (UIResearchReport(Screen) != none)
+		Object = LastResearchedTech(); // (the screen keeps no reference: the last research done, the one it reports)
 	else if (UIFactionPopup(Screen) != none)
 	{
 		Object = UIFactionPopup(Screen).FactionRef.ObjectID;
@@ -127,6 +132,15 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 	else if (UIResistanceReport_FactionEvents(Screen) == none && UIRewardsRecap(Screen) == none)
 		return false;
 	return true;
+}
+
+/// The research done last (XComHQ.TechsResearched), 0 if none.
+static function int LastResearchedTech()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ(true);
+	return (XComHQ != none && XComHQ.TechsResearched.Length > 0) ? XComHQ.TechsResearched[XComHQ.TechsResearched.Length - 1].ObjectID : 0;
 }
 
 /// Host: a closed mission window's choices forgotten.
@@ -270,6 +284,7 @@ static function OnReceiveHostScreen(array<byte> Params)
 	case "UIStrategyPolicy": Pres.UIStrategyPolicy((Flags & 1) != 0, true); break;
 	case "UIRewardsRecap": Pres.UIRewardsRecap(true); break;
 	case "UIChosenLevelUp": Pres.UIChosenLevelUp(Ref); break;
+	case "UIResearchReport": if (Ref.ObjectID > 0) Pres.ResearchReportPopup(Ref, true); break;
 	case "UIChosenFragmentRecovered": Pres.UIChosenFragmentRecovered(Ref); break;
 	case "UIFactionPopup": Pres.UIFactionPopup(XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)), (Flags & 1) != 0); break;
 	default: return;

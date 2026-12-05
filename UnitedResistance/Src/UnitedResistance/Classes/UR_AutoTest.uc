@@ -86,6 +86,8 @@ var int HostCustomizeStep;     // host on the Avenger: the player's soldier's cu
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
 var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
+var bool bCheckedReadyFollow, bClickedReady, bHostClickedReady; // READY on the squad screen (UR_SquadReady)
+var float ReadyClickedTime;
 var bool bCheckedSquad;         // client: the host's squad screen was checked here (ClientSquadTick, level 3 step 5)
 var float SquadSeenTime;
 var int SquadStep, SquadSlotTested, SquadUnitTested, SquadHostSlot; // client, squad slots (ClientSquadTick)
@@ -1368,6 +1370,7 @@ function ClientTick()
 		if (bCheckedAvenger && Spike.bIsStrategyClient)
 		{
 			ClientSquadTick(PC);
+			ClientReadyTick(PC);
 			ClientGeoscapeTick(PC);
 			ClientAlertTick(PC);
 			ClientMissionWindowTick(PC);
@@ -2695,7 +2698,7 @@ function ClientSquadTick(XComPlayerController PC)
 		SquadSlotTested = -1;
 		SquadHostSlot = -1;
 		Pass("client avenger: the host's squad screen opened here too (step 5)");
-		Check(Squad.LaunchButton != none && Squad.LaunchButton.IsDisabled, "client avenger: its launch button is greyed");
+		Check(Squad.LaunchButton != none && (Squad.LaunchButton.IsDisabled || !Squad.LaunchButton.bIsVisible), "client avenger: its launch button is greyed or gone (READY instead)");
 		for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
 		{
 			Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
@@ -2773,6 +2776,49 @@ function ClientSquadTick(XComPlayerController PC)
 		bCheckedSquad = true;
 		return;
 	}
+}
+
+/// Client, the host's squad screen (UR_SquadReady): once our slots are checked, READY (the host waits for us), then the
+/// mission leaves and we follow the host to the geoscape.
+function ClientReadyTick(XComPlayerController PC)
+{
+	local UISquadSelect Squad;
+	local UIButton Ready;
+
+	if (bCheckedReadyFollow)
+		return;
+	Squad = UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	if (!bClickedReady)
+	{
+		if (!bCheckedSquad || Squad == none || !Squad.bIsVisible)
+			return;
+		Ready = UIButton(Squad.GetChildByName('UR_ReadyButton', false));
+		if (!Check(Ready != none && Ready.bIsVisible && !Ready.IsDisabled, "client avenger: the squad screen has our READY button"))
+		{
+			bCheckedReadyFollow = true;
+			return;
+		}
+		Check(InStr(UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText, class'UR_Players'.static.SlotHtmlColor(0)) != INDEX_NONE,
+			"client avenger: the squad screen says who is ready and who is waited for (" $ UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText $ ")");
+		Ready.OnClickedDelegate(Ready);
+		bClickedReady = true;
+		ReadyClickedTime = Elapsed;
+		return;
+	}
+	if (!GetSpike().ClientSquadLaunched)
+	{
+		if (Elapsed - ReadyClickedTime > 120)
+		{
+			Fail("client avenger: the mission did not leave 120 s after our READY");
+			bCheckedReadyFollow = true;
+		}
+		return;
+	}
+	// (the test's mission leaves from the Avenger, not the geoscape: no flight to follow there; from the geoscape,
+	// UR_PostMission takes us there)
+	bCheckedReadyFollow = true;
+	Pass("client avenger: everyone ready, the mission left (" $ int(Elapsed - ReadyClickedTime) $ " s; host on the geoscape: "
+		$ (GetSpike().ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_GEOSCAPE) $ ", us: " $ (`HQPRES.StrategyMap2D != none) $ ")");
 }
 
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
@@ -3645,8 +3691,27 @@ function AvengerLaunchTick()
 	case 11:
 		if (WaitTime < 50) // the client gets the plan (UR_Plan) and shows it; it sees our squad screen and changes its slots (step 5)
 			return;
+		// The launch is everyone's READY (UR_SquadReady): ours, then the mission leaves once the player is ready too.
 		SquadScreen = UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
-		SquadScreen.OnLaunchMission(none);
+		if (!bHostClickedReady)
+		{
+			bHostClickedReady = true;
+			Check(SquadScreen.GetChildByName('UR_ReadyButton', false) != none && !SquadScreen.LaunchButton.bIsVisible,
+				"avenger: the squad screen has a READY button instead of the launch");
+			class'UR_SquadReady'.static.ToggleHostReady();
+		}
+		if (!GetSpike().bSquadLaunched)
+		{
+			if (WaitTime > 170)
+			{
+				Fail("avenger: the mission did not leave 120 s after our READY (waiting for: " $ UIText(SquadScreen.GetChildByName('UR_ReadyLine', false)).Text $ ")");
+				SquadScreen.OnLaunchMission(none);
+				AvStep = 2;
+				NextPhase();
+			}
+			return;
+		}
+		Pass("avenger: everyone ready, the mission left by itself");
 		AvStep = 2;
 		NextPhase();
 		return;

@@ -134,6 +134,13 @@ var bool bClientHostTime;
 var int NumHostTimes;                   // client: host clocks received (automated test)
 // UR_GeoscapeSync: the time waits for every player on the geoscape
 var array<string> HostMissionKeys;       // host: its mission windows' missions sent ("screen:mission")
+var name SquadReadyScreen;               // both: the squad screen the READY state is about (a new one: nobody ready)
+var array<int> SquadReadySlots;          // host: the players ready on its squad screen (UR_SquadReady)
+var string SquadReadySent;               // host: the READY state last sent
+var bool bSquadLaunched, HostSquadLaunchedSent; // host: the mission left from its squad screen with everyone ready (the players follow to the geoscape)
+var bool bClientReady, ClientSquadLaunched; // client: we are ready; the host launched (we follow it to the geoscape)
+var string ClientReadyLine;              // client: who is ready, from the host
+var float ClientFollowTime;              // client: when we last went to the geoscape after the launch
 var array<string> HostNarrativeKeys;     // host: the narrative moments in its queues at the last tick, already sent (UR_NarrativeSync)
 var int NumNarrativesSent, NumNarrativesPlayed; // host: narrative moments sent; client: played (UR_NarrativeSync)
 var array<string> NarrativesPlayed;      // client: the host's narrative moments played here (paths)
@@ -1512,6 +1519,15 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE)
 	{
 		class'UR_AlertSync'.static.OnReceiveClose(RawParams);
+	}
+	else if (Command == class'UR_SquadReady'.const.CMD_READY)
+	{
+		if (GetRole() == "host")
+			class'UR_SquadReady'.static.OnReady(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_SquadReady'.const.CMD_READY_STATE)
+	{
+		class'UR_SquadReady'.static.OnReadyState(RawParams);
 	}
 	else if (Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER)
 	{

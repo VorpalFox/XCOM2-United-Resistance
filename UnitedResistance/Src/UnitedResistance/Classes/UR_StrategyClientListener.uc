@@ -93,6 +93,7 @@ static function bool IsFreeScreen(UIScreen Screen)
 {
 	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none
 		|| UIInventory_LootRecovered(Screen) != none // an overlay: shown with the host's, closed when the player wants (C2)
+		|| UIResearchReport(Screen) != none // idem (C12)
 		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
 		|| UIPersonnel_Armory(Screen) != none
 		|| (Screen.Class == class'UIPersonnel' && UIPersonnel(Screen).onSelectedDelegate == none) // a soldier list to look at
@@ -126,6 +127,8 @@ function ApplyTo(UIScreen Screen)
 		TakeShortcutClicks(UIAvengerHUD(Screen).Shortcuts);
 	if (UIAlert(Screen) != none)
 		ArrangeClientAlert(UIAlert(Screen));
+	if (UR_UISquadSelect(Screen) != none)
+		class'UR_SquadReady'.static.ClientUpdate(UR_UISquadSelect(Screen), self);
 	if (UIArmory_MainMenu(Screen) != none)
 		UpdateGiveButton(UIArmory_MainMenu(Screen));
 	if (IsFreeScreen(Screen))
@@ -177,6 +180,7 @@ function HostApplyTo(UIScreen Screen)
 	{
 		LockOtherSlots(UISquadSelect(Screen));
 		FillSlotsWithOwners(UISquadSelect(Screen));
+		class'UR_SquadReady'.static.HostUpdate(UISquadSelect(Screen), self);
 		return;
 	}
 	if (UIPersonnel_SquadSelect(Screen) != none)
@@ -397,6 +401,23 @@ function OnGiveSoldierClicked(UIButton Button)
 	UpdateGiveButton(Screen);
 }
 
+/// Our own panels on the game's screens (the line, the geoscape line, the player button, READY): left as they are.
+static function bool IsOurPanel(UIPanel Panel)
+{
+	return Panel.MCName == 'UR_ReadOnlyLine' || Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_GiveSoldier'
+		|| Panel.MCName == 'UR_ReadyButton' || Panel.MCName == 'UR_ReadyLine';
+}
+
+function OnHostReadyClicked(UIButton Button)
+{
+	class'UR_SquadReady'.static.ToggleHostReady();
+}
+
+function OnClientReadyClicked(UIButton Button)
+{
+	class'UR_SquadReady'.static.ToggleClientReady();
+}
+
 /// The soldier is ours (level 3, step 3: our player id stored on it).
 static function bool IsOwnSoldier(int UnitID)
 {
@@ -445,7 +466,7 @@ function EnableControls(UIPanel Panel, int Depth)
 		return;
 	foreach Panel.ChildPanels(Child)
 	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape' || Child.MCName == 'UR_GiveSoldier'))
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || IsOurPanel(Child))
 			continue;
 		if (UIButton(Child) != none && UIButton(Child).IsDisabled)
 			UIButton(Child).SetDisabled(false);
@@ -651,7 +672,7 @@ function DisableControls(UIPanel Panel, int Depth)
 		if (UISquadSelect_ListItem(Child) != none && UR_UISquadSelect(Child.Screen) != none && UR_UISquadSelect(Child.Screen).IsOurSlot(UISquadSelect_ListItem(Child).SlotIndex))
 			continue;
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
-			|| (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape' || Child.MCName == 'UR_GiveSoldier') || UIScrollbar(Child) != none)
+			|| IsOurPanel(Child) || UIScrollbar(Child) != none)
 			continue;
 		if (UIButton(Child) != none)
 		{
@@ -714,7 +735,7 @@ static function int CountActiveControls(UIPanel Panel, out string Found, optiona
 		return 0;
 	foreach Panel.ChildPanels(Child)
 	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape' || Child.MCName == 'UR_GiveSoldier')
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none || IsOurPanel(Child)
 			|| UIScrollbar(Child) != none || !Child.bIsVisible)
 			continue;
 		bActive = false;

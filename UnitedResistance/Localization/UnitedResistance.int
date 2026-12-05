@@ -85,3 +85,9 @@ m_strHostOnly="Reserved to the host"
 
 [UR_AlertSync]
 m_strClose="CLOSE"
+
+[UR_SquadReady]
+m_strReady="READY"
+m_strNotReady="NOT READY AFTER ALL"
+m_strReadyLine="READY: %READY  -  WAITING FOR: %WAITING"
+m_strNobody="nobody"

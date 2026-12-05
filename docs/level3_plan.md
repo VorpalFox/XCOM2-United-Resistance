@@ -152,8 +152,8 @@ Bilan : fin de mission, butins, cinématique du labo, temps du géoscape qui att
 | C9 ✅ | **Géoscape** : le client peut cliquer la salle ou le raccourci du géoscape : l'animation se joue puis il revient à l'Avenger. | Voir « Géoscape, nouvelle règle ». |
 | C10 ✅ | **Géoscape** : l'hôte qui attend les joueurs peut cliquer un lieu : le vol démarre puis se bloque. | Caduc avec la nouvelle règle (plus d'attente), sinon bloquer la carte pendant l'attente. |
 | C11 ✅ | **Alertes** : chez le client, boutons pas grisés ; « Enquêter » ne fait rien ; « Nouvelle recherche » ne fait rien (il devrait mener au labo). | Par alerte : bouton à effet seulement local (aller au labo) → le laisser agir ; bouton à conséquence → retiré, et un bouton « Fermer » qui ferme juste la fenêtre. |
-| C12 | **Alertes manquantes chez le client** : 2e « recherche terminée », « nouvel objet disponible ». | À chercher : ouvertes hors du géoscape, ou en file pendant une autre ? |
-| C13 | Une fenêtre d'événement est arrivée peu après la sortie du géoscape, temps arrêté. | Vérifier qu'aucun temps ne tourne en cachette. |
+| C12 ✅ | **Alertes manquantes chez le client** : 2e « recherche terminée », « nouvel objet disponible ». | À chercher : ouvertes hors du géoscape, ou en file pendant une autre ? |
+| C13 ✅ | Une fenêtre d'événement est arrivée peu après la sortie du géoscape, temps arrêté. | Vérifier qu'aucun temps ne tourne en cachette. |
 | C14 | **Après-mission** : modèles 3D tous disparus chez l'hôte après une promotion (B3, toujours là). | À étudier (en solo sans le mod d'abord ?). |
 | C15 | Bras manquant chez le client seulement (B9). | Client de test (pièces de DLC retirées) : probablement pas un bug réel. |
 
@@ -164,6 +164,8 @@ L'Avenger et le géoscape sont trop liés (allers-retours constants) pour forcer
 **Règle des fenêtres superposées** (décidée le 2026-12-05 : alertes, butins…) : chez le client, l'ouverture suit l'hôte, la fermeture est libre.
 
 Fait le 2026-12-05 (test `-FromAvenger` : hôte 57/0, client 82/0) : C1 à C11 et la nouvelle règle du géoscape. C3 : en quittant le labo, le jeu demande d'abord à la salle s'il faut interrompre (`CheckForInterrupt`, qui enregistre son rappel dans un état : bloqué chez le client) ; chez le client, les raccourcis vont directement à la salle. C5 : la liste utilise bien notre entrée colorée (vérifié par le test) ; la couleur elle-même reste à voir en jeu. C11 : les alertes qui ne font qu'emmener quelque part (recherche, objet, projet, installation, amélioration, salle déblayée, formation, entraînement psi terminés) gardent leur action, par le rappel du jeu ; les autres alertes à deux boutons perdent leur action, l'autre bouton devient « FERMER ». Pas encore vu en jeu.
+
+**« Prêt » et C12, C13** (2026-12-05, test : hôte 59/0, client 85/0) : sur l'écran d'escouade, un bouton « PRÊT » pour chacun à la place du lancement (`UR_SquadReady`), une ligne « PRÊTS : … - EN ATTENTE DE : … » ; quand l'hôte et tous les joueurs sur son Avenger sont prêts, l'écran de l'hôte lance la mission (ses vérifications habituelles ; sinon le « prêt » de l'hôte est retiré) et les clients suivent l'hôte au géoscape (drapeau de l'étape, `UR_PostMission`). C12 : l'hôte envoyait les fenêtres empilées du haut vers le bas (le haut de la pile est l'indice 0) : chez le client, « nouvel objet disponible » finissait sous l'alerte suivante et se fermait sans être vu ; ordre corrigé ; le rapport de recherche (un écran, pas une alerte) est aussi partagé. C13 : pas de temps caché : le temps avait tourné 2,6 s (le client entré puis ressorti du géoscape), la fenêtre de faction arrivée 30 s plus tard venait de là ; plus d'attente avec la nouvelle règle.
 
 Ordre décidé : C1 à C8, puis le nouveau géoscape et les alertes (C9 à C11), puis « Prêt » ; ensuite C12, C13, puis la cinématique de classe (détail).
 
