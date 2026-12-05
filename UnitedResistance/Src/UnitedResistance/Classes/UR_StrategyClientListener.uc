@@ -384,15 +384,82 @@ static function RefreshArmoryScreens()
 			UR_UISquadSelect(Screen).UpdateData(false); // the host's squad (step 5)
 			continue;
 		}
-		if (Screen == none || !Screen.bIsInited || UIArmory(Screen) == none || !IsOwnSoldier(UIArmory(Screen).GetUnitRef().ObjectID))
-			continue;
-		if (UIArmory_Loadout(Screen) != none)
-			UIArmory_Loadout(Screen).UpdateData(true);
-		else if (UIArmory_MainMenu(Screen) != none)
-			UIArmory_MainMenu(Screen).PopulateData();
-		else if (UIArmory_Promotion(Screen) != none)
-			UIArmory_Promotion(Screen).PopulateData();
 	}
+	RefreshOpenScreens();
+}
+
+/// Reactivity (playtest of 2026-12-04): the other side changed the campaign (client: a partial history of the host;
+/// host: a change of a client applied), the open screens of the strategy show it now, without leaving and coming back.
+/// Each screen rebuilt by its own function of the game, from the latest states (its copy of the Avenger HQ read again),
+/// its list keeping its selection. Not refreshed: the squad screens (done apart), the customization screens (they work
+/// on a copy of the soldier).
+static function RefreshOpenScreens()
+{
+	local XComHQPresentationLayer Pres;
+	local UIScreen Screen;
+	local UIList List;
+	local int Idx, Selected, NumRefreshed;
+
+	Pres = XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres);
+	if (Pres == none)
+		return;
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Screen = Pres.ScreenStack.Screens[Idx];
+		if (Screen == none || !Screen.bIsInited)
+			continue;
+		List = none;
+		if (UIArmory(Screen) != none)
+		{
+			RefreshArmoryScreen(Screen);
+		}
+		else if (UIAfterAction(Screen) != none)
+		{
+			// promotions made by the other side (B2); its pawns are kept (made only once)
+			UIAfterAction(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+			UIAfterAction(Screen).UpdateData();
+		}
+		else if (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
+			|| UIInventory_Storage(Screen) != none))
+		{
+			// research, proving ground, engineering, storage
+			List = UIInventory(Screen).List;
+			Selected = List != none ? List.SelectedIndex : -1;
+			UIInventory(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ(true);
+			if (UISimpleCommodityScreen(Screen) != none)
+				UISimpleCommodityScreen(Screen).GetItems();
+			UIInventory(Screen).PopulateData();
+		}
+		else if (UIRecruitSoldiers(Screen) != none)
+		{
+			List = UIRecruitSoldiers(Screen).List;
+			Selected = List != none ? List.SelectedIndex : -1;
+			UIRecruitSoldiers(Screen).UpdateData();
+		}
+		else if (UIPersonnel(Screen) != none)
+		{
+			List = UIPersonnel(Screen).m_kList;
+			Selected = List != none ? List.SelectedIndex : -1;
+			UIPersonnel(Screen).RefreshData();
+		}
+		else if (UIFacility(Screen) != none)
+		{
+			UIFacility(Screen).RealizeStaffSlots();
+		}
+		else
+		{
+			continue;
+		}
+		if (List != none && Selected >= 0 && Selected < List.ItemCount)
+			List.SetSelectedIndex(Selected);
+		++NumRefreshed;
+	}
+	if (Pres.m_kAvengerHUD != none && Pres.m_kAvengerHUD.bIsInited)
+		Pres.m_kAvengerHUD.UpdateResources();
+	if (NumRefreshed > 0 && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() != none)
+		++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumScreenRefreshes;
+	if (NumRefreshed > 0)
+		`log("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed",, 'UnitedResistance');
 }
 
 /// Every control of the panel's tree (except the navigation) greyed, or mouse off and faded.

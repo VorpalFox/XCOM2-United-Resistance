@@ -77,6 +77,8 @@ var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the
 var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
+var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
+var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
 var bool bCheckedSquad;         // client: the host's squad screen was checked here (ClientSquadTick, level 3 step 5)
 var float SquadSeenTime;
@@ -3045,6 +3047,15 @@ function AvengerClientTick(XComPlayerController PC)
 			break;
 		}
 		AvPromoUnitID = Unit.ObjectID;
+		// Reactivity: the barracks list stays open meanwhile (filled over a few frames); the host's answer must rebuild it here.
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel') == none)
+		{
+			HQPres.UIPersonnel(eUIPersonnel_Soldiers);
+			AvClientTime = Elapsed;
+			return;
+		}
+		AvNumRefreshes = GetSpike().NumScreenRefreshes;
+		AvBarracksItem = BarracksFirstItem(PC);
 		AvNumAbilities = Unit.m_SoldierProgressionAbilties.Length;
 		AvNumAccepted = GetSpike().NumStrategyAccepted;
 		if (!SubmitPromotion(Unit))
@@ -3070,9 +3081,25 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		Pass("client avenger: the promotion of our soldier applied by the host (" $ AvNumAbilities $ " -> " $ Unit.m_SoldierProgressionAbilties.Length
 			$ " abilities), back after " $ int(Elapsed - AvClientTime) $ " s");
+		Check(GetSpike().NumScreenRefreshes > AvNumRefreshes && AvBarracksItem != none && BarracksFirstItem(PC) != none && BarracksFirstItem(PC) != AvBarracksItem,
+			"client avenger: the barracks list open here was rebuilt with the host's change, without leaving it ("
+			$ (GetSpike().NumScreenRefreshes - AvNumRefreshes) $ " refresh(es))");
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel').CloseScreen();
 		AvClientStep = AV_CLIENT_DONE;
 		break;
 	}
+}
+
+/// The first entry of the open barracks list, none if not open.
+function UIPanel BarracksFirstItem(XComPlayerController PC)
+{
+	local UIPersonnel Barracks;
+
+	Barracks = UIPersonnel(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel'));
+	if (Barracks == none || Barracks.m_kList == none || Barracks.m_kList.ItemCount == 0)
+		return none;
+	return Barracks.m_kList.GetItem(0);
 }
 
 /// Host, level 3 step 4: a crew soldier (not the first two: renamed by the player, kept by the host) with an ability to

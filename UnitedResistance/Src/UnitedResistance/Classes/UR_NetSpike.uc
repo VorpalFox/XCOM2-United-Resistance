@@ -80,6 +80,7 @@ var int StrategySentStates;           // host: history size at the last strategy
 var int StrategySeenStates;           // host: history size at the last check
 var float StrategySettle, StrategyShareWait;
 var int NumStrategyPartials;          // client: partial histories received on the Avenger
+var int NumScreenRefreshes;           // both: open strategy screens refreshed after a change of the other side (UR_StrategyClientListener.RefreshOpenScreens)
 var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
 var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
