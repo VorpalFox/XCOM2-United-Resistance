@@ -68,6 +68,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyClientRuleset.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyClientListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ContentCheck.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_GeoscapeSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIAfterAction.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />

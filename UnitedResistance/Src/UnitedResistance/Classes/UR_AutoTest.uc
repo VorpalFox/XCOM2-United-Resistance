@@ -84,6 +84,8 @@ var bool bAvGeoscapeDone;        // -FromAvenger, host: went to the geoscape bef
 var bool bCheckedGeoscape, bCheckedGeoscapeClosed; // client: the host's geoscape followed (ClientGeoscapeTick)
 var float GeoscapeSeenTime, GeoscapeLeftTime;
 var int GeoscapeTimesBefore;
+var bool bAvGeoscapeWaitChecked, bCheckedJoin; // the host's time waited; the client's join button
+var float JoinSeenTime;
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
@@ -2473,7 +2475,18 @@ function ClientGeoscapeTick(XComPlayerController PC)
 	if (!bCheckedGeoscape)
 	{
 		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none)
+		{
+			// the host is on the geoscape, not us: the join button, then we join (UR_GeoscapeSync)
+			if (JoinSeenTime == 0)
+				JoinSeenTime = Elapsed;
+			if (!bCheckedJoin && Elapsed - JoinSeenTime > 12)
+			{
+				bCheckedJoin = true;
+				Check(class'UR_StrategyClientListener'.static.JoinButtonShown(), "client avenger: the host is on the geoscape: a button to join it");
+				class'UR_GeoscapeSync'.static.Join();
+			}
 			return;
+		}
 		if (GeoscapeSeenTime == 0)
 		{
 			GeoscapeSeenTime = Elapsed;
@@ -3114,9 +3127,27 @@ function AvengerLaunchTick()
 		AvStep = 2;
 		NextPhase();
 		return;
-	case 30: // on the geoscape: the time runs
-		if (WaitTime < 8)
+	case 30: // on the geoscape: the time waits for the player (UR_GeoscapeSync), who joins
+		if (WaitTime < 4) // (the player joins after 12 s)
 			return;
+		if (!bAvGeoscapeWaitChecked)
+		{
+			bAvGeoscapeWaitChecked = true;
+			Check(GetSpike().bHostTimeHeld && `GAME.GetGeoscape().m_fTimeScale == 0
+				&& XComHQPresentationLayer(PC.Pres).StrategyMap2D.GetChildByName('UR_GeoWait', false) != none && XComHQPresentationLayer(PC.Pres).StrategyMap2D.GetChildByName('UR_GeoWait', false).bIsVisible,
+				"avenger: on the geoscape, the time waits for the player (" $ class'UR_GeoscapeSync'.static.WaitingNames(GetSpike()) $ ")");
+		}
+		if (GetSpike().bHostTimeHeld)
+		{
+			if (WaitTime > 90)
+			{
+				Fail("avenger: the player did not join the geoscape within 90 s");
+				AvStep = 31;
+				NextPhase();
+			}
+			return;
+		}
+		Pass("avenger: the player joined the geoscape, the time runs (" $ int(WaitTime) $ " s)");
 		AvStep = 31;
 		NextPhase();
 		return;

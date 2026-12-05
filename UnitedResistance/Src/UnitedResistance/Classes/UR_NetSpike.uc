@@ -131,6 +131,13 @@ var float HostTimeSentAt;
 var X2StrategyGameRulesetDataStructures.TDateTime ClientHostTime; // client: the host's geoscape clock
 var bool bClientHostTime;
 var int NumHostTimes;                   // client: host clocks received (automated test)
+// UR_GeoscapeSync: the time waits for every player on the geoscape
+var array<int> GeoscapeReadySlots;      // host: clients on the geoscape
+var bool bGeoscapeForced, HostGeoscapeForcedSent; // host: forced (this visit of the geoscape), as sent last
+var bool bHostTimeHeld;                 // host: its time held (a player is missing)
+var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
+var bool ClientGeoscapeForced;          // client: the host forced the geoscape
+var float ClientMapJoinTime;            // client: last time we joined it (forced)
 var float ClientMapExitTime;              // client: last time our geoscape was closed (the host not on it)
 var float ClientSquadShownTime;        // client: RealTimeSeconds of the last time the host's squad was shown again (UR_PostMission)
 var int ClientPostMissionTarget, ClientPostMissionShown, ClientPostMissionFrames; // client: the host's stage, the one shown here (UR_PostMission)
@@ -781,6 +788,12 @@ function HostStrategyTick(float DeltaTime)
 	StrategySentStates = NumStates;
 }
 
+/// Host: the Force button of its geoscape (UR_GeoscapeSync: a delegate needs an object; this one lives the whole game).
+function OnGeoscapeForceClicked(UIButton Button)
+{
+	class'UR_GeoscapeSync'.static.Force(self);
+}
+
 /// Host on the Avenger: the players of the main menu get the campaign (full history) and open the Avenger.
 /// Host: the Avenger (its HUD) or the Geoscape is on screen, the strategy layer is running.
 function bool HostStrategyReady()
@@ -830,6 +843,7 @@ function TryLoadStrategy()
 	bLoadStrategyRequested = false;
 	bHistoryReceived = false;
 	bIsStrategyClient = true;
+	ClientGeoscapeSent = -1; // tell the host where we are
 	ClientPostMissionShown = class'UR_PostMission'.const.STAGE_NONE;
 	NumStrategyPartials = 0;
 	NumStrategyBlocked = 0;
@@ -1464,6 +1478,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{
 		class'UR_Players'.static.OnBackInMenu(SenderSlot);
+	}
+	else if (Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE)
+	{
+		if (GetRole() == "host")
+			class'UR_GeoscapeSync'.static.OnClientGeoscape(SenderSlot, RawParams);
 	}
 	else if (Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME)
 	{

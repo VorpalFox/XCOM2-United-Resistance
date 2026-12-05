@@ -82,6 +82,7 @@ function ApplyTo(UIScreen Screen)
 	if (Screen == none || !Screen.bIsInited)
 		return;
 	ShowLine(Screen);
+	UpdateJoinButton(Screen);
 	if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < START_DELAY)
 		return; // the map is still starting
 	if (UIStrategyMap(Screen) != none)
@@ -158,7 +159,7 @@ function EnableControls(UIPanel Panel, int Depth)
 		return;
 	foreach Panel.ChildPanels(Child)
 	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || Child.MCName == 'UR_ReadOnlyLine')
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape'))
 			continue;
 		if (UIButton(Child) != none && UIButton(Child).IsDisabled)
 			UIButton(Child).SetDisabled(false);
@@ -271,7 +272,7 @@ function DisableControls(UIPanel Panel, int Depth)
 		if (UISquadSelect_ListItem(Child) != none && IsOwnSoldier(UISquadSelect_ListItem(Child).GetUnitRef().ObjectID))
 			continue;
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
-			|| Child.MCName == 'UR_ReadOnlyLine' || UIScrollbar(Child) != none)
+			|| (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape') || UIScrollbar(Child) != none)
 			continue;
 		if (UIButton(Child) != none)
 		{
@@ -333,7 +334,7 @@ static function int CountActiveControls(UIPanel Panel, out string Found, optiona
 		return 0;
 	foreach Panel.ChildPanels(Child)
 	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none || Child.MCName == 'UR_ReadOnlyLine'
+		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none || (Child.MCName == 'UR_ReadOnlyLine' || Child.MCName == 'UR_JoinGeoscape')
 			|| UIScrollbar(Child) != none || !Child.bIsVisible)
 			continue;
 		bActive = false;
@@ -429,6 +430,46 @@ static function ShowHostOnlyWarning()
 	if (PC != none && PC.Pres != none && PC.Pres.ScreenStack.GetCurrentScreen() != none)
 		ShowLine(PC.Pres.ScreenStack.GetCurrentScreen());
 	`log("StrategyClient: action reserved to the host (warning shown)",, 'UnitedResistance');
+}
+
+/// The "join the geoscape" button under the line, on the top screen, while the host is on the geoscape and we are not
+/// (UR_GeoscapeSync: the host's time waits for us).
+function UpdateJoinButton(UIScreen Screen)
+{
+	local UIButton Button;
+	local bool bShow;
+
+	Button = UIButton(Screen.GetChildByName('UR_JoinGeoscape', false));
+	bShow = class'UR_GeoscapeSync'.static.ShouldShowJoin() && Screen.Movie != none && Screen.Movie.Pres != none
+		&& Screen == Screen.Movie.Pres.ScreenStack.GetCurrentScreen();
+	if (Button == none)
+	{
+		if (!bShow)
+			return;
+		Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_JoinGeoscape', class'UR_GeoscapeSync'.default.m_strJoin, OnJoinGeoscapeClicked);
+		Button.AnchorTopCenter();
+		Button.SetPosition(-90, 34);
+	}
+	if (bShow)
+		Button.Show();
+	else
+		Button.Hide();
+}
+
+function OnJoinGeoscapeClicked(UIButton Button)
+{
+	class'UR_GeoscapeSync'.static.Join();
+}
+
+/// (automated test) The join button is shown on the top screen.
+static function bool JoinButtonShown()
+{
+	local XComPlayerController PC;
+	local UIPanel Button;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	Button = PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_JoinGeoscape', false);
+	return Button != none && Button.bIsVisible;
 }
 
 /// The line at the top of the screen (created once per screen, its text updated).

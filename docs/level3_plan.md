@@ -87,6 +87,8 @@ Chez le client, un écran ouvert ne se met pas à jour quand l'hôte change quel
 
 Fait le 2026-12-05 (`UR_PostMission`, étape `STAGE_GEOSCAPE`) : le géoscape est celui de l'hôte. Le client y entre et en sort avec l'hôte ; seul, il en est ressorti (« Réservé à l'hôte ») ; son temps reste en pause (`XGGeoscape.m_fTimeScale`), l'horloge affichée est celle de l'hôte (`CMD_GEOSCAPE_TIME`, toutes les 0,5 s quand elle change) ; les lieux de la carte ne répondent plus à sa souris. Reste : les fenêtres de l'hôte sur le géoscape (mission trouvée, enquête, combat) chez le client ; vérifier en jeu le défilement de l'horloge (la sauvegarde de test est à la mission finale : le jeu n'y fait pas avancer le temps) et le vol de l'Avenger.
 
+**Le temps attend tout le monde (décidé et fait le 2026-12-05, `UR_GeoscapeSync`)** : sur le géoscape, le temps de l'hôte reste en pause tant qu'un joueur présent sur son Avenger n'y est pas (« TEMPS EN PAUSE, EN ATTENTE DE : … » chez l'hôte) ; chaque client voit « REJOINDRE LE GÉOSCAPE » (ou prend le chemin habituel, permis tant que l'hôte y est) et rejoint quand il a fini ; « FORCER » chez l'hôte emmène les joueurs manquants et laisse le temps courir ; un joueur qui ressort remet le temps en pause. Le client n'est plus emmené d'office (sauf « Forcer »).
+
 **Plan du géoscape (2026-12-05)** : ce qu'il reste pour que le client vive le géoscape de l'hôte.
 
 | # | Étape | Contenu |

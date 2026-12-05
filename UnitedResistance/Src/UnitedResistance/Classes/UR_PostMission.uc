@@ -51,12 +51,15 @@ static function HostTick(bool bAlways)
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Stage = HostStage();
 	HostTimeTick(Spike, Stage == STAGE_GEOSCAPE || bAlways);
+	class'UR_GeoscapeSync'.static.HostTick(Spike, Stage);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
-	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey && !bAlways)
+	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey
+		&& Spike.bGeoscapeForced == Spike.HostGeoscapeForcedSent && !bAlways)
 		return;
 	Spike.HostSquadKey = SquadKey;
 	Spike.HostLootKey = LootKey;
+	Spike.HostGeoscapeForcedSent = Spike.bGeoscapeForced;
 	if (SquadKey != "")
 		`log("PostMission: the host's squad: " $ SquadKey,, 'UnitedResistance');
 	if (Stage != Spike.HostPostMissionStage)
@@ -66,6 +69,7 @@ static function HostTick(bool bAlways)
 	class'UR_Players'.static.AddInt(`XCOMHISTORY.GetNumGameStates(), Params); // the client opens the screen once its history is there
 	class'UR_Players'.static.AddString(SquadKey, Params); // the squad screen's squad: not in the history before the launch
 	class'UR_Players'.static.AddString(LootKey, Params); // the loot screen's items: emptied in the history once it opened
+	class'UR_Players'.static.AddInt(Spike.bGeoscapeForced ? 1 : 0, Params); // the host forced the geoscape (UR_GeoscapeSync)
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_POST_MISSION, Params);
 }
 
@@ -195,6 +199,7 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientPostMissionFrames = class'UR_Players'.static.GetInt(Params);
 	Spike.ClientSquadKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientLootKey = class'UR_Players'.static.GetString(Params);
+	Spike.ClientGeoscapeForced = class'UR_Players'.static.GetInt(Params) != 0;
 	if (UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')) != none && Spike.bIsStrategyClient)
 		UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).UpdateData(false); // the host changed its squad
 	`log("PostMission: the host is at stage " $ Spike.ClientPostMissionTarget,, 'UnitedResistance');
@@ -221,6 +226,7 @@ static function ClientTick()
 	Loot = UIInventory_LootRecovered(Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_LootRecovered'));
 	Squad = UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	ClientTimeTick(Spike);
+	class'UR_GeoscapeSync'.static.ClientTick(Spike, Pres);
 	StrategyMap = UIStrategyMap(Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap'));
 	// The geoscape is the host's: on it with the host only (measured: a client went alone, ran the time, got stuck
 	// selecting a place).
@@ -244,6 +250,13 @@ static function ClientTick()
 	}
 	Target = Spike.ClientPostMissionTarget;
 	Shown = Spike.ClientPostMissionShown;
+	// The host forced the geoscape (UR_GeoscapeSync): we go.
+	if (Target == STAGE_GEOSCAPE && Spike.ClientGeoscapeForced && StrategyMap == none
+		&& class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.ClientMapJoinTime > 5.0)
+	{
+		Spike.ClientMapJoinTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+		class'UR_GeoscapeSync'.static.Join();
+	}
 	if (Target == Shown)
 		return;
 	// The host's stage comes before the history it goes with (measured: the squad screen opened here on the previous
@@ -258,11 +271,8 @@ static function ClientTick()
 	}
 	if (Target == STAGE_GEOSCAPE)
 	{
-		if (StrategyMap == none)
-		{
-			`log("PostMission: the host's geoscape, opened here",, 'UnitedResistance');
-			Pres.UIEnterStrategyMap();
-		}
+		// not taken there: the player joins when it is done (UR_GeoscapeSync: a button; the host's time waits)
+		`log("PostMission: the host is on the geoscape",, 'UnitedResistance');
 	}
 	else 	if (Target == STAGE_SQUAD)
 	{

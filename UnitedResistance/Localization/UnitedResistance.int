@@ -64,6 +64,11 @@ m_strOnlyHost="Only the host has: %LIST"
 m_strOnlyYou="Only you have: %LIST"
 m_strOnlyPlayer="Only %PLAYER has: %LIST"
 
+[UR_GeoscapeSync]
+m_strWaitingFor="TIME PAUSED, WAITING FOR: %NAMES"
+m_strForce="FORCE"
+m_strJoin="JOIN THE GEOSCAPE"
+
 [UR_Players]
 m_strHost="Host"
 m_strPlayer="Player %N"
