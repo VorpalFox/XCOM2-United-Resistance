@@ -82,7 +82,7 @@ static function HostTick(UR_NetSpike Spike)
 			continue;
 		}
 		Alert = UIAlert(Pres.ScreenStack.Screens[Idx]);
-		if (Alert == none || Alert.bIsRemoved)
+		if (Alert == none || Alert.bIsRemoved || IsPersonalAlert(Alert.eAlertName))
 			continue;
 		Id = string(Alert.Name);
 		Open.AddItem(Id);
@@ -122,8 +122,6 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 		Object = UIChosenLevelUp(Screen).ChosenRef.ObjectID;
 	else if (UIChosenFragmentRecovered(Screen) != none)
 		Object = UIChosenFragmentRecovered(Screen).ChosenRef.ObjectID;
-	else if (UISoldierIntroCinematic(Screen) != none)
-		Object = UISoldierIntroCinematic(Screen).SoldierRef.ObjectID; // a class's first promotion (its class: from the soldier)
 	else if (UIResearchReport(Screen) != none)
 		Object = LastResearchedTech(); // (the screen keeps no reference: the last research done, the one it reports)
 	else if (UIFactionPopup(Screen) != none)
@@ -134,6 +132,14 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 	else if (UIResistanceReport_FactionEvents(Screen) == none && UIRewardsRecap(Screen) == none)
 		return false;
 	return true;
+}
+
+/// A soldier's promotion (new class, rank, training done): it concerns the player who promoted it, not shared (playtest 3:
+/// each player sees its own, on its own soldiers).
+static function bool IsPersonalAlert(name AlertName)
+{
+	return AlertName == 'eAlert_ClassEarned' || AlertName == 'eAlert_SoldierPromoted' || AlertName == 'eAlert_TrainingComplete'
+		|| AlertName == 'eAlert_PsiTrainingComplete' || AlertName == 'eAlert_PsiOperativeIntro';
 }
 
 /// The research done last (XComHQ.TechsResearched), 0 if none.
@@ -287,13 +293,6 @@ static function OnReceiveHostScreen(array<byte> Params)
 	case "UIRewardsRecap": Pres.UIRewardsRecap(true); break;
 	case "UIChosenLevelUp": Pres.UIChosenLevelUp(Ref); break;
 	case "UIResearchReport": if (Ref.ObjectID > 0) Pres.ResearchReportPopup(Ref, true); break;
-	case "UISoldierIntroCinematic":
-		if (XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)) != none)
-		{
-			Pres.UISoldierIntroCinematic(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)).GetSoldierClassTemplateName(), Ref, true);
-			++Spike.NumClassCinematics;
-		}
-		break;
 	case "UIChosenFragmentRecovered": Pres.UIChosenFragmentRecovered(Ref); break;
 	case "UIFactionPopup": Pres.UIFactionPopup(XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)), (Flags & 1) != 0); break;
 	default: return;
@@ -322,7 +321,6 @@ static function UIScreen FindScreen(XComHQPresentationLayer Pres, string ScreenN
 static function OnReceiveClose(array<byte> Params)
 {
 	local UR_NetSpike Spike;
-	local XComHQPresentationLayer Pres;
 	local string Id, ScreenName;
 	local int Idx;
 
@@ -331,21 +329,12 @@ static function OnReceiveClose(array<byte> Params)
 	Idx = Spike.ClientAlertHostIds.Find(Id);
 	if (Idx == INDEX_NONE)
 		return;
+	// Rule of 2026-12-05 (playtest 3): the host's windows open here with the host's, but close when the player wants
+	// (each has a way to close it: UR_StrategyClientListener). Ours stays; it is no longer the host's (its id forgotten:
+	// a new window of the host opens a new one), still known as a host's window (its name kept).
 	ScreenName = Spike.ClientAlertScreenNames[Idx];
-	Spike.ClientAlertHostIds.Remove(Idx, 1);
-	Spike.ClientAlertScreenNames.Remove(Idx, 1);
-	Pres = `HQPRES;
-	if (Pres == none || Pres.ScreenStack == none)
-		return;
-	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
-	{
-		if (string(Pres.ScreenStack.Screens[Idx].Name) == ScreenName && !Pres.ScreenStack.Screens[Idx].bIsRemoved)
-		{
-			`log("AlertSync: the host closed its alert, ours closes",, 'UnitedResistance');
-			Pres.ScreenStack.Screens[Idx].CloseScreen();
-			return;
-		}
-	}
+	Spike.ClientAlertHostIds[Idx] = "";
+	`log("AlertSync: the host closed its window, ours (" $ ScreenName $ ") stays until the player closes it",, 'UnitedResistance');
 }
 
 //---------------------------------------------------------------------------------------

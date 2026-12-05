@@ -17,21 +17,24 @@ Rappel : pendant la **création** d'une mission, l'hôte ferme son serveur (`UR_
 
 ## À rétablir (perdu en co-op)
 
+Fait le 2026-12-05 : S1 (copie de `CheckForTutorialMoments` dans `UR_TacticalController`, test élargi ; l'hôte vérifie aussi tous les soldats XCOM toutes les 2 s pendant le tour XCOM, ceux des clients étant sélectionnés chez eux), S2 (Archonte, Codex, Avatar, cocon : déjà copiés dans `UR_Visualizations` ; ajouté : le Roi Archonte du DLC), S3 (`UR_Effect_Suppression.SyncDescriptionValue` : en session, la valeur multi lue par la description vaut celle du solo), S4 (`UR_TurnStatusListener.AddSkyrangerButton`).
+
+
 | # | Comportement solo perdu | Où (jeu) | Piste |
 |---|---|---|---|
-| S1 | **Fenêtres d'aide « première fois »** en mission, à la sélection d'une unité : Skirmisher, Reaper, Templier, aperçu des cibles, étourdi, liens, tir de pistage… (constaté par l'utilisateur pour le Skirmisher) | `XComTacticalController.CheckForTutorialMoments` (316) | Copie de la fonction sans le test, dans `UR_TacticalController` (hôte) ; la fenêtre passe par l'historique (`XComGameStateContext_TutorialBox`), donc le client la verrait aussi |
-| S2 | **Visualisations de certaines capacités ennemies** : envol de l'Archonte (Blazing Pinions), Roi Archonte (DLC), bombe psi du Codex (Cyberus), faille dimensionnelle de l'Avatar, cocon de Chryssalide (le double qui apparaît) | `X2Ability_Archon` (420), `X2Ability_DLC_60ArchonKing` (299), `X2Ability_Cyberus` (867), `X2Ability_PsiWitch` (280), `X2Ability_ChryssalidCocoon` (151) | Copies des fonctions de visualisation sans le test (comme `UR_Visualizations`) ; seulement visuel, mais l'ennemi peut sembler se téléporter |
-| S3 | Texte de la pénalité de suppression : la valeur du multi dans la description | `X2AbilityTag` (189) | Corriger le texte (le mod applique déjà la valeur solo) |
-| S4 | Bouton « Évacuer » de l'interface de combat, **à la manette** seulement | `UITacticalHUD` (323) | Mineur ; à faire si on joue à la manette |
+| S1 ✅ | **Fenêtres d'aide « première fois »** en mission, à la sélection d'une unité : Skirmisher, Reaper, Templier, aperçu des cibles, étourdi, liens, tir de pistage… (constaté par l'utilisateur pour le Skirmisher) | `XComTacticalController.CheckForTutorialMoments` (316) | Copie de la fonction sans le test, dans `UR_TacticalController` (hôte) ; la fenêtre passe par l'historique (`XComGameStateContext_TutorialBox`), donc le client la verrait aussi |
+| S2 ✅ | **Visualisations de certaines capacités ennemies** : envol de l'Archonte (Blazing Pinions), Roi Archonte (DLC), bombe psi du Codex (Cyberus), faille dimensionnelle de l'Avatar, cocon de Chryssalide (le double qui apparaît) | `X2Ability_Archon` (420), `X2Ability_DLC_60ArchonKing` (299), `X2Ability_Cyberus` (867), `X2Ability_PsiWitch` (280), `X2Ability_ChryssalidCocoon` (151) | Copies des fonctions de visualisation sans le test (comme `UR_Visualizations`) ; seulement visuel, mais l'ennemi peut sembler se téléporter |
+| S3 ✅ | Texte de la pénalité de suppression : la valeur du multi dans la description | `X2AbilityTag` (189) | Corriger le texte (le mod applique déjà la valeur solo) |
+| S4 ✅ | Bouton « Évacuer » de l'interface de combat, **à la manette** seulement | `UITacticalHUD` (323) | Mineur ; à faire si on joue à la manette |
 
 ## À décider
 
 | # | Comportement | Où | Remarque |
 |---|---|---|---|
-| D1 | **Succès Steam** désactivés en session | `X2AchievementTracker`, `X2HackRewardTemplateManager`, DLC | Acceptable ? Les rétablir demanderait de copier le suivi des succès |
-| D2 | Le menu pause ne met plus le jeu en pause | `UIPauseMenu` (88) | Voulu en co-op (l'autre joueur continue) |
+| D1 → S5 | **Succès Steam** désactivés en session | `X2AchievementTracker`, `X2HackRewardTemplateManager`, DLC | Décidé : à rétablir (en cours) |
+| D2 | Le menu pause ne met plus le jeu en pause | `UIPauseMenu` (88) | Décidé : on garde (pas de pause en co-op) |
 | D3 | Pendant le tour ennemi, la caméra peut défiler à la souris | `X2Camera_FollowMouseCursor` (150) | Plutôt un confort |
-| D4 | Pendant les cinématiques, le compteur des missions minutées reste affiché | `XComPresentationLayer` (1375) | Mineur |
+| D4 | Pendant les cinématiques, le compteur des missions minutées reste affiché | `XComPresentationLayer` (1375) | Décidé : on garde le comportement multi |
 
 ## À vérifier : `WorldInfo.NetMode`
 

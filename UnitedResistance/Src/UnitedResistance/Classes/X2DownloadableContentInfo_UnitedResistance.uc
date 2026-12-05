@@ -94,6 +94,9 @@ static function PatchVisualizationTemplates()
 	Template = Manager.FindAbilityTemplate('BlazingPinionsStage1'); // not BlazingPinionsStage1MP: that one is the real MP version
 	if (Template != none)
 		Template.BuildAppliedVisualizationSyncFn = class'UR_Visualizations'.static.BlazingPinionsStage1_BuildVisualizationSync;
+	Template = Manager.FindAbilityTemplate('ArchonKingBlazingPinionsStage1'); // DLC Alien Hunters (none without it)
+	if (Template != none)
+		Template.BuildAppliedVisualizationSyncFn = class'UR_Visualizations'.static.ArchonKingBlazingPinionsStage1_BuildVisualizationSync;
 	Template = Manager.FindAbilityTemplate('PsiBombStage1');
 	if (Template != none)
 		Template.BuildAffectedVisualizationSyncFn = class'UR_Visualizations'.static.PsiBombStage1_BuildAffectedVisualization;

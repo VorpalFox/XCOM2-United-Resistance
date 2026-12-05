@@ -1446,7 +1446,6 @@ function ClientTick()
 			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
 			Check(Spike.NarrativesPlayed.Find(TEST_NARRATIVE) != INDEX_NONE,
 				"client: the host's narrative moment played here too (" $ Spike.NumNarrativesPlayed $ " played)");
-			Check(Spike.NumClassCinematics > 0, "client: the host's class cinematic played here too (" $ Spike.NumClassCinematics $ ")");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -2551,10 +2550,26 @@ function ClientHostScreenTick(XComPlayerController PC)
 		Pass("client avenger: the host's ADVENT operations are shown here");
 		return;
 	}
-	if (Screen != none)
+	// the host closes its own: ours stays (rule of playtest 3), we close it with our CLOSE button
+	if (Screen == none || !HostClosedOurCopy(Screen))
 		return;
 	bCheckedHostScreenClosed = true;
-	Pass("client avenger: the ADVENT operations closed with the host's");
+	Pass("client avenger: the ADVENT operations stay here after the host closed its own");
+	if (Check(UIButton(Screen.GetChildByName('UR_DismissButton', false)) != none, "client avenger: they have a CLOSE button here"))
+	{
+		UIButton(Screen.GetChildByName('UR_DismissButton', false)).OnClickedDelegate(UIButton(Screen.GetChildByName('UR_DismissButton', false)));
+		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations') == none || PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations').bIsRemoved,
+			"client avenger: our CLOSE button closes them");
+	}
+}
+
+/// Client: the host closed its window: ours is still known as the host's (its name) but no longer bound to the host's.
+function bool HostClosedOurCopy(UIScreen Screen)
+{
+	local int Idx;
+
+	Idx = GetSpike().ClientAlertScreenNames.Find(string(Screen.Name));
+	return Idx != INDEX_NONE && GetSpike().ClientAlertHostIds[Idx] == "";
 }
 
 /// Client: the host's mission window (G2) opens here (its launch greyed), then closes with the host's. Checked once.
@@ -2585,15 +2600,19 @@ function ClientMissionWindowTick(XComPlayerController PC)
 		Check(class'UR_StrategyClientListener'.static.CountActiveControls(Window, Found) == 0, "client avenger: nothing to launch in it (" $ Found $ ")");
 		return;
 	}
-	if (Window != none)
+	if (Window == none || !HostClosedOurCopy(Window))
 		return;
 	bCheckedMissionWindowClosed = true;
-	Pass("client avenger: the mission window closed with the host's");
+	Pass("client avenger: the mission window stays here after the host closed its own (we close it)");
+	Window.CloseScreen();
 }
 
 /// Client: the host's alert (G1, UR_AlertSync) opens here, then closes with the host's. Checked once.
 function ClientAlertTick(XComPlayerController PC)
 {
+	local UIAlert Alert;
+	local UIButton Close;
+
 	if (bCheckedAlertClosed)
 		return;
 	if (!bCheckedAlertShown)
@@ -2605,10 +2624,14 @@ function ClientAlertTick(XComPlayerController PC)
 			"client avenger: the host's alert is shown here (" $ (UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) != none ? string(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName) : "none") $ ")");
 		return;
 	}
-	if (GetSpike().ClientAlertHostIds.Length > 0)
+	if (UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none || !HostClosedOurCopy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')))
 		return;
 	bCheckedAlertClosed = true;
-	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') == none, "client avenger: the alert closed with the host's");
+	Pass("client avenger: the alert stays here after the host closed its own");
+	Alert = UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert'));
+	Close = Alert.Button2.bIsVisible ? Alert.Button2 : Alert.Button1;
+	Close.OnClickedDelegate(Close);
+	Check(Alert.bIsRemoved, "client avenger: its button closes it (" $ Close.Text $ ")");
 }
 
 /// Client on the host's Avenger: the host's geoscape opens here while the host is on it; our time paused, the host's
@@ -3679,17 +3702,6 @@ function AvengerLaunchTick()
 		if (WaitTime < 4)
 			return;
 		HostCheckPlayerSoldierDetail(PC);
-		// A class's first promotion: its cinematic (UISoldierIntroCinematic), played on the players' games too.
-		Info("avenger: the host plays a class cinematic (" $ CrewSoldier(1).GetSoldierClassTemplateName() $ ")");
-		XComHQPresentationLayer(PC.Pres).UISoldierIntroCinematic(CrewSoldier(1).GetSoldierClassTemplateName(), CrewSoldier(1).GetReference(), true);
-		AvStep = 34;
-		NextPhase();
-		return;
-	case 34:
-		if (WaitTime < 12)
-			return;
-		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierIntroCinematic') != none)
-			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierIntroCinematic').CloseScreen();
 		AvStep = 0;
 		WaitTime = 200;
 		return;

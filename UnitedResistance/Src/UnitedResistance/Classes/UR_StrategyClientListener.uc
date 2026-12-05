@@ -76,6 +76,7 @@ function Poll()
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none || PC.Pres == none)
 		return;
+	class'UR_Effect_Suppression'.static.SyncDescriptionValue(); // (audit S3: the description's suppression penalty)
 	if (IsCoopHost())
 	{
 		for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
@@ -127,6 +128,8 @@ function ApplyTo(UIScreen Screen)
 		TakeShortcutClicks(UIAvengerHUD(Screen).Shortcuts);
 	if (UIAlert(Screen) != none)
 		ArrangeClientAlert(UIAlert(Screen));
+	else if (UIMission(Screen) == none)
+		AddDismissButton(Screen);
 	if (UR_UISquadSelect(Screen) != none)
 		class'UR_SquadReady'.static.ClientUpdate(UR_UISquadSelect(Screen), self);
 	if (UIArmory_MainMenu(Screen) != none)
@@ -273,9 +276,26 @@ function ArrangeClientAlert(UIAlert Alert)
 	`log("StrategyClient: the host's alert " $ Alert.DisplayPropertySet.SecondaryRoutingKey $ ": its action is the host's, a close button here",, 'UnitedResistance');
 }
 
+/// Client, a window of the host here (UR_AlertSync: end of month, a faction, a research report...) that is not an alert:
+/// a CLOSE button at the bottom (its own button may need the Avenger's navigation, absent on the geoscape: measured, a
+/// research report could not be closed).
+function AddDismissButton(UIScreen Screen)
+{
+	local UIButton Button;
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || Spike.ClientAlertScreenNames.Find(string(Screen.Name)) == INDEX_NONE
+		|| Screen.GetChildByName('UR_DismissButton', false) != none)
+		return;
+	Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_DismissButton', class'UR_AlertSync'.default.m_strClose, OnClientAlertClose);
+	Button.AnchorBottomCenter();
+	Button.SetPosition(-60, -60);
+}
+
 function OnClientAlertClose(UIButton Button)
 {
-	if (UIAlert(Button.Screen) != none)
+	if (Button.Screen != none)
 		Button.Screen.CloseScreen();
 }
 
@@ -405,7 +425,7 @@ function OnGiveSoldierClicked(UIButton Button)
 static function bool IsOurPanel(UIPanel Panel)
 {
 	return Panel.MCName == 'UR_ReadOnlyLine' || Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_GiveSoldier'
-		|| Panel.MCName == 'UR_ReadyButton' || Panel.MCName == 'UR_ReadyLine';
+		|| Panel.MCName == 'UR_ReadyButton' || Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_DismissButton';
 }
 
 function OnHostReadyClicked(UIButton Button)
@@ -591,6 +611,10 @@ static function RefreshOpenScreens()
 			List = UIPersonnel(Screen).m_kList;
 			Selected = List != none ? List.SelectedIndex : -1;
 			UIPersonnel(Screen).RefreshData();
+		}
+		else if (UIFacilityGrid(Screen) != none)
+		{
+			UIFacilityGrid(Screen).UpdateData(); // the rooms (a facility built by the other side: playtest 3)
 		}
 		else if (UIFacility_Powercore(Screen) != none)
 		{

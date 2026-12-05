@@ -176,3 +176,18 @@ Ordre décidé : C1 à C8, puis le nouveau géoscape et les alertes (C9 à C11),
 - **Fin de mission chez le client** : cacher l'interface de combat avec le bilan (comme chez l'hôte) ; enchaînement menu → Avenger → après-mission peu fluide (déjà au chantier fluidité).
 - ✅ **Cinématique de classe** au premier passage de grade de chaque classe (2026-12-05) : un écran de l'hôte (`UISoldierIntroCinematic`, le soldat en paramètre, sa classe lue chez le client), partagé comme les écrans de fin de mois (`UR_AlertSync`). Test : jouée chez le client.
 - **Début de mission** : l'animation des objectifs chez l'hôte semble retarder l'envoi de la mission au client, et le client ne l'a pas. Plus tard.
+
+## Playtest 3 (2026-12-05, `TESTING.md` section 7, « Retour de test 3 »)
+
+Fait le jour même (test `-FromAvenger` : hôte 59/0, client 88/0) :
+- **Fenêtres du client** (bloquant : un rapport de recherche impossible à fermer) : l'hôte ne ferme plus les fenêtres du client ; chaque fenêtre de l'hôte qui n'est pas une alerte reçoit un bouton « FERMER » (son propre bouton dépendait de la barre de navigation de l'Avenger, absente au géoscape).
+- **Promotions non partagées** : la cinématique de classe et les fenêtres « soldat promu / nouvelle classe / formation terminée » ne concernent que le joueur qui promeut (chacun voit les siennes).
+- **Horloge du client** : redessinée quand l'heure de l'hôte arrive (le jeu ne la redessine que si son temps tourne).
+- **Liste des soldats** : en plus de la couleur du nom (qui ne s'affichait pas), le nom du joueur en couleur en haut à droite de chaque entrée.
+- **Grille des salles** rafraîchie quand l'autre côté construit.
+
+À faire plus tard :
+- **Liens entre soldats** : deux soldats d'un même joueur, ce joueur crée le lien ; de deux joueurs différents, les deux peuvent le proposer et les deux doivent confirmer.
+- **Personnalisation réactive** : ne marche pas encore (secondaire).
+- **Fin de mission chez le client** : l'interface de combat reste sous le bilan ; le passage par le menu entre mission et Avenger, dans les deux sens (chantier fluidité, prioritaire selon l'utilisateur).
+

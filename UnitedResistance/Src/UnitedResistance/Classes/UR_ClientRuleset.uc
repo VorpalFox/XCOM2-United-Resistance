@@ -73,6 +73,7 @@ function EnsurePlayerControl()
 		return;
 
 	CheckMissionEnd();
+	class'UR_Effect_Suppression'.static.SyncDescriptionValue(); // (audit S3: the description's suppression penalty)
 	if (bMissionEndShown)
 		return;
 	EnsureControllingPlayer(LocalController);

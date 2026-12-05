@@ -63,6 +63,56 @@ static simulated function BlazingPinionsStage1_BuildVisualizationSync(name Effec
 	}
 }
 
+/// Copy of X2Ability_DLC_60ArchonKing.BlazingPinionsStage1_BuildVisualizationSync (DLC Alien Hunters: the Archon King up
+/// in the air, about to strike; as the Archon's, its animation aside: audit S2).
+static simulated function ArchonKingBlazingPinionsStage1_BuildVisualizationSync(name EffectName, XComGameState VisualizeGameState, out VisualizationActionMetadata ActionMetadata)
+{
+	local X2Action_MoveTurn MoveTurnAction;
+	local XComGameStateContext_Ability  AbilityContext;
+	local X2AbilityTemplate AbilityTemplate;
+	local X2Action_PlayAnimation PlayAnimation;
+	local X2Action_MoveTeleport MoveTeleport;
+	local PathingInputData PathingData;
+	local PathingResultData ResultData;
+	local vector PathEndPos;
+	local int i, LastPathIndex;
+
+	if ((!`XENGINE.IsMultiplayerGame() || class'UR_Session'.static.IsCoopSessionOrLoading()) && EffectName == 'BlazingPinionsStage1Delay')
+	{
+		AbilityContext = XComGameStateContext_Ability(VisualizeGameState.GetContext());
+		AbilityTemplate = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(AbilityContext.InputContext.AbilityTemplateName);
+
+		//The unit may be dead when loading a save. Don't try to make the archon fly around if so
+		if (XComGameState_Unit(ActionMetadata.StateObject_NewState).IsAlive())
+		{
+			// Turn to face the target action. The target location is the center of the ability's radius, stored in the 0 index of the TargetLocations
+			MoveTurnAction = X2Action_MoveTurn(class'X2Action_MoveTurn'.static.AddToVisualizationTree(ActionMetadata, AbilityContext));
+			MoveTurnAction.m_vFacePoint = AbilityContext.InputContext.TargetLocations[0];
+
+			// Fly up actions
+			PathingData = AbilityContext.InputContext.MovementPaths[0];
+			ResultData = AbilityContext.ResultContext.PathResults[0];
+			LastPathIndex = PathingData.MovementData.Length - 1;
+			PathEndPos = PathingData.MovementData[LastPathIndex].Position;
+			MoveTeleport = X2Action_MoveTeleport(class'X2Action_MoveTeleport'.static.AddToVisualizationTree(ActionMetadata, AbilityContext));
+			MoveTeleport.ParsePathSetParameters(LastPathIndex, PathEndPos, 0, PathingData, ResultData);
+			MoveTeleport.SnapToGround = false;
+
+			// Play the animation to get him to his looping idle
+			PlayAnimation = X2Action_PlayAnimation(class'X2Action_PlayAnimation'.static.AddToVisualizationTree(ActionMetadata, AbilityContext));
+			PlayAnimation.Params.AnimName = 'HL_Devastate';
+		}
+
+		// The references to the shooter effect instances in the input context don't restore to be the references to the ability
+		// template that they should.  Which is okay, we'll just use the effects directly.
+		for (i = 0; i < AbilityTemplate.AbilityShooterEffects.Length; ++i)
+		{
+			AbilityTemplate.AbilityShooterEffects[i].AddX2ActionsForVisualization(VisualizeGameState, ActionMetadata,
+				AbilityContext.ResultContext.ShooterEffectResults.ApplyResults[i]);
+		}
+	}
+}
+
 /// Copy of X2Ability_Cyberus.PsiBombStage1_BuildAffectedVisualization (warning FX where the psi bomb will fall).
 static simulated function PsiBombStage1_BuildAffectedVisualization(name EffectName, XComGameState VisualizeGameState, out VisualizationActionMetadata ActionMetadata)
 {

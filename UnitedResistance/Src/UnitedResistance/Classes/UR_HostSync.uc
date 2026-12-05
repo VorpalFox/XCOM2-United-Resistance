@@ -91,6 +91,7 @@ event Tick(float DeltaTime)
 	super.Tick(DeltaTime);
 
 	CheckSummaryShown();
+	class'UR_Effect_Suppression'.static.SyncDescriptionValue(); // (audit S3: the description's suppression penalty)
 	class'UR_Players'.static.UpdatePresence();
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == 0 || !`XCOMNETMANAGER.HasConnections())
 		return;

@@ -33,6 +33,24 @@ event OnInit(UIScreen Screen)
 	StatusText.Hide();
 	LastText = "";
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
+	AddSkyrangerButton(UITacticalHUD(Screen));
+}
+
+/// With a controller, the HUD's EVAC button (top right): the game makes it in solo only (UITacticalHUD.OnInit; audit
+/// S4). Made here the same way when it is missing.
+static function AddSkyrangerButton(UITacticalHUD HUD)
+{
+	if (HUD == none || HUD.Movie == none || HUD.Movie.IsMouseActive() || HUD.SkyrangerButton != none)
+		return;
+	HUD.SkyrangerButton = HUD.Spawn(class'UIButton', HUD);
+	HUD.SkyrangerButton.InitButton('SkyrangerButton', HUD.m_strEvac,, eUIButtonStyle_HOTLINK_WHEN_SANS_MOUSE);
+	HUD.SkyrangerButton.SetGamepadIcon(class'UIUtilities_Input'.static.GetGamepadIconPrefix() $ class'UIUtilities_Input'.const.ICON_RSCLICK_R3);
+	HUD.SkyrangerButton.SetFontSize(26);
+	HUD.SkyrangerButton.SetAnchor(class'UIUtilities'.const.ANCHOR_TOP_RIGHT);
+	HUD.SkyrangerButton.SetPosition(-195, 15);
+	HUD.SkyrangerButton.OnSizeRealized = HUD.OnSkyrangerButtonSizeRealized;
+	HUD.SkyrangerButton.Hide();
+	HUD.UpdateSkyrangerButton();
 }
 
 function Poll()

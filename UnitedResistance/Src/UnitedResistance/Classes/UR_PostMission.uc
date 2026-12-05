@@ -191,6 +191,10 @@ static function ClientTimeTick(UR_NetSpike Spike)
 	`STRATEGYRULES.GameTime = Spike.ClientHostTime;
 	if (`EARTH != none)
 		`EARTH.SetTime(Spike.ClientHostTime);
+	// the clock at the top (UIEventQueue): redrawn by the game only when its geoscape's time runs (never here; measured:
+	// stuck while the host was on the geoscape and we were not)
+	if (`HQPRES != none && `HQPRES.m_kAvengerHUD != none && `HQPRES.m_kAvengerHUD.EventQueue != none)
+		`HQPRES.m_kAvengerHUD.EventQueue.RefreshDateTime();
 }
 
 /// Client: the host's stage.
