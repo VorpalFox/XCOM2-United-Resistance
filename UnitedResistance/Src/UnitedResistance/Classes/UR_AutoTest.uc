@@ -77,6 +77,7 @@ var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the
 var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
+var int HostCustomizeStep;     // host on the Avenger: the player's soldier's customization watched while the player renames it (1 armory, 2 customization)
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
 var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
@@ -2605,6 +2606,7 @@ function ClientGeoscapeTick(XComPlayerController PC)
 {
 	local UR_NetSpike Spike;
 	local XGGeoscape Geoscape;
+	local string ScanFound;
 
 	Spike = GetSpike();
 	if (bCheckedGeoscapeClosed || Spike.ClientPostMissionTarget != class'UR_PostMission'.const.STAGE_GEOSCAPE && GeoscapeSeenTime == 0)
@@ -2634,6 +2636,10 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		bCheckedGeoscape = true;
 		Geoscape = `GAME.GetGeoscape();
 		Pass("client avenger: the host's geoscape opened here too");
+		ScanFound = "";
+		Check(class'UR_StrategyClientListener'.static.CountActiveControls(`HQPRES.StrategyMap2D, ScanFound,, true) == 0,
+			"client avenger: the geoscape's scan buttons do not answer here (" $ ScanFound $ "), "
+			$ CountVisibleScanButtons(`HQPRES.StrategyMap2D, 0) $ " shown (their meter)");
 		Check(Geoscape.m_fTimeScale == 0, "client avenger: our geoscape's time does not run (" $ Geoscape.m_fTimeScale $ ")");
 		// (the test save's campaign is at its final mission: the game does not run the time then, the host sends its clock
 		// once; the clock running is checked in a real game)
@@ -3091,6 +3097,26 @@ function AvengerClientTick(XComPlayerController PC)
 	}
 }
 
+/// The visible scan buttons of the panel's tree (UIScanButton).
+static function int CountVisibleScanButtons(UIPanel Panel, int Depth)
+{
+	local UIPanel Child;
+	local int Count;
+
+	if (Depth > 20)
+		return 0;
+	foreach Panel.ChildPanels(Child)
+	{
+		if (Child == none || Child.ParentPanel != Panel)
+			continue;
+		if (UIScanButton(Child) != none)
+			Count += Child.bIsVisible ? 1 : 0;
+		else
+			Count += CountVisibleScanButtons(Child, Depth + 1);
+	}
+	return Count;
+}
+
 /// The first entry of the open barracks list, none if not open.
 function UIPanel BarracksFirstItem(XComPlayerController PC)
 {
@@ -3200,10 +3226,12 @@ function CheckScreenInactive(XComPlayerController PC, string ClassName)
 		Info("client avenger: " $ ClassName $ " did not open (top screen " $ PC.Pres.ScreenStack.GetCurrentScreen().Class.Name $ "), not checked");
 		return;
 	}
-	// The geoscape's map and its info buttons stay usable; its scan buttons (fly the Avenger, scan) go.
+	// The geoscape's map and its info buttons stay usable; its scan buttons (fly the Avenger, scan) shown but deaf.
 	Count = class'UR_StrategyClientListener'.static.CountActiveControls(Screen, Found,, UIStrategyMap(Screen) != none);
 	Check(Count == 0, "client avenger: nothing active on " $ ClassName $ (UIStrategyMap(Screen) != none ? " (scan buttons)" : "")
 		$ " (" $ Count $ (Found != "" ? ": " $ Found : "") $ ")");
+	if (UIStrategyMap(Screen) != none)
+		Info("client avenger: scan buttons shown on the geoscape (their meter): " $ CountVisibleScanButtons(Screen, 0));
 	if (UIStrategyMap(Screen) == none)
 	{
 		Screen.CloseScreen();
@@ -3270,10 +3298,30 @@ function AvengerLaunchTick()
 			// And a soldier with a promotion to choose (ranked up here if needed): the player buys an ability.
 			GivePromotableSoldier();
 		}
+		// Reactivity: the player's soldier's customization stays open here while the player renames it (AvengerClientTick).
+		if (HostAvengerSince > 0 && HostCustomizeStep == 0 && Elapsed - HostAvengerSince > 2)
+		{
+			HostCustomizeStep = 1;
+			XComHQPresentationLayer(PC.Pres).UIArmory_MainMenu(CrewSoldier(0).GetReference());
+		}
+		else if (HostCustomizeStep == 1 && Elapsed - HostAvengerSince > 6 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu') != none)
+		{
+			HostCustomizeStep = 2;
+			PC.Pres.UICustomize_Menu(CrewSoldier(0), UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu')).ActorPawn);
+		}
 		if (WaitTime < 190 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 140))
 			return;
 		if (HostAvengerSince > 0 && !bAvChangesChecked)
 		{
+			if (Check(HostCustomizeStep == 2 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize') != none && PC.Pres.m_kCustomizeManager != none,
+				"avenger: the player's soldier's customization is open here"))
+			{
+				Check(PC.Pres.GetCustomizationUnit().GetNickName(true) == TEST_NICKNAME,
+					"avenger: it shows the player's renaming without leaving it (" $ PC.Pres.GetCustomizationUnit().GetNickName(true) $ ")");
+				PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize').CloseScreen();
+			}
+			if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu') != none)
+				PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu').CloseScreen();
 			Check(GetSpike().NumStrategyApplied > 0 && GetSpike().NumStrategyRefused > 0 && CrewSoldier(0).GetNickName(true) == TEST_NICKNAME,
 				"avenger: the player's change of its soldier was applied (" $ GetSpike().NumStrategyApplied $ "), the one of our soldier refused ("
 				$ GetSpike().NumStrategyRefused $ ")");

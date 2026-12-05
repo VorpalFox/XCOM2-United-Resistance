@@ -391,8 +391,7 @@ static function RefreshArmoryScreens()
 /// Reactivity (playtest of 2026-12-04): the other side changed the campaign (client: a partial history of the host;
 /// host: a change of a client applied), the open screens of the strategy show it now, without leaving and coming back.
 /// Each screen rebuilt by its own function of the game, from the latest states (its copy of the Avenger HQ read again),
-/// its list keeping its selection. Not refreshed: the squad screens (done apart), the customization screens (they work
-/// on a copy of the soldier).
+/// its list keeping its selection. Not refreshed: the squad screens (done apart). Customization: see RefreshCustomization.
 static function RefreshOpenScreens()
 {
 	local XComHQPresentationLayer Pres;
@@ -403,6 +402,8 @@ static function RefreshOpenScreens()
 	Pres = XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres);
 	if (Pres == none)
 		return;
+	if (RefreshCustomization(Pres))
+		++NumRefreshed;
 	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
 	{
 		Screen = Pres.ScreenStack.Screens[Idx];
@@ -460,6 +461,39 @@ static function RefreshOpenScreens()
 		++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumScreenRefreshes;
 	if (NumRefreshed > 0)
 		`log("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed",, 'UnitedResistance');
+}
+
+/// Reactivity, customization screens (UICustomize and its menus): they show the soldier of the customization manager
+/// (XComCharacterCustomization: its own copy, Unit / UpdatedUnitState, and its pawn). A soldier of another player (read
+/// only here) changed by that player: the manager takes the latest state and makes the pawn again (XComCharacterCustomization.Refresh,
+/// as when the soldier shown changes, without its CommitChanges), the screens show it.
+/// Not for our own soldier: its edit in progress is kept (our change comes back from the other side anyway).
+static function bool RefreshCustomization(XComHQPresentationLayer Pres)
+{
+	local XComCharacterCustomization Manager;
+	local XComGameState_Unit Latest;
+	local UICustomize Customize;
+	local int Idx;
+
+	Manager = Pres.m_kCustomizeManager;
+	if (Manager == none || Manager.Unit == none || Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize') == none)
+		return false;
+	Latest = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Manager.Unit.ObjectID));
+	if (Latest == none || Latest == Manager.Unit || IsOwnSoldier(Latest.ObjectID))
+		return false;
+	// (its Unit can only be set by itself: Refresh, given as "previous" the new state, which is not its Unit: no commit;
+	// the pawn of this soldier released and made again)
+	Manager.Refresh(Latest, Latest);
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Customize = UICustomize(Pres.ScreenStack.Screens[Idx]);
+		if (Customize == none || !Customize.bIsInited)
+			continue;
+		Customize.Unit = Latest;
+		Customize.UpdateData();
+	}
+	`log("Reactivity: customization of " $ Latest.GetFullName() $ " shown again (changed by its player)",, 'UnitedResistance');
+	return true;
 }
 
 /// Every control of the panel's tree (except the navigation) greyed, or mouse off and faded.
@@ -520,7 +554,8 @@ function DisableControls(UIPanel Panel, int Depth)
 		}
 		if (UIScanButton(Child) != none)
 		{
-			Child.Hide();
+			if (!Child.bHitTestDisabled)
+				Child.DisableMouseHit(); // its meter stays (the scan's progress, from the host's clock)
 			continue;
 		}
 		if (UICovertActionSlotContainer(Child) != none)
@@ -556,7 +591,7 @@ static function int CountActiveControls(UIPanel Panel, out string Found, optiona
 		else if (UIStaffSlot(Child) != none || UIStrategyPolicy_Card(Child) != none || UIArmory_LoadoutItem(Child) != none || UIArmory_PromotionItem(Child) != none)
 			bActive = !Child.bHitTestDisabled;
 		else if (UIScanButton(Child) != none)
-			bActive = true; // visible
+			bActive = !Child.bHitTestDisabled; // visible: its meter, but deaf
 		if (bActive == false && UIButton(Child) == none && UIMechaListItem(Child) == none && UIListItemString(Child) == none
 			&& UIStaffSlot(Child) == none && UIStrategyPolicy_Card(Child) == none && UIArmory_LoadoutItem(Child) == none
 			&& UIArmory_PromotionItem(Child) == none && UIScanButton(Child) == none)
@@ -593,7 +628,9 @@ static function bool IsCloseButton(UIButton Button)
 		|| (class'UIMission'.default.m_strIgnore != "" && InStr(Text, Caps(class'UIMission'.default.m_strIgnore)) != INDEX_NONE);
 }
 
-/// The geoscape: its map stays (to look at the missions), its scan buttons go (they fly the Avenger, scan).
+/// The geoscape: its map stays (to look at the missions), its scan buttons stay to show the scan's progress (their meter:
+/// the scan's end, from the host's history, against the host's clock, UR_PostMission.ClientTimeTick) but no longer
+/// answer the mouse (they fly the Avenger, scan; were hidden before).
 function HideScanButtons(UIPanel Panel, int Depth)
 {
 	local UIPanel Child;
@@ -606,8 +643,8 @@ function HideScanButtons(UIPanel Panel, int Depth)
 			continue;
 		if (UIScanButton(Child) != none)
 		{
-			if (Child.bIsVisible)
-				Child.Hide();
+			if (!Child.bHitTestDisabled)
+				Child.DisableMouseHit();
 		}
 		else
 			HideScanButtons(Child, Depth + 1);

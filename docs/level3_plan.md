@@ -74,7 +74,7 @@ Corrigés le 2026-12-04 : B1 (boutons du bilan retirés chez le client), B4 (l'h
 
 ### Réactivité (le défaut le plus fréquent)
 
-Fait le 2026-12-05 (`UR_StrategyClientListener.RefreshOpenScreens`) : à chaque historique de l'hôte reçu (client) ou changement d'un client appliqué (hôte), les écrans ouverts sont reconstruits par leur propre fonction du jeu, la sélection de leur liste gardée : armurerie, après-mission (promotions de l'autre : B2), recherche et projets, ingénierie, stockage, recrues, listes du personnel, personnel des installations, ressources en haut. Pas les écrans de personnalisation (ils travaillent sur une copie du soldat) : un changement d'apparence de l'autre ne s'y voit qu'en revenant. Testé : la caserne ouverte chez le client reconstruite au retour de sa promotion.
+Fait le 2026-12-05 (`UR_StrategyClientListener.RefreshOpenScreens`) : à chaque historique de l'hôte reçu (client) ou changement d'un client appliqué (hôte), les écrans ouverts sont reconstruits par leur propre fonction du jeu, la sélection de leur liste gardée : armurerie, après-mission (promotions de l'autre : B2), recherche et projets, ingénierie, stockage, recrues, listes du personnel, personnel des installations, ressources en haut. Personnalisation : un soldat d'un autre joueur, regardé en lecture seule, est rechargé avec son pion quand ce joueur le change (testé : l'hôte voit le renommage du client sans quitter) ; pas le soldat qu'on modifie soi-même (sa modification en cours est gardée). Testé : la caserne ouverte chez le client reconstruite au retour de sa promotion.
 
 Constat d'origine :
 
@@ -111,7 +111,7 @@ Fait le 2026-12-05 (`UR_PostMission`, étape `STAGE_GEOSCAPE`) : le géoscape es
 | G4 🔶 | **Autres écrans du géoscape** | Ceux qui ne sont pas des `UIAlert` (rapport de la résistance en fin de mois, opérations ADVENT, cinématiques des Élus…) : recenser en jeu, puis traiter comme G1 ou G2. |
 | G5 | **Vérification en jeu** | Horloge qui défile, scan, vol, alertes, mission lancée depuis le géoscape. |
 
-G3 fait (2026-12-05, à vérifier en jeu) : l'hôte envoie 4 fois par seconde la place et le cap de ses aéronefs en vol (Avenger, Skyranger, OVNI : le jeu ne les déplace que si le temps tourne, `XComStrategyMap.UpdateMovers`) ; le client les y fait glisser (`UR_GeoscapeSync`). Le test ne fait pas voler l'Avenger (à l'arrivée, le jeu enchaîne ses écrans). La progression d'un scan n'est pas transmise.
+G3 fait (2026-12-05, à vérifier en jeu) : l'hôte envoie 4 fois par seconde la place et le cap de ses aéronefs en vol (Avenger, Skyranger, OVNI : le jeu ne les déplace que si le temps tourne, `XComStrategyMap.UpdateMovers`) ; le client les y fait glisser (`UR_GeoscapeSync`). Le test ne fait pas voler l'Avenger (à l'arrivée, le jeu enchaîne ses écrans). Progression d'un scan : calculée par le jeu à partir de la fin du scan (dans l'historique) et de l'heure, celle de l'hôte chez le client ; les boutons de scan, autrefois cachés chez le client, restent affichés (leur jauge) mais ne répondent plus à la souris. À vérifier en jeu.
 
 G4 en partie (2026-12-05) : les écrans de fin de mois (opérations ADVENT, événements des Élus et des factions, ordres de la résistance, récapitulatif des récompenses), la montée en niveau d'un Élu, un fragment d'Élu récupéré et la fenêtre d'une faction s'ouvrent chez le client avec l'hôte (`UR_AlertSync.HostScreenParams` : la même fonction du jeu, mêmes paramètres) et se ferment avec lui ; testé : opérations ADVENT.
 
