@@ -24,7 +24,7 @@
 
 class UR_StrategyChanges extends Object;
 
-const CMD_GIVE_SOLDIER = "UR_Give";          // C -> H (slot): int soldier: the player gives its soldier to the next player (soldier detail)
+const CMD_GIVE_SOLDIER = "UR_Give";          // C -> H (slot): int soldier, int player: the player gives its soldier to that player (UR_UIGiveSoldier)
 const CMD_DISMISS = "UR_Dismiss";              // C -> H (slot): int soldier: the player dismisses its soldier (armory "Dismiss")
 const CMD_SQUAD_SLOT = "UR_SquadSlot";          // C -> H (slot): int squad slot, int soldier (0: empty) (level 3, squad slots)
 const CMD_STRATEGY_RESULT = "UR_StrategyResult"; // H -> C (slot): int accepted (0/1), string reason
@@ -118,32 +118,34 @@ static function bool TryForwardDismiss(XComGameStateContext Context)
 	return true;
 }
 
-/// Client: our soldier goes to the next player (the soldier detail's "player" button); the host runs it.
-static function SendGiveSoldier(int UnitID)
+/// Client: our soldier goes to this player (UR_UIGiveSoldier); the host runs it.
+static function SendGiveSoldier(int UnitID, int TargetSlot)
 {
 	local array<byte> Params;
 
-	`log("StrategyChanges: giving our soldier " $ UnitID $ " to the next player, sent to the host",, 'UnitedResistance');
+	`log("StrategyChanges: giving our soldier " $ UnitID $ " to the " $ class'UR_Players'.static.SlotName(TargetSlot) $ ", sent to the host",, 'UnitedResistance');
 	class'UR_Players'.static.AddInt(UnitID, Params);
+	class'UR_Players'.static.AddInt(TargetSlot, Params);
 	class'UR_Players'.static.SendToHost(CMD_GIVE_SOLDIER, Params);
 	++GetSpike().NumStrategyForwarded;
 }
 
-/// Host: a player gives one of its soldiers to the next player (UR_Ownership.CyclePlannedOwner: stored in the campaign,
-/// the players learn it).
+/// Host: a player gives one of its soldiers to another player (stored in the campaign, the players learn it).
 static function OnGiveSoldier(int PlayerSlot, array<byte> Params)
 {
-	local int UnitID;
+	local int UnitID, TargetSlot;
 
 	UnitID = class'UR_Players'.static.GetInt(Params);
-	if (XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) == none || class'UR_Ownership'.static.OwnerSlotOf(UnitID) != PlayerSlot)
+	TargetSlot = class'UR_Players'.static.GetInt(Params);
+	if (XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) == none || class'UR_Ownership'.static.OwnerSlotOf(UnitID) != PlayerSlot
+		|| !class'UR_Ownership'.static.IsAssignableSlot(TargetSlot) || TargetSlot == PlayerSlot)
 	{
 		`log("StrategyChanges: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " cannot give soldier " $ UnitID $ " (not its own)",, 'UnitedResistance');
 		++GetSpike().NumStrategyRefused;
 		SendResult(PlayerSlot, false, "not its soldier");
 		return;
 	}
-	class'UR_Ownership'.static.CyclePlannedOwner(UnitID);
+	class'UR_UIGiveSoldier'.static.Give(UnitID, TargetSlot);
 	++GetSpike().NumStrategyApplied;
 	SendResult(PlayerSlot, true, "");
 }

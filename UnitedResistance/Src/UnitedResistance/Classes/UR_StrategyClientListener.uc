@@ -91,12 +91,13 @@ function Poll()
 		return;
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 		ApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
+	UpdateDismissButton(XComHQPresentationLayer(PC.Pres));
 }
 
 /// Screens left as they are: only for looking around (or closing).
 static function bool IsFreeScreen(UIScreen Screen)
 {
-	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none
+	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none || UR_UIGiveSoldier(Screen) != none
 		|| (IsOverlayScreen(Screen) && UIStrategyPolicy(Screen) == none) // overlays: their own buttons only close them
 		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
 		|| UIPersonnel_Armory(Screen) != none
@@ -131,8 +132,6 @@ function ApplyTo(UIScreen Screen)
 		TakeShortcutClicks(UIAvengerHUD(Screen).Shortcuts);
 	if (UIAlert(Screen) != none)
 		ArrangeClientAlert(UIAlert(Screen));
-	else if (UIMission(Screen) == none)
-		AddDismissButton(Screen);
 	if (UR_UISquadSelect(Screen) != none)
 		class'UR_SquadReady'.static.ClientUpdate(UR_UISquadSelect(Screen), self);
 	if (UIArmory_MainMenu(Screen) != none)
@@ -289,27 +288,72 @@ static function bool IsOverlayScreen(UIScreen Screen)
 		|| UIChosenLevelUp(Screen) != none || UIChosenFragmentRecovered(Screen) != none || UIStrategyPolicy(Screen) != none;
 }
 
-/// Client, an overlay (IsOverlayScreen) or a window of the host here (UR_AlertSync) that is not an alert: a CLOSE button
-/// at the top, under the read-only line (its own button may need the Avenger's navigation, absent on the geoscape:
-/// measured, a research report and two faction windows could not be closed; at the bottom it was not seen).
-function AddDismissButton(UIScreen Screen)
+/// Client: a CLOSE button for the overlay on top (IsOverlayScreen, or a window of the host: UR_AlertSync) that is not an
+/// alert (those have their own) nor a mission window. One button, on the 2D screen always there (the geoscape's map,
+/// else the Avenger's HUD), top centre: on the overlay itself it was not seen (3D screens: the loot screen, a research
+/// report; measured, playtests 3 and 4).
+function UpdateDismissButton(XComHQPresentationLayer Pres)
 {
+	local UIScreen Top, Holder;
 	local UIButton Button;
 	local UR_NetSpike Spike;
+	local bool bShow;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike == none || Screen.GetChildByName('UR_DismissButton', false) != none
-		|| (!IsOverlayScreen(Screen) && Spike.ClientAlertScreenNames.Find(string(Screen.Name)) == INDEX_NONE))
+	if (Pres == none || Spike == none)
 		return;
-	Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_DismissButton', class'UR_AlertSync'.default.m_strClose, OnClientAlertClose);
-	Button.AnchorTopCenter();
-	Button.SetPosition(-60, 75);
+	Top = Pres.ScreenStack.GetCurrentScreen();
+	bShow = Top != none && UIAlert(Top) == none && UIMission(Top) == none
+		&& (IsOverlayScreen(Top) || Spike.ClientAlertScreenNames.Find(string(Top.Name)) != INDEX_NONE);
+	Holder = Pres.m_kAvengerHUD;
+	if (Pres.StrategyMap2D != none)
+		Holder = Pres.StrategyMap2D;
+	if (Holder == none || !Holder.bIsInited)
+		return;
+	Button = UIButton(Holder.GetChildByName('UR_DismissButton', false));
+	if (Button == none)
+	{
+		if (!bShow)
+			return;
+		Button = Holder.Spawn(class'UIButton', Holder).InitButton('UR_DismissButton', class'UR_AlertSync'.default.m_strClose, OnClientAlertClose);
+		Button.AnchorTopCenter();
+		Button.SetPosition(-60, 75);
+	}
+	if (bShow && !Button.bIsVisible)
+		Button.Show();
+	else if (!bShow && Button.bIsVisible)
+		Button.Hide();
+}
+
+/// (automated test) The CLOSE button of the overlay on top, if shown.
+static function UIButton FindDismissButton()
+{
+	local XComHQPresentationLayer Pres;
+	local UIScreen Holder;
+	local UIButton Button;
+
+	Pres = `HQPRES;
+	if (Pres == none)
+		return none;
+	Holder = Pres.m_kAvengerHUD;
+	if (Pres.StrategyMap2D != none)
+		Holder = Pres.StrategyMap2D;
+	Button = Holder != none ? UIButton(Holder.GetChildByName('UR_DismissButton', false)) : none;
+	return (Button != none && Button.bIsVisible) ? Button : none;
 }
 
 function OnClientAlertClose(UIButton Button)
 {
-	if (Button.Screen != none)
+	local UIScreen Top;
+
+	// the overlay on top (UpdateDismissButton), or the alert the button belongs to (ArrangeClientAlert)
+	Top = Button.Screen != none ? Button.Screen.Movie.Pres.ScreenStack.GetCurrentScreen() : none;
+	if (UIAlert(Button.Screen) != none)
 		Button.Screen.CloseScreen();
+	else if (Top != none && UIAlert(Top) == none && UIMission(Top) == none && (IsOverlayScreen(Top)
+		|| class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientAlertScreenNames.Find(string(Top.Name)) != INDEX_NONE))
+		Top.CloseScreen();
+	UpdateDismissButton(XComHQPresentationLayer(Button.Screen.Movie.Pres));
 }
 
 /// Client: the shortcuts at the bottom of the Avenger (C3). Leaving the labs, the game first asks the room whether to
@@ -445,11 +489,18 @@ function OnArmoryEntryClicked(UIList List, int ItemIndex)
 	UnitID = Screen.GetUnitRef().ObjectID;
 	if (!IsOwnSoldier(UnitID))
 		return;
-	if (IsStrategyClient())
-		class'UR_StrategyChanges'.static.SendGiveSoldier(UnitID); // the host gives it (its label follows with the history)
-	else
-		class'UR_Ownership'.static.CyclePlannedOwner(UnitID);
-	UpdateGiveButton(Screen);
+	OpenGiveSoldier(Screen, UnitID);
+}
+
+/// To whom: UR_UIGiveSoldier (a button per other player, and Cancel).
+static function UR_UIGiveSoldier OpenGiveSoldier(UIScreen Screen, int UnitID)
+{
+	local UR_UIGiveSoldier Give;
+
+	Give = Screen.Movie.Pres.Spawn(class'UR_UIGiveSoldier', Screen.Movie.Pres);
+	Give.UnitID = UnitID;
+	Screen.Movie.Pres.ScreenStack.Push(Give, Screen.Movie.Pres.Get2DMovie());
+	return Give;
 }
 
 /// The soldier detail's "player" entry (UpdateGiveButton), none if not there.
@@ -570,9 +621,14 @@ function DisableMapItems(UIPanel Panel, int Depth)
 	{
 		if (Child == none || Child.ParentPanel != Panel)
 			continue;
-		if (UIStrategyMapItem(Child) != none)
+		// the places, and the mission icons of the geoscape's bar (playtest 4: a click on one started a flight here,
+		// blocked, the map stayed in flight mode)
+		if (UIStrategyMapItem(Child) != none || UIStrategyMap_MissionIcon(Child) != none)
 		{
-			Child.DisableMouseHit();
+			if (!Child.bHitTestDisabled)
+				Child.DisableMouseHit();
+			if (UIStrategyMap_MissionIcon(Child) != none && UIStrategyMap_MissionIcon(Child).OnClickedDelegate != none)
+				UIStrategyMap_MissionIcon(Child).OnClickedDelegate = none;
 			continue;
 		}
 		DisableMapItems(Child, Depth + 1);

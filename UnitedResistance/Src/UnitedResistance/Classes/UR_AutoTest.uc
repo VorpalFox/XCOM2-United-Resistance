@@ -52,7 +52,7 @@ const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hac
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
-const AV_CLIENT_DONE = 25;
+const AV_CLIENT_DONE = 27;
 const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
@@ -2556,9 +2556,12 @@ function ClientHostScreenTick(XComPlayerController PC)
 		return;
 	bCheckedHostScreenClosed = true;
 	Pass("client avenger: the ADVENT operations stay here after the host closed its own");
-	if (Check(UIButton(Screen.GetChildByName('UR_DismissButton', false)) != none, "client avenger: they have a CLOSE button here"))
+	if (Check(PC.Pres.ScreenStack.GetCurrentScreen() != Screen || class'UR_StrategyClientListener'.static.FindDismissButton() != none, "client avenger: they have a CLOSE button here"))
 	{
-		UIButton(Screen.GetChildByName('UR_DismissButton', false)).OnClickedDelegate(UIButton(Screen.GetChildByName('UR_DismissButton', false)));
+		if (class'UR_StrategyClientListener'.static.FindDismissButton() != none)
+			class'UR_StrategyClientListener'.static.FindDismissButton().OnClickedDelegate(class'UR_StrategyClientListener'.static.FindDismissButton());
+		else
+			Screen.CloseScreen();
 		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations') == none || PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations').bIsRemoved,
 			"client avenger: our CLOSE button closes them");
 	}
@@ -3152,6 +3155,8 @@ function AvengerClientTick(XComPlayerController PC)
 		AvBarracksItem = BarracksFirstItem(PC);
 		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none, "client avenger: the soldier lists use our entry, the names in their player's colour ("
 			$ (AvBarracksItem != none ? string(AvBarracksItem.Class.Name) : "no entry") $ ")");
+		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none && UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText != "",
+			"client avenger: each entry shows its player's name (" $ (UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none ? UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText : "none") $ ")");
 		AvNumAbilities = Unit.m_SoldierProgressionAbilties.Length;
 		AvNumAccepted = GetSpike().NumStrategyAccepted;
 		if (!SubmitPromotion(Unit))
@@ -3180,6 +3185,12 @@ function AvengerClientTick(XComPlayerController PC)
 		Check(GetSpike().NumScreenRefreshes > AvNumRefreshes && AvBarracksItem != none && BarracksFirstItem(PC) != none && BarracksFirstItem(PC) != AvBarracksItem,
 			"client avenger: the barracks list open here was rebuilt with the host's change, without leaving it ("
 			$ (GetSpike().NumScreenRefreshes - AvNumRefreshes) $ " refresh(es))");
+		AvClientStep = 26; // (the barracks list stays open 10 s more: a screenshot can show it)
+		AvClientTime = Elapsed;
+		break;
+	case 26:
+		if (Elapsed - AvClientTime < 10)
+			return;
 		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel') != none)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel').CloseScreen();
 		AvClientStep = 21;
@@ -3249,6 +3260,10 @@ function AvengerClientTick(XComPlayerController PC)
 				break;
 			}
 			Armory.List.OnItemClicked(Armory.List, Armory.List.GetItemIndex(class'UR_StrategyClientListener'.static.GiveEntry(Armory)));
+			// to whom (UR_UIGiveSoldier): two players, one button
+			if (Check(UR_UIGiveSoldier(PC.Pres.ScreenStack.GetCurrentScreen()) != none && UIButton(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_GiveTo0', false)) != none,
+				"client avenger: the player entry asks to whom (a button per other player)"))
+				UIButton(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_GiveTo0', false)).OnClickedDelegate(UIButton(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_GiveTo0', false)));
 			AvNumAccepted = -1; // clicked
 			AvClientTime = Elapsed;
 			return;
@@ -4024,10 +4039,26 @@ function ClientMissionEndTick()
 		}
 		if (Check(LootScreen() != none, "mission end: the loot screen stays here after the host closed its own"))
 		{
-			if (Check(UIButton(LootScreen().GetChildByName('UR_DismissButton', false)) != none, "mission end: it has a CLOSE button here"))
-				UIButton(LootScreen().GetChildByName('UR_DismissButton', false)).OnClickedDelegate(UIButton(LootScreen().GetChildByName('UR_DismissButton', false)));
-			Check(LootScreen() == none, "mission end: we closed it");
+			// (its Continue: the player's, not greyed; and our CLOSE button)
+			Check(`HQPRES.m_kAvengerHUD.NavHelp.ContinueButton == none || !`HQPRES.m_kAvengerHUD.NavHelp.ContinueButton.IsDisabled, "mission end: its Continue is not greyed here");
+			if (Check(class'UR_StrategyClientListener'.static.FindDismissButton() != none, "mission end: it has a CLOSE button here"))
+				class'UR_StrategyClientListener'.static.FindDismissButton().OnClickedDelegate(class'UR_StrategyClientListener'.static.FindDismissButton());
+			MEStep = 12;
+			NextPhase();
+			return;
 		}
+		MEStep = 7;
+		NextPhase();
+		return;
+	case 12:
+		// (other windows of the host may come over it, e.g. the rewards recap: CLOSE closes the one on top, again)
+		if (LootScreen() != none && WaitTime < 12)
+		{
+			if (int(WaitTime) % 2 == 0 && class'UR_StrategyClientListener'.static.FindDismissButton() != none)
+				class'UR_StrategyClientListener'.static.FindDismissButton().OnClickedDelegate(class'UR_StrategyClientListener'.static.FindDismissButton());
+			return;
+		}
+		Check(LootScreen() == none, "mission end: we closed it (and what came over it)");
 		MEStep = 7;
 		NextPhase();
 		return;

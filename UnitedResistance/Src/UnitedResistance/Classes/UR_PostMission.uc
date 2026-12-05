@@ -244,8 +244,12 @@ static function ClientTick()
 		class'UR_GeoscapeSync'.static.Join();
 	}
 	// The screens build their navigation help again and again (the line-up's animation): keep Continue greyed.
-	if (AfterAction != none)
+	// (only while it is on top: the loot screen over it has its own Continue, the player's: playtest 4)
+	if (AfterAction != none && Pres.ScreenStack.GetCurrentScreen() == AfterAction)
 		GreyContinue();
+	else if (Loot != none && Pres.ScreenStack.GetCurrentScreen() == Loot && Pres.m_kAvengerHUD.NavHelp.ContinueButton != none
+		&& Pres.m_kAvengerHUD.NavHelp.ContinueButton.IsDisabled)
+		Pres.m_kAvengerHUD.NavHelp.ContinueButton.SetDisabled(false); // (greyed for the after-action under it)
 	// The host's squad on its squad screen (step 5), shown again when a history of the host replaced it.
 	if (UR_UISquadSelect(Squad) != none && Squad.bIsInited && Spike.ClientSquadKey != "" && !UR_UISquadSelect(Squad).ShowsHostSquad()
 		&& class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.ClientSquadShownTime > 1.0)

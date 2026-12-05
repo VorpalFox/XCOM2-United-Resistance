@@ -2,11 +2,13 @@
 //  FILE:    UR_UIPersonnel_SoldierListItem.uc
 //  PURPOSE: Replaces UIPersonnel_SoldierListItem, an entry of the soldier lists (barracks, armory, squad choice, covert
 //           actions...; ModClassOverrides in XComEngine.ini: a list entry, not a screen, so no lookup by exact class to
-//           break). Exactly the original, except in a co-op session: the soldier's name in its player's colour
-//           (UR_Ownership.OwnerSlotOf, the colours of UR_Players), and the player's name at the top right of the entry.
+//           break). Exactly the original, except in a co-op session: the player's name in its colour in the right column
+//           (UR_Ownership.OwnerSlotOf, the colours of UR_Players).
 //---------------------------------------------------------------------------------------
 
 class UR_UIPersonnel_SoldierListItem extends UIPersonnel_SoldierListItem;
+
+var string OwnerText; // (automated test) the player's name shown on the entry
 
 simulated function AS_UpdateDataSoldier(string UnitName,
 								 string UnitNickname,
@@ -24,34 +26,22 @@ simulated function AS_UpdateDataSoldier(string UnitName,
 								 string UnitMentalState,
 								 int BondLevel)
 {
+	local int Slot;
+
 	if (IsCoopSession())
-		UnitName = class'UR_Players'.static.ColorForSlot(UnitName, class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID));
+	{
+		// The player's name, in its colour, in the right column (the game writes coloured text there; the name's field
+		// shows no colour: measured on a screenshot, playtest 4): in place of its "---", or before its value.
+		Slot = class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID);
+		OwnerText = "<font size='18' color='#" $ class'UR_Players'.static.SlotHtmlColor(Slot) $ "'>" $ Caps(Slot == class'UR_Players'.const.HOST_SLOT
+			? class'UR_Players'.default.m_strHost : Repl(class'UR_Players'.default.m_strPlayer, "%N", string(Slot + 1))) $ "</font>";
+		if (InStr(UnitStatusValue, "---") == 0)
+			UnitStatusValue = OwnerText $ Mid(UnitStatusValue, 3);
+		else
+			UnitStatusValue = OwnerText $ " " $ UnitStatusValue;
+	}
 	super.AS_UpdateDataSoldier(UnitName, UnitNickname, UnitRank, UnitRankPath, UnitClass, UnitClassPath, UnitStatus, UnitStatusValue,
 		UnitLocation, UnitCountryFlagPath, bIsDisabled, bPromote, bPsiPromote, UnitMentalState, BondLevel);
-	UpdateOwnerTag();
-}
-
-/// The player's name in its colour, on the entry (playtest 3: the name's colour did not show, the list's name field may
-/// not take colours; our own text does).
-simulated function UpdateOwnerTag()
-{
-	local UIText OwnerTag;
-
-	OwnerTag = UIText(GetChildByName('UR_OwnerTag', false));
-	if (!IsCoopSession())
-	{
-		if (OwnerTag != none)
-			OwnerTag.Hide();
-		return;
-	}
-	if (OwnerTag == none)
-	{
-		OwnerTag = Spawn(class'UIText', self).InitText('UR_OwnerTag');
-		OwnerTag.SetPosition(Width - 170, 2);
-		OwnerTag.SetWidth(160);
-	}
-	OwnerTag.SetHtmlText(class'UIUtilities_Text'.static.AlignRight(class'UR_Players'.static.ColoredSlotLabel(class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID))));
-	OwnerTag.Show();
 }
 
 /// A co-op session with players on the Avenger: on a client on the host's Avenger, or the host with clients.

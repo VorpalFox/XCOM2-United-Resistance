@@ -96,3 +96,7 @@ m_strNobody="nobody"
 m_strToMission="ON THE WAY TO THE MISSION WITH THE HOST"
 m_strToAvenger="ON THE WAY BACK WITH THE HOST"
 m_strConnecting="Joining the host, one moment..."
+
+[UR_UIGiveSoldier]
+m_strTitle="GIVE %SOLDIER TO:"
+m_strCancel="CANCEL"

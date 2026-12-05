@@ -77,6 +77,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIAfterAction.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UITransfer.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UIGiveSoldier.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect_ListItem.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIPersonnel_SoldierListItem.uc" />
