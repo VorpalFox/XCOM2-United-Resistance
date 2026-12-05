@@ -146,10 +146,7 @@ var array<int> ClientMoverIds;             // client: the host's airships in fli
 var array<Vector> ClientMoverPlaces;
 var array<Rotator> ClientMoverHeadings;
 var int NumMoverUpdates;      // host: clients on the geoscape
-var bool bGeoscapeForced, HostGeoscapeForcedSent; // host: forced (this visit of the geoscape), as sent last
-var bool bHostTimeHeld;                 // host: its time held (a player is missing)
 var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
-var bool ClientGeoscapeForced;          // client: the host forced the geoscape
 var float ClientMapJoinTime;            // client: last time we joined it (forced)
 var float ClientMapExitTime;              // client: last time our geoscape was closed (the host not on it)
 var float ClientSquadShownTime;        // client: RealTimeSeconds of the last time the host's squad was shown again (UR_PostMission)
@@ -799,12 +796,6 @@ function HostStrategyTick(float DeltaTime)
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
 		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
 	StrategySentStates = NumStates;
-}
-
-/// Host: the Force button of its geoscape (UR_GeoscapeSync: a delegate needs an object; this one lives the whole game).
-function OnGeoscapeForceClicked(UIButton Button)
-{
-	class'UR_GeoscapeSync'.static.Force(self);
 }
 
 /// Host on the Avenger: the players of the main menu get the campaign (full history) and open the Avenger.
@@ -1521,6 +1512,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE)
 	{
 		class'UR_AlertSync'.static.OnReceiveClose(RawParams);
+	}
+	else if (Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER)
+	{
+		if (GetRole() == "host")
+			class'UR_StrategyChanges'.static.OnGiveSoldier(SenderSlot, RawParams);
 	}
 	else if (Command == class'UR_StrategyChanges'.const.CMD_DISMISS)
 	{

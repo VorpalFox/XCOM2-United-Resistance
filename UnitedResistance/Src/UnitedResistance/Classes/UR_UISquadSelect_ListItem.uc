@@ -1,0 +1,32 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_UISquadSelect_ListItem.uc
+//  PURPOSE: Replaces UISquadSelect_ListItem, a soldier's slot on the squad screen (ModClassOverrides in XComEngine.ini:
+//           a list entry, not a screen; the game finds it by IsA). Exactly the original, except in a co-op session:
+//           the soldier's name in its player's colour (playtest of 2026-12-05, C6), like the soldier lists.
+//---------------------------------------------------------------------------------------
+
+class UR_UISquadSelect_ListItem extends UISquadSelect_ListItem;
+
+simulated function AS_SetFilled( string firstName, string lastName, string nickName,
+								 string classIcon, string rankIcon, string editLabel, string dismissLabel,
+								 string primaryWeaponLabel, string primaryWeaponDescription,
+								 string heavyWeaponLabel, string heavyWeaponDescription,
+								 string promoteLabel, bool isPsiPromote, string className )
+{
+	if (class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession() && GetUnitRef().ObjectID > 0)
+		lastName = Recolor(lastName, class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.OwnerSlotOf(GetUnitRef().ObjectID)));
+	super.AS_SetFilled(firstName, lastName, nickName, classIcon, rankIcon, editLabel, dismissLabel, primaryWeaponLabel,
+		primaryWeaponDescription, heavyWeaponLabel, heavyWeaponDescription, promoteLabel, isPsiPromote, className);
+}
+
+/// The game's coloured text (UIUtilities_Text.GetColoredText: <font ... color='#RRGGBB'>) in another colour; plain text
+/// gets a colour.
+static function string Recolor(string Text, string HtmlColor)
+{
+	local int Pos;
+
+	Pos = InStr(Text, "color='#");
+	if (Pos == INDEX_NONE)
+		return "<font color='#" $ HtmlColor $ "'>" $ Text $ "</font>";
+	return Left(Text, Pos + 8) $ HtmlColor $ Mid(Text, Pos + 14);
+}

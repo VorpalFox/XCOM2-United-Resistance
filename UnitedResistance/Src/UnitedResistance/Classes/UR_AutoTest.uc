@@ -52,7 +52,7 @@ const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hac
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
-const AV_CLIENT_DONE = 23;
+const AV_CLIENT_DONE = 25;
 const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
@@ -75,9 +75,10 @@ var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the player changed its soldier)
-var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20), dismissal (21, 22); AV_CLIENT_DONE: over
+var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20), dismissal (21, 22), giving a soldier (23, 24); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
+var int AvGiveID;              // AvengerClientTick: our soldier given to the next player
 var int AvDismissID, AvHostSoldierID; // AvengerClientTick: our soldier dismissed, the host's soldier we try to dismiss
 var bool bCheckedClientSummary; // client, mission end: its summary checked against the host's
 var bool bHostNarrativePlayed;  // host on the Avenger: TEST_NARRATIVE played
@@ -2522,10 +2523,10 @@ function HostCheckPlayerSoldierDetail(XComPlayerController PC)
 	Give = UIButton(Armory.GetChildByName('UR_GiveSoldier', false));
 	if (Check(Give != none && Give.bIsVisible, "avenger: the soldier detail has the player button (" $ (Give != none ? Give.Text : "none") $ ")"))
 	{
+		// each player gives its own soldiers (decision of 2026-12-05): greyed here, a click does nothing
+		Check(Give.IsDisabled, "avenger: the player button is greyed on the player's soldier here");
 		Give.OnClickedDelegate(Give);
-		Check(class'UR_Ownership'.static.GetPlannedOwner(UnitID) == 0, "avenger: the button gives the soldier to the host");
-		Give.OnClickedDelegate(Give);
-		Check(class'UR_Ownership'.static.GetPlannedOwner(UnitID) == 1, "avenger: again: back to player 2");
+		Check(class'UR_Ownership'.static.GetPlannedOwner(UnitID) == 1, "avenger: the host cannot give the player's soldier");
 	}
 	Armory.CloseScreen();
 }
@@ -2621,13 +2622,13 @@ function ClientGeoscapeTick(XComPlayerController PC)
 	{
 		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none)
 		{
-			// the host is on the geoscape, not us: the join button, then we join (UR_GeoscapeSync)
+			// the host is on the geoscape, not us: a line says it; we go and look (UR_GeoscapeSync)
 			if (JoinSeenTime == 0)
 				JoinSeenTime = Elapsed;
 			if (!bCheckedJoin && Elapsed - JoinSeenTime > 12)
 			{
 				bCheckedJoin = true;
-				Check(class'UR_StrategyClientListener'.static.JoinButtonShown(), "client avenger: the host is on the geoscape: a button to join it");
+				Check(class'UR_StrategyClientListener'.static.JoinButtonShown(), "client avenger: the host is on the geoscape: a line says it");
 				class'UR_GeoscapeSync'.static.Join();
 			}
 			return;
@@ -2657,10 +2658,13 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		return;
 	if (GeoscapeLeftTime == 0)
 		GeoscapeLeftTime = Elapsed;
-	if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') != none && Elapsed - GeoscapeLeftTime < 15)
+	if (Elapsed - GeoscapeLeftTime < 5)
 		return;
+	// the host left: ours stays (we leave when we want), and we leave
 	bCheckedGeoscapeClosed = true;
-	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none, "client avenger: our geoscape closed with the host's");
+	Check(`HQPRES.StrategyMap2D != none, "client avenger: our geoscape stays open after the host left it (we leave when we want)");
+	if (`HQPRES.StrategyMap2D != none)
+		`HQPRES.StrategyMap2D.CloseScreen();
 }
 
 /// Client on the host's Avenger, level 3 step 5: the host's squad screen opens here while the host is on it; the launch
@@ -2718,6 +2722,7 @@ function ClientSquadTick(XComPlayerController PC)
 			}
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
+		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
 		Check(NumOurs == Squad.SoldierSlotCount / 2 && NumOursOk == NumOurs, "client avenger: our share of the squad's slots, editable (" $ NumOursOk $ "/" $ NumOurs $ ")");
 		Check(NumOthers > 0 && NumOthersOk == NumOthers, "client avenger: the host's slots are locked (" $ NumOthersOk $ "/" $ NumOthers $ ")");
 		// a slot of the host: refused here, nothing sent
@@ -2874,7 +2879,13 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 3)
 			return;
 		if (AvScreenOpened == "UIStrategyMap")
-			Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none, "client avenger: the geoscape opened alone closes (the host's)");
+		{
+			// we may go and look alone (rule of 2026-12-05): open, its time paused, its places and scans deaf
+			Check(`HQPRES.StrategyMap2D != none && `GAME.GetGeoscape().m_fTimeScale == 0, "client avenger: the geoscape opened alone stays, its time paused");
+			CheckScreenInactive(PC, AvScreenOpened);
+			if (`HQPRES.StrategyMap2D != none)
+				`HQPRES.StrategyMap2D.CloseScreen();
+		}
 		else
 			CheckScreenInactive(PC, AvScreenOpened);
 		AvScreenOpened = "";
@@ -3068,6 +3079,8 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		AvNumRefreshes = GetSpike().NumScreenRefreshes;
 		AvBarracksItem = BarracksFirstItem(PC);
+		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none, "client avenger: the soldier lists use our entry, the names in their player's colour ("
+			$ (AvBarracksItem != none ? string(AvBarracksItem.Class.Name) : "no entry") $ ")");
 		AvNumAbilities = Unit.m_SoldierProgressionAbilties.Length;
 		AvNumAccepted = GetSpike().NumStrategyAccepted;
 		if (!SubmitPromotion(Unit))
@@ -3133,6 +3146,57 @@ function AvengerClientTick(XComPlayerController PC)
 		Pass("client avenger: our soldier dismissed, done by the host (" $ int(Elapsed - AvClientTime) $ " s)");
 		if (AvHostSoldierID > 0)
 			Check(XComHQ.Crew.Find('ObjectID', AvHostSoldierID) != INDEX_NONE, "client avenger: a soldier of the host cannot be dismissed from here");
+		AvClientStep = 23;
+		AvClientTime = Elapsed;
+		break;
+	case 23:
+		// Giving a soldier: the soldier detail's "player" button, on one of ours.
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Unit = CrewSoldierOf(GetSpike().LocalSlot);
+		if (Unit == none)
+		{
+			Info("client avenger: no soldier of ours left, giving not tested");
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
+		AvGiveID = Unit.ObjectID;
+		HQPres.UIArmory_MainMenu(Unit.GetReference());
+		AvClientStep = 24;
+		AvClientTime = Elapsed;
+		break;
+	case 24:
+		Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+		if (Elapsed - AvClientTime < 3)
+			return;
+		if (AvClientTime > 0 && Armory != none && UIButton(Armory.GetChildByName('UR_GiveSoldier', false)) != none && AvNumAccepted >= 0)
+		{
+			if (!Check(!UIButton(Armory.GetChildByName('UR_GiveSoldier', false)).IsDisabled, "client avenger: our soldier's detail has an active player button"))
+			{
+				Armory.CloseScreen();
+				AvClientStep = AV_CLIENT_DONE;
+				break;
+			}
+			UIButton(Armory.GetChildByName('UR_GiveSoldier', false)).OnClickedDelegate(UIButton(Armory.GetChildByName('UR_GiveSoldier', false)));
+			AvNumAccepted = -1; // clicked
+			AvClientTime = Elapsed;
+			return;
+		}
+		if (class'UR_Ownership'.static.OwnerSlotOf(AvGiveID) == GetSpike().LocalSlot)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: our soldier was not given to the next player within 15 s (see the log)");
+				if (Armory != none)
+					Armory.CloseScreen();
+				AvClientStep = AV_CLIENT_DONE;
+			}
+			return;
+		}
+		Pass("client avenger: our soldier given to the next player with its button, done by the host (now the "
+			$ class'UR_Players'.static.SlotName(class'UR_Ownership'.static.OwnerSlotOf(AvGiveID)) $ ")");
+		if (Armory != none)
+			Armory.CloseScreen();
 		AvClientStep = AV_CLIENT_DONE;
 		break;
 	}
@@ -3476,27 +3540,26 @@ function AvengerLaunchTick()
 		AvStep = 2;
 		NextPhase();
 		return;
-	case 30: // on the geoscape: the time waits for the player (UR_GeoscapeSync), who joins
-		if (WaitTime < 4) // (the player joins after 12 s)
+	case 30: // on the geoscape: nobody waited for (rule of 2026-12-05); the player comes to look when it wants (after 12 s)
+		if (WaitTime < 4)
 			return;
 		if (!bAvGeoscapeWaitChecked)
 		{
 			bAvGeoscapeWaitChecked = true;
-			Check(GetSpike().bHostTimeHeld && `GAME.GetGeoscape().m_fTimeScale == 0
-				&& XComHQPresentationLayer(PC.Pres).StrategyMap2D.GetChildByName('UR_GeoWait', false) != none && XComHQPresentationLayer(PC.Pres).StrategyMap2D.GetChildByName('UR_GeoWait', false).bIsVisible,
-				"avenger: on the geoscape, the time waits for the player (" $ class'UR_GeoscapeSync'.static.WaitingNames(GetSpike()) $ ")");
+			Check(XComHQPresentationLayer(PC.Pres).StrategyMap2D.GetChildByName('UR_GeoWait', false) == none,
+				"avenger: on the geoscape, the time does not wait for the players");
 		}
-		if (GetSpike().bHostTimeHeld)
+		if (GetSpike().GeoscapeReadySlots.Find(1) == INDEX_NONE)
 		{
 			if (WaitTime > 90)
 			{
-				Fail("avenger: the player did not join the geoscape within 90 s");
+				Fail("avenger: the player did not come to the geoscape within 90 s");
 				AvStep = 31;
 				NextPhase();
 			}
 			return;
 		}
-		Pass("avenger: the player joined the geoscape, the time runs (" $ int(WaitTime) $ " s)");
+		Pass("avenger: the player came to the geoscape by itself (" $ int(WaitTime) $ " s)");
 		AvStep = 31;
 		NextPhase();
 		return;

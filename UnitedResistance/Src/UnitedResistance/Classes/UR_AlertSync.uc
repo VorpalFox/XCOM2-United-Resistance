@@ -16,6 +16,8 @@
 
 class UR_AlertSync extends Object;
 
+var localized string m_strClose; // client: the button that closes our copy of a host's alert (C11)
+
 const CMD_ALERT = "UR_Alert";           // H -> C (all): string id (the host's screen), the property set (WriteSet)
 const CMD_ALERT_CLOSE = "UR_AlertClose"; // H -> C (all): string id
 const CMD_MISSION_WINDOW = "UR_MissionWin"; // H -> C (all): string id (the host's screen), int the mission shown (G2)
@@ -158,6 +160,9 @@ static function OnReceiveAlert(array<byte> Params)
 	Pres = `HQPRES;
 	if (!Spike.bIsStrategyClient || Pres == none || Pres.ScreenStack == none)
 		return;
+	// C11 (playtest of 2026-12-05): a button that only takes the player somewhere (to the labs...) does it here too: the
+	// game's own callback; the others' buttons are the host's (UR_StrategyClientListener.ArrangeClientAlert).
+	SetLocalCallback(Set, Pres);
 	Before = Pres.ScreenStack.Screens.Length;
 	Pres.CallUIAlert(Set);
 	`log("AlertSync: the host's alert " $ Set.SecondaryRoutingKey $ " shown here",, 'UnitedResistance');
@@ -166,6 +171,40 @@ static function OnReceiveAlert(array<byte> Params)
 		Spike.ClientAlertHostIds.AddItem(Id);
 		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));
 	}
+}
+
+/// Client: the game's callback of an alert whose action only takes the player somewhere (a room, a soldier's promotion),
+/// true if it has one (its other branch, "later", submits at most a change: blocked here).
+static function bool SetLocalCallback(out DynamicPropertySet Set, XComHQPresentationLayer Pres)
+{
+	switch (Set.SecondaryRoutingKey)
+	{
+	case 'eAlert_ResearchComplete': Set.CallbackFunction = Pres.ResearchCompletePopupCB; return true;
+	case 'eAlert_ItemComplete': Set.CallbackFunction = Pres.ItemCompleteCB; return true;
+	case 'eAlert_ProvingGroundProjectComplete': Set.CallbackFunction = Pres.ProvingGroundProjectCompleteCB; return true;
+	case 'eAlert_FacilityComplete': Set.CallbackFunction = Pres.FacilityCompleteCB; return true;
+	case 'eAlert_UpgradeComplete': Set.CallbackFunction = Pres.UpgradeCompleteCB; return true;
+	case 'eAlert_ClearRoomComplete': Set.CallbackFunction = Pres.ClearRoomCompleteCB; return true;
+	case 'eAlert_TrainingComplete':
+	case 'eAlert_ClassEarned': Set.CallbackFunction = Pres.TrainingCompleteCB; return true;
+	case 'eAlert_PsiTrainingComplete':
+	case 'eAlert_PsiOperativeIntro': Set.CallbackFunction = Pres.PsiTrainingCompleteCB; return true;
+	}
+	return false;
+}
+
+/// Client: an alert with an action of the host only (investigate, launch...): true for our copies of the host's alerts
+/// without a local callback.
+static function bool IsHostActionAlert(UIAlert Alert)
+{
+	local UR_NetSpike Spike;
+	local DynamicPropertySet Set;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || Spike.ClientAlertScreenNames.Find(string(Alert.Name)) == INDEX_NONE)
+		return false;
+	Set = Alert.DisplayPropertySet;
+	return !SetLocalCallback(Set, `HQPRES);
 }
 
 /// Client: the host shows a mission window: the same here (the game's way), or the other mission of a guerrilla op's

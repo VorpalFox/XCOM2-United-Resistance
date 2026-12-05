@@ -1,11 +1,12 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_GeoscapeSync.uc
-//  PURPOSE: Level 3: one time for everyone, and it waits for everyone. The geoscape's time is the host's (UR_PostMission:
-//           a client's time never runs, it shows the host's clock). When the host goes to the geoscape, its time stays
-//           paused until every player on its Avenger is on the geoscape too ("waiting for: ...", on the host's geoscape);
-//           a client sees a "join the geoscape" button wherever it is on the Avenger (or uses the usual way), and goes when
-//           it is done. The host may force it: the missing players are taken to the geoscape, the time runs. A player who
-//           leaves the geoscape pauses the time again (until it comes back, or the host forces again).
+//  PURPOSE: Level 3: one time, the host's. The geoscape's time is the host's (UR_PostMission: a client's time never runs,
+//           it shows the host's clock). Rule of 2026-12-05 (the Avenger and the geoscape go back and forth too often to
+//           make everyone go together): the host acts freely on its geoscape, its time runs as in solo; a client may go
+//           to the geoscape whenever it wants, to look only (its time paused, the map and scans deaf); while the host is
+//           on the geoscape and the client is not, a line tells it ("<host> is on the geoscape"). The host's windows
+//           reach the clients wherever they are (UR_AlertSync). The clients still say when they are on the geoscape
+//           (CMD_ON_GEOSCAPE: for the log and the tests).
 //           G3: the game moves the airships (the Avenger, the Skyranger, UFOs) only while the geoscape's time runs
 //           (XComStrategyMap.UpdateMovers): a client's never runs. The host sends the airships in flight, the client
 //           puts them there (sliding to the last place received: smooth enough).
@@ -17,44 +18,17 @@ const CMD_ON_GEOSCAPE = "UR_OnGeoscape"; // C -> H (slot): int 1 on the geoscape
 const CMD_MOVERS = "UR_Movers";         // H -> C (all): int count, then per airship in flight: int id, string x,y,z,pitch,yaw,roll (G3)
 const MOVERS_INTERVAL = 0.25;
 
-var localized string m_strWaitingFor; // "%NAMES"
-var localized string m_strForce;
-var localized string m_strJoin;
+var localized string m_strHostOnGeoscape; // "%PLAYER" (the host): client, while the host is on the geoscape and we are not
 
 //---------------------------------------------------------------------------------------
 // Host
 //---------------------------------------------------------------------------------------
 
-/// Host, every tick on the Avenger (UR_PostMission.HostTick): the time held while a player is missing; the panel.
+/// Host, every tick on the Avenger (UR_PostMission.HostTick): its airships to the clients.
 static function HostTick(UR_NetSpike Spike, int Stage)
 {
-	local XComHQPresentationLayer Pres;
-	local XGGeoscape Geoscape;
-	local string Waiting;
-
-	Pres = `HQPRES;
-	if (Stage != class'UR_PostMission'.const.STAGE_GEOSCAPE || Pres == none || Pres.StrategyMap2D == none || `GAME == none)
-	{
-		Spike.bGeoscapeForced = false; // forcing lasts one visit of the geoscape
-		Spike.bHostTimeHeld = false;
+	if (Stage != class'UR_PostMission'.const.STAGE_GEOSCAPE || `HQPRES == none || `HQPRES.StrategyMap2D == none)
 		return;
-	}
-	Geoscape = `GAME.GetGeoscape();
-	Waiting = WaitingNames(Spike);
-	if (Waiting != "" && !Spike.bGeoscapeForced)
-	{
-		if (!Spike.bHostTimeHeld)
-			`log("GeoscapeSync: the time waits for: " $ Waiting,, 'UnitedResistance');
-		Geoscape.m_fTimeScale = 0; // paused (Pause() would also stop a scan and save the time: not needed every tick)
-		Spike.bHostTimeHeld = true;
-	}
-	else if (Spike.bHostTimeHeld)
-	{
-		`log("GeoscapeSync: every player is on the geoscape" $ (Spike.bGeoscapeForced ? " (forced)" : "") $ ", the time runs",, 'UnitedResistance');
-		Spike.bHostTimeHeld = false;
-		Geoscape.Resume();
-	}
-	UpdateHostPanel(Spike, Pres.StrategyMap2D, Spike.bGeoscapeForced ? "" : Waiting);
 	HostMoversTick(Spike);
 }
 
@@ -85,57 +59,6 @@ static function HostMoversTick(UR_NetSpike Spike)
 	class'UR_Players'.static.AddInt(Count, Params);
 	class'UR_Players'.static.Append(Params, Movers);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_MOVERS, Params);
-}
-
-/// Host: the players on its Avenger who are not on the geoscape yet (coloured labels), "" if none.
-static function string WaitingNames(UR_NetSpike Spike)
-{
-	local string Text;
-	local int Slot;
-
-	for (Slot = 1; Slot < Spike.PlayerStates.Length; ++Slot)
-	{
-		if (class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER || Spike.GeoscapeReadySlots.Find(Slot) != INDEX_NONE)
-			continue;
-		Text $= (Text == "" ? "" : ", ") $ class'UR_Players'.static.ColoredSlotLabel(Slot);
-	}
-	return Text;
-}
-
-/// Host: "waiting for: ..." and the Force button, at the top of its geoscape (hidden when nobody is missing).
-static function UpdateHostPanel(UR_NetSpike Spike, UIStrategyMap Map, string Waiting)
-{
-	local UIText Line;
-	local UIButton Button;
-
-	Line = UIText(Map.GetChildByName('UR_GeoWait', false));
-	Button = UIButton(Map.GetChildByName('UR_GeoForce', false));
-	if (Line == none)
-	{
-		Line = Map.Spawn(class'UIText', Map).InitText('UR_GeoWait');
-		Line.AnchorTopCenter();
-		Line.SetPosition(-400, 70);
-		Line.SetWidth(800);
-		Button = Map.Spawn(class'UIButton', Map).InitButton('UR_GeoForce', default.m_strForce, Spike.OnGeoscapeForceClicked);
-		Button.AnchorTopCenter();
-		Button.SetPosition(-60, 105);
-	}
-	if (Waiting == "")
-	{
-		Line.Hide();
-		Button.Hide();
-		return;
-	}
-	Line.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(Repl(default.m_strWaitingFor, "%NAMES", Waiting), eUIState_Warning, 20));
-	Line.Show();
-	Button.Show();
-}
-
-/// Host: the Force button: the missing players go to the geoscape (UR_PostMission sends it with the stage), the time runs.
-static function Force(UR_NetSpike Spike)
-{
-	`log("GeoscapeSync: the host forces the geoscape (waiting for: " $ WaitingNames(Spike) $ ")",, 'UnitedResistance');
-	Spike.bGeoscapeForced = true;
 }
 
 /// Host: a client is on the geoscape, or left it.
@@ -217,8 +140,8 @@ static function ClientTick(UR_NetSpike Spike, XComHQPresentationLayer Pres)
 	class'UR_Players'.static.SendToHost(CMD_ON_GEOSCAPE, Params);
 }
 
-/// Client: the join button is to be shown (the host on the geoscape, we not).
-static function bool ShouldShowJoin()
+/// Client: the host is on the geoscape and we are not (the line "<host> is on the geoscape").
+static function bool ShouldShowHostOnGeoscape()
 {
 	local UR_NetSpike Spike;
 
@@ -227,10 +150,10 @@ static function bool ShouldShowJoin()
 		&& `HQPRES != none && `HQPRES.StrategyMap2D == none;
 }
 
-/// Client: to the geoscape, like the Avenger's own way (the rooms' screens closed first).
+/// (automated test) Client: to the geoscape, like the Avenger's own way (the rooms' screens closed first).
 static function Join()
 {
-	`log("GeoscapeSync: we join the host on the geoscape",, 'UnitedResistance');
+	`log("GeoscapeSync: we go to the geoscape",, 'UnitedResistance');
 	`HQPRES.ClearUIToHUD();
 	`HQPRES.UIEnterStrategyMap();
 }

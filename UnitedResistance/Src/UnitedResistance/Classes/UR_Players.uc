@@ -621,7 +621,7 @@ static function bool IsClientCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION || Command == class'UR_Actions'.const.CMD_END_TURN
 		|| Command == class'UR_Actions'.const.CMD_HACK_CHOICE || Command == class'UR_Actions'.const.CMD_HACK_CANCEL
 		|| Command == class'UR_NetSpike'.const.CMD_CLIENT_READY || Command == class'UR_NetSpike'.const.CMD_MOVE_REQUEST
-		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS;
+		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER;
 }
 
 /// Commands sent by the host (prefixed with the slot they are for).

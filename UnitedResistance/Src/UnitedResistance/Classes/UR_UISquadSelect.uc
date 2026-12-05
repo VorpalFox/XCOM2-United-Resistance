@@ -10,6 +10,8 @@
 
 class UR_UISquadSelect extends UISquadSelect;
 
+var bool bClosedByHost; // UR_PostMission: the host left its squad screen (the only way out here)
+
 simulated function UpdateData(optional bool bFillSquad)
 {
 	if (!class'UR_HQGame'.static.IsStrategyClient())
@@ -113,6 +115,26 @@ simulated function ChangeSlot(optional StateObjectReference UnitRef)
 		return;
 	}
 	class'UR_StrategyChanges'.static.SendSquadSlot(m_iSelectedSlot, UnitRef.ObjectID);
+}
+
+/// Client: the screen is the host's, it closes when the host leaves it (UR_PostMission); our Back (measured: it took
+/// the player back to the Avenger while the host stayed here) and its key do nothing.
+simulated function CloseScreen()
+{
+	if (class'UR_HQGame'.static.IsStrategyClient() && !bClosedByHost)
+	{
+		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		return;
+	}
+	super.CloseScreen();
+}
+
+/// Client: no navigation help (Back, strip the gear...: the host's).
+simulated function UpdateNavHelp()
+{
+	super.UpdateNavHelp();
+	if (class'UR_HQGame'.static.IsStrategyClient() && `HQPRES != none)
+		`HQPRES.m_kAvengerHUD.NavHelp.ClearButtonHelp();
 }
 
 simulated function OnLaunchMission(UIButton Button)

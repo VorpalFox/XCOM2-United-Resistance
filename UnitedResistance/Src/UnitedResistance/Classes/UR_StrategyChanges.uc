@@ -24,6 +24,7 @@
 
 class UR_StrategyChanges extends Object;
 
+const CMD_GIVE_SOLDIER = "UR_Give";          // C -> H (slot): int soldier: the player gives its soldier to the next player (soldier detail)
 const CMD_DISMISS = "UR_Dismiss";              // C -> H (slot): int soldier: the player dismisses its soldier (armory "Dismiss")
 const CMD_SQUAD_SLOT = "UR_SquadSlot";          // C -> H (slot): int squad slot, int soldier (0: empty) (level 3, squad slots)
 const CMD_STRATEGY_RESULT = "UR_StrategyResult"; // H -> C (slot): int accepted (0/1), string reason
@@ -115,6 +116,36 @@ static function bool TryForwardDismiss(XComGameStateContext Context)
 	class'UR_Players'.static.SendToHost(CMD_DISMISS, Params);
 	++GetSpike().NumStrategyForwarded;
 	return true;
+}
+
+/// Client: our soldier goes to the next player (the soldier detail's "player" button); the host runs it.
+static function SendGiveSoldier(int UnitID)
+{
+	local array<byte> Params;
+
+	`log("StrategyChanges: giving our soldier " $ UnitID $ " to the next player, sent to the host",, 'UnitedResistance');
+	class'UR_Players'.static.AddInt(UnitID, Params);
+	class'UR_Players'.static.SendToHost(CMD_GIVE_SOLDIER, Params);
+	++GetSpike().NumStrategyForwarded;
+}
+
+/// Host: a player gives one of its soldiers to the next player (UR_Ownership.CyclePlannedOwner: stored in the campaign,
+/// the players learn it).
+static function OnGiveSoldier(int PlayerSlot, array<byte> Params)
+{
+	local int UnitID;
+
+	UnitID = class'UR_Players'.static.GetInt(Params);
+	if (XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) == none || class'UR_Ownership'.static.OwnerSlotOf(UnitID) != PlayerSlot)
+	{
+		`log("StrategyChanges: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " cannot give soldier " $ UnitID $ " (not its own)",, 'UnitedResistance');
+		++GetSpike().NumStrategyRefused;
+		SendResult(PlayerSlot, false, "not its soldier");
+		return;
+	}
+	class'UR_Ownership'.static.CyclePlannedOwner(UnitID);
+	++GetSpike().NumStrategyApplied;
+	SendResult(PlayerSlot, true, "");
 }
 
 /// Host: a player dismisses one of its soldiers (only its player may: the host's armory greys it for the others).

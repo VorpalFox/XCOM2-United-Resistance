@@ -32,6 +32,7 @@ var localized string m_strOtherPlayer; // a soldier of another player (greyed in
 // arrows at the bottom), the controls greyed for the previous one are given back (measured: they looked active, stayed blocked).
 var array<string> ArmoryScreenNames;
 var array<int> ArmoryUnitIDs;
+var name FilledSquadScreen; // host: the squad screen whose slots were given to their players (FillSlotsWithOwners)
 
 
 static function bool IsStrategyClient()
@@ -91,6 +92,7 @@ function Poll()
 static function bool IsFreeScreen(UIScreen Screen)
 {
 	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none
+		|| UIInventory_LootRecovered(Screen) != none // an overlay: shown with the host's, closed when the player wants (C2)
 		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
 		|| UIPersonnel_Armory(Screen) != none
 		|| (Screen.Class == class'UIPersonnel' && UIPersonnel(Screen).onSelectedDelegate == none) // a soldier list to look at
@@ -120,6 +122,12 @@ function ApplyTo(UIScreen Screen)
 		LockOthersInPicker(UIPersonnel(Screen));
 		return;
 	}
+	if (UIAvengerHUD(Screen) != none)
+		TakeShortcutClicks(UIAvengerHUD(Screen).Shortcuts);
+	if (UIAlert(Screen) != none)
+		ArrangeClientAlert(UIAlert(Screen));
+	if (UIArmory_MainMenu(Screen) != none)
+		UpdateGiveButton(UIArmory_MainMenu(Screen));
 	if (IsFreeScreen(Screen))
 		return;
 	// Level 3, step 4: our own soldier's armory screens stay active (the changes go to the host, UR_StrategyChanges),
@@ -168,10 +176,138 @@ function HostApplyTo(UIScreen Screen)
 	if (UISquadSelect(Screen) != none)
 	{
 		LockOtherSlots(UISquadSelect(Screen));
+		FillSlotsWithOwners(UISquadSelect(Screen));
 		return;
 	}
 	if (UIPersonnel_SquadSelect(Screen) != none)
 		LockOthersInPicker(UIPersonnel(Screen));
+	// The after-action line-up: the players' soldiers are promoted by their players (C1).
+	if (UIAfterAction(Screen) != none)
+		LockOthersInAfterAction(UIAfterAction(Screen));
+}
+
+/// Host's after-action screen: the entries of the other players' soldiers greyed (promotion, bond: theirs).
+function LockOthersInAfterAction(UIAfterAction AfterAction)
+{
+	local UIAfterAction_ListItem Item;
+	local int Idx;
+
+	if (AfterAction.m_kSlotList == none)
+		return;
+	for (Idx = 0; Idx < AfterAction.m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UIAfterAction_ListItem(AfterAction.m_kSlotList.GetItem(Idx));
+		if (Item != none && Item.UnitReference.ObjectID > 0 && !IsOwnSoldier(Item.UnitReference.ObjectID))
+			DisableControls(Item, 0);
+	}
+}
+
+/// Host's squad screen, once per screen: the game filled the squad with the best soldiers, whoever's they are (C7). A
+/// slot holding another player's soldier gets its player's best soldier able to go, or stays empty. The soldiers the
+/// mission requires (special soldiers) stay.
+function FillSlotsWithOwners(UISquadSelect Squad)
+{
+	local XComGameState_MissionSite MissionState;
+	local XComGameState_Unit Unit, Best;
+	local StateObjectReference EmptyRef;
+	local int Slot, SlotOwner, MinRank, MaxRank, NumChanged;
+	local bool bRankLimits;
+
+	if (FilledSquadScreen == Squad.Name || Squad.bLaunched || Squad.m_kSlotList == none || Squad.m_kSlotList.ItemCount == 0 || Squad.XComHQ == none)
+		return;
+	FilledSquadScreen = Squad.Name;
+	MissionState = Squad.GetMissionState();
+	bRankLimits = MissionState != none && MissionState.HasRankLimits(MinRank, MaxRank);
+	for (Slot = 0; Slot < Squad.SoldierSlotCount && Slot < Squad.XComHQ.Squad.Length; ++Slot)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Squad.XComHQ.Squad[Slot].ObjectID));
+		SlotOwner = class'UR_Ownership'.static.SquadSlotOwner(Slot, Squad.SoldierSlotCount);
+		if (Unit == none || !Unit.IsSoldier() || class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID) == SlotOwner
+			|| (MissionState != none && MissionState.GeneratedMission.Mission.SpecialSoldiers.Find(Unit.GetMyTemplateName()) != INDEX_NONE))
+			continue;
+		Best = BestSoldierOf(SlotOwner, Squad.XComHQ, bRankLimits, MinRank, MaxRank);
+		Squad.m_iSelectedSlot = Slot;
+		Squad.ChangeSlot(Best != none ? Best.GetReference() : EmptyRef);
+		++NumChanged;
+		`log("SquadSelect: slot " $ Slot $ " (" $ class'UR_Players'.static.SlotName(SlotOwner) $ ") had " $ Unit.GetFullName() $ ", now "
+			$ (Best != none ? Best.GetFullName() : "empty"),, 'UnitedResistance');
+	}
+	if (NumChanged > 0)
+		Squad.UpdateData();
+}
+
+/// The best soldier of this player able to go (highest rank, ready, in the rank limits), not already in the squad.
+static function XComGameState_Unit BestSoldierOf(int PlayerSlot, XComGameState_HeadquartersXCom XComHQ, bool bRankLimits, int MinRank, int MaxRank)
+{
+	local XComGameState_Unit Unit, Best;
+	local int Idx;
+
+	for (Idx = 0; Idx < XComHQ.Crew.Length; ++Idx)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Crew[Idx].ObjectID));
+		if (Unit == none || !Unit.IsSoldier() || class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID) != PlayerSlot
+			|| XComHQ.Squad.Find('ObjectID', Unit.ObjectID) != INDEX_NONE || !Unit.CanGoOnMission() || Unit.GetMentalState() != eMentalState_Ready
+			|| (bRankLimits && (Unit.GetRank() < MinRank || Unit.GetRank() > MaxRank)))
+			continue;
+		if (Best == none || Unit.GetRank() > Best.GetRank())
+			Best = Unit;
+	}
+	return Best;
+}
+
+/// Client, our copy of a host's alert (C11, rule of 2026-12-05): opened with the host's, closed when we want. An action
+/// of the host (investigate, launch, scan...: two buttons) goes; the other button closes ("CLOSE"). One button only:
+/// an acknowledgement, kept. The alerts that only take the player somewhere keep their action (UR_AlertSync.SetLocalCallback).
+function ArrangeClientAlert(UIAlert Alert)
+{
+	if (!Alert.bIsInited || Alert.Button1 == none || Alert.Button2 == none || !Alert.Button2.bIsVisible || !Alert.Button1.bIsVisible
+		|| !class'UR_AlertSync'.static.IsHostActionAlert(Alert))
+		return;
+	Alert.Button1.Hide();
+	Alert.Button2.SetText(class'UR_AlertSync'.default.m_strClose);
+	Alert.Button2.OnClickedDelegate = OnClientAlertClose;
+	`log("StrategyClient: the host's alert " $ Alert.DisplayPropertySet.SecondaryRoutingKey $ ": its action is the host's, a close button here",, 'UnitedResistance');
+}
+
+function OnClientAlertClose(UIButton Button)
+{
+	if (UIAlert(Button.Screen) != none)
+		Button.Screen.CloseScreen();
+}
+
+/// Client: the shortcuts at the bottom of the Avenger (C3). Leaving the labs, the game first asks the room whether to
+/// interrupt (UIAvengerShortcuts.CheckForInterrupt: it stores its callback in a game state, blocked here: the click did
+/// nothing). Here the category goes straight to its room (the interruption is about the host's research).
+function TakeShortcutClicks(UIAvengerShortcuts Shortcuts)
+{
+	local int Idx;
+
+	if (Shortcuts == none || !Shortcuts.bIsInited)
+		return;
+	for (Idx = 0; Idx < Shortcuts.Categories.Length; ++Idx)
+	{
+		if (Shortcuts.Categories[Idx].Button != none && Shortcuts.Categories[Idx].Button.OnClickedDelegate != OnShortcutClicked)
+			Shortcuts.Categories[Idx].Button.OnClickedDelegate = OnShortcutClicked;
+	}
+}
+
+function OnShortcutClicked(UIButton Button)
+{
+	local UIAvengerShortcuts Shortcuts;
+	local int Category;
+
+	Shortcuts = `HQPRES.m_kAvengerHUD.Shortcuts;
+	Category = int(GetRightMost(Button.MCName));
+	if (Shortcuts == none || Category < 0 || Category >= Shortcuts.Categories.Length)
+		return;
+	if (Shortcuts.Categories[Category].Button.IsDisabled || `HQPRES.ScreenStack.HasInstanceOf(class'UIAlert'))
+	{
+		Shortcuts.SelectCategory(Category); // as the game: nothing, or the disabled look
+		return;
+	}
+	`HQPRES.SelectAvengerShortcut(Category, Shortcuts.CurrentCategory);
+	Shortcuts.RequestedNewCategory = Category;
+	Shortcuts.OnReturnFromInterrupt(true);
 }
 
 /// Host's squad screen: the slots of the other players do not answer (each player fills its own, UR_UISquadSelect).
@@ -218,33 +354,46 @@ static function LockOthersInPicker(UIPersonnel Picker)
 	}
 }
 
-/// Host, soldier detail: "PLAYER: <name>", a click gives the soldier to the next player (for the next missions).
+/// Soldier detail, every player: "PLAYER: <name>" (whose soldier it is); on our own soldiers a click gives it to the
+/// next player (for the next missions); greyed on the others' (each player gives its own: decision of 2026-12-05).
 function UpdateGiveButton(UIArmory_MainMenu Screen)
 {
 	local UIButton Button;
 	local string Label;
+	local bool bOurs;
 
 	Button = UIButton(Screen.GetChildByName('UR_GiveSoldier', false));
 	Label = Repl(default.m_strGiveTo, "%PLAYER", class'UR_Players'.static.ColoredSlotLabel(class'UR_Ownership'.static.OwnerSlotOf(Screen.GetUnitRef().ObjectID)));
+	bOurs = IsOwnSoldier(Screen.GetUnitRef().ObjectID);
 	if (Button == none)
 	{
 		Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_GiveSoldier', Label, OnGiveSoldierClicked);
 		Button.AnchorTopCenter();
 		Button.SetPosition(-90, 34);
-		return;
 	}
-	if (Button.Text != Label)
+	else if (Button.Text != Label)
+	{
 		Button.SetText(Label);
+	}
+	if (Button.IsDisabled == bOurs)
+		Button.SetDisabled(!bOurs, default.m_strOtherPlayer);
 }
 
 function OnGiveSoldierClicked(UIButton Button)
 {
 	local UIArmory_MainMenu Screen;
+	local int UnitID;
 
 	Screen = UIArmory_MainMenu(Button.ParentPanel);
 	if (Screen == none)
 		return;
-	class'UR_Ownership'.static.CyclePlannedOwner(Screen.GetUnitRef().ObjectID);
+	UnitID = Screen.GetUnitRef().ObjectID;
+	if (!IsOwnSoldier(UnitID))
+		return;
+	if (IsStrategyClient())
+		class'UR_StrategyChanges'.static.SendGiveSoldier(UnitID); // the host gives it (its label follows with the history)
+	else
+		class'UR_Ownership'.static.CyclePlannedOwner(UnitID);
 	UpdateGiveButton(Screen);
 }
 
@@ -422,6 +571,11 @@ static function RefreshOpenScreens()
 			Selected = List != none ? List.SelectedIndex : -1;
 			UIPersonnel(Screen).RefreshData();
 		}
+		else if (UIFacility_Powercore(Screen) != none)
+		{
+			UIFacility_Powercore(Screen).UpdateData(); // the labs: the research in progress (C4)
+			UIFacility(Screen).RealizeStaffSlots();
+		}
 		else if (UIFacility(Screen) != none)
 		{
 			UIFacility(Screen).RealizeStaffSlots();
@@ -435,7 +589,12 @@ static function RefreshOpenScreens()
 		++NumRefreshed;
 	}
 	if (Pres.m_kAvengerHUD != none && Pres.m_kAvengerHUD.bIsInited)
+	{
 		Pres.m_kAvengerHUD.UpdateResources();
+		// the shortcuts at the bottom (research in progress, its orange alert...: playtest C4), as the game does
+		if (Pres.m_kAvengerHUD.Shortcuts != none && Pres.m_kAvengerHUD.Shortcuts.bIsInited)
+			Pres.m_kAvengerHUD.Shortcuts.UpdateCategories();
+	}
 	if (NumRefreshed > 0 && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() != none)
 		++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumScreenRefreshes;
 	if (NumRefreshed > 0)
@@ -655,36 +814,34 @@ static function ShowHostOnlyWarning()
 	`log("StrategyClient: action reserved to the host (warning shown)",, 'UnitedResistance');
 }
 
-/// The "join the geoscape" button under the line, on the top screen, while the host is on the geoscape and we are not
-/// (UR_GeoscapeSync: the host's time waits for us).
+/// The line "<host> is on the geoscape" under the read-only line, on the top screen, while the host is on the geoscape
+/// and we are not (UR_GeoscapeSync: we may go and look, nothing more).
 function UpdateJoinButton(UIScreen Screen)
 {
-	local UIButton Button;
+	local UIText Line;
 	local bool bShow;
 
-	Button = UIButton(Screen.GetChildByName('UR_JoinGeoscape', false));
-	bShow = class'UR_GeoscapeSync'.static.ShouldShowJoin() && Screen.Movie != none && Screen.Movie.Pres != none
+	Line = UIText(Screen.GetChildByName('UR_JoinGeoscape', false));
+	bShow = class'UR_GeoscapeSync'.static.ShouldShowHostOnGeoscape() && Screen.Movie != none && Screen.Movie.Pres != none
 		&& Screen == Screen.Movie.Pres.ScreenStack.GetCurrentScreen();
-	if (Button == none)
+	if (Line == none)
 	{
 		if (!bShow)
 			return;
-		Button = Screen.Spawn(class'UIButton', Screen).InitButton('UR_JoinGeoscape', class'UR_GeoscapeSync'.default.m_strJoin, OnJoinGeoscapeClicked);
-		Button.AnchorTopCenter();
-		Button.SetPosition(-90, 34);
+		Line = Screen.Spawn(class'UIText', Screen).InitText('UR_JoinGeoscape');
+		Line.AnchorTopCenter();
+		Line.SetPosition(-400, 34);
+		Line.SetWidth(800);
+		Line.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(Repl(class'UR_GeoscapeSync'.default.m_strHostOnGeoscape, "%PLAYER",
+			class'UR_Players'.static.ColoredSlotLabel(class'UR_Players'.const.HOST_SLOT)), eUIState_Warning, 24));
 	}
 	if (bShow)
-		Button.Show();
+		Line.Show();
 	else
-		Button.Hide();
+		Line.Hide();
 }
 
-function OnJoinGeoscapeClicked(UIButton Button)
-{
-	class'UR_GeoscapeSync'.static.Join();
-}
-
-/// (automated test) The join button is shown on the top screen.
+/// (automated test) The line "<host> is on the geoscape" is shown on the top screen.
 static function bool JoinButtonShown()
 {
 	local XComPlayerController PC;

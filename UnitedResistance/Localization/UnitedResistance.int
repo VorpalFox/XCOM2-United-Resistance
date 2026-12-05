@@ -65,9 +65,7 @@ m_strOnlyYou="Only you have: %LIST"
 m_strOnlyPlayer="Only %PLAYER has: %LIST"
 
 [UR_GeoscapeSync]
-m_strWaitingFor="TIME PAUSED, WAITING FOR: %NAMES"
-m_strForce="FORCE"
-m_strJoin="JOIN THE GEOSCAPE"
+m_strHostOnGeoscape="%PLAYER IS ON THE GEOSCAPE"
 
 [UR_Players]
 m_strHost="Host"
@@ -84,3 +82,6 @@ m_strGiveTo="PLAYER: %PLAYER"
 m_strOtherPlayer="Another player's soldier"
 m_strReadOnly="HOST'S AVENGER: VIEW ONLY"
 m_strHostOnly="Reserved to the host"
+
+[UR_AlertSync]
+m_strClose="CLOSE"
