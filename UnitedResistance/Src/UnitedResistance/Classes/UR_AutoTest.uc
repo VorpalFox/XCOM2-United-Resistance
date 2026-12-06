@@ -111,6 +111,9 @@ var float AfterActionSince;     // -CampaignEnd, host: when the clients could se
 var float PickedSiteTime;      // client: a place picked on the host's geoscape (its flight must not start here)
 var bool bCheckedReadyFollow, bClickedReady, bHostClickedReady; // READY on the squad screen (UR_SquadReady)
 var float ReadyClickedTime;
+var float DepartureSeenTime;    // client: when the mission left (0: not yet); the squad screen must not come back after it
+var bool bSquadCameBack;
+var float NextStageTime;        // client: when the host's stage after the departure arrived
 var bool bCheckedSquad;         // client: the host's squad screen was checked here (ClientSquadTick, level 3 step 5)
 var float SquadSeenTime;
 var int SquadStep, SquadSlotTested, SquadUnitTested, SquadHostSlot; // client, squad slots (ClientSquadTick)
@@ -2875,7 +2878,7 @@ function ClientReadyTick(XComPlayerController PC)
 		ReadyClickedTime = Elapsed;
 		return;
 	}
-	if (!GetSpike().ClientSquadLaunched)
+	if (!GetSpike().ClientSquadLaunched && DepartureSeenTime == 0) // (false again at the host's next stage)
 	{
 		if (Elapsed - ReadyClickedTime > 120)
 		{
@@ -2886,9 +2889,28 @@ function ClientReadyTick(XComPlayerController PC)
 	}
 	// (the test's mission leaves from the Avenger, not the geoscape: no flight to follow there; from the geoscape,
 	// UR_PostMission takes us there)
-	bCheckedReadyFollow = true;
-	Pass("client avenger: everyone ready, the mission left (" $ int(Elapsed - ReadyClickedTime) $ " s; host on the geoscape: "
+	if (DepartureSeenTime == 0)
+	{
+		DepartureSeenTime = Elapsed;
+		Pass("client avenger: everyone ready, the mission left (" $ int(Elapsed - ReadyClickedTime) $ " s; host on the geoscape: "
 		$ (GetSpike().ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_GEOSCAPE) $ ", us: " $ (`HQPRES.StrategyMap2D != none) $ ")");
+		return;
+	}
+	// The departure's animation (about 10 s), then the host's next stage: our squad screen must not show again (playtest 6:
+	// at the end of the animation the game cancelled the squad here and showed the screen again).
+	if (Squad != none && Squad.bIsVisible && !bSquadCameBack)
+	{
+		bSquadCameBack = true;
+		Fail("client avenger: our squad screen showed again after the departure (" $ int(Elapsed - DepartureSeenTime) $ " s after it)");
+	}
+	// (until 2 s after the host's next stage: the host then creates the mission and the connection goes)
+	if (NextStageTime == 0 && GetSpike().ClientPostMissionShown != class'UR_PostMission'.const.STAGE_DEPARTURE)
+		NextStageTime = Elapsed;
+	if (NextStageTime == 0 || Elapsed - NextStageTime < 2)
+		return;
+	bCheckedReadyFollow = true;
+	if (!bSquadCameBack)
+		Pass("client avenger: after the departure, our squad screen stayed closed (" $ int(Elapsed - DepartureSeenTime) $ " s)");
 }
 
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape

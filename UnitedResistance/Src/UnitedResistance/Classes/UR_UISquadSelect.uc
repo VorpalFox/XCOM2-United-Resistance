@@ -145,6 +145,23 @@ simulated function DepartLikeHost()
 	Hide();
 }
 
+/// Client, the end of the departure's animation (or of the cancel's, PreM_Exit). The game would carry on as if the squad
+/// were cancelled here (the mission is launched on the host only): squad back, a flight home asked (blocked: "reserved to
+/// the host"), the squad screen shown again (playtest 6). Only what is seen: the armory staff back, the screen gone; the
+/// host's geoscape follows (UR_PostMission).
+function GoToGeoscape()
+{
+	if (!class'UR_HQGame'.static.IsStrategyClient())
+	{
+		super.GoToGeoscape();
+		return;
+	}
+	`log("SquadSelect: the departure is over here, the screen goes",, 'UnitedResistance');
+	`XCOMGRI.DoRemoteEvent('CIN_UnhideArmoryStaff');
+	bClosedByHost = true;
+	Movie.Stack.Pop(self);
+}
+
 /// Client: no navigation help (Back, strip the gear...: the host's).
 simulated function UpdateNavHelp()
 {

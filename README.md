@@ -45,8 +45,10 @@ Things to know:
 | **Smoother transitions** | Between the Avenger and a mission, the players load after the host instead of at the same time, and they wait on a black screen. Planned: load together, smaller transfers. |
 | **Shared campaign decisions** | The players act on the campaign too: research, building, staff, covert actions, resistance orders. |
 | **Steam invitations** | Invite a friend from Steam instead of typing a Steam id or an address. |
+| **Polish** | Smaller details noticed in playtests. |
+| **Other mods** | Not tested yet with other mods (Community Highlander, Long War of the Chosen, class or weapon mods...): use the same mods on every side, at your own risk. |
 
-See the [roadmap](docs/ROADMAP.md).
+The plan, level by level: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
 
 ## How it works
 

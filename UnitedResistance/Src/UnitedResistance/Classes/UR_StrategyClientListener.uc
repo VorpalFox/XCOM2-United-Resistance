@@ -674,6 +674,10 @@ function DisableMapItems(UIPanel Panel, int Depth)
 		{
 			if (!Child.bHitTestDisabled)
 				Child.DisableMouseHit();
+			// its 3D model on the globe (faction HQs, havens...) hands its clicks to the item itself (playtest 6: the
+			// Skirmishers' base could be clicked here)
+			if (UIStrategyMapItem(Child) != none && UIStrategyMapItem(Child).MapItem3D != none && UIStrategyMapItem(Child).MapItem3D.MapItem != none)
+				UIStrategyMapItem(Child).MapItem3D.MapItem = none;
 			if (UIStrategyMap_MissionIcon(Child) != none && UIStrategyMap_MissionIcon(Child).OnClickedDelegate != none)
 				UIStrategyMap_MissionIcon(Child).OnClickedDelegate = none;
 			continue;

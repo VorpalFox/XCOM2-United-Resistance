@@ -24,7 +24,7 @@ How the mod is built, for contributors. Players: see the [README](README.md). Ea
 ├── tools/
 │   ├── autotest.ps1             automated co-op test (docs/TESTING.md)
 │   └── write_build_info.ps1     writes UR_BuildInfo.uc (the build id) at each build
-├── docs/                        TESTING.md, ROADMAP.md, JOURNAL.md
+├── docs/TESTING.md              the automated test
 └── UnitedResistance/            the mod, as published on the Workshop
     ├── Config/                  XComEngine.ini (class overrides), XComGame.ini, XComEditor.ini
     ├── Localization/            UnitedResistance.int (English), .fra (French, UTF-16)
@@ -195,6 +195,6 @@ New to XCOM 2 modding? The r/xcom2mods guide [Making your first mod](https://www
 - **Logs**: everything the mod does goes to the `UnitedResistance` channel of `Launch.log`, which is complete only after a normal quit. The game hides its own network logs. To see them, comment out the `Suppress=XCom_Net`, `XCom_NetDebug`, `XCom_Online`, `DevNet` and `DevOnline` lines in the `XComEngine.ini` of your `Documents\My Games\…\Config`.
 - **Automated test**: `tools/autotest.ps1` plays a whole co-op session on one PC (host plus Sandboxie clients) and prints the results ([docs/TESTING.md](docs/TESTING.md)). Run it before a pull request.
 - **Console commands** (with `-allowconsole`): `URHost [port]`, `URJoin "address" [port]`, `URLeave`, `URStatus` (connection state), `URUnits` (soldiers, owners, control).
-- **What to work on**: the [roadmap](docs/ROADMAP.md) and the [issues](https://github.com/VorpalFox/XCOM2-United-Resistance/issues). Bug reports with both players' `Launch.log` help a lot.
+- **What to work on**: the [issues](https://github.com/VorpalFox/XCOM2-United-Resistance/issues), grouped by level in the [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones). Bug reports with both players' `Launch.log` help a lot.
 
 Code style: English comments; every class starts with a header that says what it does and why; one decision is explained where it is made, in the code.
