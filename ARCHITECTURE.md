@@ -1,6 +1,6 @@
 # United Resistance: architecture
 
-How the mod is built, for contributors. Players: see the [README](README.md). Each class also starts with a comment that explains its role and the decisions behind it.
+How the mod is built. Players: see the [README](README.md); building, testing and pitfalls: [CONTRIBUTING.md](CONTRIBUTING.md). Each class also starts with a comment that explains its role and the decisions behind it.
 
 ## 1. Principles
 
@@ -17,21 +17,18 @@ How the mod is built, for contributors. Players: see the [README](README.md). Ea
 ## 2. Repository
 
 ```
-├── README.md, ARCHITECTURE.md, LICENSE
+├── README.md, ARCHITECTURE.md, CONTRIBUTING.md, LICENSE
 ├── build.cmd                    command-line build: build.cmd [default|debug]
 ├── UnitedResistance.XCOM_sln    ModBuddy solution
 ├── .scripts/                    build entry point (build.ps1) and X2ModBuildCommon v1.2.1
 ├── tools/
-│   ├── autotest.ps1             automated co-op test (docs/TESTING.md)
+│   ├── autotest.ps1             automated co-op test (CONTRIBUTING.md)
 │   └── write_build_info.ps1     writes UR_BuildInfo.uc (the build id) at each build
-├── docs/TESTING.md              the automated test
 └── UnitedResistance/            the mod, as published on the Workshop
     ├── Config/                  XComEngine.ini (class overrides), XComGame.ini, XComEditor.ini
     ├── Localization/            UnitedResistance.int (English), .fra (French, UTF-16)
     └── Src/UnitedResistance/Classes/
 ```
-
-`build.cmd` calls X2ModBuildCommon: it copies the SDK's sources, adds the mod's, compiles (about 25 s after the first time) and deploys the mod to the game's `XComGame\Mods\UnitedResistance\`. The remaining 8 warnings come from the game's DLCs.
 
 ## 3. A tactical mission
 
@@ -170,31 +167,4 @@ Kept as in multiplayer, by choice: no pause during a session; free camera scroll
 | `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | Host back on the Avenger: the end of the shared mission, and the server check. |
 | `UR_HQGame` and section 4 | The shared Avenger. |
 | `UR_Session`, `UR_HostRuleset`, section 5 | Solo rules kept in a session. |
-| `UR_AutoTest*`, `UR_DlcParts` | The automated test: inactive without its config file ([docs/TESTING.md](docs/TESTING.md)). |
-
-## 7. Pitfalls
-
-- **Global enum values**: the values of any enum of the game are visible everywhere, case-insensitively, and win over a constant of the same name. Our `STATE_READY` was worth 1 (`TcpLink.STATE_Ready`) inside its class. Before naming a constant, search for the name in the game's sources.
-- **No actor reference in an object that outlives the map** (`UR_NetSpike`, the DLCInfo, every `UIScreenListener`): the old map can then not be freed, and the game crashes ("World … not cleaned up by garbage collection"). Find actors and screens again at each call (`AllActors`, `GetFirstInstanceOf`, `GetChildByName`), and set timers on the screen itself.
-- **`ModClassOverrides` apply to the exact class the game creates**, not to its subclasses. The multiplayer game creates `XComMPTacticalController`, so overriding `XComTacticalController` does not reach it. A comment after the `[Engine.Engine]` header silently disables every override.
-- **`ScreenStack.GetScreen(class'X')` finds the exact class only.** An overridden screen is no longer found by the game code that looks it up this way. Search the game for `GetScreen(class'X')` before overriding a screen. In the mod, always use `GetFirstInstanceOf`.
-- **Input during a replay**: `SetInputState` does nothing while `bInReplay` is true; the client forces it.
-- **Roles**: `HasServerConnection()` is true on the host and `HasClientConnection()` on a client, the opposite of what the names suggest.
-- **No delegate for `NotifyConnectionClosed`**: the game then sends everybody back to the main menu. Set `bIgnoreNetworkMessages` on the controller to keep the game from going back to the title screen when a connection closes.
-- **Remote commands and histories arrive in any order**: wait for both when both are needed.
-- **Comparing delegates** recognises a function only if it was bound the same way. When replacing a template's function, also list the template names.
-- **UnrealScript**: no `foreach` over the array a function returns; no dynamic array element passed as `out`.
-- **Console**: it keeps the quotes of string arguments, and it cuts an IP address without quotes at the first dot.
-
-## 8. How to help
-
-New to XCOM 2 modding? The r/xcom2mods guide [Making your first mod](https://www.reddit.com/r/xcom2mods/wiki/wotc_modding/guides/firstmod/) covers the SDK, ModBuddy and the game's sources (`Development/SrcOrig` in the SDK). Then, for this mod:
-
-- **Build**: check the SDK and game paths in `build.cmd`, then run it. ModBuddy works too.
-- **Two games on one PC**: the game refuses a second instance; run it in a [Sandboxie-Plus](https://sandboxie-plus.com/) box. Each box has its own config, hence its own player id. Launch options: `-allowconsole -log -review -noRedscreens`.
-- **Logs**: everything the mod does goes to the `UnitedResistance` channel of `Launch.log`, which is complete only after a normal quit. The game hides its own network logs. To see them, comment out the `Suppress=XCom_Net`, `XCom_NetDebug`, `XCom_Online`, `DevNet` and `DevOnline` lines in the `XComEngine.ini` of your `Documents\My Games\…\Config`.
-- **Automated test**: `tools/autotest.ps1` plays a whole co-op session on one PC (host plus Sandboxie clients) and prints the results ([docs/TESTING.md](docs/TESTING.md)). Run it before a pull request.
-- **Console commands** (with `-allowconsole`): `URHost [port]`, `URJoin "address" [port]`, `URLeave`, `URStatus` (connection state), `URUnits` (soldiers, owners, control).
-- **What to work on**: the [issues](https://github.com/VorpalFox/XCOM2-United-Resistance/issues), grouped by level in the [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones). Bug reports with both players' `Launch.log` help a lot.
-
-Code style: English comments; every class starts with a header that says what it does and why; one decision is explained where it is made, in the code.
+| `UR_AutoTest*`, `UR_DlcParts` | The automated test: inactive without its config file ([CONTRIBUTING.md](CONTRIBUTING.md#testing)). |

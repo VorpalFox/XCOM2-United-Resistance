@@ -6,7 +6,7 @@
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
 # tactical save made at the start of an XCOM turn (default "save_UR_Test", in the host's SaveData folder).
-# See docs/TESTING.md.
+# See CONTRIBUTING.md, "Testing".
 #
 # Options:
 #   -SaveFile        the save the host loads.

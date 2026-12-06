@@ -57,7 +57,7 @@ The plan, level by level: [milestones](https://github.com/VorpalFox/XCOM2-United
 - **A player's actions go through the host**, which checks them and runs them itself.
 - **UnrealScript only**, on top of the game's own multiplayer network layer: no native code, no Highlander, no other mod needed.
 
-Details, and how to help: **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+Details: **[ARCHITECTURE.md](ARCHITECTURE.md)**. How to help: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## Credits
 
