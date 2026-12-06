@@ -1,4 +1,6 @@
-# Charger chez le client en même temps que l'hôte (étude, 2026-12-06)
+# Niveau 3.5 : charger chez le client en même temps que l'hôte (étude, 2026-12-06)
+
+Décision de l'utilisateur (2026-12-06) : c'est le **niveau 3.5**, avant les actions des clients du niveau 4 (un jeu fluide d'abord). L'escarmouche est laissée de côté.
 
 Question de l'utilisateur : aujourd'hui le client attend que l'hôte ait fini de charger pour commencer son propre chargement (deux chargements à la suite, d'où le côté saccadé). Où pourrait-il charger en même temps, quitte à recevoir des ajustements ensuite ? Où est-ce impossible ? Étude seulement, rien n'est fait.
 
@@ -18,14 +20,15 @@ Question de l'utilisateur : aujourd'hui le client attend que l'hôte ait fini de
 | **Premier Avenger (après Trouble-fête)** | Comme le précédent | La campagne stratégique n'existe pas avant la fin de la mission chez l'hôte (créée au retour), mais la carte de l'Avenger, si : même solution (carte d'abord, remplie ensuite). | Moyenne à forte |
 | **Rester sur le bilan au lieu du menu** (point 1 du test 4) | Possible | Le client reste sur sa carte de mission et se reconnecte de là ; le risque : recevoir la campagne avec la carte de mission chargée (le moteur de mission lirait des états de campagne). Devient inutile si le passage mission → Avenger ci-dessus est fait (le client part tout de suite vers l'Avenger). | Moyenne |
 | **Historique de 7 Mo** | **Possible** | Le client a déjà la campagne d'avant la mission : n'envoyer au retour que ce qui a changé (la mission et ses suites) au lieu de tout ; ou l'envoyer plus vite (le débit est réglé par `UR_HistorySender`, prudemment). | Moyenne (le delta), faible (le débit) |
-| **Escarmouche / sauvegarde chargée par l'hôte** | **Impossible** | La mission ou la sauvegarde n'existe que chez l'hôte avant son chargement : rien à anticiper. | — |
-| **Nouvelle campagne (introduction, Trouble-fête)** | **Impossible** pour la mission | La première mission est générée par l'hôte au lancement de la campagne. Seule la carte pourrait être connue tôt (comme Avenger → mission), mais l'introduction de l'hôte la précède de toute façon. | — |
-| **Cinématiques et vidéos de l'hôte** | **Impossible** à accélérer | Le jeu de l'hôte ne fait plus tourner le réseau pendant une vidéo plein écran (mesuré) : rien ne part pendant ce temps. | — |
+| **Sauvegarde chargée par l'hôte** | **Possible en partie** | L'en-tête d'une sauvegarde se lit sans la charger (la liste des sauvegardes du jeu le fait) et contient la commande qui ouvre sa carte (`SaveGameHeader.MapCommand`), et si c'est une mission ou l'Avenger (`bIsTacticalSave`). Au clic de l'hôte, cette commande part aux clients, qui ouvrent la carte pendant que l'hôte charge ; ils attendent ensuite l'historique, sans construire la bataille avant (une carte sans objectifs ni unités ne fait donc rien d'elle-même). | Moyenne (comme Avenger → mission) |
+| **Escarmouche** | Laissée de côté | Décision de l'utilisateur. | — |
+| **Nouvelle campagne (Trouble-fête)** | **Possible en partie** | La mission est générée chez l'hôte au lancement de la campagne, mais sa carte est tirée tôt, avant la vidéo d'introduction : l'hôte l'envoie dès qu'elle est tirée (avant de fermer son serveur pour la création), le client la charge pendant l'introduction, puis reçoit les unités, les civils et les objectifs avec l'historique. | Moyenne |
+| **Pendant une vidéo de l'hôte** | Ne rien attendre de l'hôte | Le jeu de l'hôte ne fait plus tourner le réseau pendant une vidéo plein écran (mesuré : le client, qui ne la joue pas forcément au même moment, perdait la connexion pendant celle du labo). Ce qui doit arriver chez le client pendant une vidéo de l'hôte (la carte de Trouble-fête pendant l'introduction) doit donc partir **avant** la vidéo. | — |
 | **Écrans en jeu (géoscape, escouade, alertes)** | Déjà en direct | Pas de chargement : les changements arrivent par historiques partiels. | — |
 
 ## Ordre conseillé
 
 1. Le débit de l'historique (rapide à essayer, gain sur chaque passage).
-2. Avenger → mission avec la carte chargée d'avance (le cas le plus fréquent, et la carte est connue tôt).
+2. La carte chargée d'avance (Avenger → mission, sauvegarde, Trouble-fête : le même mécanisme, la carte d'abord, la bataille à l'arrivée de l'historique).
 3. Mission → Avenger avec la carte d'abord (rend inutile le point 1 du test 4).
 4. L'historique en delta au retour.
