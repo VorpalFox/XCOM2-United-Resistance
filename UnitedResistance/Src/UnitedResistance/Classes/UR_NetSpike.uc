@@ -176,6 +176,7 @@ var int PendingRemoteHackOption;      // host: the client's choice, if it arrive
 
 // Disconnection / reconnection
 var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
+var bool bClientTravelCancelled;       // client: a place picked on the geoscape, its flight blocked: the map's flight mode to undo
 var int TransferKind;                  // client: on the way with the host (1 to its mission, 2 back to its Avenger): UR_UITransfer over the main menu
 var int NumTransferScreens;            // client: transfer screens shown (tests)
 var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s) with the transfer screen up

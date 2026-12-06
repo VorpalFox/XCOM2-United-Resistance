@@ -86,6 +86,7 @@ var int HostCustomizeStep;     // host on the Avenger: the player's soldier's cu
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
 var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
+var float PickedSiteTime;      // client: a place picked on the host's geoscape (its flight must not start here)
 var bool bCheckedReadyFollow, bClickedReady, bHostClickedReady; // READY on the squad screen (UR_SquadReady)
 var float ReadyClickedTime;
 var bool bCheckedSquad;         // client: the host's squad screen was checked here (ClientSquadTick, level 3 step 5)
@@ -2645,6 +2646,7 @@ function ClientGeoscapeTick(XComPlayerController PC)
 	local UR_NetSpike Spike;
 	local XGGeoscape Geoscape;
 	local string ScanFound;
+	local XComGameState_ScanningSite PickedSite;
 
 	Spike = GetSpike();
 	if (bCheckedGeoscapeClosed || Spike.ClientPostMissionTarget != class'UR_PostMission'.const.STAGE_GEOSCAPE && GeoscapeSeenTime == 0)
@@ -2675,6 +2677,18 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		Geoscape = `GAME.GetGeoscape();
 		Pass("client avenger: the host's geoscape opened here too");
 		ScanFound = "";
+		// a place picked here, like a click on it (playtest 5: the map stuck in flight): no flight, the map back (checked below)
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_ScanningSite', PickedSite)
+		{
+			if (PickedSite.ObjectID != class'UIUtilities_Strategy'.static.GetXComHQ().CurrentLocation.ObjectID && PickedSite.CanBeScanned())
+				break;
+			PickedSite = none;
+		}
+		if (PickedSite != none)
+		{
+			PickedSite.ConfirmSelection();
+			PickedSiteTime = Elapsed;
+		}
 		Check(class'UR_StrategyClientListener'.static.CountActiveControls(`HQPRES.StrategyMap2D, ScanFound,, true) == 0,
 			"client avenger: the geoscape's scan buttons do not answer here (" $ ScanFound $ "), "
 			$ CountVisibleScanButtons(`HQPRES.StrategyMap2D, 0) $ " shown (their meter)");
@@ -2684,6 +2698,12 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		Check(Spike.bClientHostTime && Geoscape.m_kDateTime.m_iDay == Spike.ClientHostTime.m_iDay && int(Geoscape.m_kDateTime.m_fTime) == int(Spike.ClientHostTime.m_fTime),
 			"client avenger: our clock is the host's (" $ Spike.NumHostTimes $ " time(s) received, " $ (Spike.NumHostTimes - GeoscapeTimesBefore) $ " on the geoscape, day " $ Geoscape.m_kDateTime.m_iDay $ " " $ int(Geoscape.m_kDateTime.m_fTime) $ " s)");
 		return;
+	}
+	if (PickedSiteTime > 0 && Elapsed - PickedSiteTime > 3)
+	{
+		PickedSiteTime = 0;
+		Check(`HQPRES.StrategyMap2D != none && `HQPRES.StrategyMap2D.m_eUIState != eSMS_Flight && !class'UIUtilities_Strategy'.static.GetXComHQ().IsCurrentlyInFlight(),
+			"client avenger: a place picked on the geoscape: no flight here, the map back to normal (state " $ (`HQPRES.StrategyMap2D != none ? string(`HQPRES.StrategyMap2D.m_eUIState) : "no map") $ ")");
 	}
 	if (Spike.ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_GEOSCAPE)
 		return;

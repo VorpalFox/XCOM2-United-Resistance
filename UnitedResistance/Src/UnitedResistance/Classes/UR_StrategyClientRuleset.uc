@@ -18,6 +18,7 @@ simulated function bool SubmitGameStates(array<XComGameState> NewStates)
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	foreach NewStates(NewState)
 	{
+		CancelTravel(NewState);
 		// Level 3, step 4: a change of our own soldiers goes to the host, which applies it (UR_StrategyChanges).
 		if (NewState != none && class'UR_StrategyChanges'.static.TryForward(NewState))
 		{
@@ -32,6 +33,22 @@ simulated function bool SubmitGameStates(array<XComGameState> NewStates)
 			CachedHistory.CleanupPendingGameState(NewState);
 	}
 	return false;
+}
+
+/// A place picked on the geoscape (XComGameState_HeadquartersXCom.SetPendingPointOfTravel): the flight's states are
+/// blocked, but the game puts its map in flight mode (XComGameState_HeadquartersXCom.OnTakeOff: its places hidden, the
+/// camera on the Avenger) and only a landing that never comes takes it out (measured, playtest 5: the client stuck).
+/// UR_GeoscapeSync.ClientTick puts the map back right after.
+function CancelTravel(XComGameState NewState)
+{
+	local XComGameStateContext_ChangeContainer Context;
+
+	Context = XComGameStateContext_ChangeContainer(NewState != none ? NewState.GetContext() : none);
+	if (Context == none || Context.ChangeInfo != "Set Pending Point Of Travel")
+		return;
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bClientTravelCancelled = true;
+	`log("StrategyClient: a place picked on the geoscape: the flight is the host's, our map back to normal",, 'UnitedResistance');
+	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
 }
 
 simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool bAISpawningCode = false)

@@ -133,6 +133,12 @@ static function ClientTick(UR_NetSpike Spike, XComHQPresentationLayer Pres)
 	local int OnMap;
 
 	ClientMoversTick(Spike);
+	// a place picked here: the flight was blocked, its flight mode undone (UR_StrategyClientRuleset.CancelTravel)
+	if (Spike.bClientTravelCancelled && Pres.StrategyMap2D != none)
+	{
+		Spike.bClientTravelCancelled = false;
+		Pres.StrategyMap2D.SetUIState(eSMS_Default);
+	}
 	OnMap = Pres.StrategyMap2D != none ? 1 : 0;
 	if (OnMap == Spike.ClientGeoscapeSent)
 		return;
