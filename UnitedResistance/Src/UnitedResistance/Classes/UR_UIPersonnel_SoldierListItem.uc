@@ -2,7 +2,7 @@
 //  FILE:    UR_UIPersonnel_SoldierListItem.uc
 //  PURPOSE: Replaces UIPersonnel_SoldierListItem, an entry of the soldier lists (barracks, armory, squad choice, covert
 //           actions...; ModClassOverrides in XComEngine.ini: a list entry, not a screen, so no lookup by exact class to
-//           break). Exactly the original, except in a co-op session: the right column's "---" in the player's colour.
+//           break). Exactly the original, except in a co-op session: its background tinted with the player's colour.
 //---------------------------------------------------------------------------------------
 
 class UR_UIPersonnel_SoldierListItem extends UIPersonnel_SoldierListItem;
@@ -25,26 +25,48 @@ simulated function AS_UpdateDataSoldier(string UnitName,
 								 string UnitMentalState,
 								 int BondLevel)
 {
-	local int Slot;
-
-	if (IsCoopSession())
-	{
-		// The player's colour, in the right column (the only text of the entry that keeps colours, and the list is on a
-		// 3D plane: a panel of ours added to it is not shown; measured on screenshots, playtest 4): its "---" in the
-		// player's colour, or a bar of that colour before its value.
-		Slot = class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID);
-		OwnerText = class'UR_Players'.static.SlotHtmlColor(Slot);
-		if (InStr(UnitStatusValue, "---") == 0)
-			UnitStatusValue = "<font color='#" $ OwnerText $ "'>---</font>" $ Mid(UnitStatusValue, 3);
-		else
-			UnitStatusValue = "<font color='#" $ OwnerText $ "'>||</font> " $ UnitStatusValue;
-	}
-	else
-	{
-		OwnerText = "";
-	}
 	super.AS_UpdateDataSoldier(UnitName, UnitNickname, UnitRank, UnitRankPath, UnitClass, UnitClassPath, UnitStatus, UnitStatusValue,
 		UnitLocation, UnitCountryFlagPath, bIsDisabled, bPromote, bPsiPromote, UnitMentalState, BondLevel);
+	OwnerText = IsCoopSession() ? class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID)) : "";
+	ApplyOwnerTint();
+}
+
+/// The entry's background ("bg" in its Flash symbol: found by trying on screenshots, playtest 4) tinted with the player's
+/// colour, mixed with the dark background of the game (30 %): the texts stay readable. Again when the entry gets or
+/// loses the focus (the game may draw its background again then).
+simulated function ApplyOwnerTint()
+{
+	if (OwnerText != "")
+		MC.ChildFunctionString("bg", "setColor", MixColour(OwnerText, "0E1719", 0.30));
+}
+
+simulated function OnReceiveFocus()
+{
+	super.OnReceiveFocus();
+	ApplyOwnerTint();
+}
+
+simulated function OnLoseFocus()
+{
+	super.OnLoseFocus();
+	ApplyOwnerTint();
+}
+
+/// RRGGBB: BaseColour mixed with Part of Colour.
+static function string MixColour(string Colour, string BaseColour, float Part)
+{
+	local string Mixed, Digits;
+	local int Channel, Value;
+
+	Digits = "0123456789ABCDEF";
+	for (Channel = 0; Channel < 3; ++Channel)
+	{
+		Value = int(float(class'UR_Ownership'.static.ParseHex(Mid(Colour, Channel * 2, 2))) * Part
+			+ float(class'UR_Ownership'.static.ParseHex(Mid(BaseColour, Channel * 2, 2))) * (1.0 - Part));
+		Value = Clamp(Value, 0, 255);
+		Mixed $= Mid(Digits, Value / 16, 1) $ Mid(Digits, Value % 16, 1);
+	}
+	return Mixed;
 }
 
 /// A co-op session with players on the Avenger: on a client on the host's Avenger, or the host with clients.
