@@ -2,13 +2,12 @@
 //  FILE:    UR_UIPersonnel_SoldierListItem.uc
 //  PURPOSE: Replaces UIPersonnel_SoldierListItem, an entry of the soldier lists (barracks, armory, squad choice, covert
 //           actions...; ModClassOverrides in XComEngine.ini: a list entry, not a screen, so no lookup by exact class to
-//           break). Exactly the original, except in a co-op session: the player's name in its colour in the right column
-//           (UR_Ownership.OwnerSlotOf, the colours of UR_Players).
+//           break). Exactly the original, except in a co-op session: the right column's "---" in the player's colour.
 //---------------------------------------------------------------------------------------
 
 class UR_UIPersonnel_SoldierListItem extends UIPersonnel_SoldierListItem;
 
-var string OwnerText; // (automated test) the player's name shown on the entry
+var string OwnerText; // the player's colour on the entry (RRGGBB; "" outside a session)
 
 simulated function AS_UpdateDataSoldier(string UnitName,
 								 string UnitNickname,
@@ -30,15 +29,19 @@ simulated function AS_UpdateDataSoldier(string UnitName,
 
 	if (IsCoopSession())
 	{
-		// The player's name, in its colour, in the right column (the game writes coloured text there; the name's field
-		// shows no colour: measured on a screenshot, playtest 4): in place of its "---", or before its value.
+		// The player's colour, in the right column (the only text of the entry that keeps colours, and the list is on a
+		// 3D plane: a panel of ours added to it is not shown; measured on screenshots, playtest 4): its "---" in the
+		// player's colour, or a bar of that colour before its value.
 		Slot = class'UR_Ownership'.static.OwnerSlotOf(UnitRef.ObjectID);
-		OwnerText = "<font size='18' color='#" $ class'UR_Players'.static.SlotHtmlColor(Slot) $ "'>" $ Caps(Slot == class'UR_Players'.const.HOST_SLOT
-			? class'UR_Players'.default.m_strHost : Repl(class'UR_Players'.default.m_strPlayer, "%N", string(Slot + 1))) $ "</font>";
+		OwnerText = class'UR_Players'.static.SlotHtmlColor(Slot);
 		if (InStr(UnitStatusValue, "---") == 0)
-			UnitStatusValue = OwnerText $ Mid(UnitStatusValue, 3);
+			UnitStatusValue = "<font color='#" $ OwnerText $ "'>---</font>" $ Mid(UnitStatusValue, 3);
 		else
-			UnitStatusValue = OwnerText $ " " $ UnitStatusValue;
+			UnitStatusValue = "<font color='#" $ OwnerText $ "'>||</font> " $ UnitStatusValue;
+	}
+	else
+	{
+		OwnerText = "";
 	}
 	super.AS_UpdateDataSoldier(UnitName, UnitNickname, UnitRank, UnitRankPath, UnitClass, UnitClassPath, UnitStatus, UnitStatusValue,
 		UnitLocation, UnitCountryFlagPath, bIsDisabled, bPromote, bPsiPromote, UnitMentalState, BondLevel);

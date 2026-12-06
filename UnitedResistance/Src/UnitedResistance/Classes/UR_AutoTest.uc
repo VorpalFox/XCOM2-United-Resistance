@@ -3155,8 +3155,9 @@ function AvengerClientTick(XComPlayerController PC)
 		AvBarracksItem = BarracksFirstItem(PC);
 		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none, "client avenger: the soldier lists use our entry, the names in their player's colour ("
 			$ (AvBarracksItem != none ? string(AvBarracksItem.Class.Name) : "no entry") $ ")");
-		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none && UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText != "",
-			"client avenger: each entry shows its player's name (" $ (UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none ? UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText : "none") $ ")");
+		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none && UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText != ""
+,
+			"client avenger: each entry has its player's colour (" $ (UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none ? UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText : "none") $ ")");
 		AvNumAbilities = Unit.m_SoldierProgressionAbilties.Length;
 		AvNumAccepted = GetSpike().NumStrategyAccepted;
 		if (!SubmitPromotion(Unit))
