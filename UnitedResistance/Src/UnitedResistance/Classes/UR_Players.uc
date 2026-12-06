@@ -1,7 +1,6 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_Players.uc
 //  PURPOSE: Several players (up to MAX_PLAYERS): who is in the game, and the addressing of our commands.
-//           See docs/multiplayer_plan.md.
 //
 //           Each game has its own player id, drawn once and kept in its config (UR_Settings.CoopPlayerId): the
 //           game gives no reliable one (a client without Steam is "SteamworksNotInitialized#user@PC").

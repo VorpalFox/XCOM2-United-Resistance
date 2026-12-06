@@ -6,7 +6,6 @@
 //             end turn...) is intercepted: ability contexts are sent to the host (UR_Actions),
 //             everything else is logged and dropped. Nothing is ever executed locally, so the
 //             client history only ever contains frames from the host.
-//           See docs/proto1_client_ui_plan.md.
 //---------------------------------------------------------------------------------------
 
 class UR_ClientRuleset extends X2TacticalMPGameRuleset;

@@ -9,7 +9,6 @@
 //           the client's MP replay visualizes them.
 //           Step 2c: the client asks the host to move one of the soldiers (URUnits / URMove);
 //           the host validates and executes it, the result comes back through step 2b.
-//           See docs/spike2_plan.md.
 //
 //  NOTE:    this object lives across map changes: never keep a reference to an Actor here
 //           (it would prevent the old world from being garbage collected). Look actors up instead.
@@ -72,7 +71,7 @@ var bool bJoining;                    // a join is in progress (retries until co
 var bool bJoinAttemptClosed;          // client: the connection of the join attempt closed before the welcome: try again at once
 var float LastJoinTime;               // client: RealTimeSeconds of the last Join (closes right after it are our own Leave's)
 var bool bOwnLeave;                   // client: inside our own Disconnect (its close notification is not a failed attempt)
-// Level 3, step 1: the players on the Avenger with the host, read only (see docs/level3_plan.md)
+// Level 3, step 1: the players on the Avenger with the host, read only
 var bool bLoadStrategyRequested;      // client: UR_LoadStrategy received, the Avenger opens once the history is there
 var bool bIsStrategyClient;           // client: on the host's Avenger (UR_HQGame)
 var int NumStrategyShares;            // host: strategy histories sent (automated test)
@@ -756,7 +755,7 @@ function StopWaitingForPlayers()
 }
 
 //---------------------------------------------------------------------------------------
-// Level 3, step 1: the Avenger shared, read only (docs/level3_plan.md)
+// Level 3, step 1: the Avenger shared, read only
 //---------------------------------------------------------------------------------------
 
 const STRATEGY_SHARE_DELAY = 2.0;   // seconds a player waits on the main menu before the Avenger is sent

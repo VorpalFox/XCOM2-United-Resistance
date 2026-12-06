@@ -15,3 +15,6 @@ obj/
 
 # Generated at each build (tools/write_build_info.ps1)
 UnitedResistance/Src/UnitedResistance/Classes/UR_BuildInfo.uc
+
+# The maintainer's own tooling and notes (remote build and test, Workshop publishing, playtest notes)
+private/

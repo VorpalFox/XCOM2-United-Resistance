@@ -1,6 +1,6 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_StrategyClientListener.uc
-//  PURPOSE: Level 3, step 2 (docs/level3_plan.md): on the host's Avenger, the client sees what it cannot do. Every
+//  PURPOSE: Level 3, step 2: on the host's Avenger, the client sees what it cannot do. Every
 //           change is blocked anyway (UR_StrategyClientRuleset, the safety net); here, on every strategy screen:
 //           - a line at the top: the Avenger is the host's, view only ("reserved to the host" for a few seconds when
 //             the player tries an action);

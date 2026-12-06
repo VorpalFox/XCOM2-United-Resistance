@@ -6,7 +6,38 @@
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
 # tactical save made at the start of an XCOM turn (default "save_UR_Test", in the host's SaveData folder).
-# See docs/DEVELOPMENT.md.
+# See docs/TESTING.md.
+#
+# Options:
+#   -SaveFile        the save the host loads.
+#   -TimeoutMinutes  the games are killed after it; the mod's own watchdog quits 30 s before.
+#   -Clients         1 to 3 clients, one Sandboxie box each (-BoxNames), started 5 s apart. The host waits for all of
+#                    them in its session, on the main menu, before loading the save. Player 2 plays the full scenario;
+#                    players 3 and 4 a short one.
+#   -Latecomer       one more client, in the next box, started once the host's log shows the mission shared: it joins
+#                    during the mission and must get it, with no soldier.
+#   -HostInMission   the host loads the save first, then hosts from the mission (URHost) instead of the HOST button.
+#   -MissionEnd      instead of the scenario: the host leaves the mission from the pause menu, the clients go back to the
+#                    main menu and stay in the session (the host's server restarted if needed), the host loads the save
+#                    again and the second mission is shared with every client.
+#   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it.
+#   -CampaignEnd     with -MissionEnd, on a campaign mission save: the host wins (EndBattle), confirms the mission summary
+#                    (checked on the client too: shown with the host's, no combat interface under it), passes the
+#                    Skyranger screen and the after-action report; the clients follow to the host's Avenger and must
+#                    still be there 45 s later. A final mission ends the game instead: the test fails on it.
+#   -FromAvenger     with -CampaignEnd, on an Avenger save: the clients get the host's Avenger and check it (read-only line,
+#                    greyed controls on every strategy screen, changes of their own soldiers applied by the host,
+#                    reactive screens, dismissing and giving a soldier, bonds with one and two players, pop-ups opened
+#                    with the host and closed freely); the host picks an ordinary mission on the geoscape (adds one if
+#                    there is none), opens the squad screen, prepares the players' soldiers, everybody presses READY,
+#                    the mission is shared; then as -CampaignEnd.
+#   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
+#                    once on each side.
+#   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
+#   -BoxNames, -GamePath, -SandboxBase, -SandboxieStart, -GameArgs   paths and launch options of this PC.
+#
+# Each game writes AUTOTEST PASS / FAIL / INFO lines and an "AUTOTEST RESULT" line to its Launch.log; the script prints
+# them at the end. Camera changes are logged as AUTOTEST CAMERA lines on both sides (only their summary is printed).
 
 param(
     [string]$SaveFile = "save_UR_Test",

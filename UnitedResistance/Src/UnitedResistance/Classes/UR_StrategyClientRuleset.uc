@@ -1,6 +1,6 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_StrategyClientRuleset.uc
-//  PURPOSE: Level 3, step 1 (docs/level3_plan.md): the strategy ruleset of a client on the host's Avenger
+//  PURPOSE: Level 3, step 1: the strategy ruleset of a client on the host's Avenger
 //           (UR_ClientHQGame). The campaign is the host's: every change the client's game tries to make is blocked
 //           here, the single entry point of the strategy layer (the screens submit "change container" states through
 //           `GAMERULES.SubmitGameState, which ends in SubmitGameStates; the geoscape and the HQ updates too). The

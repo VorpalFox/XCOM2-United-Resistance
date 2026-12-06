@@ -3,7 +3,7 @@
 //  PURPOSE: Replaces XComHeadquartersGame, the game class of the Avenger (ModClassOverrides in XComEngine.ini: the
 //           map Avenger_Root always gets this class, the "game=" option is ignored, XComGameInfo.SetGameType).
 //           Exactly the original, except for a client opening the host's Avenger (level 3, step 1,
-//           docs/level3_plan.md; UR_NetSpike.TryLoadStrategy, bIsStrategyClient): like a loaded save without a save
+//           UR_NetSpike.TryLoadStrategy, bIsStrategyClient): like a loaded save without a save
 //           file, the strategy layer is rebuilt from the host's history in memory (XGStrategy.OnLoadedGame, state
 //           LoadingGame), and its ruleset blocks every change (UR_StrategyClientRuleset).
 //---------------------------------------------------------------------------------------

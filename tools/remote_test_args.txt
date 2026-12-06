@@ -1,2 +1,0 @@
-# Runs of tools/remote_test.ps1, one per line: the arguments of autotest.ps1 ("standard": none).
--FromAvenger -SaveFile save_UR_Test_Geoscape

@@ -162,7 +162,7 @@ exec function URJoin(optional string Address = "127.0.0.1", optional int Port = 
 
 /// Close the connection.
 // (dev) Host, in a shared mission: send the full history again to the connected clients (multiplayer study:
-// a player who comes back makes every client receive the full history, see docs/JOURNAL.md)
+// a player who comes back makes every client receive the full history)
 exec function URResendHistory()
 {
 	GetNetSpike().ResendFullHistory();
@@ -192,7 +192,7 @@ exec function URStatus()
 }
 
 //---------------------------------------------------------------------------------------
-// Console commands - technical spike, step 2a (shared mission). See docs/spike2_plan.md.
+// Console commands - technical spike, step 2a (shared mission).
 //---------------------------------------------------------------------------------------
 
 /// (dev) Host, in a tactical mission: share it now with the players not in it (normally automatic).

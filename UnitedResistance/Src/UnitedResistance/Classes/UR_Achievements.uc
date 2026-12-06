@@ -1,6 +1,6 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_Achievements.uc
-//  PURPOSE: Audit S5 (docs/audit_solo_multi.md): the mission achievements in a co-op session. The game's achievement
+//  PURPOSE: The mission achievements in a co-op session. The game's achievement
 //           tracker (X2AchievementTracker, registered by native code) skips the mission ones while a connection exists
 //           (IsSinglePlayerGame false). Here, on the co-op host only, copies of its listeners run instead (registered by
 //           X2EventListener_UnitedResistance, on the same events); an achievement unlocked here is unlocked on the

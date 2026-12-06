@@ -21,6 +21,25 @@
 //                   the mission, gets it (no soldier), then quits.
 //           Results are logged as "AUTOTEST PASS/FAIL/INFO ..." and a final "AUTOTEST RESULT" line.
 //
+//           The client's scenario (RunScenario, one value of Step each; an impossible step is skipped with INFO):
+//             0, 60-63  wait for soldiers from the host; the pause menu's Co-op screen (read only here)
+//             1-5       start state (own slot, our controller, a soldier of ours selected, partner flags), path preview
+//                       and a move (cursor + PerformPath), another soldier selected
+//             28-29     a soldier of another player can't be selected, an action sent for it is refused by the host
+//             6-8       an ability without target from the bar: the input state comes back, the host answers OK
+//             20-27     grenades: one 40 tiles away sent by hand (refused: out of range), one through the UI, one sent by
+//                       hand on a safe tile (the host computes the area itself)
+//             9-11      End turn: ready, our soldiers lose their action points, the turn ends with the host's, enemy turn
+//             12-18     new turn: selection and preview; a shot if an enemy is in sight
+//             30-31     reconnection: the connection cut, back to the main menu, joined again, the mission received again,
+//                       our soldiers and flags back
+//             50-57     hacking (save with a hack target): the client chooses, the host rolls, the result shows here
+//             40-41     players 3 and 4: player 2 leaves and comes back, the mission goes on
+//           -MissionEnd / -CampaignEnd: HostMissionEndTick, ClientMissionEndTick. -FromAvenger: AvengerLaunchTick (host),
+//           AvengerClientTick (client: AvClientStep). tools/autotest.ps1 describes every option.
+//           RecordCamera logs the camera on both sides ("AUTOTEST CAMERA", "frame" is the history index: the same on
+//           both sides) to compare what the host and the client see.
+//
 //  NOTE:    lives across map changes (held by the DLCInfo): no Actor reference here.
 //           Driven every frame by UR_AutoTestRunner (one per map, spawned by UR_AutoTestListener).
 //---------------------------------------------------------------------------------------

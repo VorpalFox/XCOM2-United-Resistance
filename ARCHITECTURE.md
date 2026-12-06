@@ -1,0 +1,200 @@
+# United Resistance: architecture
+
+How the mod is built, for contributors. Players: see the [README](README.md). Each class also starts with a comment that explains its role and the decisions behind it.
+
+## 1. Principles
+
+| Principle | In the code |
+|---|---|
+| **The host is authoritative** | Only the host's game runs the rules (ruleset, AI, randomness, campaign). A client never adds anything to its own history. |
+| **A client joins like loading a save** | The host sends its full game history. The client opens the same map from it: the game takes its "load a save" path and rebuilds everything from the history. |
+| **The client stays in replay** | In a mission, the game's multiplayer replay (`XComMPReplayMgr`) plays the frames the host sends afterwards (partial histories). On the Avenger, the partial histories are simply added to the client's history. |
+| **A client's actions go through the host** | The client's ruleset catches what its interface submits and sends it to the host. The host checks it, **rebuilds** the action and runs it. The result comes back with the next partial history. |
+| **The game's network layer** | `XComGameStateNetworkManager`, the one the game uses for its own multiplayer: direct IP or Steam sockets, "remote commands", history transfers. No transport of our own. |
+| **Official extension points only** | `X2DownloadableContentInfo`, `UIScreenListener`, `ModClassOverrides`, event listeners, delegates of the network manager. No native code, no Highlander. |
+| **Saves stay readable without the mod** | Nothing of the mod is stored in the campaign except unit values of the base game (who plays which soldier). |
+
+## 2. Repository
+
+```
+├── README.md, ARCHITECTURE.md, LICENSE
+├── build.cmd                    command-line build: build.cmd [default|debug]
+├── UnitedResistance.XCOM_sln    ModBuddy solution
+├── .scripts/                    build entry point (build.ps1) and X2ModBuildCommon v1.2.1
+├── tools/
+│   ├── autotest.ps1             automated co-op test (docs/TESTING.md)
+│   └── write_build_info.ps1     writes UR_BuildInfo.uc (the build id) at each build
+├── docs/                        TESTING.md, ROADMAP.md, JOURNAL.md
+└── UnitedResistance/            the mod, as published on the Workshop
+    ├── Config/                  XComEngine.ini (class overrides), XComGame.ini, XComEditor.ini
+    ├── Localization/            UnitedResistance.int (English), .fra (French, UTF-16)
+    └── Src/UnitedResistance/Classes/
+```
+
+`build.cmd` calls X2ModBuildCommon: it copies the SDK's sources, adds the mod's, compiles (about 25 s after the first time) and deploys the mod to the game's `XComGame\Mods\UnitedResistance\`. The remaining 8 warnings come from the game's DLCs.
+
+## 3. A tactical mission
+
+### Session and connection
+
+The co-op session is not tied to a mission. The players join it on the main menu (`UR_ShellListener`: the box at the top right). The host then plays normally, and each mission it plays is shared with the players by itself.
+
+- **Join**: `CreateClient` then `UR_Hello` (player id, build id, gameplay DLCs), repeated every 2 s until the host answers. A command sent before the host has accepted the connection is lost.
+- **Accept or refuse**: the host answers `UR_Welcome` with a slot (0 the host, 1 to 3 the clients), or `UR_Refused` with a reason: different build, different gameplay DLC, game full.
+- **Content check**: DLCs and mods of both sides are compared (`UR_ContentCheck`); a window lists the differences.
+- **Player id**: drawn once and kept in the player's config (`UR_Settings`). The game has no reliable id of its own: a game without Steam is called `SteamworksNotInitialized#…`.
+- **Players** (`UR_Players`): the list of players and their states, indexed by slot.
+- **Addressing**: every command goes to every connection. A client command starts with the sender's slot; a host command starts with the target slot (`-1`: everyone).
+
+### Sharing a mission
+
+1. **Host** (`UR_NetSpike.HostAutoShare`, then `ShareMission`): when players of the session are outside its mission, during the XCOM turn, it sends:
+   - the soldier ownership table,
+   - the full history,
+   - `UR_LoadMission`.
+
+   On the first share, the host waits for the players (`UR_UIWaitPlayers`).
+2. **Client**: once it has both the history and the request, it opens the mission's map with `?game=XComGame.XComMPTacticalGame`.
+   - Only the game classes listed in `XComGameInfo.SetGameType` are accepted there. So the client keeps the multiplayer game class, and the mod replaces the classes it uses: its ruleset (`UR_ClientRuleset`) and its player controller (`UR_MPTacticalController`).
+   - `InitBattle` finds no start state at the top of the history and takes the "load a save" path.
+3. **Client, once the map is loaded** (`UR_ClientTacticalListener` polls until it is):
+   - the replay starts;
+   - the client sends `UR_ClientReady`;
+   - its ruleset becomes interactive.
+
+### Broadcasting (host to clients)
+
+`UR_HostSync`, an actor of the host's map, sends a partial history when all of these hold:
+
+- the history has grown and stayed stable for 0.25 s;
+- no player is loading: frames sent during a load would be lost;
+- the previous send has been acknowledged (`HistoryReceived`, sent by the game's multiplayer ruleset).
+
+Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue at 300 KB/s.
+
+### A client's action
+
+1. **Client**: the interface submits an ability context (moves included). `UR_ClientRuleset` catches it, and `UR_Actions` encodes it into `UR_Action`: ability, source, target, positions, path.
+2. **Host**: `UR_Actions.ExecuteOnHost` checks the action:
+   - the soldier belongs to that player;
+   - the action is available in the host's rules cache;
+   - the target is one of the host's available targets;
+   - an area ability is in range.
+
+   The host then computes the units in the area itself, and calls `ActivateAbility`: it builds its own context, with its own random seed.
+3. **Host to client**: `UR_ActionResult` (`OK`, `refused`, `failed`). The action comes back with the history.
+
+Hacking takes two steps (`UR_UIHackingScreen`). The game reads the chosen reward on the open hacking screen. So the screen opens on both games, and the client's choice is applied on the host's screen (`UR_HackChoice`).
+
+### Soldiers and turns
+
+- **Ownership**: a table in `UR_NetSpike`, from a soldier's ObjectID to a player's slot. ObjectIDs are the same on every side.
+  - Each player selects and plays only their own soldiers: `UR_TacticalController` on the host, `UR_MPTacticalController` and `UR_ClientRuleset` on the clients.
+  - Their soldiers' flags show the player's colour (`UR_UIUnitFlag`).
+  - A unit that appears during the mission goes to the owner of the soldier whose last ability targeted it.
+- **Simultaneous turn** (`UR_TurnSync`): the XCOM turn ends when every player present has pressed End turn.
+  - A player who is ready before the others loses their soldiers' action points, so the ready state cannot be taken back.
+  - `UR_TurnStatusListener` shows who the turn waits for.
+- **Disconnection** (`UR_Players`): a closed connection does not say which player left, so the host takes a roll call (`UR_RollCall`).
+  - A player who does not answer is marked away: the host plays their soldiers.
+  - A client that loses the connection goes back to the main menu, joins again by itself, gets the mission again and gets its soldiers back.
+
+### End of a mission
+
+- **Mission summary**: the client shows its own when the host's appears (`UR_Summary`). The client's replay never reaches the end rule of the game, so `UR_ClientRuleset` shows it and treats the game as over from then on.
+- **The host's server goes down at two moments**, and the clients go back to the main menu and join again (`UR_NetSpike.StartReconnect`):
+  - **Creating a mission**: with a connection open, the game thinks it is a multiplayer game and skips the solo steps (aliens, objectives, intro). So `UR_HostRuleset` closes the server during the creation and reopens it after the intro.
+  - **Leaving a mission**: this goes through the game's `disconnect` command. On the new map, the host takes a roll call (`UR_ServerProbe`) and restarts its server if nobody answers.
+- **Transfer screen**: while a client reconnects, a black screen (`UR_UITransfer`) hides its main menu.
+- **Crash fix**: on the host, `UR_HostRuleset` empties the network manager's list of contexts when the map ends. Otherwise it keeps references to the mission's actors and the game crashes on the next map.
+
+## 4. The campaign: the shared Avenger
+
+When the host is on its Avenger, the players of the session get its campaign:
+
+- **Host** (`UR_NetSpike.HostStrategyTick`): sends the full history, then `UR_LoadStrategy`.
+- **Client**: opens `Avenger_Root`. `UR_HQGame` replaces the Avenger's game class and rebuilds the base from the received history, like a loaded save without a file.
+- **Afterwards**: every change of the host's history goes to the players as a partial history.
+
+### What a client may do
+
+- **Its own soldiers**: armory, loadout, promotions, customization, dismissal, giving a soldier to another player (`UR_UIGiveSoldier`).
+- **Everything else is the host's**: research, building, staff, geoscape, missions.
+- **Who owns a soldier is stored on the soldier**: the player's id, in four unit values of the base game (`UR_Ownership`). A player gets their soldiers back from one session to the next, even in another slot.
+
+| Class | Role |
+|---|---|
+| `UR_StrategyClientRuleset` | The client's strategy ruleset. Every strategy screen changes the campaign through `SubmitGameState`. Here, a change that only touches the player's own soldiers goes to the host; any other change is blocked. |
+| `UR_StrategyChanges` | The host receives a client's changed game state and checks it: only that player's soldiers and their items, and nothing the host changed since the client's history frame. If it passes, the host copies it into a game state of its own and submits it. Actions that are not game states go as commands: dismissal, giving a soldier, a squad slot. |
+| `UR_StrategyClientListener` | On every strategy screen (every 0.25 s, because screens rebuild their controls): the "host's Avenger: view only" line, and the action controls greyed, except on the player's own soldiers. It also rebuilds the open screens when a change arrives (`RefreshOpenScreens`). On the host, it greys the other players' soldiers. |
+| `UR_PostMission` | The host's stage after a mission (after-action report, loot, squad screen, geoscape, departure) goes to the clients. A client opens the same screens: it loads the Avenger like a save, and the game skips these screens on a load. |
+| `UR_UISquadSelect`, `UR_SquadReady` | The host's squad screen on the clients, with the slots split between the players: each player fills their own slots with their own soldiers. Every player has a READY button; the mission leaves when everybody is ready. |
+| `UR_GeoscapeSync` | The time is the host's. A client may look at the geoscape at any time, read only: its own time is paused, it shows the host's clock and flying aircraft, and the map items ignore its clicks. |
+| `UR_AlertSync` | The host's alerts, mission windows and other pop-ups open on the clients. Closing is never shared: each player closes their own copy. A window whose buttons are the host's gets a CLOSE button on the client. Promotion windows are not shared. |
+| `UR_NarrativeSync` | The host's narrative moments (first visit of a room, advisors' lines, movies) play on the clients too. They come from the campaign's objectives, which only run on the host. |
+| `UR_SoldierBonds` | A first bond is confirmed by the players of the two soldiers: by both players when the soldiers belong to two different players. The host keeps the confirmations and forms the bond. |
+| `UR_UIPersonnel_SoldierListItem`, `UR_UISquadSelect_ListItem` | Soldier lists and squad slots in the colour of the soldier's player. |
+
+A full-screen movie stops the host's game loop, so its network too. The connection timeout is raised to 150 s (`Config/XComEngine.ini`) so that the players are not dropped during one.
+
+## 5. Solo rules kept in a session
+
+`IsMultiplayerGame()` is native and becomes true as soon as a connection exists: on the host after `CreateServer`, on a client after `CreateClient`. It cannot be avoided with the game's network layer. The game then applies some multiplayer rules and visuals, even in the host's solo game.
+
+The mod restores the solo behaviour during a co-op session only (`UR_Session.IsCoopSessionActive()`); everywhere else it calls the original code. Most of these overrides are `ModClassOverrides`:
+
+| Area | Override |
+|---|---|
+| Rules | flank crits, Stasis Lance, suppression, Shadowbind (`UR_AbilityToHitCalc_*`, `UR_Effect_*`). Abilities of units that appear during a mission (`UR_HostRuleset`). |
+| Visuals | camera following a unit, flyovers, exit cover (`UR_Action_*`). Overwatch camera, sync visualizations of rare enemies, framing of hidden abilities on the client (`UR_Visualizations`). |
+| Saving | F5 quicksave on the host (`UR_AutosaveMgr`). The clients never save, and F9 stays blocked: it would desync the clients. |
+| Other | first-time tutorial windows (`UR_TacticalController`), the controller's EVAC button, the achievements (`UR_Achievements`: shared with the players). |
+
+Kept as in multiplayer, by choice: no pause during a session; free camera scrolling during the enemy turn on the client.
+
+`ModClassOverrides` do not reach the sub-objects declared in `defaultproperties`, such as the aim calculation shared by the standard shots. The DLCInfo patches those directly in the ability templates at startup (`PatchStandardAimTemplates`, `PatchVisualizationTemplates`, `PatchAbilityRules`).
+
+## 6. Classes at a glance
+
+| Class | Role |
+|---|---|
+| `X2DownloadableContentInfo_UnitedResistance` | Entry point: console commands, template patches, holds `UR_NetSpike`. |
+| `UR_NetSpike` | Lives for the whole game (it survives map changes): connection, the dispatch of every remote command (`OnRemoteCommand`), sharing missions and the campaign. |
+| `UR_Players`, `UR_Settings`, `UR_ContentCheck` | Players and slots, command addressing, roll call. The player's own config. The DLC and mod comparison. |
+| `UR_HostSync`, `UR_HistorySender` | Host: broadcasting the history, throttled sending. |
+| `UR_ClientRuleset`, `UR_MPTacticalController`, `UR_ClientTacticalListener` | Client in a mission: catches its actions, unlocks the interface during the replay, starts the replay. |
+| `UR_Actions`, `UR_UIHackingScreen`, `UR_AbilityRules` | Client actions: network format, checks and execution on the host, hacking. |
+| `UR_Ownership`, `UR_TacticalController`, `UR_UIUnitFlag`, `UR_UICoopScreen` | Who plays which soldier: the table, the stored owner, the selection rules, the flags, the Co-op screen of the pause menu. |
+| `UR_TurnSync`, `UR_TurnStatusListener` | Simultaneous XCOM turn. |
+| `UR_ShellListener`, `UR_HostTacticalListener`, `UR_PauseMenuListener`, `UR_UIWaitPlayers`, `UR_UITransfer` | Menus: the co-op box, automatic sharing, the pause menu's Co-op entry, waiting for the players, the transfer screen. |
+| `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | Host back on the Avenger: the end of the shared mission, and the server check. |
+| `UR_HQGame` and section 4 | The shared Avenger. |
+| `UR_Session`, `UR_HostRuleset`, section 5 | Solo rules kept in a session. |
+| `UR_AutoTest*`, `UR_DlcParts` | The automated test: inactive without its config file ([docs/TESTING.md](docs/TESTING.md)). |
+
+## 7. Pitfalls
+
+- **Global enum values**: the values of any enum of the game are visible everywhere, case-insensitively, and win over a constant of the same name. Our `STATE_READY` was worth 1 (`TcpLink.STATE_Ready`) inside its class. Before naming a constant, search for the name in the game's sources.
+- **No actor reference in an object that outlives the map** (`UR_NetSpike`, the DLCInfo, every `UIScreenListener`): the old map can then not be freed, and the game crashes ("World … not cleaned up by garbage collection"). Find actors and screens again at each call (`AllActors`, `GetFirstInstanceOf`, `GetChildByName`), and set timers on the screen itself.
+- **`ModClassOverrides` apply to the exact class the game creates**, not to its subclasses. The multiplayer game creates `XComMPTacticalController`, so overriding `XComTacticalController` does not reach it. A comment after the `[Engine.Engine]` header silently disables every override.
+- **`ScreenStack.GetScreen(class'X')` finds the exact class only.** An overridden screen is no longer found by the game code that looks it up this way. Search the game for `GetScreen(class'X')` before overriding a screen. In the mod, always use `GetFirstInstanceOf`.
+- **Input during a replay**: `SetInputState` does nothing while `bInReplay` is true; the client forces it.
+- **Roles**: `HasServerConnection()` is true on the host and `HasClientConnection()` on a client, the opposite of what the names suggest.
+- **No delegate for `NotifyConnectionClosed`**: the game then sends everybody back to the main menu. Set `bIgnoreNetworkMessages` on the controller to keep the game from going back to the title screen when a connection closes.
+- **Remote commands and histories arrive in any order**: wait for both when both are needed.
+- **Comparing delegates** recognises a function only if it was bound the same way. When replacing a template's function, also list the template names.
+- **UnrealScript**: no `foreach` over the array a function returns; no dynamic array element passed as `out`.
+- **Console**: it keeps the quotes of string arguments, and it cuts an IP address without quotes at the first dot.
+
+## 8. How to help
+
+New to XCOM 2 modding? The r/xcom2mods guide [Making your first mod](https://www.reddit.com/r/xcom2mods/wiki/wotc_modding/guides/firstmod/) covers the SDK, ModBuddy and the game's sources (`Development/SrcOrig` in the SDK). Then, for this mod:
+
+- **Build**: check the SDK and game paths in `build.cmd`, then run it. ModBuddy works too.
+- **Two games on one PC**: the game refuses a second instance; run it in a [Sandboxie-Plus](https://sandboxie-plus.com/) box. Each box has its own config, hence its own player id. Launch options: `-allowconsole -log -review -noRedscreens`.
+- **Logs**: everything the mod does goes to the `UnitedResistance` channel of `Launch.log`, which is complete only after a normal quit. The game hides its own network logs. To see them, comment out the `Suppress=XCom_Net`, `XCom_NetDebug`, `XCom_Online`, `DevNet` and `DevOnline` lines in the `XComEngine.ini` of your `Documents\My Games\…\Config`.
+- **Automated test**: `tools/autotest.ps1` plays a whole co-op session on one PC (host plus Sandboxie clients) and prints the results ([docs/TESTING.md](docs/TESTING.md)). Run it before a pull request.
+- **Console commands** (with `-allowconsole`): `URHost [port]`, `URJoin "address" [port]`, `URLeave`, `URStatus` (connection state), `URUnits` (soldiers, owners, control).
+- **What to work on**: the [roadmap](docs/ROADMAP.md) and the [issues](https://github.com/VorpalFox/XCOM2-United-Resistance/issues). Bug reports with both players' `Launch.log` help a lot.
+
+Code style: English comments; every class starts with a header that says what it does and why; one decision is explained where it is made, in the code.

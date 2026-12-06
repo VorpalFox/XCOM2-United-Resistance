@@ -1,6 +1,6 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_StrategyChanges.uc
-//  PURPOSE: Level 3, step 4 (docs/level3_plan.md): a client on the host's Avenger changes its own soldiers.
+//  PURPOSE: Level 3, step 4: a client on the host's Avenger changes its own soldiers.
 //
 //           The strategy screens change the campaign with "change container" game states. On a client, its strategy
 //           ruleset (UR_StrategyClientRuleset) forwards the ones that only touch its soldiers to the host instead of
