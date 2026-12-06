@@ -102,3 +102,10 @@ m_strConnecting="Joining the host, one moment..."
 [UR_UIGiveSoldier]
 m_strTitle="GIVE %SOLDIER TO:"
 m_strCancel="CANCEL"
+
+[UR_SoldierBonds]
+m_strTitle="SOLDIER BOND"
+m_strWaiting="Your confirmation of the bond between %SOLDIER1 and %SOLDIER2 is kept. The bond forms once %PLAYER confirms it too."
+m_strProposed="%PLAYER wants to bond %SOLDIER1 and %SOLDIER2. To accept, open the bonds of one of them and confirm the bond."
+m_strFormed="%SOLDIER1 and %SOLDIER2 are now bonded."
+m_strRefused="The bond between %SOLDIER1 and %SOLDIER2 is not possible: they are not your soldiers, or the bond is no longer available."

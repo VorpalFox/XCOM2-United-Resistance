@@ -84,6 +84,9 @@ var int NumScreenRefreshes;           // both: open strategy screens refreshed a
 var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
 var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
+var array<string> BondConfirms;      // host: first-bond confirmations, "soldier|soldier|player slot" (UR_SoldierBonds)
+var int NumBondsFormed;               // host: bonds formed through UR_SoldierBonds
+var int NumBondNotices;               // client: bond notices received from the host
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
@@ -1557,6 +1560,15 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		if (GetRole() == "host")
 			class'UR_StrategyChanges'.static.OnGiveSoldier(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_SoldierBonds'.const.CMD_BOND)
+	{
+		if (GetRole() == "host")
+			class'UR_SoldierBonds'.static.OnReceiveConfirm(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_SoldierBonds'.const.CMD_BOND_NOTICE)
+	{
+		class'UR_SoldierBonds'.static.OnReceiveNotice(RawParams);
 	}
 	else if (Command == class'UR_StrategyChanges'.const.CMD_DISMISS)
 	{

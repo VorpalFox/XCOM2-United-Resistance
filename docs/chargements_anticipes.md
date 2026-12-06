@@ -32,3 +32,5 @@ Question de l'utilisateur : aujourd'hui le client attend que l'hôte ait fini de
 2. La carte chargée d'avance (Avenger → mission, sauvegarde, Trouble-fête : le même mécanisme, la carte d'abord, la bataille à l'arrivée de l'historique).
 3. Mission → Avenger avec la carte d'abord (rend inutile le point 1 du test 4).
 4. L'historique en delta au retour.
+
+Aussi au niveau 3.5 (décision du 2026-12-06) : la **personnalisation réactive** (l'apparence d'un soldat changée par un autre joueur, mise à jour en direct sur un écran ouvert).

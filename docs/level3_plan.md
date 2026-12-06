@@ -35,6 +35,11 @@ D'où l'architecture proposée, symétrique du tactique : le client fait tourner
 - **Une sauvegarde doit rester jouable sans le mod** (un joueur qui le désinstalle continue en solo). Un objet d'état du mod la rendrait illisible : sa classe serait introuvable, et elle reste dans les anciennes images de l'historique même après `RemoveStateObject`. Un « convertisseur » devrait reconstruire tout l'historique : faisable en théorie, mais risqué. Les données du mod vont donc dans des données du jeu de base : valeurs d'unité sur les soldats (étape 3). À vérifier : charger une sauvegarde co-op avec le mod désactivé.
 - Chez le client, toute modification est d'abord **bloquée à la source** (filet de sécurité), puis les boutons d'action sont **retirés ou grisés écran par écran** pour montrer ce qu'il ne peut pas faire ; ils seront remis à mesure que des actions seront permises.
 
+**Fin du niveau 3 (2026-12-06, décision de l'utilisateur)** : une version jouable de bout en bout. Il faut les liens entre soldats et le test Steam sur deux PC ; la personnalisation réactive passe au niveau 3.5.
+
+- **Liens entre soldats** (`UR_SoldierBonds`, `UR_UISoldierBondConfirmScreen`) : le premier lien (« LIER LES SOLDATS ») se décide entre les joueurs des deux soldats. Deux soldats d'un même joueur : ce joueur confirme seul. Deux joueurs : chacun confirme, dans n'importe quel ordre, le lien se forme à la deuxième confirmation ; une fenêtre dit à chacun où on en est (en attente de l'autre, proposé par l'autre, formé). L'hôte garde les confirmations et forme le lien. Les niveaux suivants se forment par la formation au centre de rétablissement (emplacements de salle : à l'hôte), inchangés.
+- **Bilan de fin de mission chez le client** : l'interface de combat (barre d'actions, drapeaux des unités, bandeau de tour) revenait sous le bilan ; elle est remasquée à chaque image tant que le bilan est affiché.
+
 ## Feuille de route
 
 | # | Étape | État |
@@ -187,9 +192,9 @@ Fait le jour même (test `-FromAvenger` : hôte 59/0, client 88/0) :
 - **Grille des salles** rafraîchie quand l'autre côté construit.
 
 À faire plus tard :
-- **Liens entre soldats** : deux soldats d'un même joueur, ce joueur crée le lien ; de deux joueurs différents, les deux peuvent le proposer et les deux doivent confirmer.
-- **Personnalisation réactive** : ne marche pas encore (secondaire).
-- **Fin de mission chez le client** : l'interface de combat reste sous le bilan ; le passage par le menu entre mission et Avenger, dans les deux sens (chantier fluidité, prioritaire selon l'utilisateur).
+- ✅ **Liens entre soldats** (2026-12-06) : voir plus bas.
+- **Personnalisation réactive** : ne marche pas encore ; passée au niveau 3.5 (décision du 2026-12-06).
+- **Fin de mission chez le client** : l'interface de combat reste sous le bilan (✅ 2026-12-06, voir plus bas) ; le passage par le menu entre mission et Avenger, dans les deux sens (chantier fluidité, prioritaire selon l'utilisateur).
 
 **Règle des fenêtres (2026-12-05, après le test 3 bis)** : l'**ouverture** d'une fenêtre suit l'hôte par défaut (exceptions au cas par cas : promotions), la **fermeture** n'est jamais partagée : chacun ferme la sienne. Les fenêtres superposées du jeu (`UR_StrategyClientListener.IsOverlayScreen` : alertes, butins, rapport de recherche, faction, fin de mois, Élus, ordres de la résistance) gardent chez le client leurs propres boutons et ont toutes un bouton « FERMER » en haut, sous la ligne « Avenger de l'hôte » (en bas, il n'était pas vu : deux fenêtres de faction bloquaient le client). L'écran des butins ne se ferme plus avec celui de l'hôte. « Donner le soldat » : une entrée « JOUEUR : … » en dernière ligne de la fiche du soldat (après « Renvoyer » : le jeu reconnaît ses entrées à leur place ; avant, elle aurait déclenché le renvoi).
 

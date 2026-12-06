@@ -104,6 +104,7 @@ static function bool IsFreeScreen(UIScreen Screen)
 		|| (IsOverlayScreen(Screen) && UIStrategyPolicy(Screen) == none) // overlays: their own buttons only close them
 		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
 		|| UIPersonnel_Armory(Screen) != none
+		|| UISoldierBondScreen(Screen) != none || UISoldierBondConfirmScreen(Screen) != none || UISoldierBondAlert(Screen) != none // bonds: our players' (UR_SoldierBonds)
 		|| (Screen.Class == class'UIPersonnel' && UIPersonnel(Screen).onSelectedDelegate == none) // a soldier list to look at
 		|| Screen.IsA('UIKeybindingsPCScreen') || Screen.IsA('UISaveGame') || Screen.IsA('UILoadGame') || Screen.IsA('UITutorialBox')
 		|| Screen.IsA('UIRedScreen') || Screen.IsA('UIProgressDialogue') || Screen.IsA('UINarrativeCommLink');

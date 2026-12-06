@@ -52,7 +52,7 @@ const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hac
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
-const AV_CLIENT_DONE = 27;
+const AV_CLIENT_DONE = 31;
 const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
@@ -79,8 +79,11 @@ var int AvClientStep;          // client on the host's Avenger (AvengerClientTic
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
 var int AvGiveID;              // AvengerClientTick: our soldier given to the next player
+var int AvBondA, AvBondB;      // AvengerClientTick: the two soldiers of the bond being tested (27 to 30)
+var int AvBondNotices;         // AvengerClientTick: bond notices received before the test
 var int AvDismissID, AvHostSoldierID; // AvengerClientTick: our soldier dismissed, the host's soldier we try to dismiss
 var bool bCheckedClientSummary; // client, mission end: its summary checked against the host's
+var float ClientSummaryTime;    // client, mission end: when the summary showed (0: combat interface checked under it)
 var bool bHostNarrativePlayed;  // host on the Avenger: TEST_NARRATIVE played
 var int HostCustomizeStep;     // host on the Avenger: the player's soldier's customization watched while the player renames it (1 armory, 2 customization)
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
@@ -3304,8 +3307,196 @@ function AvengerClientTick(XComPlayerController PC)
 			$ class'UR_Players'.static.SlotName(class'UR_Ownership'.static.OwnerSlotOf(AvGiveID)) $ ")");
 		if (Armory != none)
 			Armory.CloseScreen();
-		AvClientStep = AV_CLIENT_DONE;
+		AvClientStep = 27;
+		AvClientTime = Elapsed;
 		break;
+	case 27:
+	case 29:
+		// Soldier bonds (UR_SoldierBonds): 27, one of ours and one of the host's (both players confirm, the host's test
+		// confirms once ours is in, HostBondTick); 29, two of ours (our confirmation alone).
+		if (Elapsed - AvClientTime < 2)
+			return;
+		CloseDialogs(PC);
+		if (!PickBondPair(AvClientStep == 27))
+		{
+			Info("client avenger: no pair of soldiers able to bond (" $ (AvClientStep == 27 ? "ours and the host's" : "both ours") $ "), not tested");
+			AvClientStep = AvClientStep == 27 ? 29 : AV_CLIENT_DONE;
+			AvClientTime = Elapsed;
+			break;
+		}
+		AvBondNotices = GetSpike().NumBondNotices;
+		HQPres.UISoldierBondConfirm(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AvBondA)), XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AvBondB)));
+		if (!Check(UR_UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen')) != none,
+			"client avenger: the bond confirmation is ours (UR_UISoldierBondConfirmScreen)"))
+		{
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
+		Check(IsFreeTop(PC), "client avenger: the bond confirmation is not greyed here");
+		UR_UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen')).ConfirmClicked(none);
+		AvClientStep = AvClientStep == 27 ? 28 : 30;
+		AvClientTime = Elapsed;
+		break;
+	case 28:
+	case 30:
+		if (!AreBonded(AvBondA, AvBondB))
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the bond " $ AvBondA $ " - " $ AvBondB $ " was not formed within 20 s (see the log)");
+				CloseDialogs(PC);
+				AvClientStep = AvClientStep == 28 ? 29 : AV_CLIENT_DONE;
+				AvClientTime = Elapsed;
+			}
+			return;
+		}
+		if (AvClientStep == 28)
+			Pass("client avenger: a bond between our soldier and the host's formed once both players confirmed ("
+				$ (GetSpike().NumBondNotices - AvBondNotices) $ " notice(s) here, " $ int(Elapsed - AvClientTime) $ " s)");
+		else
+			Pass("client avenger: a bond between two of our soldiers formed on our confirmation alone (" $ int(Elapsed - AvClientTime) $ " s)");
+		if (AvClientStep == 28)
+			Check(GetSpike().NumBondNotices - AvBondNotices >= 2, "client avenger: we were told the host's confirmation was awaited, then that the bond formed");
+		CloseDialogs(PC);
+		AvClientStep = AvClientStep == 28 ? 29 : AV_CLIENT_DONE;
+		AvClientTime = Elapsed;
+		break;
+	}
+}
+
+/// Client, bond test: two soldiers without a bond, able to bond now: one of ours and one of the host's (bMixed), or
+/// two of ours.
+function bool PickBondPair(bool bMixed)
+{
+	local array<XComGameState_Unit> Units;
+	local StateObjectReference BondRef;
+	local int Idx, Other, NumOwn, NumOthers, NumEntries, BestCohesion, BondIndex;
+
+	GetCrewUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (!Units[Idx].IsSoldier() || !class'UR_StrategyClientListener'.static.IsOwnSoldier(Units[Idx].ObjectID) || Units[Idx].HasSoldierBond(BondRef))
+			continue;
+		++NumOwn;
+		for (Other = 0; Other < Units.Length; ++Other)
+		{
+			if (Other == Idx || !Units[Other].IsSoldier() || class'UR_StrategyClientListener'.static.IsOwnSoldier(Units[Other].ObjectID) == bMixed
+				|| (bMixed && class'UR_Ownership'.static.OwnerSlotOf(Units[Other].ObjectID) != class'UR_Players'.const.HOST_SLOT))
+				continue;
+			++NumOthers;
+			BondIndex = Units[Idx].AllSoldierBonds.Find('Bondmate', Units[Other].GetReference());
+			if (BondIndex != INDEX_NONE)
+			{
+				++NumEntries;
+				BestCohesion = Max(BestCohesion, Units[Idx].AllSoldierBonds[BondIndex].Cohesion);
+			}
+			if (!class'X2StrategyGameRulesetDataStructures'.static.CanHaveBondAtLevel(Units[Idx], Units[Other], 1))
+				continue;
+			AvBondA = Units[Idx].ObjectID;
+			AvBondB = Units[Other].ObjectID;
+			Info("client avenger: bond test between " $ Units[Idx].GetFullName() $ " (ours) and " $ Units[Other].GetFullName()
+				$ (bMixed ? " (the host's)" : " (ours)"));
+			return true;
+		}
+	}
+	Info("client avenger: bond pairs: " $ NumOwn $ " soldier(s) of ours without a bond, " $ NumOthers $ " candidate pair(s), "
+		$ NumEntries $ " with a bond entry, best cohesion " $ BestCohesion $ " (needed: " $ class'X2StrategyGameRulesetDataStructures'.default.CohesionThresholds[1] $ ")");
+	return false;
+}
+
+static function bool AreBonded(int UnitID1, int UnitID2)
+{
+	local XComGameState_Unit Unit;
+	local StateObjectReference BondRef;
+
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID1));
+	return Unit != none && Unit.HasSoldierBond(BondRef) && BondRef.ObjectID == UnitID2;
+}
+
+/// The top screen is not greyed by the read-only Avenger.
+static function bool IsFreeTop(XComPlayerController PC)
+{
+	return class'UR_StrategyClientListener'.static.IsFreeScreen(PC.Pres.ScreenStack.GetCurrentScreen());
+}
+
+/// Closes the dialog boxes on screen (the bond notices), as with their button.
+static function CloseDialogs(XComPlayerController PC)
+{
+	local UIDialogueBox DialogBox;
+	local int Count;
+
+	DialogBox = UIDialogueBox(PC.Pres.ScreenStack.GetScreen(class'UIDialogueBox'));
+	while (DialogBox != none && DialogBox.ShowingDialog() && Count++ < 5)
+		DialogBox.OnCancel();
+}
+
+/// Host, bond test: every pair of crew soldiers without a bond reaches the first bond's cohesion.
+function PrepareBondCohesion()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState NewGameState;
+	local XComGameState_Unit UnitA, UnitB;
+	local StateObjectReference BondRef;
+	local int Idx, Other, Count;
+
+	GetCrewUnits(Units);
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: soldiers ready to bond");
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (!Units[Idx].IsSoldier() || Units[Idx].HasSoldierBond(BondRef))
+			continue;
+		for (Other = Idx + 1; Other < Units.Length; ++Other)
+		{
+			if (!Units[Other].IsSoldier() || Units[Other].HasSoldierBond(BondRef))
+				continue;
+			UnitA = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[Idx].ObjectID));
+			UnitB = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[Other].ObjectID));
+			class'X2StrategyGameRulesetDataStructures'.static.ModifySoldierCohesion(UnitA, UnitB, 1000, true);
+			if (class'X2StrategyGameRulesetDataStructures'.static.CanHaveBondAtLevel(UnitA, UnitB, 1))
+				++Count;
+		}
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	Info("avenger: " $ Count $ " pair(s) of soldiers can bond, for the player's test");
+	// The player's soldiers so far go (dismissed, given) before its bond test: three more, from the end of the crew.
+	Count = 0;
+	for (Idx = Units.Length - 1; Idx >= 0 && Count < 3; --Idx)
+	{
+		if (!Units[Idx].IsSoldier() || Units[Idx].HasSoldierBond(BondRef) || Units[Idx].AllSoldierBonds.Length == 0
+			|| class'UIUtilities_Strategy'.static.GetXComHQ().Squad.Find('ObjectID', Units[Idx].ObjectID) != INDEX_NONE // (the host's: its armory is checked read only)
+			|| class'UR_Ownership'.static.OwnerSlotOf(Units[Idx].ObjectID) != class'UR_Players'.const.HOST_SLOT)
+			continue;
+		class'UR_Ownership'.static.SetPlannedOwner(Units[Idx].ObjectID, 1);
+		++Count;
+	}
+	Info("avenger: " $ Count $ " more soldier(s) for the player, for its bond test");
+}
+
+/// Host, bond test: a pair the player confirmed, with one of our soldiers: we confirm it too (our confirmation screen).
+function HostBondTick(XComPlayerController PC)
+{
+	local UR_NetSpike Spike;
+	local array<string> Parts;
+	local int Idx, UnitID1, UnitID2;
+
+	Spike = GetSpike();
+	for (Idx = 0; Idx < Spike.BondConfirms.Length; ++Idx)
+	{
+		Parts = SplitString(Spike.BondConfirms[Idx], "|");
+		UnitID1 = int(Parts[0]);
+		UnitID2 = int(Parts[1]);
+		if (int(Parts[2]) == class'UR_Players'.const.HOST_SLOT || Spike.BondConfirms.Find(UnitID1 $ "|" $ UnitID2 $ "|0") != INDEX_NONE
+			|| (class'UR_Ownership'.static.OwnerSlotOf(UnitID1) != class'UR_Players'.const.HOST_SLOT && class'UR_Ownership'.static.OwnerSlotOf(UnitID2) != class'UR_Players'.const.HOST_SLOT))
+			continue;
+		CloseDialogs(PC); // (the player's proposal)
+		Check(!AreBonded(UnitID1, UnitID2), "avenger: the bond the player confirmed waits for ours (" $ UnitID1 $ " - " $ UnitID2 $ ")");
+		XComHQPresentationLayer(PC.Pres).UISoldierBondConfirm(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID1)),
+			XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID2)));
+		if (UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen')) != none)
+			UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen')).ConfirmClicked(none);
+		Check(AreBonded(UnitID1, UnitID2), "avenger: the bond formed at our confirmation, the player's second");
+		CloseDialogs(PC); // (bond formed)
+		return;
 	}
 }
 
@@ -3525,6 +3716,7 @@ function AvengerLaunchTick()
 	local string Reason;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	HostBondTick(PC);
 	switch (AvStep)
 	{
 	case 0:
@@ -3540,6 +3732,8 @@ function AvengerLaunchTick()
 				class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(0).ObjectID, 1);
 			// And a soldier with a promotion to choose (ranked up here if needed): the player buys an ability.
 			GivePromotableSoldier();
+			// Soldier bonds: every pair of soldiers without a bond can bond now (the player tests it, HostBondTick).
+			PrepareBondCohesion();
 		}
 		// Reactivity: the player's soldier's customization stays open here while the player renames it (AvengerClientTick).
 		if (HostAvengerSince > 0 && HostCustomizeStep == 0 && Elapsed - HostAvengerSince > 2)
@@ -3935,6 +4129,12 @@ function ClientMissionEndTick()
 			{
 				bCheckedClientSummary = true;
 				Check(UR_ClientRuleset(`TACTICALRULES).bHostSummaryShown, "mission end: the summary shown here when the host's came on screen");
+				ClientSummaryTime = Elapsed;
+			}
+			if (ClientSummaryTime > 0 && Elapsed - ClientSummaryTime > 3)
+			{
+				ClientSummaryTime = 0;
+				Check(class'UR_ClientRuleset'.static.VisibleCombatUI() == "", "mission end: no combat interface under the summary (3 s after it; shown: " $ class'UR_ClientRuleset'.static.VisibleCombatUI() $ ")");
 			}
 			if (WaitTime > 240)
 			{

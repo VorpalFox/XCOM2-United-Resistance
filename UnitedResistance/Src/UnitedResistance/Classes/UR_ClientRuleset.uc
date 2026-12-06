@@ -126,6 +126,56 @@ function CheckMissionEnd()
 	else
 		`PRES.UIMissionSummaryScreen();
 	HideSummaryButtons();
+	HideCombatUI();
+	SetTimer(0.25, true, nameof(HideCombatUI)); // (its own timer: EnsurePlayerControl stops with the interactivity)
+}
+
+/// The game is over here once the summary shows: the unit flags and the combat HUD no longer show themselves again
+/// (UIUnitFlagManager.Show, UITacticalHUD; the client's replay never reaches the end rule of the host's ruleset).
+simulated function bool HasTacticalGameEnded()
+{
+	return bMissionEndShown || super.HasTacticalGameEnded();
+}
+
+/// Under the summary, the combat interface stays hidden (the game hides it when it shows the summary; here the unit
+/// flags came back under it: playtest 3). Every 0.25 s until the map goes.
+function HideCombatUI()
+{
+	local XComPresentationLayer TacticalPres;
+
+	TacticalPres = `PRES;
+	if (TacticalPres == none)
+		return;
+	if (TacticalPres.m_kTacticalHUD != none && TacticalPres.m_kTacticalHUD.bIsVisible)
+	{
+		TacticalPres.m_kTacticalHUD.Hide();
+		`log("ClientRuleset: the combat interface came back under the summary, hidden",, 'UnitedResistance');
+	}
+	if (TacticalPres.m_kUnitFlagManager != none && TacticalPres.m_kUnitFlagManager.bIsVisible)
+	{
+		TacticalPres.m_kUnitFlagManager.Hide();
+		`log("ClientRuleset: the unit flags came back under the summary, hidden",, 'UnitedResistance');
+	}
+	if (TacticalPres.m_kTurnOverlay != none && TacticalPres.m_kTurnOverlay.bIsVisible)
+		TacticalPres.m_kTurnOverlay.Hide();
+}
+
+/// (automated test) What of the combat interface shows ("" when nothing).
+static function string VisibleCombatUI()
+{
+	local XComPresentationLayer TacticalPres;
+	local string Visible;
+
+	TacticalPres = `PRES;
+	if (TacticalPres == none)
+		return "no presentation layer";
+	if (TacticalPres.m_kTacticalHUD != none && TacticalPres.m_kTacticalHUD.bIsVisible)
+		Visible $= "tactical HUD ";
+	if (TacticalPres.m_kUnitFlagManager != none && TacticalPres.m_kUnitFlagManager.bIsVisible)
+		Visible $= "unit flags ";
+	if (TacticalPres.m_kTurnOverlay != none && TacticalPres.m_kTurnOverlay.bIsVisible)
+		Visible $= "turn overlay";
+	return Visible;
 }
 
 /// The summary's Continue and poster buttons: the host moves everyone on (here they only hid our own summary); the screen
