@@ -203,3 +203,5 @@ Fait le jour même (test `-FromAvenger` : hôte 59/0, client 88/0) :
 
 À faire : rester sur le bilan de fin de mission jusqu'au chargement de l'Avenger (sans repasser par le menu) : voir le journal.
 
+**Test 5 (2026-12-06)** : la teinte des listes validée par l'utilisateur. Corrigé : légende des couleurs en haut à droite des listes de soldats (sur l'interface 2D de l'Avenger) ; ligne « prêts / en attente » en haut à droite de l'écran d'escouade, sur un fond (en bas, elle passait derrière les soldats) ; écran de transfert agrandi (il ne couvrait pas tout l'écran) ; **départ du Skyranger chez le client** : nouvelle étape `STAGE_DEPARTURE` (l'écran d'escouade de l'hôte, lancé, encore là pendant l'animation) : le client joue la même animation (l'événement de la scène `PreM_GoToDeparture`, sans les états de l'hôte) et ne rejoint le géoscape qu'à la fin (avant, il y arrivait tout de suite et attendait) ; au géoscape, « EN ATTENTE DU LANCEMENT DE LA MISSION PAR L'HÔTE » chez le client (la confirmation est à l'hôte). Reste pour le niveau 3 : les bugs du géoscape (à détailler par l'utilisateur).
+

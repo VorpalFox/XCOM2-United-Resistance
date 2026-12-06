@@ -129,6 +129,22 @@ simulated function CloseScreen()
 	super.CloseScreen();
 }
 
+/// Client, the host launched the mission: the departure's animation, as UISquadSelect.CloseScreen does when launched
+/// (the scene's remote event; without its game states: the host's), the screen hidden until the host's geoscape.
+simulated function DepartLikeHost()
+{
+	local XComGameState_MissionSite MissionState;
+
+	MissionState = GetMissionState();
+	if (MissionState != none && !MissionState.GetMissionSource().bRequiresSkyrangerTravel)
+		`XCOMGRI.DoRemoteEvent('PreM_GoToAvengerDefense');
+	else
+		`XCOMGRI.DoRemoteEvent('PreM_GoToDeparture');
+	if (`HQPRES != none)
+		`HQPRES.m_kAvengerHUD.NavHelp.ClearButtonHelp();
+	Hide();
+}
+
 /// Client: no navigation help (Back, strip the gear...: the host's).
 simulated function UpdateNavHelp()
 {

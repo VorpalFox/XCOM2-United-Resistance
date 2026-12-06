@@ -27,6 +27,7 @@ static function UpdatePanel(UISquadSelect Squad, bool bReady, string LineText, d
 {
 	local UIButton Button;
 	local UIText Line;
+	local UIBGBox Background;
 
 	Button = UIButton(Squad.GetChildByName('UR_ReadyButton', false));
 	Line = UIText(Squad.GetChildByName('UR_ReadyLine', false));
@@ -35,9 +36,14 @@ static function UpdatePanel(UISquadSelect Squad, bool bReady, string LineText, d
 		Button = Squad.Spawn(class'UIButton', Squad).InitButton('UR_ReadyButton', default.m_strReady, OnClicked);
 		Button.AnchorBottomRight();
 		Button.SetPosition(-330, -150);
+		// at the top right, on a background (playtest 4: at the bottom it showed behind the soldiers)
+		Background = Squad.Spawn(class'UIBGBox', Squad).InitBG('UR_ReadyBG', 0, 0, 620, 70);
+		Background.AnchorTopRight();
+		Background.SetPosition(-650, 110);
+		Background.SetAlpha(80);
 		Line = Squad.Spawn(class'UIText', Squad).InitText('UR_ReadyLine');
-		Line.AnchorBottomRight();
-		Line.SetPosition(-620, -110);
+		Line.AnchorTopRight();
+		Line.SetPosition(-640, 118);
 		Line.SetWidth(600);
 	}
 	if (Button.Text != (bReady ? default.m_strNotReady : default.m_strReady))

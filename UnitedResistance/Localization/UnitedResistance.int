@@ -66,6 +66,7 @@ m_strOnlyPlayer="Only %PLAYER has: %LIST"
 
 [UR_GeoscapeSync]
 m_strHostOnGeoscape="%PLAYER IS ON THE GEOSCAPE"
+m_strWaitingLaunch="WAITING FOR THE HOST TO LAUNCH THE MISSION"
 
 [UR_Players]
 m_strHost="Host"
@@ -80,6 +81,7 @@ m_strButton="CO-OP SOLDIERS"
 [UR_StrategyClientListener]
 m_strGiveTo="PLAYER: %PLAYER"
 m_strOtherPlayer="Another player's soldier"
+m_strLegend="PLAYERS' COLOURS"
 m_strReadOnly="HOST'S AVENGER: VIEW ONLY"
 m_strHostOnly="Reserved to the host"
 

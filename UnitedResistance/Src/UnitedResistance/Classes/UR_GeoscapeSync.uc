@@ -18,6 +18,7 @@ const CMD_ON_GEOSCAPE = "UR_OnGeoscape"; // C -> H (slot): int 1 on the geoscape
 const CMD_MOVERS = "UR_Movers";         // H -> C (all): int count, then per airship in flight: int id, string x,y,z,pitch,yaw,roll (G3)
 const MOVERS_INTERVAL = 0.25;
 
+var localized string m_strWaitingLaunch; // client on the geoscape, the mission launched: the host confirms it
 var localized string m_strHostOnGeoscape; // "%PLAYER" (the host): client, while the host is on the geoscape and we are not
 
 //---------------------------------------------------------------------------------------

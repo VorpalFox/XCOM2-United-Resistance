@@ -23,8 +23,9 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	super.InitScreen(InitController, InitMovie, InitName);
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Background = Spawn(class'UIPanel', self).InitPanel('UR_TransferBG', class'UIUtilities_Controls'.const.MC_GenericPixel);
-	Background.SetPosition(0, 0);
-	Background.SetSize(Movie.UI_RES_X, Movie.UI_RES_Y);
+	// (well past the screen's edges: the UI's area is not the whole screen on every aspect ratio; playtest 4)
+	Background.SetPosition(-2000, -2000);
+	Background.SetSize(Movie.UI_RES_X + 4000, Movie.UI_RES_Y + 4000);
 	Background.SetColor("000000");
 	Title = Spawn(class'UIText', self).InitText('UR_TransferTitle');
 	Title.SetPosition(Movie.UI_RES_X / 2 - 600, Movie.UI_RES_Y / 2 - 40);

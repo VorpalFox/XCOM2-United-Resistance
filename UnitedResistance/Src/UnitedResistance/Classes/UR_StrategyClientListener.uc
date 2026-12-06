@@ -26,6 +26,7 @@ const MAX_DEPTH = 40;    // the panels' tree is walked through ChildPanels (only
 var localized string m_strReadOnly;   // the line on every screen
 var localized string m_strHostOnly;   // the warning after an action, and the greyed entries' tooltip
 var localized string m_strGiveTo;     // host, soldier detail: "%PLAYER" (the soldier's player; a click gives it to the next)
+var localized string m_strLegend;     // soldier lists: the colours' legend title
 var localized string m_strOtherPlayer; // a soldier of another player (greyed in the picker)
 
 // The armory screens' soldier, by screen (its name: no reference kept): from another player's soldier to ours (the
@@ -85,6 +86,7 @@ function Poll()
 	{
 		for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 			HostApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
+		UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
 		return;
 	}
 	if (!IsStrategyClient())
@@ -92,6 +94,7 @@ function Poll()
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 		ApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
 	UpdateDismissButton(XComHQPresentationLayer(PC.Pres));
+	UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
 }
 
 /// Screens left as they are: only for looking around (or closing).
@@ -325,6 +328,49 @@ function UpdateDismissButton(XComHQPresentationLayer Pres)
 		Button.Hide();
 }
 
+/// Soldier lists (their entries tinted with the players' colours): the legend at the top right, on the Avenger's HUD
+/// (2D: the lists are on a 3D plane, where our panels are not shown).
+function UpdateColourLegend(XComHQPresentationLayer Pres)
+{
+	local UIPanel LegendBox;
+	local UIText Legend;
+	local array<int> Slots;
+	local string Text;
+	local int Idx;
+	local bool bShow;
+
+	if (Pres == none || Pres.m_kAvengerHUD == none || !Pres.m_kAvengerHUD.bIsInited)
+		return;
+	bShow = UIPersonnel(Pres.ScreenStack.GetCurrentScreen()) != none && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession();
+	LegendBox = Pres.m_kAvengerHUD.GetChildByName('UR_LegendBox', false);
+	if (LegendBox == none)
+	{
+		if (!bShow)
+			return;
+		LegendBox = Pres.m_kAvengerHUD.Spawn(class'UIPanel', Pres.m_kAvengerHUD).InitPanel('UR_LegendBox');
+		LegendBox.AnchorTopRight();
+		LegendBox.SetPosition(-330, 130);
+		Pres.m_kAvengerHUD.Spawn(class'UIBGBox', LegendBox).InitBG('UR_LegendBG', 0, 0, 310, 70).SetAlpha(80);
+		Legend = Pres.m_kAvengerHUD.Spawn(class'UIText', LegendBox).InitText('UR_LegendText');
+		Legend.SetPosition(12, 8);
+		Legend.SetWidth(290);
+	}
+	if (!bShow)
+	{
+		if (LegendBox.bIsVisible)
+			LegendBox.Hide();
+		return;
+	}
+	class'UR_Ownership'.static.GetAssignableSlots(Slots);
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+		Text $= (Idx == 0 ? "" : "   ") $ class'UR_Players'.static.ColoredSlotLabel(Slots[Idx]);
+	Legend = UIText(LegendBox.GetChildByName('UR_LegendText', false));
+	if (Legend != none)
+		Legend.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(default.m_strLegend, eUIState_Header, 18) $ "<br/>" $ class'UIUtilities_Text'.static.GetSizedText(Text, 22));
+	if (!LegendBox.bIsVisible)
+		LegendBox.Show();
+}
+
 /// (automated test) The CLOSE button of the overlay on top, if shown.
 static function UIButton FindDismissButton()
 {
@@ -520,7 +566,7 @@ static function UIListItemString GiveEntry(UIArmory_MainMenu Screen)
 static function bool IsOurPanel(UIPanel Panel)
 {
 	return Panel.MCName == 'UR_ReadOnlyLine' || Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_ReadyButton'
-		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_DismissButton';
+		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_ReadyBG' || Panel.MCName == 'UR_DismissButton';
 }
 
 function OnHostReadyClicked(UIButton Button)
@@ -964,10 +1010,12 @@ static function ShowHostOnlyWarning()
 function UpdateJoinButton(UIScreen Screen)
 {
 	local UIText Line;
-	local bool bShow;
+	local string Text;
+	local bool bShow, bWaitLaunch;
 
 	Line = UIText(Screen.GetChildByName('UR_JoinGeoscape', false));
-	bShow = class'UR_GeoscapeSync'.static.ShouldShowHostOnGeoscape() && Screen.Movie != none && Screen.Movie.Pres != none
+	bWaitLaunch = UIStrategyMap(Screen) != none && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadLaunched;
+	bShow = (bWaitLaunch || class'UR_GeoscapeSync'.static.ShouldShowHostOnGeoscape()) && Screen.Movie != none && Screen.Movie.Pres != none
 		&& Screen == Screen.Movie.Pres.ScreenStack.GetCurrentScreen();
 	if (Line == none)
 	{
@@ -977,9 +1025,12 @@ function UpdateJoinButton(UIScreen Screen)
 		Line.AnchorTopCenter();
 		Line.SetPosition(-400, 34);
 		Line.SetWidth(800);
-		Line.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(Repl(class'UR_GeoscapeSync'.default.m_strHostOnGeoscape, "%PLAYER",
-			class'UR_Players'.static.ColoredSlotLabel(class'UR_Players'.const.HOST_SLOT)), eUIState_Warning, 24));
 	}
+	// the host on the geoscape (we are not); or, the mission launched, us on it: the host confirms the mission (playtest 4)
+	Text = bWaitLaunch ? class'UR_GeoscapeSync'.default.m_strWaitingLaunch : Repl(class'UR_GeoscapeSync'.default.m_strHostOnGeoscape, "%PLAYER",
+		class'UR_Players'.static.ColoredSlotLabel(class'UR_Players'.const.HOST_SLOT));
+	if (Line.HtmlText != class'UIUtilities_Text'.static.GetColoredText(Text, eUIState_Warning, 24))
+		Line.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(Text, eUIState_Warning, 24));
 	if (bShow)
 		Line.Show();
 	else

@@ -17,6 +17,7 @@ const STAGE_AFTER_ACTION = 1;
 const STAGE_LOOT = 2;
 const STAGE_SQUAD = 3;         // the squad screen (level 3, step 5, UR_UISquadSelect)
 const STAGE_GEOSCAPE = 4;      // the geoscape: the host's time and map (the client follows, its time paused)
+const STAGE_DEPARTURE = 5;     // the mission launched from the squad screen: the soldiers board the Skyranger (its screen hidden, still there)
 const CMD_GEOSCAPE_TIME = "UR_GeoTime"; // H -> C (all): int year, month, day, seconds of the day (the host's geoscape clock)
 const TIME_SEND_INTERVAL = 0.5;
 
@@ -35,6 +36,8 @@ static function int HostStage()
 	// (not bIsVisible: it hides for a moment during the walk-up of the squad; bLaunched: hidden, the mission goes)
 	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none && !UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).bLaunched)
 		return STAGE_SQUAD;
+	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none)
+		return STAGE_DEPARTURE; // (the departure's animation: the screen goes when it ends)
 	if (Pres.StrategyMap2D != none) // (set when the geoscape opens, none when it closes)
 		return STAGE_GEOSCAPE;
 	return STAGE_NONE;
@@ -56,8 +59,8 @@ static function HostTick(bool bAlways)
 	class'UR_NarrativeSync'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
-	if (Stage == STAGE_AFTER_ACTION || Stage == STAGE_LOOT)
-		Spike.bSquadLaunched = false; // (the next mission's)
+	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE)
+		Spike.bSquadLaunched = false; // (the flight to the mission is over: back on the Avenger, a new squad screen, the next mission)
 	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey
 		&& Spike.bSquadLaunched == Spike.HostSquadLaunchedSent && !bAlways)
 		return;
@@ -261,12 +264,22 @@ static function ClientTick()
 	Shown = Spike.ClientPostMissionShown;
 	if (Target == Shown)
 		return;
+	// The mission launched (UR_SquadReady): the same departure here (the soldiers board the Skyranger, playtest 4: the
+	// client went straight to the geoscape and waited for the host's animation); its geoscape when the host's comes. (Before the
+	// history's wait below: the departure needs nothing of it.)
+	if (Target == STAGE_DEPARTURE && Shown == STAGE_SQUAD && UR_UISquadSelect(Squad) != none && Squad.bIsVisible)
+	{
+		`log("PostMission: the host's soldiers board the Skyranger, ours too",, 'UnitedResistance');
+		UR_UISquadSelect(Squad).DepartLikeHost();
+		Spike.ClientPostMissionShown = Target;
+		return;
+	}
 	// The host's stage comes before the history it goes with (measured: the squad screen opened here on the previous
 	// mission, its squad not filled yet): open the screens once our history is as far as the host's was.
 	if (Target != STAGE_NONE && `XCOMHISTORY.GetNumGameStates() < Spike.ClientPostMissionFrames)
 		return;
 	// The squad screen (step 5): opened while the host is on it, closed when the host leaves it.
-	if (Shown == STAGE_SQUAD && Squad != none && Squad.bIsVisible)
+	if ((Shown == STAGE_SQUAD || Shown == STAGE_DEPARTURE) && Squad != none && (Squad.bIsVisible || Shown == STAGE_DEPARTURE))
 	{
 		`log("PostMission: the host left its squad screen, closed here",, 'UnitedResistance');
 		if (UR_UISquadSelect(Squad) != none)
