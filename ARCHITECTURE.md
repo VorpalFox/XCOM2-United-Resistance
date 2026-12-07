@@ -18,6 +18,7 @@ How the mod is built. Players: see the [README](README.md); building, testing an
 
 ```
 ├── README.md, ARCHITECTURE.md, CONTRIBUTING.md, LICENSE
+├── media/                       the README's images
 ├── build.cmd                    command-line build: build.cmd [default|debug]
 ├── UnitedResistance.XCOM_sln    ModBuddy solution
 ├── .scripts/                    build entry point (build.ps1) and X2ModBuildCommon v1.2.1
