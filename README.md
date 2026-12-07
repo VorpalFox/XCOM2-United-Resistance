@@ -1,8 +1,7 @@
 <p align="center">
-  <img src="media/splashempty.jpg" alt="United Resistance" width="100%">
+  <img src="media/splash.png" alt="United Resistance: XCOM 2 War of the Chosen co-op" width="100%">
 </p>
 
-<h1 align="center">United Resistance</h1>
 <p align="center"><b>XCOM 2: War of the Chosen, in co-op. 2 to 4 players, one campaign, one Avenger.</b></p>
 
 <p align="center">
