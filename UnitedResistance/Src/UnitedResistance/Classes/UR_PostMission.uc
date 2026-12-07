@@ -17,6 +17,7 @@ const STAGE_AFTER_ACTION = 1;
 const STAGE_LOOT = 2;
 const STAGE_SQUAD = 3;         // the squad screen (level 3, step 5, UR_UISquadSelect)
 const STAGE_GEOSCAPE = 4;      // the geoscape: the host's time and map (the client follows, its time paused)
+const STAGE_LAUNCH = 6;        // the Skyranger arrived: the host confirms the mission or cancels it (UISkyrangerArrives)
 const STAGE_DEPARTURE = 5;     // the mission launched from the squad screen: the soldiers board the Skyranger (its screen hidden, still there)
 const CMD_GEOSCAPE_TIME = "UR_GeoTime"; // H -> C (all): int year, month, day, seconds of the day (the host's geoscape clock)
 const TIME_SEND_INTERVAL = 0.5;
@@ -38,6 +39,8 @@ static function int HostStage()
 		return STAGE_SQUAD;
 	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none)
 		return STAGE_DEPARTURE; // (the departure's animation: the screen goes when it ends)
+	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives') != none)
+		return STAGE_LAUNCH;
 	if (Pres.StrategyMap2D != none) // (set when the geoscape opens, none when it closes)
 		return STAGE_GEOSCAPE;
 	return STAGE_NONE;
@@ -59,8 +62,13 @@ static function HostTick(bool bAlways)
 	class'UR_NarrativeSync'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
-	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE)
+	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE && Stage != STAGE_LAUNCH)
 		Spike.bSquadLaunched = false; // (the flight to the mission is over: back on the Avenger, a new squad screen, the next mission)
+	if (Spike.HostPostMissionStage == STAGE_LAUNCH && Stage == STAGE_GEOSCAPE && Spike.bSquadLaunched)
+	{
+		Spike.bSquadLaunched = false; // the host cancelled the mission on the Skyranger's arrival: the players are free again
+		class'UR_Log'.static.Add("PostMission: the mission cancelled on the Skyranger's arrival");
+	}
 	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey
 		&& Spike.bSquadLaunched == Spike.HostSquadLaunchedSent && !bAlways)
 		return;
@@ -224,6 +232,7 @@ static function ClientTick()
 	local UR_UIAfterAction AfterAction;
 	local UIInventory_LootRecovered Loot;
 	local UISquadSelect Squad;
+	local UR_UIWaitLaunch WaitLaunch;
 	local int Target, Shown;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
@@ -239,12 +248,26 @@ static function ClientTick()
 	class'UR_GeoscapeSync'.static.ClientTick(Spike, Pres);
 	// (the geoscape: the client goes and leaves when it wants, to look: rule of 2026-12-05, UR_GeoscapeSync)
 	// The mission left with everyone ready (UR_SquadReady): we follow the host to the geoscape (its flight).
-	if (Spike.ClientSquadLaunched && Spike.ClientPostMissionTarget == STAGE_GEOSCAPE && Pres.StrategyMap2D == none
+	if (Spike.ClientSquadLaunched && (Spike.ClientPostMissionTarget == STAGE_GEOSCAPE || Spike.ClientPostMissionTarget == STAGE_LAUNCH) && Pres.StrategyMap2D == none
 		&& class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.ClientFollowTime > 5.0)
 	{
 		Spike.ClientFollowTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 		class'UR_Log'.static.Add("PostMission: the mission left, we follow the host to the geoscape");
 		class'UR_GeoscapeSync'.static.Join();
+	}
+	// The mission launched, the host flies to it and confirms it on the Skyranger's arrival: nothing to do here meanwhile
+	// (playtest 6), a screen takes every key on our geoscape; it goes when the host cancels or the mission loads.
+	WaitLaunch = UR_UIWaitLaunch(Pres.ScreenStack.GetFirstInstanceOf(class'UR_UIWaitLaunch'));
+	if (Spike.ClientSquadLaunched && (Spike.ClientPostMissionTarget == STAGE_GEOSCAPE || Spike.ClientPostMissionTarget == STAGE_LAUNCH)
+		&& Pres.StrategyMap2D != none && WaitLaunch == none && Pres.ScreenStack.GetCurrentScreen() == Pres.StrategyMap2D)
+	{
+		class'UR_Log'.static.Add("PostMission: on the geoscape until the host launches the mission, nothing to do here");
+		Pres.ScreenStack.Push(Pres.Spawn(class'UR_UIWaitLaunch', Pres));
+	}
+	else if (WaitLaunch != none && !Spike.ClientSquadLaunched)
+	{
+		class'UR_Log'.static.Add("PostMission: the host cancelled the mission, free again");
+		WaitLaunch.CloseScreen();
 	}
 	// The screens build their navigation help again and again (the line-up's animation): keep Continue greyed.
 	// (only while it is on top: the loot screen over it has its own Continue, the player's: playtest 4)

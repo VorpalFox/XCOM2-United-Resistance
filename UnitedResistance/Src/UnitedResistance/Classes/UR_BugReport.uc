@@ -21,8 +21,7 @@ var config string ReportHost;   // the report server (Config/XComGame.ini)
 var config int ReportPort;
 var config string ReportPath;
 
-var localized string m_strTitle;          // the form's title field, prefilled
-var localized string m_strText;           // the form's text field, prefilled (a hint the player replaces)
+var localized string m_strTitle;          // the form window's title (the hint: what happened?)
 var localized string m_strInGameBox;      // the check box
 var localized string m_strConsentTitle;
 var localized string m_strConsentText;
@@ -84,8 +83,9 @@ function ShowForm()
 	local UIInputDialogue Form;
 	local bool bInGame;
 
+	// (the hint in the window's title: a hint in the text field stayed around what the player typed, playtest 6)
 	DialogData.strTitle = bAfterCrash ? m_strCrashTitle : m_strTitle;
-	DialogData.strInputBoxText = m_strText;
+	DialogData.strInputBoxText = "";
 	DialogData.iMaxChars = 1000;
 	DialogData.DialogType = eDialogType_Report;
 	DialogData.fnCallbackAccepted_report = OnFormSent;
@@ -105,7 +105,7 @@ function ShowForm()
 function OnFormSent(string NewTitle, string NewText, bool bInGame)
 {
 	Title = (NewTitle == m_strTitle || NewTitle == m_strCrashTitle) ? "" : NewTitle;
-	Text = (NewText == m_strText) ? "" : NewText;
+	Text = NewText;
 	class'UR_Log'.static.Add("BugReport: sending (title '" $ Title $ "', " $ Len(Text) $ " characters, with the game: " $ (bInGame && IsInGame()) $ ")");
 	Send(Title, Text, bInGame && !bAfterCrash && IsInGame(), bAfterCrash, ReportHost, ReportPort);
 }

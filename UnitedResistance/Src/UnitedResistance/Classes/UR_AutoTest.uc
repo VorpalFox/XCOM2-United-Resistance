@@ -374,6 +374,8 @@ function ReportSpikeTick(Actor Runner)
 			}
 			return;
 		}
+		if (WaitTime < 3) // (a screenshot can show it)
+			return;
 		Pass("report: the first report asks for the player's consent");
 		Dialog.OnAccept();
 		Step = 11;
@@ -4088,16 +4090,9 @@ function AvengerLaunchTick()
 			Finish();
 			return;
 		}
-		// The co-op split of the squad, planned here (UR_SquadSelectListener's button, Co-op screen in planning mode).
-		if (Check(class'UR_SquadSelectListener'.static.FindButton() != none, "avenger: the squad screen has the CO-OP SOLDIERS button"))
-		{
-			class'UR_SquadSelectListener'.static.FindButton().OnClickedDelegate(class'UR_SquadSelectListener'.static.FindButton());
-			AvStep = 10;
-			NextPhase();
-			return;
-		}
-		SquadScreen.OnLaunchMission(none);
-		AvStep = 2;
+		// The co-op split of the squad, given like the soldier page's PLAYER entry (UR_UIGiveSoldier.Give).
+		Check(SquadScreen.GetChildByName('UR_SquadCoopButton', false) == none, "avenger: no CO-OP SOLDIERS button on the squad screen any more");
+		AvStep = 10;
 		NextPhase();
 		return;
 	case 30: // on the geoscape: nobody waited for (rule of 2026-12-05); the player comes to look when it wants (after 12 s)
@@ -4195,10 +4190,10 @@ function AvengerLaunchTick()
 		AvStep = 0;
 		WaitTime = 200;
 		return;
-	case 10: // plan: one soldier in two to player 2, with the Co-op screen
+	case 10: // plan: one soldier in two to player 2, given like the soldier page's PLAYER entry
 		if (WaitTime < 1)
 			return;
-		PlanSquadWithCoopScreen();
+		PlanSquadByGiving();
 		AvStep = 11;
 		NextPhase();
 		return;
@@ -4252,16 +4247,11 @@ function AvengerLaunchTick()
 }
 
 /// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; one soldier in two goes to player 2.
-function PlanSquadWithCoopScreen()
+function PlanSquadByGiving()
 {
-	local UR_UICoopScreen Screen;
 	local array<XComGameState_Unit> Units;
-	local UIButton Button;
-	local int Idx, NumWrong, Wanted, Clicks;
+	local int Idx, NumWrong, Wanted;
 
-	Screen = class'UR_UICoopScreen'.static.FindScreen();
-	if (!Check(Screen != none && class'UR_UICoopScreen'.static.IsPlanning(), "avenger: the button opens the Co-op screen in planning mode"))
-		return;
 	class'UR_Ownership'.static.GetSquadUnits(Units);
 	NumPlannedForClient = 0;
 	// One in two to player 2, the others to the host (a soldier given to player 2 earlier, e.g. for the promotion test on
@@ -4269,21 +4259,17 @@ function PlanSquadWithCoopScreen()
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
 		Wanted = (Idx % 2 == 0) ? 1 : 0;
-		Button = Screen.FindSoldierButton(Units[Idx].ObjectID);
-		for (Clicks = 0; Button != none && Clicks < 4 && class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted; ++Clicks)
-			Button.OnClickedDelegate(Button);
+		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted)
+			class'UR_UIGiveSoldier'.static.Give(Units[Idx].ObjectID, Wanted);
 		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted)
 			++NumWrong;
-		else if (Wanted == 1 && InStr(Screen.GetOwnerShown(Units[Idx].ObjectID), class'UR_Players'.static.SlotHtmlColor(1)) >= 0)
-			++NumPlannedForClient;
 		else if (Wanted == 1)
-			++NumWrong;
+			++NumPlannedForClient;
 	}
-	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") planned for player 2 with the Co-op screen");
+	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") given to player 2");
 	// Level 3, step 3: the plan is kept in the campaign, on the soldiers (unit values of the base game).
 	Check(CountStoredFor(Units, GetSpike().PlayerIds[1]) == NumPlannedForClient,
 		"avenger: the plan is stored on the soldiers, in the campaign (" $ CountStoredFor(Units, GetSpike().PlayerIds[1]) $ " with player 2's id)");
-	Screen.CloseScreen();
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.

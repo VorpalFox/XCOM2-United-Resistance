@@ -3,7 +3,7 @@
   <PropertyGroup>
     <Guid>c205c509-03dd-4350-9dad-a25f4f7a07a9</Guid>
     <Name>UnitedResistance</Name>
-    <Description>Cooperative multiplayer for XCOM 2: War of the Chosen tactical missions. Free and open source.</Description>
+    <Description>Co-op for XCOM 2: War of the Chosen, 2 to 4 players: a whole campaign on one shared Avenger, or a skirmish. Free and open source.</Description>
     <SteamPublishID>3849609568</SteamPublishID>
     <AssemblyName>UnitedResistance</AssemblyName>
     <RootNamespace>UnitedResistance</RootNamespace>
@@ -84,6 +84,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_ReportSender.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_BugReport.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Log.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UIWaitLaunch.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISoldierBondConfirmScreen.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect_ListItem.uc" />
