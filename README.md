@@ -7,6 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
+  <img src="https://img.shields.io/badge/version-1.0-blue" alt="Version 1.0">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -20,7 +21,7 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-> 🚧 **Early version.** Expect bugs, and please report them: there is a button for that in the game.
+> 🎉 **Version 1.0**, the first public release: the whole game is playable in co-op. Found a bug? There is a button for that in the game.
 
 ## ⚔️ What you get
 
