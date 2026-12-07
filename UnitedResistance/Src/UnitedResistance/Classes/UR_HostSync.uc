@@ -40,7 +40,7 @@ function CheckSummaryShown()
 	if (!`XCOMNETMANAGER.HasConnections())
 		return;
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, class'UR_Players'.const.CMD_SUMMARY_SHOWN, Params);
-	`log("HostSync: our mission summary is shown, told the players",, 'UnitedResistance');
+	class'UR_Log'.static.Add("HostSync: our mission summary is shown, told the players");
 }
 
 /// Called when the full history has just been sent.
@@ -48,7 +48,7 @@ function OnFullHistorySent()
 {
 	LastSentNumStates = `XCOMHISTORY.GetNumGameStates();
 	LastSeenNumStates = LastSentNumStates;
-	`log("HostSync: full history sent (" $ LastSentNumStates $ " frames), waiting for the players to be ready",, 'UnitedResistance');
+	class'UR_Log'.static.Add("HostSync: full history sent (" $ LastSentNumStates $ " frames), waiting for the players to be ready");
 }
 
 /// UR_ClientReady: the player loaded the mission and started its replay.
@@ -59,13 +59,13 @@ function OnClientReady(int Slot)
 	// The soldiers may have been given while it loaded (Co-op screen): a command arriving during a map load is lost.
 	class'UR_Ownership'.static.SendTable();
 	class'UR_UIUnitFlag'.static.RefreshAll();
-	`log("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, live sync (history=" $ `XCOMHISTORY.GetNumGameStates() $ " frames, "
-		$ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) $ " player(s) synchronized)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, live sync (history=" $ `XCOMHISTORY.GetNumGameStates() $ " frames, "
+		$ class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) $ " player(s) synchronized)");
 }
 
 function OnClientLost(int Slot)
 {
-	`log("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " lost after" @ NumSends @ "sends, the mission goes on",, 'UnitedResistance');
+	class'UR_Log'.static.Add("HostSync: " $ class'UR_Players'.static.SlotName(Slot) $ " lost after" @ NumSends @ "sends, the mission goes on");
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == 0)
 	{
 		bAwaitingAck = false;
@@ -80,7 +80,7 @@ function OnHistoryAcknowledged()
 	if (bAwaitingAck && AcksExpected == 0)
 	{
 		bAwaitingAck = false;
-		`log("HostSync: send #" $ NumSends $ " acknowledged after" @ int(AckWaitTime * 1000.0) @ "ms",, 'UnitedResistance');
+		class'UR_Log'.static.Add("HostSync: send #" $ NumSends $ " acknowledged after" @ int(AckWaitTime * 1000.0) @ "ms");
 	}
 }
 
@@ -100,7 +100,7 @@ event Tick(float DeltaTime)
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0)
 	{
 		if (!bLoggedHold)
-			`log("HostSync: a player is loading the mission, live sync on hold",, 'UnitedResistance');
+			class'UR_Log'.static.Add("HostSync: a player is loading the mission, live sync on hold");
 		bLoggedHold = true;
 		return;
 	}
@@ -111,7 +111,7 @@ event Tick(float DeltaTime)
 		AckWaitTime += DeltaTime;
 		if (AckWaitTime < ACK_TIMEOUT)
 			return;
-		`log("HostSync: " $ AcksExpected $ " acknowledgement(s) missing after" @ int(ACK_TIMEOUT) $ "s, allowing a new send",, 'UnitedResistance');
+		class'UR_Log'.static.Add("HostSync: " $ AcksExpected $ " acknowledgement(s) missing after" @ int(ACK_TIMEOUT) $ "s, allowing a new send");
 		bAwaitingAck = false;
 		AcksExpected = 0;
 	}
@@ -138,10 +138,10 @@ event Tick(float DeltaTime)
 	}
 
 	++NumSends;
-	`log("HostSync: send #" $ NumSends $ ": frames" @ LastSentNumStates @ "->" @ NumStates
+	class'UR_Log'.static.Add("HostSync: send #" $ NumSends $ ": frames" @ LastSentNumStates @ "->" @ NumStates
 		@ "(" $ (NumStates - LastSentNumStates) $ " new), ruleset state=" $ `TACTICALRULES.GetStateName()
 		$ ", network manager: " $ `XCOMNETMANAGER.ContextHistory.Length $ " contexts, " $ `XCOMNETMANAGER.InGameData.Length $ " in, "
-		$ `XCOMNETMANAGER.OutGameData.Length $ " out",, 'UnitedResistance');
+		$ `XCOMNETMANAGER.OutGameData.Length $ " out");
 	QueuedBefore = `XCOMNETMANAGER.OutGameData.Length;
 	`XCOMNETMANAGER.SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	// A big partial history (campaign) is paced like the full one (UR_HistorySender); a small one goes at once.

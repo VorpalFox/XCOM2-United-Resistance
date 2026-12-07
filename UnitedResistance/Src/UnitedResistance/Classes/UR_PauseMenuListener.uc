@@ -29,7 +29,7 @@ event OnInit(UIScreen Screen)
 	if (`TACTICALRULES == none && class'UR_AutosaveMgr'.static.IsHostingSession() && !Menu.IsA('UIShellStrategy'))
 	{
 		Menu.PC.SetPause(true);
-		`log("Pause menu: paused (host out of a mission)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Pause menu: paused (host out of a mission)");
 	}
 	if (!class'UR_Session'.static.IsCoopSessionActive())
 		return;
@@ -74,7 +74,7 @@ function AddCoopItem()
 	Menu.MAX_OPTIONS = Menu.List.ItemCount; // keyboard / pad navigation reaches it
 	Menu.List.OnItemClicked = OnItemClicked;
 	Menu.List.OnItemDoubleClicked = OnItemClicked;
-	`log("Pause menu: Co-op entry added (item " $ CoopItemIndex $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Pause menu: Co-op entry added (item " $ CoopItemIndex $ ")");
 }
 
 /// Like UIList.MoveItemToTop, to any position.
@@ -129,6 +129,8 @@ function OnItemClicked(UIList ContainerList, int ItemIndex)
 		class'UR_UICoopScreen'.static.Open();
 		return;
 	}
+	if (Menu != none && ItemIndex == Menu.m_optExitGame)
+		class'UR_BugReport'.static.QuitClicked(); // (a normal way out of the co-op game, not a crash)
 	if (Menu != none)
 		Menu.OnChildClicked(ContainerList, ItemIndex);
 }

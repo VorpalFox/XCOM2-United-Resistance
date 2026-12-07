@@ -61,7 +61,7 @@ function Refresh()
 	{
 		if (Spike != none)
 			Spike.StopWaitingForPlayers();
-		`log("Wait screen: every player is in the mission, closed",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Wait screen: every player is in the mission, closed");
 		CloseScreen();
 		return;
 	}
@@ -88,7 +88,7 @@ static function string LoadingPlayersText()
 
 function OnSkipClicked(UIButton Button)
 {
-	`log("Wait screen: the host plays without waiting",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Wait screen: the host plays without waiting");
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().StopWaitingForPlayers();
 	CloseScreen();
 }

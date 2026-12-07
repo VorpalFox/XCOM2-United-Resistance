@@ -68,9 +68,9 @@ static function HostTick(bool bAlways)
 	Spike.HostSquadKey = SquadKey;
 	Spike.HostLootKey = LootKey;
 	if (SquadKey != "")
-		`log("PostMission: the host's squad: " $ SquadKey,, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the host's squad: " $ SquadKey);
 	if (Stage != Spike.HostPostMissionStage)
-		`log("PostMission: the host's stage " $ Spike.HostPostMissionStage $ " -> " $ Stage,, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the host's stage " $ Spike.HostPostMissionStage $ " -> " $ Stage);
 	Spike.HostPostMissionStage = Stage;
 	class'UR_Players'.static.AddInt(Stage, Params);
 	class'UR_Players'.static.AddInt(`XCOMHISTORY.GetNumGameStates(), Params); // the client opens the screen once its history is there
@@ -213,7 +213,7 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientSquadLaunched = class'UR_Players'.static.GetInt(Params) != 0;
 	if (UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')) != none && Spike.bIsStrategyClient)
 		UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).UpdateData(false); // the host changed its squad
-	`log("PostMission: the host is at stage " $ Spike.ClientPostMissionTarget,, 'UnitedResistance');
+	class'UR_Log'.static.Add("PostMission: the host is at stage " $ Spike.ClientPostMissionTarget);
 }
 
 /// Client on the host's Avenger (UR_StrategyMarker): follow the host's stage once the Avenger is up.
@@ -243,7 +243,7 @@ static function ClientTick()
 		&& class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.ClientFollowTime > 5.0)
 	{
 		Spike.ClientFollowTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
-		`log("PostMission: the mission left, we follow the host to the geoscape",, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the mission left, we follow the host to the geoscape");
 		class'UR_GeoscapeSync'.static.Join();
 	}
 	// The screens build their navigation help again and again (the line-up's animation): keep Continue greyed.
@@ -269,7 +269,7 @@ static function ClientTick()
 	// history's wait below: the departure needs nothing of it.)
 	if (Target == STAGE_DEPARTURE && Shown == STAGE_SQUAD && UR_UISquadSelect(Squad) != none && Squad.bIsVisible)
 	{
-		`log("PostMission: the host's soldiers board the Skyranger, ours too",, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the host's soldiers board the Skyranger, ours too");
 		UR_UISquadSelect(Squad).DepartLikeHost();
 		Spike.ClientPostMissionShown = Target;
 		return;
@@ -281,7 +281,7 @@ static function ClientTick()
 	// The squad screen (step 5): opened while the host is on it, closed when the host leaves it.
 	if ((Shown == STAGE_SQUAD || Shown == STAGE_DEPARTURE) && Squad != none && (Squad.bIsVisible || Shown == STAGE_DEPARTURE))
 	{
-		`log("PostMission: the host left its squad screen, closed here",, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the host left its squad screen, closed here");
 		if (UR_UISquadSelect(Squad) != none)
 			UR_UISquadSelect(Squad).bClosedByHost = true;
 		Squad.CloseScreen();
@@ -289,19 +289,19 @@ static function ClientTick()
 	if (Target == STAGE_GEOSCAPE)
 	{
 		// not taken there: the player goes when it wants (UR_GeoscapeSync: a line tells it)
-		`log("PostMission: the host is on the geoscape",, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the host is on the geoscape");
 	}
 	else 	if (Target == STAGE_SQUAD)
 	{
 		if (Squad == none)
 		{
-			`log("PostMission: the host's squad screen, opened here",, 'UnitedResistance');
+			class'UR_Log'.static.Add("PostMission: the host's squad screen, opened here");
 			Pres.ScreenStack.Push(Pres.Spawn(class'UR_UISquadSelect', Pres)); // as XComHQPresentationLayer.UISquadSelect, with our class
 		}
 	}
 	else if (Target == STAGE_AFTER_ACTION && Shown == STAGE_NONE)
 	{
-		`log("PostMission: the host's after-action screen, opened here",, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the host's after-action screen, opened here");
 		Pres.ScreenStack.Push(Pres.Spawn(class'UR_UIAfterAction', Pres)); // as XComHQPresentationLayer.UIAfterAction, with our class
 		`XSTRATEGYSOUNDMGR.PlayAfterActionMusic();
 	}
@@ -311,13 +311,13 @@ static function ClientTick()
 			AfterAction.CloseLikeHost();
 		if (Loot == none)
 		{
-			`log("PostMission: the host's loot screen, opened here (items " $ Spike.ClientLootKey $ ")",, 'UnitedResistance');
+			class'UR_Log'.static.Add("PostMission: the host's loot screen, opened here (items " $ Spike.ClientLootKey $ ")");
 			OpenLootScreen(Pres, Spike.ClientLootKey);
 		}
 	}
 	else if (Target == STAGE_NONE && (Shown == STAGE_AFTER_ACTION || Shown == STAGE_LOOT))
 	{
-		`log("PostMission: the host is back on the Avenger, the screens of the return close here",, 'UnitedResistance');
+		class'UR_Log'.static.Add("PostMission: the host is back on the Avenger, the screens of the return close here");
 		if (AfterAction != none)
 			AfterAction.CloseLikeHost();
 		// The loot screen: an overlay, closed by the player when it wants (rule of playtest 3; its own closing ends the

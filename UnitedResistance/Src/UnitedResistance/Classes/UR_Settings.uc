@@ -12,6 +12,9 @@ class UR_Settings extends Object config(UnitedResistanceUser);
 var config string LastJoinAddress; // last address typed in the "Join (co-op)" box
 var config string CoopPlayerId;        // this game's player id (UR_Players), drawn once
 var config bool bUseSteamSockets;      // host: listen through Steam instead of the direct IP (UR_NetSpike.AddSteamSockets; one or the other)
+var config bool bReportConsent;        // the player accepted what a bug report sends (UR_BugReport)
+var config string SharedGameRunning;   // "" or where a co-op game was going on (mission, avenger): set during it, cleared on a
+                                       // normal way out; still set at launch = the game stopped in it (UR_BugReport)
 
 /// This game's player id: drawn at random the first time, then kept in the config.
 static function string GetPlayerId()
@@ -28,7 +31,7 @@ static function string GetPlayerId()
 	Settings.CoopPlayerId = NewId;
 	Settings.SaveConfig();
 	class'UR_Settings'.default.CoopPlayerId = NewId;
-	`log("Settings: new player id " $ NewId,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Settings: new player id " $ NewId);
 	return NewId;
 }
 
@@ -64,4 +67,27 @@ static function SetUseSteamSockets(bool bUseSteam)
 	Settings.bUseSteamSockets = bUseSteam;
 	Settings.SaveConfig();
 	class'UR_Settings'.default.bUseSteamSockets = bUseSteam;
+}
+
+static function SetReportConsent(bool bConsent)
+{
+	local UR_Settings Settings;
+
+	Settings = new class'UR_Settings';
+	Settings.bReportConsent = bConsent;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.bReportConsent = bConsent;
+}
+
+/// Where a co-op game is going on ("" when none); written only when it changes.
+static function SetSharedGameRunning(string Where)
+{
+	local UR_Settings Settings;
+
+	if (default.SharedGameRunning == Where)
+		return;
+	Settings = new class'UR_Settings';
+	Settings.SharedGameRunning = Where;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.SharedGameRunning = Where;
 }

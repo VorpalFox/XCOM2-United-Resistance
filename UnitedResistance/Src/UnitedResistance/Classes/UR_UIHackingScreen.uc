@@ -50,7 +50,7 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 		CoopMode = (Spike != none && Spike.PendingClientHackUnitID == UnitState.ObjectID) ? eURHack_ClientOwn : eURHack_ClientSpectator;
 	else if (class'UR_Session'.static.IsCoopHostActive() && Spike != none && Spike.PendingRemoteHackUnitID == UnitState.ObjectID)
 		CoopMode = eURHack_HostRemote;
-	`log("HackingScreen: " $ UnitState.GetFullName() $ " hacks, co-op mode " $ CoopMode,, 'UnitedResistance');
+	class'UR_Log'.static.Add("HackingScreen: " $ UnitState.GetFullName() $ " hacks, co-op mode " $ CoopMode);
 
 	if (CoopMode == eURHack_ClientSpectator)
 		SetTimer(RESULT_POLL_INTERVAL, true, nameof(PollHostResult));
@@ -214,7 +214,7 @@ function ApplyRemoteChoice(int Option)
 {
 	if (m_hackStarted)
 		return;
-	`log("HackingScreen: host applies the client's choice: reward option " $ Option,, 'UnitedResistance');
+	class'UR_Log'.static.Add("HackingScreen: host applies the client's choice: reward option " $ Option);
 	ClearRemoteHack();
 	SelectedHackRewardOption = Option;
 	RefreshPreviewState();
@@ -270,7 +270,7 @@ function PollHostResult()
 		if (AbilityContext.InputContext.AbilityRef.ObjectID == CancelHackAbility.ObjectID)
 		{
 			ClearTimer(nameof(PollHostResult));
-			`log("HackingScreen: the host canceled the hack",, 'UnitedResistance');
+			class'UR_Log'.static.Add("HackingScreen: the host canceled the hack");
 			HackEnded();
 			return;
 		}
@@ -296,7 +296,7 @@ function ShowHostResult(XComGameStateContext_Ability FinalContext)
 		RewardIndex = 0;
 		DisplayedScore = Max(DisplayedScore, Rand(100 - SelectedHackChance - 1));
 	}
-	`log("HackingScreen: host result received, roll " $ FinalContext.ResultContext.StatContestResult $ " -> reward " $ RewardIndex,, 'UnitedResistance');
+	class'UR_Log'.static.Add("HackingScreen: host result received, roll " $ FinalContext.ResultContext.StatContestResult $ " -> reward " $ RewardIndex);
 
 	AS_SetMeterRolledScore(DisplayedScore);
 	FinalPressButtonToContinueStr = Repl(HackCompleteConsoleAnyKeyToContinue, "%A", class 'UIUtilities_Input'.static.HTML(class 'UIUtilities_Input'.static.GetAdvanceButtonIcon(),,-6));

@@ -34,7 +34,9 @@
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
-#                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu.
+#                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
+#                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
+#                    to the real report server (Config/XComGame.ini); the after-crash question at launch.
 #   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
 #   -BoxNames, -GamePath, -SandboxBase, -SandboxieStart, -GameArgs   paths and launch options of this PC.
 #
@@ -53,6 +55,7 @@ param(
     [switch]$FromAvenger,
     [switch]$ContentDiff,
     [switch]$ReportSpike,
+    [switch]$ReportToWorker,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -116,7 +119,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
         "CampaignEnd=$(if ($CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "FromAvenger=$(if ($FromAvenger) { 'True' } else { 'False' })",
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
-        "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })"
+        "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
+        "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
 

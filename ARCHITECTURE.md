@@ -23,6 +23,7 @@ How the mod is built. Players: see the [README](README.md); building, testing an
 ├── .scripts/                    build entry point (build.ps1) and X2ModBuildCommon v1.2.1
 ├── tools/
 │   ├── autotest.ps1             automated co-op test (CONTRIBUTING.md)
+│   ├── reports/                 bug reports: the Cloudflare Worker that receives them, the maintainer's script
 │   └── write_build_info.ps1     writes UR_BuildInfo.uc (the build id) at each build
 └── UnitedResistance/            the mod, as published on the Workshop
     ├── Config/                  XComEngine.ini (class overrides), XComGame.ini, XComEditor.ini
@@ -151,7 +152,19 @@ Kept as in multiplayer, by choice: no pause during a session; free camera scroll
 
 `ModClassOverrides` do not reach the sub-objects declared in `defaultproperties`, such as the aim calculation shared by the standard shots. The DLCInfo patches those directly in the ability templates at startup (`PatchStandardAimTemplates`, `PatchVisualizationTemplates`, `PatchAbilityRules`).
 
-## 6. Classes at a glance
+## 6. Bug reports
+
+The players send reports from the game in one step (`UR_BugReport`): the game's own report form (`UIInputDialogue`, report type: a title, a text, a check box). Its box becomes "I'm still in the game of the bug". The first time, the player is told what is sent and agrees.
+
+- **What a report holds** (format `URR1`): a summary in JSON (description, version, role, players, connection mode, DLCs and mods, where in the game), the mod's last 400 log lines, and the game's history when the box is ticked.
+  - **Log lines**: the mod cannot read `Launch.log`, so every log line of the mod goes through `UR_Log`, which writes it and keeps it in memory.
+  - **History**: the mod cannot read a save either, but a save is mostly the history, and the game serializes it for the network. `UR_ReportHistory` takes its pieces out of the network queue (`SendHistory`, the base of the next partial histories kept as it was).
+- **The way out**: the engine has no TLS, only raw TCP (`TcpLink`). `UR_ReportLink` sends an HTTP POST, built a slice per frame by `UR_ReportSender`, because a campaign's history is about 7 MB and UnrealScript stops a loop after a million iterations. It goes to a Cloudflare Worker that accepts plain HTTP (`tools/reports/worker.js`, address in `Config/XComGame.ini`).
+- **The maintainer's side**: a script (`tools/reports/ur_reports.py`) fetches the reports over HTTPS with a secret token. A report becomes a GitHub issue only once approved, with the description and the summary. The logs and the history stay on the maintainer's machine.
+- **Reopening a reported game**: the history's pieces, given back to the network manager as received (`UR_ReportHistory.Inject`), open the game the way a client joins one.
+- **After a crash**: the engine does not tell a mod when the game quits. `UR_Settings.SharedGameRunning` is set during a co-op mission or Avenger, and cleared on a normal way out (main menu, the pause menu's quit). Still set at the next launch, it means the game stopped in the middle, and the mod offers a report.
+
+## 7. Classes at a glance
 
 | Class | Role |
 |---|---|
@@ -167,4 +180,5 @@ Kept as in multiplayer, by choice: no pause during a session; free camera scroll
 | `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | Host back on the Avenger: the end of the shared mission, and the server check. |
 | `UR_HQGame` and section 4 | The shared Avenger. |
 | `UR_Session`, `UR_HostRuleset`, section 5 | Solo rules kept in a session. |
+| `UR_BugReport`, `UR_ReportSender`, `UR_ReportLink`, `UR_ReportHistory`, `UR_Log` | Bug reports (section 6). |
 | `UR_AutoTest*`, `UR_DlcParts` | The automated test: inactive without its config file ([CONTRIBUTING.md](CONTRIBUTING.md#testing)). |

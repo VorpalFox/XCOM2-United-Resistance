@@ -16,9 +16,9 @@ function bool ShouldPlayFlyover()
 	bPlay = DecideFlyover();
 	if (class'UR_AutoTest'.static.TraceEnabled())
 	{
-		`log("AUTOTEST TRACE flyover: unit=" $ (Unit != none ? Unit.GetVisualizedGameState().GetFullName() : "none")
+		class'UR_Log'.static.Add("AUTOTEST TRACE flyover: unit=" $ (Unit != none ? Unit.GetVisualizedGameState().GetFullName() : "none")
 			@ "message='" $ FlyOverMessage $ "' lookAt=" $ LookAtDuration @ "play=" $ bPlay
-			@ "coopSession=" $ class'UR_Session'.static.IsCoopSessionActive(),, 'UnitedResistance');
+			@ "coopSession=" $ class'UR_Session'.static.IsCoopSessionActive());
 	}
 	return bPlay;
 }

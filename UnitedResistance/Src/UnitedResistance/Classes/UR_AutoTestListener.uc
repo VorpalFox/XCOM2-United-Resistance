@@ -31,7 +31,7 @@ static function EnsureRunner(string Where)
 	Runner = World.Spawn(class'UR_AutoTestRunner');
 	Runner.Test = Test;
 	Test.NextPhase();
-	`log("AUTOTEST runner started on " $ Where $ " (role " $ Test.Role $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("AUTOTEST runner started on " $ Where $ " (role " $ Test.Role $ ")");
 }
 
 defaultproperties

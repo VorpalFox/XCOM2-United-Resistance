@@ -34,10 +34,10 @@ static function Unlock(EAchievementType Achievement)
 	// already had them, they would have gone to the players too)
 	if (Achievement == AT_Kill500 || Achievement == AT_KillWithEveryHeavyWeapon)
 	{
-		`log("Achievements: " $ Achievement $ " unlocked (the host's profile: not sent)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Achievements: " $ Achievement $ " unlocked (the host's profile: not sent)");
 		return;
 	}
-	`log("Achievements: " $ Achievement $ " unlocked, sent to the players",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Achievements: " $ Achievement $ " unlocked, sent to the players");
 	class'UR_Players'.static.AddInt(Achievement, Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_ACHIEVEMENT, Params);
 }
@@ -48,7 +48,7 @@ static function OnReceive(array<byte> Params)
 	local int Achievement;
 
 	Achievement = class'UR_Players'.static.GetInt(Params);
-	`log("Achievements: " $ EAchievementType(Achievement) $ " earned with the host, unlocked here",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Achievements: " $ EAchievementType(Achievement) $ " earned with the host, unlocked here");
 	`ONLINEEVENTMGR.UnlockAchievement(EAchievementType(Achievement));
 }
 
@@ -165,7 +165,7 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 	if (!IsCoopHost() || Unit == none || Spike == none || `ONLINEEVENTMGR.bIsChallengeModeGame)
 		return ELR_NoInterrupt;
 	History = `XCOMHISTORY;
-	`log("Achievements: " $ Unit.GetMyTemplate().CharacterGroupName $ " died, checked for the co-op achievements",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Achievements: " $ Unit.GetMyTemplate().CharacterGroupName $ " died, checked for the co-op achievements");
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_Achievements.OnUnitDied");
 	AchievementData = class'X2AchievementTracker'.static.GetAchievementData(NewGameState);
 	AchievementData.arrUnitsKilledThisTurn.AddItem(Unit.ObjectID);

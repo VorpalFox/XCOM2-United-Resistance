@@ -65,7 +65,7 @@ function DoQuicksave(delegate<XComOnlineEventMgr.WriteSaveGameComplete> Quicksav
 		if (iSaveSlot < 0) // could be our first quicksave
 			iSaveSlot = GetNextSaveID();
 
-		`log("UR_AutosaveMgr: quicksave on the host during a co-op session (slot " $ iSaveSlot $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("UR_AutosaveMgr: quicksave on the host during a co-op session (slot " $ iSaveSlot $ ")");
 		if (QuicksaveCompleteCallback != none)
 			SaveGameCompleteCallback = QuicksaveCompleteCallback;
 		EventMgr.SaveGame(iSaveSlot, false, !bIsIronman, OnSaveGameComplete);

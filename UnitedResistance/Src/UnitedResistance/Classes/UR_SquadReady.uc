@@ -119,12 +119,12 @@ static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listen
 		return;
 	if (!Squad.CanLaunchMission())
 	{
-		`log("SquadReady: everyone is ready, but the squad cannot launch: the host's READY taken back",, 'UnitedResistance');
+		class'UR_Log'.static.Add("SquadReady: everyone is ready, but the squad cannot launch: the host's READY taken back");
 		Spike.SquadReadySlots.RemoveItem(class'UR_Players'.const.HOST_SLOT);
 		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
 		return;
 	}
-	`log("SquadReady: everyone is ready, the mission leaves",, 'UnitedResistance');
+	class'UR_Log'.static.Add("SquadReady: everyone is ready, the mission leaves");
 	Spike.bSquadLaunched = true;
 	Squad.OnLaunchMission(Squad.LaunchButton);
 }
@@ -141,7 +141,7 @@ static function ToggleSlot(UR_NetSpike Spike, int Slot)
 		Spike.SquadReadySlots.RemoveItem(Slot);
 	else
 		Spike.SquadReadySlots.AddItem(Slot);
-	`log("SquadReady: the " $ class'UR_Players'.static.SlotName(Slot) $ (Spike.SquadReadySlots.Find(Slot) != INDEX_NONE ? " is ready" : " is not ready any more"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("SquadReady: the " $ class'UR_Players'.static.SlotName(Slot) $ (Spike.SquadReadySlots.Find(Slot) != INDEX_NONE ? " is ready" : " is not ready any more"));
 }
 
 /// Host: a player says it is ready, or not any more.
@@ -186,7 +186,7 @@ static function ToggleClientReady()
 	Spike.bClientReady = !Spike.bClientReady;
 	class'UR_Players'.static.AddInt(Spike.bClientReady ? 1 : 0, Params);
 	class'UR_Players'.static.SendToHost(CMD_READY, Params);
-	`log("SquadReady: we are " $ (Spike.bClientReady ? "ready" : "not ready any more") $ ", sent to the host",, 'UnitedResistance');
+	class'UR_Log'.static.Add("SquadReady: we are " $ (Spike.bClientReady ? "ready" : "not ready any more") $ ", sent to the host");
 }
 
 /// Client: who is ready on the host's squad screen.

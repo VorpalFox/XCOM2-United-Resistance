@@ -35,8 +35,8 @@ event OnInit(UIScreen Screen)
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
 	AddSkyrangerButton(UITacticalHUD(Screen));
 	// (audit: what the game's network tests see in a session)
-	`log("Audit: tactical HUD, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
-		$ ", single player game " $ `XENGINE.IsSinglePlayerGame(),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Audit: tactical HUD, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
+		$ ", single player game " $ `XENGINE.IsSinglePlayerGame());
 }
 
 /// With a controller, the HUD's EVAC button (top right): the game makes it in solo only (UITacticalHUD.OnInit; audit
@@ -65,6 +65,8 @@ function Poll()
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (class'UR_Session'.static.IsCoopHostActive())
 		class'UR_TurnSync'.static.HostPoll();
+	if (class'UR_Session'.static.IsCoopSessionActive())
+		class'UR_BugReport'.static.MarkSharedGame("mission"); // (bug reports: still set at launch = stopped in the middle)
 	Text = class'UR_Session'.static.IsCoopSessionActive() ? GetText(Spike) : "";
 	if (Text == LastText)
 		return;
@@ -79,7 +81,7 @@ function Poll()
 	}
 	StatusText.SetText(class'UIUtilities_Text'.static.GetColoredText(Text, class'UR_TurnSync'.static.IsReady(Spike.LocalSlot) ? eUIState_Good : eUIState_Warning, 24));
 	StatusText.Show();
-	`log("Turn status shown: " $ Text,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Turn status shown: " $ Text);
 }
 
 /// "" when nobody is ready; else who the turn waits for (this player ready), or who is ready.

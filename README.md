@@ -36,7 +36,7 @@ Things to know:
 - **Leaving during a mission**: the host plays the soldiers of a player who left. That player gets them back when they join again.
 - **No pause** during a session.
 
-**Bugs**: open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues) with the `Launch.log` of every player (`Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs`), taken after quitting the game normally.
+**Bugs**: click **REPORT A BUG** (main menu box, or the pause menu's **Co-op** screen), write a line if you like, and confirm. If you are still in the game where the problem happened, tick the box: the report then carries this game's state, which lets us reopen it. After a crash during a co-op game, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
 ## Not yet, planned
 

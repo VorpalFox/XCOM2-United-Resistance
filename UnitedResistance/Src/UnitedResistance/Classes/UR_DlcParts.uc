@@ -95,7 +95,7 @@ static function int ReplaceRequired(string PartType, out name PartName, int Gend
 		if (Found == none || (PreferredArmor != '' && Template.ArmorTemplate == PreferredArmor && Found.ArmorTemplate != PreferredArmor))
 			Found = Template;
 	}
-	`log("DlcParts: " $ PartType $ " " $ PartName $ " -> " $ (Found != none ? string(Found.DataName) : "none"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("DlcParts: " $ PartType $ " " $ PartName $ " -> " $ (Found != none ? string(Found.DataName) : "none"));
 	PartName = Found != none ? Found.DataName : '';
 	return 1;
 }
@@ -104,7 +104,7 @@ static function int ReplaceNamed(string PartType, out name PartName, name Replac
 {
 	if (!IsDlcPart(PartType, PartName))
 		return 0;
-	`log("DlcParts: " $ PartType $ " " $ PartName $ " -> " $ Replacement,, 'UnitedResistance');
+	class'UR_Log'.static.Add("DlcParts: " $ PartType $ " " $ PartName $ " -> " $ Replacement);
 	PartName = Replacement;
 	return 1;
 }
@@ -113,7 +113,7 @@ static function int ReplaceOptional(string PartType, out name PartName)
 {
 	if (!IsDlcPart(PartType, PartName))
 		return 0;
-	`log("DlcParts: " $ PartType $ " " $ PartName $ " -> none",, 'UnitedResistance');
+	class'UR_Log'.static.Add("DlcParts: " $ PartType $ " " $ PartName $ " -> none");
 	PartName = '';
 	return 1;
 }

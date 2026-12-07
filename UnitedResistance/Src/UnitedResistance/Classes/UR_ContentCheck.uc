@@ -138,7 +138,7 @@ static function HostCheck(string PlayerId, string PlayerName, string Refusal)
 		default.m_strOnlyHost, Repl(default.m_strOnlyPlayer, "%PLAYER", Who));
 	if (Text == "")
 		return;
-	`log("ContentCheck: differences with " $ Who $ (Refusal != "" ? " (refused)" : "") $ ": " $ Text,, 'UnitedResistance');
+	class'UR_Log'.static.Add("ContentCheck: differences with " $ Who $ (Refusal != "" ? " (refused)" : "") $ ": " $ Text);
 	Show(Repl(default.m_strHostTitle, "%PLAYER", Who), Text, Refusal != "", HasModDiff(LocalMods(), Spike.ContentMods[Idx]));
 }
 
@@ -156,16 +156,16 @@ static function ClientCheck(string Refusal)
 	Spike.ContentCheckedHost = HostKey;
 	if (!Spike.bHostContentReceived)
 	{
-		`log("ContentCheck: the host's lists did not arrive, nothing to compare",, 'UnitedResistance');
+		class'UR_Log'.static.Add("ContentCheck: the host's lists did not arrive, nothing to compare");
 		return;
 	}
 	Text = BuildText(Refusal, LocalDlcs(), Spike.HostContentDlcs, LocalMods(), Spike.HostContentMods, default.m_strOnlyYou, default.m_strOnlyHost);
 	if (Text == "")
 	{
-		`log("ContentCheck: same DLCs and mods as the host",, 'UnitedResistance');
+		class'UR_Log'.static.Add("ContentCheck: same DLCs and mods as the host");
 		return;
 	}
-	`log("ContentCheck: differences with the host" $ (Refusal != "" ? " (refused)" : "") $ ": " $ Text,, 'UnitedResistance');
+	class'UR_Log'.static.Add("ContentCheck: differences with the host" $ (Refusal != "" ? " (refused)" : "") $ ": " $ Text);
 	++Spike.NumContentPopups;
 	Show(default.m_strTitle, Text, Refusal != "", HasModDiff(LocalMods(), Spike.HostContentMods));
 }

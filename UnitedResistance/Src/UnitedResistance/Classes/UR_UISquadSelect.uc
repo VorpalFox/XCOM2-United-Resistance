@@ -24,7 +24,7 @@ simulated function UpdateData(optional bool bFillSquad)
 	// UpdateData ends on a pending copy of the HQ, then drops it (StoreGameStateChanges: our changes are blocked): its
 	// XComHQ would be that emptied copy (measured: squad of 0, the entries without their soldier). Ours, with the host's squad.
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-	`log("SquadSelect: shown, squad of " $ XComHQ.Squad.Length $ " (" $ XComHQ.Name $ ", frame " $ `XCOMHISTORY.GetNumGameStates() $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("SquadSelect: shown, squad of " $ XComHQ.Squad.Length $ " (" $ XComHQ.Name $ ", frame " $ `XCOMHISTORY.GetNumGameStates() $ ")");
 	LockForClient();
 }
 
@@ -48,7 +48,7 @@ simulated function ApplyHostSquad()
 		UnitRef.ObjectID = int(Parts[Idx]);
 		HQ.Squad[Idx] = UnitRef;
 	}
-	`log("SquadSelect: the host's squad applied here: " $ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey $ " (" $ HQ.Squad.Length $ " slots, screen's HQ " $ (XComHQ == HQ ? "the same" : "another") $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("SquadSelect: the host's squad applied here: " $ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey $ " (" $ HQ.Squad.Length $ " slots, screen's HQ " $ (XComHQ == HQ ? "the same" : "another") $ ")");
 }
 
 /// Client: the screen shows the host's squad (a history from the host brings its Avenger HQ again, with the squad of
@@ -156,7 +156,7 @@ function GoToGeoscape()
 		super.GoToGeoscape();
 		return;
 	}
-	`log("SquadSelect: the departure is over here, the screen goes",, 'UnitedResistance');
+	class'UR_Log'.static.Add("SquadSelect: the departure is over here, the screen goes");
 	`XCOMGRI.DoRemoteEvent('CIN_UnhideArmoryStaff');
 	bClosedByHost = true;
 	Movie.Stack.Pop(self);

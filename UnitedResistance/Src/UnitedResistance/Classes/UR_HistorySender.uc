@@ -48,8 +48,8 @@ function TakeOver(int QueuedBefore)
 		Budget = 0;
 	}
 	TotalPieces += Taken;
-	`log("HistorySender: " $ Taken $ " history pieces taken over (" $ Pending.Length $ " waiting, "
-		$ (Pending.Length > 0 ? Pending[Pending.Length - 1].GameStateRaw.Length : 0) $ " bytes each), sending at " $ int(BYTES_PER_SECOND / 1000) $ " KB/s",, 'UnitedResistance');
+	class'UR_Log'.static.Add("HistorySender: " $ Taken $ " history pieces taken over (" $ Pending.Length $ " waiting, "
+		$ (Pending.Length > 0 ? Pending[Pending.Length - 1].GameStateRaw.Length : 0) $ " bytes each), sending at " $ int(BYTES_PER_SECOND / 1000) $ " KB/s");
 }
 
 event Tick(float DeltaTime)
@@ -62,7 +62,7 @@ event Tick(float DeltaTime)
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
 	if (!NetMgr.HasConnections())
 	{
-		`log("HistorySender: no connection any more, " $ Pending.Length $ " pieces dropped",, 'UnitedResistance');
+		class'UR_Log'.static.Add("HistorySender: no connection any more, " $ Pending.Length $ " pieces dropped");
 		Pending.Length = 0;
 		GivenPieces = TotalPieces;
 		return;
@@ -77,12 +77,12 @@ event Tick(float DeltaTime)
 	}
 	if (Pending.Length == 0)
 	{
-		`log("HistorySender: all " $ TotalPieces $ " pieces given to the network in " $ int(WorldInfo.RealTimeSeconds - StartTime) $ " s",, 'UnitedResistance');
+		class'UR_Log'.static.Add("HistorySender: all " $ TotalPieces $ " pieces given to the network in " $ int(WorldInfo.RealTimeSeconds - StartTime) $ " s");
 	}
 	else if (WorldInfo.RealTimeSeconds - LastLogTime > 5)
 	{
 		LastLogTime = WorldInfo.RealTimeSeconds;
-		`log("HistorySender: " $ GivenPieces $ "/" $ TotalPieces $ " pieces given",, 'UnitedResistance');
+		class'UR_Log'.static.Add("HistorySender: " $ GivenPieces $ "/" $ TotalPieces $ " pieces given");
 	}
 }
 

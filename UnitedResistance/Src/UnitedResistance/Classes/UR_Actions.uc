@@ -51,21 +51,21 @@ static function bool HandleClientContext(XComGameStateContext Context, string Vi
 	if (AbilityContext == none)
 	{
 		// End turn, UI change containers... not handled yet (step 1c): log them to learn what the UI does.
-		`log("Client action: NOT SENT (" $ Via $ ") " $ Context.Class.Name $ ": " $ Context.SummaryString(),, 'UnitedResistance');
+		class'UR_Log'.static.Add("Client action: NOT SENT (" $ Via $ ") " $ Context.Class.Name $ ": " $ Context.SummaryString());
 		return false;
 	}
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	`log("Client action: " $ Describe(AbilityContext) @ "(via " $ Via $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client action: " $ Describe(AbilityContext) @ "(via " $ Via $ ")");
 	if (Spike == none || !Spike.bForwardActions)
 	{
-		`log("Client action: forwarding disabled (URForward 0), dropped",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Client action: forwarding disabled (URForward 0), dropped");
 		return false;
 	}
 
 	if (IsSecondStepAbility(AbilityContext.InputContext.AbilityTemplateName))
 	{
-		`log("Client action: second step of a two-step ability, not sent (the hacking screen sends UR_HackChoice)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Client action: second step of a two-step ability, not sent (the hacking screen sends UR_HackChoice)");
 		return false;
 	}
 	if (IsHackAbility(AbilityContext.InputContext.AbilityTemplateName))
@@ -93,7 +93,7 @@ static function SendHackChoice(int UnitID, int Option)
 	AddInt(UnitID, Params);
 	AddInt(Option, Params);
 	class'UR_Players'.static.SendToHost(CMD_HACK_CHOICE, Params);
-	`log("Client action: hack choice sent (unit " $ UnitID $ ", reward option " $ Option $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client action: hack choice sent (unit " $ UnitID $ ", reward option " $ Option $ ")");
 }
 
 /// Client side (UR_UIHackingScreen): our own hack canceled on the hacking screen.
@@ -103,7 +103,7 @@ static function SendHackCancel(int UnitID)
 
 	AddInt(UnitID, Params);
 	class'UR_Players'.static.SendToHost(CMD_HACK_CANCEL, Params);
-	`log("Client action: hack cancel sent (unit " $ UnitID $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client action: hack cancel sent (unit " $ UnitID $ ")");
 }
 
 /// True for the second step of a two-step ability (FinalizeHack, CancelHack...): never sent as an UR_Action,
@@ -151,11 +151,11 @@ static function bool RequestEndTurn(string Via)
 	local UR_NetSpike Spike;
 	local array<byte> Params;
 
-	`log("Client action: end turn (via " $ Via $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client action: end turn (via " $ Via $ ")");
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike == none || !Spike.bForwardActions)
 	{
-		`log("Client action: forwarding disabled (URForward 0), dropped",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Client action: forwarding disabled (URForward 0), dropped");
 		return false;
 	}
 	Params.Length = 0;
@@ -347,8 +347,8 @@ static function string ExecuteOnHost(int SenderSlot, array<byte> Params)
 			AbilityState.GatherAdditionalAbilityTargetsForLocation(TargetLocations[0], AreaTarget);
 			FoundAction.AvailableTargets[TargetIndex] = AreaTarget;
 			HostMultiTargets = AreaTarget.AdditionalTargets.Length;
-			`log("Host: " $ AbilityName $ " multi-targets computed by the host: " $ HostMultiTargets
-				$ " (client sent " $ MultiTargets.Length $ ")",, 'UnitedResistance');
+			class'UR_Log'.static.Add("Host: " $ AbilityName $ " multi-targets computed by the host: " $ HostMultiTargets
+				$ " (client sent " $ MultiTargets.Length $ ")");
 		}
 	}
 

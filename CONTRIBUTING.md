@@ -51,6 +51,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission: the host wins it and goes back to the Avenger, and the clients follow. |
 | `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, the squad screen, a mission, the way back. |
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
+| `-ReportSpike` | Bug reports, the host's game alone. It needs the test server `tools/reports/test_server.py` started first; with `-ReportToWorker`, the real report server instead. Checks: the question after a crash, the history serialized and sent, the consent, the form, the report sent, and the game reopened from the history. |
 
 The script's header (`tools/autotest.ps1`) describes every option, and `UR_AutoTest.uc` the steps and their checks.
 

@@ -83,6 +83,12 @@ var int NumScreenRefreshes;           // both: open strategy screens refreshed a
 var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
 var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
+var array<string> RecentLog;          // the mod's last log lines (UR_Log), for the bug reports
+var UR_BugReport ReportFlow;          // the bug report being made (its dialogs only hold delegates to it)
+var bool bLastGameChecked;            // the first main menu checked whether the last co-op game stopped in the middle
+var string LastGameStopped;           // where it stopped, "" if it did not (UR_BugReport.CheckLastGame)
+var float QuitClickTime;              // the pause menu's quit was clicked (UR_BugReport.QuitClicked)
+var string LastReportResult;          // (automated test) the last report's outcome
 var array<string> BondConfirms;      // host: first-bond confirmations, "soldier|soldier|player slot" (UR_SoldierBonds)
 var int NumBondsFormed;               // host: bonds formed through UR_SoldierBonds
 var int NumBondNotices;               // client: bond notices received from the host
@@ -216,7 +222,7 @@ function bool Host(int Port)
 	ServerURL.Port = Port;
 	AddSteamSockets(ServerURL);
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
-	`log("Host: CreateServer on port" @ Port @ (ServerURL.Op.Length > 0 ? "with Steam sockets (Steam id " $ GetLocalSteamId() $ ")" : "(no Steam)") @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Host: CreateServer on port" @ Port @ (ServerURL.Op.Length > 0 ? "with Steam sockets (Steam id " $ GetLocalSteamId() $ ")" : "(no Steam)") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
 	bHostingServer = bOk;
 	HostPort = Port;
 	bWaitForPlayers = false;
@@ -251,13 +257,13 @@ function Join(string Address, int Port)
 	ClientURL.Host = IsSteamId(Address) ? "steam." $ Address : Address; // a Steam id: through Steam (P2P, see AddSteamSockets)
 	ClientURL.Port = Port;
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
-	`log("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
 	bJoinAttemptClosed = false;
 	LastJoinTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	if (bOk)
 	{
 		bOk = GetNetMgr().ForceConnectionAttempt();
-		`log("Join: ForceConnectionAttempt ->" @ (bOk ? "OK" : "FAILED"),, 'UnitedResistance');
+		class'UR_Log'.static.Add("Join: ForceConnectionAttempt ->" @ (bOk ? "OK" : "FAILED"));
 	}
 }
 
@@ -313,7 +319,7 @@ function string PollJoin(float DeltaTime)
 		// driver lingers and HasClientConnection stays true: we would say hello to nobody until the timeout
 		// (measured). Start a fresh attempt now; the overall timeout (JoinElapsed) still applies.
 		bJoinAttemptClosed = false;
-		`log("Join: the attempt's connection closed, trying again",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Join: the attempt's connection closed, trying again");
 		Leave();
 		Join(JoinAddress, JoinPort);
 		JoinRetryElapsed = 0;
@@ -360,7 +366,7 @@ function string PollJoin(float DeltaTime)
 		JoinRetryElapsed += DeltaTime;
 		if (JoinRetryElapsed >= SILENT_CONNECTION_RETRY)
 		{
-			`log("Join: no answer from the host on this connection, connecting again",, 'UnitedResistance');
+			class'UR_Log'.static.Add("Join: no answer from the host on this connection, connecting again");
 			JoinRetryElapsed = 0;
 			bHelloSent = false;
 			Leave();
@@ -398,7 +404,7 @@ function string PollJoin(float DeltaTime)
 /// player (the host keeps our slot, UR_Players.OnHello).
 function StartReconnect()
 {
-	`log("Join: connection to the host lost on the main menu, reconnecting",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Join: connection to the host lost on the main menu, reconnecting");
 	bLostHost = false;
 	Leave();
 	LocalSlot = -1;
@@ -444,7 +450,7 @@ function Leave()
 		OwnedUnitOwners.Length = 0;
 		bOwnershipSet = false;
 	}
-	`log("Leave: disconnected",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Leave: disconnected");
 }
 
 /// Host, back on the main menu after a shared mission: leaving a mission (pause menu Exit, end of the mission) goes
@@ -466,7 +472,7 @@ function RestartServer()
 	AddSteamSockets(ServerURL);
 	++NumServerRestarts;
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
-	`log("Host: server restarted after the mission on port" @ ServerURL.Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Host: server restarted after the mission on port" @ ServerURL.Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
 	if (!bOk)
 	{
 		LastSessionMessage = "port " $ ServerURL.Port $ ": " $ Error;
@@ -487,7 +493,7 @@ function SuspendServer()
 	GetNetMgr().Disconnect();
 	bServerSuspended = true;
 	++NumServerSuspends;
-	`log("Host: server closed while the mission is created (single player game now: " $ class'Engine'.static.GetEngine().IsSinglePlayerGame() $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Host: server closed while the mission is created (single player game now: " $ class'Engine'.static.GetEngine().IsSinglePlayerGame() $ ")");
 }
 
 /// Host: the new mission is created (UR_HostTacticalListener): open the server again, the players come back and the
@@ -497,7 +503,7 @@ function ResumeServer()
 	if (!bServerSuspended)
 		return;
 	bServerSuspended = false;
-	`log("Host: the mission is created, opening the server again",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Host: the mission is created, opening the server again");
 	RestartServer();
 	class'UR_Players'.static.RefreshEnding();
 }
@@ -572,11 +578,11 @@ function OnHostLeftMission(optional bool bOnlyIfShared)
 	bHeardFromClient = false; // a flag, not a time: RealTimeSeconds starts again from 0 on each map (measured)
 	if (class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_ServerProbe') == none)
 	{
-		`log("Host: could not start the server check, restarting the server",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Host: could not start the server check, restarting the server");
 		RestartServer();
 		return;
 	}
-	`log("Host: back out of the mission, roll call to see if the server survived",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Host: back out of the mission, roll call to see if the server survived");
 }
 
 /// UR_ServerProbe, after the roll call of OnHostLeftMission.
@@ -588,11 +594,11 @@ function OnServerProbeDone()
 	// call: a later roll call, e.g. when the player's old connection closes, empties them; measured).
 	if (bHeardFromClient)
 	{
-		`log("Host: a player answered, the server survived the map change",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Host: a player answered, the server survived the map change");
 		++NumServerProbesAlive;
 		return;
 	}
-	`log("Host: nobody answered the roll call, the server did not survive the map change",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Host: nobody answered the roll call, the server did not survive the map change");
 	RestartServer();
 }
 
@@ -631,14 +637,14 @@ function LogStatus()
 	local int Idx;
 
 	NetMgr = GetNetMgr();
-	`log("Status: role=" $ GetRole() @ "listening=" $ bListening
+	class'UR_Log'.static.Add("Status: role=" $ GetRole() @ "listening=" $ bListening
 		@ "connections=" $ NetMgr.Connections.Length
 		@ "HasServerConnection=" $ NetMgr.HasServerConnection()
-		@ "HasClientConnection=" $ NetMgr.HasClientConnection(),, 'UnitedResistance');
+		@ "HasClientConnection=" $ NetMgr.HasClientConnection());
 	for (Idx = 0; Idx < NetMgr.Connections.Length; ++Idx)
 	{
-		`log("Status: connection" @ NetMgr.GetConnectionInfoDebugString(Idx)
-			@ "validated=" $ NetMgr.Connections[Idx].bValidated,, 'UnitedResistance');
+		class'UR_Log'.static.Add("Status: connection" @ NetMgr.GetConnectionInfoDebugString(Idx)
+			@ "validated=" $ NetMgr.Connections[Idx].bValidated);
 	}
 }
 
@@ -685,12 +691,12 @@ function ShareMission()
 
 	if (GetRole() != "host")
 	{
-		`log("Share: refused, we are not hosting a connected game (role=" $ GetRole() $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Share: refused, we are not hosting a connected game (role=" $ GetRole() $ ")");
 		return;
 	}
 	if (`TACTICALRULES == none)
 	{
-		`log("Share: refused, not in a tactical mission",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Share: refused, not in a tactical mission");
 		return;
 	}
 	for (Slot = 1; Slot < PlayerStates.Length; ++Slot)
@@ -737,13 +743,13 @@ function ShareMission()
 	// SendHistory goes to every connection: the players already in the mission receive it too (harmless,
 	// checked by the automated test), but only the targets are asked to load.
 	History = `XCOMHISTORY;
-	`log("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "') for " $ Targets.Length $ " player(s)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "') for " $ Targets.Length $ " player(s)");
 	SendHistoryThrottled(History);
 	GetOrSpawnHostSync().OnFullHistorySent();
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_MISSION, Params);
 	class'UR_Players'.static.SendRoster();
-	`log("Share: load request sent" $ (bFirstShare ? " (first share of this mission)" : ""),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Share: load request sent" $ (bFirstShare ? " (first share of this mission)" : ""));
 	if (bAnyReturning)
 		Say("Players back: they control their soldiers again once loaded");
 }
@@ -805,7 +811,7 @@ function HostStrategyTick(float DeltaTime)
 	StrategySettle += DeltaTime;
 	if (NumStates <= StrategySentStates || StrategySettle < STRATEGY_SETTLE_DELAY)
 		return;
-	`log("Strategy: partial history " $ StrategySentStates $ " -> " $ NumStates,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Strategy: partial history " $ StrategySentStates $ " -> " $ NumStates);
 	QueuedBefore = GetNetMgr().OutGameData.Length;
 	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
@@ -842,7 +848,7 @@ function ShareStrategy()
 	foreach Targets(Slot)
 		class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_AVENGER);
 	++NumStrategyShares;
-	`log("Strategy: sending the campaign (" $ `XCOMHISTORY.GetNumGameStates() $ " frames) to " $ Targets.Length $ " player(s), they open the Avenger",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Strategy: sending the campaign (" $ `XCOMHISTORY.GetNumGameStates() $ " frames) to " $ Targets.Length $ " player(s), they open the Avenger");
 	SendHistoryThrottled(`XCOMHISTORY);
 	StrategySentStates = `XCOMHISTORY.GetNumGameStates();
 	StrategySeenStates = StrategySentStates;
@@ -870,7 +876,7 @@ function TryLoadStrategy()
 	NumStrategyForwarded = 0;
 	NumStrategyAccepted = 0;
 	NumStrategyRefused = 0;
-	`log("Strategy: opening the host's Avenger (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Strategy: opening the host's Avenger (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
 	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root"); // UR_HQGame (forced class of this map)
 }
 
@@ -915,18 +921,18 @@ function ResendFullHistory()
 /// Client side: called when the host's full history arrives (the native code has already replaced our history).
 function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
-	`log("Received full history: " $ `XCOMHISTORY.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "'",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Received full history: " $ `XCOMHISTORY.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "'");
 	if (bIsSharedMissionClient)
 	{
 		// Already in the mission: later histories are handled by the replay (step 2b). A full one comes when the
 		// host shares the mission again (URResendHistory; with several players, someone came back).
 		++NumFullHistoriesInMission;
-		`log("Full history received while in the mission (" $ NumFullHistoriesInMission $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Full history received while in the mission (" $ NumFullHistoriesInMission $ ")");
 		return;
 	}
 	if (bIsStrategyClient)
 	{
-		`log("Strategy: full history received while on the Avenger",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Strategy: full history received while on the Avenger");
 		return;
 	}
 	bHistoryReceived = true;
@@ -944,7 +950,7 @@ function TryLoadSharedMission()
 
 	if (!bLoadMissionRequested || !bHistoryReceived)
 	{
-		`log("Load mission: waiting (requested=" $ bLoadMissionRequested $ ", history=" $ bHistoryReceived $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Load mission: waiting (requested=" $ bLoadMissionRequested $ ", history=" $ bHistoryReceived $ ")");
 		return;
 	}
 	bLoadMissionRequested = false;
@@ -952,7 +958,7 @@ function TryLoadSharedMission()
 
 	if (GetPlotMapName() == "")
 	{
-		`log("Load mission: FAILED, no BattleData / plot map in the received history",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Load mission: FAILED, no BattleData / plot map in the received history");
 		return;
 	}
 
@@ -961,7 +967,7 @@ function TryLoadSharedMission()
 	MapCommand = "open" @ GetPlotMapName() $ "?game=" $ ClientGameClass;
 	bIsSharedMissionClient = true;
 	TransferKind = 0; // (its screen goes with the main menu)
-	`log("Load mission: '" $ MapCommand $ "'",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Load mission: '" $ MapCommand $ "'");
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
 	PC.ConsoleCommand(MapCommand);
 }
@@ -984,8 +990,8 @@ function bool StartClientReplay()
 
 	TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
 	MPReplayMgr = TacticalGRI != none ? XComMPReplayMgr(TacticalGRI.ReplayMgr) : none;
-	`log("Client replay: ruleset=" $ `TACTICALRULES.Class.Name @ "state=" $ RulesState
-		@ "replayMgr=" $ (TacticalGRI != none ? string(TacticalGRI.ReplayMgr.Class.Name) : "none"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client replay: ruleset=" $ `TACTICALRULES.Class.Name @ "state=" $ RulesState
+		@ "replayMgr=" $ (TacticalGRI != none ? string(TacticalGRI.ReplayMgr.Class.Name) : "none"));
 
 	if (MPReplayMgr == none)
 	{
@@ -1000,10 +1006,10 @@ function bool StartClientReplay()
 		return true;
 	}
 	MPReplayMgr.ResumeReplay();
-	`log("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")");
 	Params.Length = 0;
 	class'UR_Players'.static.SendToHost(CMD_CLIENT_READY, Params);
-	`log("Client replay: told the host we are ready",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client replay: told the host we are ready");
 
 	// Prototype level 1: our client ruleset gives the controls back and intercepts the actions.
 	if (UR_ClientRuleset(`TACTICALRULES) != none)
@@ -1023,17 +1029,17 @@ function SetClientGameClass(string GameClass)
 	GameClass = StripQuotes(GameClass);
 	if (GameClass != "")
 		ClientGameClass = GameClass;
-	`log("Client game class: '" $ ClientGameClass $ "'",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Client game class: '" $ ClientGameClass $ "'");
 }
 
 /// Client side: frames streamed by the host (step 2b). The MP ruleset acknowledges them by itself.
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
-	`log("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
 	// (automated test client only) the host's new unit states bring back the DLC body parts (measured after Gatecrasher:
 	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier), see UR_DlcParts.
 	if (bIsStrategyClient && class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
-		`log("Strategy: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced in the new frames",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Strategy: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced in the new frames");
 	if (bIsStrategyClient)
 	{
 		++NumStrategyPartials;
@@ -1054,7 +1060,7 @@ function OnReceiveGameState(XComGameState GameState)
 /// (UR_ClientRuleset.ReturnToMainMenu, then UR_ShellListener / OnBackToMainMenu).
 function OnConnectionClosed(int ConnectionIdx)
 {
-	`log("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length);
 	if (GetRole() == "host")
 		class'UR_Players'.static.StartRollCall(); // which player left? (UR_Players.UpdatePresence)
 	else if (bJoining && LocalSlot < 0 && `TACTICALRULES == none && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
@@ -1121,7 +1127,7 @@ function OnBackToMainMenu()
 	if (bIsStrategyClient)
 	{
 		// Back from the host's Avenger: join the session again (the host will send the mission, or the Avenger again).
-		`log("Back to the main menu from the host's Avenger (" $ NumStrategyBlocked $ " change(s) blocked, " $ NumStrategyPartials $ " partial histories received)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Back to the main menu from the host's Avenger (" $ NumStrategyBlocked $ " change(s) blocked, " $ NumStrategyPartials $ " partial histories received)");
 		bIsStrategyClient = false;
 		bRejoinPending = false;
 		LocalSlot = -1;
@@ -1134,7 +1140,7 @@ function OnBackToMainMenu()
 	}
 	if (!bIsSharedMissionClient)
 		return;
-	`log("Back to the main menu from a shared mission (mission ended=" $ bMissionEnded $ ", rejoin=" $ bRejoinPending $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Back to the main menu from a shared mission (mission ended=" $ bMissionEnded $ ", rejoin=" $ bRejoinPending $ ")");
 	bIsSharedMissionClient = false;
 	bLoadMissionRequested = false;
 	bHistoryReceived = false;
@@ -1178,7 +1184,7 @@ static function UR_HostSync GetOrSpawnHostSync()
 	if (Sync == none)
 	{
 		Sync = class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_HostSync');
-		`log("HostSync spawned",, 'UnitedResistance');
+		class'UR_Log'.static.Add("HostSync spawned");
 	}
 	return Sync;
 }
@@ -1354,7 +1360,7 @@ static function Say(string Text)
 	local PlayerController PC;
 	local LocalPlayer LP;
 
-	`log(Text,, 'UnitedResistance');
+	class'UR_Log'.static.Add(Text);
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
 	LP = PC != none ? LocalPlayer(PC.Player) : none;
 	if (LP != none && LP.ViewportClient != none && LP.ViewportClient.ViewportConsole != none)
@@ -1374,7 +1380,7 @@ function SendMessage(string Message)
 	class'XComGameStateNetworkManager'.static.AddCommandParam_String(GetLocalName(), Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, Params);
 	GetNetMgr().SendRemoteCommand(CMD_MSG, Params);
-	`log("Sent message: '" $ Message $ "' (connections=" $ GetNetMgr().Connections.Length $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Sent message: '" $ Message $ "' (connections=" $ GetNetMgr().Connections.Length $ ")");
 }
 
 function SendPing()
@@ -1387,7 +1393,7 @@ function SendPing()
 	PingSentTimes[PingId] = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PingId, Params);
 	GetNetMgr().SendRemoteCommand(CMD_PING, Params);
-	`log("Sent ping #" $ PingId,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Sent ping #" $ PingId);
 }
 
 function OnRemoteCommand(string Command, array<byte> RawParams)
@@ -1408,7 +1414,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		SenderSlot = class'UR_Players'.static.GetInt(RawParams);
 		if (SenderSlot <= 0 || SenderSlot >= PlayerStates.Length || PlayerStates[SenderSlot] == class'UR_Players'.const.STATE_EMPTY)
 		{
-			`log("Received '" $ Command $ "' from an unknown player (slot " $ SenderSlot $ "), ignored",, 'UnitedResistance');
+			class'UR_Log'.static.Add("Received '" $ Command $ "' from an unknown player (slot " $ SenderSlot $ "), ignored");
 			return;
 		}
 	}
@@ -1422,12 +1428,12 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		Sender = class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams);
 		Message = class'XComGameStateNetworkManager'.static.GetCommandParam_String(RawParams);
-		`log("Received message from '" $ Sender $ "': '" $ Message $ "'",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received message from '" $ Sender $ "': '" $ Message $ "'");
 	}
 	else if (Command == CMD_PING)
 	{
 		PingId = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(RawParams);
-		`log("Received ping #" $ PingId $ ", replying",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received ping #" $ PingId $ ", replying");
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PingId, ReplyParams);
 		GetNetMgr().SendRemoteCommand(CMD_PONG, ReplyParams);
 	}
@@ -1464,7 +1470,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			Reason = class'UR_Players'.static.GetString(RawParams);
 			if (Reason == class'UR_Players'.const.REASON_DUPLICATE_ID)
 			{
-				`log("Players: id " $ PlayerId $ " already in use, new id " $ class'UR_Settings'.static.NewPlayerId(),, 'UnitedResistance');
+				class'UR_Log'.static.Add("Players: id " $ PlayerId $ " already in use, new id " $ class'UR_Settings'.static.NewPlayerId());
 				class'UR_Players'.static.SendHello();
 			}
 			else
@@ -1495,18 +1501,18 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == class'UR_Players'.const.CMD_SUMMARY_SHOWN)
 	{
-		`log("Received: the host's mission summary is shown",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received: the host's mission summary is shown");
 		if (UR_ClientRuleset(`TACTICALRULES) != none)
 			UR_ClientRuleset(`TACTICALRULES).bHostSummaryShown = true;
 	}
 	else if (Command == class'UR_Players'.const.CMD_MISSION_END)
 	{
-		`log("Received mission end from the host",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received mission end from the host");
 		OnMissionEnd();
 	}
 	else if (Command == class'UR_Players'.const.CMD_SESSION_CLOSED)
 	{
-		`log("The host ended the session",, 'UnitedResistance');
+		class'UR_Log'.static.Add("The host ended the session");
 		bHostClosedSession = true;
 	}
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
@@ -1524,7 +1530,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_HOST_PLACE)
 	{
 		HostPlace = class'UR_Players'.static.GetInt(RawParams);
-		`log("The host is " $ (HostPlace == 0 ? "on its main menu" : (HostPlace == 1 ? "in a mission" : "on its Avenger")),, 'UnitedResistance');
+		class'UR_Log'.static.Add("The host is " $ (HostPlace == 0 ? "on its main menu" : (HostPlace == 1 ? "in a mission" : "on its Avenger")));
 	}
 	else if (Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT)
 	{
@@ -1594,13 +1600,13 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == CMD_LOAD_STRATEGY)
 	{
-		`log("Received load strategy request",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received load strategy request");
 		bLoadStrategyRequested = true;
 		TryLoadStrategy();
 	}
 	else if (Command == CMD_LOAD_MISSION)
 	{
-		`log("Received load mission request",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received load mission request");
 		bLoadMissionRequested = true;
 		TryLoadSharedMission();
 	}
@@ -1673,7 +1679,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == CMD_CLIENT_READY)
 	{
-		`log("Received ready from " $ class'UR_Players'.static.SlotName(SenderSlot),, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received ready from " $ class'UR_Players'.static.SlotName(SenderSlot));
 		if (FindHostSync() != none)
 			FindHostSync().OnClientReady(SenderSlot);
 	}
@@ -1688,17 +1694,17 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		if (PingId >= 0 && PingId < PingSentTimes.Length)
 		{
 			RoundTripMs = (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - PingSentTimes[PingId]) * 1000.0;
-			`log("Received pong #" $ PingId $ ", round trip" @ int(RoundTripMs) @ "ms",, 'UnitedResistance');
+			class'UR_Log'.static.Add("Received pong #" $ PingId $ ", round trip" @ int(RoundTripMs) @ "ms");
 		}
 		else
 		{
-			`log("Received pong #" $ PingId $ " (unknown ping id)",, 'UnitedResistance');
+			class'UR_Log'.static.Add("Received pong #" $ PingId $ " (unknown ping id)");
 		}
 	}
 	else
 	{
 		// Commands from the base game (lobby, chat...) also arrive here: log them, it is useful to learn.
-		`log("Received other remote command: '" $ Command $ "' (" $ RawParams.Length $ " bytes)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Received other remote command: '" $ Command $ "' (" $ RawParams.Length $ " bytes)");
 	}
 }
 

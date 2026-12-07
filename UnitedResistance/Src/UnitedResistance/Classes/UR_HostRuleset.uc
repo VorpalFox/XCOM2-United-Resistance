@@ -38,8 +38,8 @@ simulated event OnCleanupWorld()
 	NetMgr = `XCOMNETMANAGER;
 	if (NetMgr != none)
 	{
-		`log("HostRuleset: leaving the map, the network manager kept " $ NetMgr.ContextHistory.Length $ " contexts from the mission"
-			$ (NetMgr.ContextHistory.Length > 0 ? ": emptied" : ""),, 'UnitedResistance');
+		class'UR_Log'.static.Add("HostRuleset: leaving the map, the network manager kept " $ NetMgr.ContextHistory.Length $ " contexts from the mission"
+			$ (NetMgr.ContextHistory.Length > 0 ? ": emptied" : ""));
 		if (NetMgr.ContextHistory.Length > 0)
 			NetMgr.ResetConnectionData();
 	}
@@ -80,7 +80,7 @@ static simulated function InitializeUnitAbilities(XComGameState NewGameState, XC
 		AbilityTemplate = AbilityData[Idx].Template;
 		if (!AbilityTemplate.IsTemplateAvailableToAnyArea(AbilityTemplate.BITFIELD_GAMEAREA_Tactical))
 		{
-			`log("UR_HostRuleset: ability " $ AbilityTemplate.DataName $ " is not available in tactical",, 'UnitedResistance');
+			class'UR_Log'.static.Add("UR_HostRuleset: ability " $ AbilityTemplate.DataName $ " is not available in tactical");
 			continue;
 		}
 		InitAbilityForUnit(AbilityTemplate, NewUnit, NewGameState, AbilityData[Idx].SourceWeaponRef, AbilityData[Idx].SourceAmmoRef);

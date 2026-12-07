@@ -165,6 +165,8 @@ function Rebuild()
 
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
 	Button.SetPosition(20, PanelHeight - 48);
+	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopReport', class'UR_BugReport'.default.m_strButton, OnReportClicked);
+	Button.SetPosition(PANEL_WIDTH - 240, PanelHeight - 48);
 }
 
 static function string OwnerText(int UnitID)
@@ -191,6 +193,11 @@ function OnSoldierClicked(UIButton Button)
 	if (Text != none)
 		Text.SetText(OwnerText(UnitID));
 	LastSignature = ComputeSignature();
+}
+
+function OnReportClicked(UIButton Button)
+{
+	class'UR_BugReport'.static.Open();
 }
 
 function OnBackClicked(UIButton Button)
@@ -230,7 +237,7 @@ static function UR_UICoopScreen Open()
 		return CoopScreen;
 	CoopScreen = LocalPC.Pres.Spawn(class'UR_UICoopScreen', LocalPC.Pres);
 	LocalPC.Pres.ScreenStack.Push(CoopScreen);
-	`log("Co-op screen opened",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Co-op screen opened");
 	return CoopScreen;
 }
 

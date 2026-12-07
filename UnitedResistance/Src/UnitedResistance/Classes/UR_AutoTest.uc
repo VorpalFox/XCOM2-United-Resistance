@@ -59,6 +59,7 @@ var config bool LoadInMission; // with MissionEnd: the host loads the save again
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
 var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
+var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real report goes to the real report server
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
@@ -153,6 +154,7 @@ var array<XComGameStateNetworkManager.PendingGameData> SpikePieces; // -ReportSp
 var int SpikeFrames;
 var string SpikeMap;
 var UR_ReportLink SpikeLink;
+var bool bSpikeCrashAsked, bSpikeCrashChecked;
 var int NumPassed, NumFailed;
 var int TestUnitID, OtherUnitID, AbilityIndex, ActionPointsBefore, ResultsAtStart, TurnStartIndex;
 var TTile StartTile, CursorTile;
@@ -199,8 +201,8 @@ function bool IsActive(Actor Clock)
 			Now = GetNowString(Clock);
 			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike") && ValidUntil != "" && Now <= ValidUntil;
 			class'UR_Settings'.default.bUseSteamSockets = false; // the test clients run without Steam: direct IP (not saved)
-			`log("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
-				@ "-> " $ (bActive ? "ACTIVE" : "ignored"),, 'UnitedResistance');
+			class'UR_Log'.static.Add("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
+				@ "-> " $ (bActive ? "ACTIVE" : "ignored"));
 			if (MaxSeconds <= 0)
 				MaxSeconds = 900;
 			if (HostAddress == "")
@@ -239,7 +241,7 @@ function Tick(float DeltaTime, Actor Runner)
 		QuitDelay -= DeltaTime;
 		if (QuitDelay <= 0)
 		{
-			`log("AUTOTEST quitting the game",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AUTOTEST quitting the game");
 			bQuitting = false;
 			bActive = false;
 			Runner.ConsoleCommand("exit");
@@ -277,11 +279,34 @@ function ReportSpikeTick(Actor Runner)
 	local UR_NetSpike Spike;
 	local array<byte> Bytes;
 	local int SaveID, FramesNow;
+	local UIDialogueBox Dialog;
+	local UIInputDialogue Form;
 
 	Spike = GetSpike();
 	switch (Step)
 	{
 	case 0:
+		// After a crash: the last co-op game marked as stopped in the middle, the main menu must offer a report.
+		if (!bSpikeCrashAsked)
+		{
+			bSpikeCrashAsked = true;
+			class'UR_Settings'.static.SetSharedGameRunning("mission (automated test)");
+			Spike.bLastGameChecked = false;
+			return;
+		}
+		if (!bSpikeCrashChecked)
+		{
+			Dialog = UIDialogueBox(class'UR_BugReport'.static.GetPres().ScreenStack.GetScreen(class'UIDialogueBox'));
+			if ((Dialog == none || !Dialog.ShowingDialog()) && WaitTime < 15)
+				return;
+			bSpikeCrashChecked = true;
+			Check(Dialog != none && Dialog.ShowingDialog() && Spike.LastGameStopped == "mission (automated test)" && class'UR_Settings'.default.SharedGameRunning == "",
+				"report: at launch, the last co-op game stopped in the middle: a report is offered (" $ Spike.LastGameStopped $ ")");
+			if (Dialog != none && Dialog.ShowingDialog())
+				Dialog.OnCancel();
+			NextPhase();
+			return;
+		}
 		if (WaitTime < 5 || !`ONLINEEVENTMGR.bHasProfileSettings)
 			return;
 		SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
@@ -326,7 +351,75 @@ function ReportSpikeTick(Actor Runner)
 		Check(SpikeLink.ReportState == eURReport_Done, "report spike: the bytes reached the test server over raw TCP (" $ SpikeLink.Result
 			$ ", " $ SpikeLink.BodySent $ " bytes in " $ int(WaitTime) $ " s)");
 		SpikeLink = none;
-		`log("AUTOTEST report spike: back to the main menu",, 'UnitedResistance');
+		// The real report, like the player: REPORT A BUG, the consent, the form, Confirm (to the test server).
+		if (!ReportToWorker) // (else the real report server: -ReportToWorker)
+		{
+			class'UR_BugReport'.default.ReportHost = "127.0.0.1";
+			class'UR_BugReport'.default.ReportPort = 8099;
+		}
+		class'UR_Settings'.static.SetReportConsent(false);
+		Spike.LastReportResult = "";
+		class'UR_BugReport'.static.Open();
+		Step = 10;
+		NextPhase();
+		return;
+	case 10:
+		Dialog = UIDialogueBox(`PRES.ScreenStack.GetScreen(class'UIDialogueBox'));
+		if (Dialog == none || !Dialog.ShowingDialog())
+		{
+			if (WaitTime > 10)
+			{
+				Fail("report: no consent window the first time");
+				Step = 13;
+			}
+			return;
+		}
+		Pass("report: the first report asks for the player's consent");
+		Dialog.OnAccept();
+		Step = 11;
+		NextPhase();
+		return;
+	case 11:
+		Form = UIInputDialogue(`PRES.ScreenStack.GetFirstInstanceOf(class'UIInputDialogue'));
+		if (Form == none || !Form.bIsInited)
+		{
+			if (WaitTime > 10)
+			{
+				Fail("report: no report form after the consent");
+				Step = 13;
+			}
+			return;
+		}
+		if (WaitTime < 3) // (a screenshot can show it)
+			return;
+		Check(class'UR_Settings'.default.bReportConsent, "report: the consent is kept");
+		Check(Form.m_CrashDumpCheck != none && Form.m_CrashDumpCheck.Checkbox.bChecked && Form.m_CrashDumpCheck.bIsVisible,
+			"report: the form's box (I am still in the game...) is shown, checked in a game");
+		Form.OnAccept();
+		Step = 12;
+		NextPhase();
+		return;
+	case 12:
+		if (Spike.LastReportResult == "")
+		{
+			if (WaitTime > 60)
+			{
+				Fail("report: no answer to the report within 60 s");
+				Step = 13;
+			}
+			return;
+		}
+		Check(InStr(Spike.LastReportResult, "sent OK") == 0, "report: sent with the game's history, the server answered (" $ Spike.LastReportResult
+			$ ", " $ int(WaitTime) $ " s; " $ Spike.RecentLog.Length $ " log lines kept)");
+		Step = 13;
+		NextPhase();
+		return;
+	case 13:
+		if (WaitTime < 3) // (the result window: a screenshot can show it)
+			return;
+		CloseDialogs(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()));
+		class'UR_Settings'.static.SetReportConsent(false); // (the player's own choice, not the test's)
+		class'UR_Log'.static.Add("AUTOTEST report spike: back to the main menu");
 		Runner.ConsoleCommand("disconnect");
 		Step = 3;
 		NextPhase();
@@ -375,7 +468,7 @@ function ReportSpikeTick(Actor Runner)
 	case 6:
 		if (WaitTime < 10) // (a screenshot can show it)
 			return;
-		`log("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s",, 'UnitedResistance');
+		class'UR_Log'.static.Add("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s");
 		Quit(2);
 		Step = 7;
 		return;
@@ -438,11 +531,11 @@ function RecordCamera()
 	if (!bCamTurnIsXCom && NearUnit != none && NearUnit.GetTeam() != eTeam_XCom && bFocusMoved)
 		++CamEnemyTurnEnemyFocus;
 
-	`log("AUTOTEST CAMERA t=" $ int(Elapsed) @ "frame=" $ `XCOMHISTORY.GetCurrentHistoryIndex()
+	class'UR_Log'.static.Add("AUTOTEST CAMERA t=" $ int(Elapsed) @ "frame=" $ `XCOMHISTORY.GetCurrentHistoryIndex()
 		@ "vis=" $ `XCOMVISUALIZATIONMGR.LastStateHistoryVisualized @ "turn=" $ CamTurnTeam
 		@ "cams=[" $ Classes $ "]"
 		@ "focus=" $ (bValidFocus ? ("(" $ int(Focus.X / TILE_SIZE) $ "," $ int(Focus.Y / TILE_SIZE) $ ")") : "none")
-		@ "near=" $ Near @ "ctx=" $ DescribeFrame(`XCOMVISUALIZATIONMGR.LastStateHistoryVisualized),, 'UnitedResistance');
+		@ "near=" $ Near @ "ctx=" $ DescribeFrame(`XCOMVISUALIZATIONMGR.LastStateHistoryVisualized));
 	++CamLogLines;
 	CamLastClasses = Classes;
 	if (bValidFocus)
@@ -533,6 +626,8 @@ static function string TeamName(ETeam Team)
 
 function Quit(float Delay)
 {
+	// the test leaves its co-op game in the middle: not a crash for the player's next launch (UR_BugReport)
+	class'UR_BugReport'.static.QuitClicked();
 	bQuitting = true;
 	QuitDelay = Delay;
 }
@@ -597,7 +692,7 @@ function HostTick()
 					"host: the box lists the players, each in its colour (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
 			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
-			`log("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")");
 			if (SaveID < 0)
 			{
 				Fail("host: save '" $ SaveFile $ "' not found");
@@ -650,7 +745,7 @@ function HostTick()
 				// Like URHost typed in a mission loaded from a save: the players who join get the mission.
 				Check(GetSpike().Host(0) && GetSpike().bHostingServer, "host: URHost in the mission opens a session");
 			}
-			`log("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")");
 			CheckRuleOverrides();
 			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active in the mission (solo rules restored)");
 			if (FromAvenger)
@@ -808,7 +903,7 @@ function HostReconnectTick()
 			Check(GetSpike().NumLateJoins >= NumLatecomers, "host: every latecomer got the mission while it was already shared ("
 				$ GetSpike().NumLateJoins $ " late join(s), " $ NumLatecomers $ " latecomer(s))");
 			Check(CountClientsInSession() == 0, "host: every client is gone (" $ class'UR_Players'.static.DescribeStates() $ ")");
-			`log("AUTOTEST host: every client gone, end of the test",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AUTOTEST host: every client gone, end of the test");
 			Finish();
 		}
 	}
@@ -1293,7 +1388,7 @@ function OnHostQuicksave(bool bWasSuccessful)
 
 function OnHostSaveLoaded(bool bWasSuccessful)
 {
-	`log("AUTOTEST host: save read " $ (bWasSuccessful ? "OK" : "FAILED"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("AUTOTEST host: save read " $ (bWasSuccessful ? "OK" : "FAILED"));
 	if (!bWasSuccessful)
 	{
 		Fail("host: could not read the save");
@@ -1550,7 +1645,7 @@ function ClientTick()
 			{
 				bJoined = true;
 				++JoinAttempts;
-				`log("AUTOTEST client: joining " $ HostAddress $ " (attempt " $ JoinAttempts $ ")",, 'UnitedResistance');
+				class'UR_Log'.static.Add("AUTOTEST client: joining " $ HostAddress $ " (attempt " $ JoinAttempts $ ")");
 				// The main menu box has JOIN; join like its address dialog does (with retries).
 				Check(class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none, "client: the main menu box has the JOIN button");
 				bJoinedThroughMenu = true;
@@ -1562,13 +1657,13 @@ function ClientTick()
 			&& !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
 		{
 			// the join gave up (60 s: the host was still loading its save, -HostInMission): join again
-			`log("AUTOTEST client: the join gave up, joining again",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AUTOTEST client: the join gave up, joining again");
 			bJoined = false;
 			WaitTime = 0;
 		}
 		else if (!bJoinedThroughMenu && WaitTime > 15 && !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
 		{
-			`log("AUTOTEST client: no connection yet, retrying",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AUTOTEST client: no connection yet, retrying");
 			Spike.Leave();
 			bJoined = false;
 			WaitTime = 0;
@@ -4506,11 +4601,11 @@ function Abort(string Reason)
 
 function Finish()
 {
-	`log("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
-		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns",, 'UnitedResistance');
+	class'UR_Log'.static.Add("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
+		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns");
 	if (Role == "client")
 		Info("framing: cameras added on the source of abilities the MP rule did not frame: " $ GetSpike().NumFramingLookAts);
-	`log("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s",, 'UnitedResistance');
+	class'UR_Log'.static.Add("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s");
 	if (Role != "host")
 		GetSpike().Leave();
 	Quit(3);
@@ -4532,18 +4627,18 @@ function bool Check(bool bCondition, string What)
 function Pass(string What)
 {
 	++NumPassed;
-	`log("AUTOTEST PASS: " $ What,, 'UnitedResistance');
+	class'UR_Log'.static.Add("AUTOTEST PASS: " $ What);
 }
 
 function Fail(string What)
 {
 	++NumFailed;
-	`log("AUTOTEST FAIL: " $ What,, 'UnitedResistance');
+	class'UR_Log'.static.Add("AUTOTEST FAIL: " $ What);
 }
 
 function Info(string What)
 {
-	`log("AUTOTEST INFO: " $ What,, 'UnitedResistance');
+	class'UR_Log'.static.Add("AUTOTEST INFO: " $ What);
 }
 
 static function XComGameState_Unit GetSelectedUnit(XComTacticalController PC)

@@ -27,8 +27,8 @@ simulated function bool SubmitGameStates(array<XComGameState> NewStates)
 		}
 		if (Spike != none)
 			++Spike.NumStrategyBlocked;
-		`log("StrategyClient: change blocked (the campaign is the host's): "
-			$ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"),, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyClient: change blocked (the campaign is the host's): "
+			$ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"));
 		if (NewState != none)
 			CachedHistory.CleanupPendingGameState(NewState);
 	}
@@ -47,7 +47,7 @@ function CancelTravel(XComGameState NewState)
 	if (Context == none || Context.ChangeInfo != "Set Pending Point Of Travel")
 		return;
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bClientTravelCancelled = true;
-	`log("StrategyClient: a place picked on the geoscape: the flight is the host's, our map back to normal",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyClient: a place picked on the geoscape: the flight is the host's, our map back to normal");
 	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
 }
 
@@ -61,14 +61,14 @@ simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool b
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike != none)
 		++Spike.NumStrategyBlocked;
-	`log("StrategyClient: context blocked (the campaign is the host's): " $ (Context != none ? Context.SummaryString() : "none"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyClient: context blocked (the campaign is the host's): " $ (Context != none ? Context.SummaryString() : "none"));
 	return false;
 }
 
 /// Timer set by UR_NetSpike.OnConnectionClosed: the host left the Avenger, back to the main menu (it joins again).
 function ReturnToMainMenu()
 {
-	`log("StrategyClient: back to the main menu",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyClient: back to the main menu");
 	// Close the dead connection here, its error silenced (see UR_ClientRuleset.ReturnToMainMenu).
 	GetALocalPlayerController().bIgnoreNetworkMessages = true;
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bOwnLeave = true;

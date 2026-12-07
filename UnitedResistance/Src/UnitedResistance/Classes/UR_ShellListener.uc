@@ -68,7 +68,7 @@ event OnInit(UIScreen Screen)
 	{
 		Shell.Movie.Pres.ScreenStack.Push(Shell.Spawn(class'UR_UITransfer', Shell.Movie.Pres));
 		++Spike.NumTransferScreens;
-		`log("Transfer: on the way with the host (" $ (Spike.TransferKind == 1 ? "its mission" : "back") $ "), our main menu hidden",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Transfer: on the way with the host (" $ (Spike.TransferKind == 1 ? "its mission" : "back") $ "), our main menu hidden");
 	}
 	LastSignature = "";
 	Shell.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the screen
@@ -88,7 +88,7 @@ function UpdateTransferScreen(UR_NetSpike Spike, string JoinState)
 		|| (JoinState == "connected" && Spike.HostPlace == 0)
 		|| ++Spike.TransferPolls > 480) // (4 minutes at most: never stuck behind it)
 	{
-		`log("Transfer: the main menu shown again (join " $ JoinState $ ", host place " $ Spike.HostPlace $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Transfer: the main menu shown again (join " $ JoinState $ ", host place " $ Spike.HostPlace $ ")");
 		Spike.TransferKind = 0;
 		Spike.TransferPolls = 0;
 		Transfer.CloseScreen();
@@ -145,6 +145,12 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked);
+}
+
+function OnReportClicked(UIButton Button)
+{
+	class'UR_BugReport'.static.Open();
 }
 
 //---------------------------------------------------------------------------------------
@@ -161,6 +167,12 @@ function Poll()
 	local int NumLines;
 
 	Spike = GetSpike();
+	// Bug reports: the last co-op game stopped in the middle (first main menu: a report offered); here, none is going on.
+	if (FindBox() != none)
+	{
+		class'UR_BugReport'.static.CheckLastGame();
+		class'UR_BugReport'.static.ClearSharedGame();
+	}
 	// In a session on the main menu, a closed connection (the host left, or a player) must not make the game send
 	// us back to the title screen with "your profile has changed": the box says what happened. The game's own flag
 	// for that (it only silences the connection errors, XComGameViewportClient.SetProgressMessage).
@@ -243,7 +255,7 @@ function Poll()
 	LastSignature = Signature;
 	NumLines = CountLines(Roster);
 	ShowBox(bInSession, Status, StatusState, Roster, NumLines);
-	`log("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (Roster != "" ? ", players: " $ Roster : ""),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (Roster != "" ? ", players: " $ Roster : ""));
 }
 
 function ShowBox(bool bInSession, string Status, EUIState StatusState, string Roster, int NumLines)
@@ -321,6 +333,9 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 			ModeButton.Hide();
 		}
 	}
+	// bug reports, always there
+	Y += 40;
+	CoopBox.GetChildByName('UR_ReportButton', false).SetPosition(16, Y);
 	Y += 46;
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
 }
@@ -395,7 +410,7 @@ function OnHostClicked(UIButton Button)
 {
 	LastMessage = "";
 	if (GetSpike().Host(0))
-		`log("Shell: hosting a co-op session",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Shell: hosting a co-op session");
 	Poll();
 }
 
@@ -433,7 +448,7 @@ static function string GetSteamIdToShow()
 function OnModeClicked(UIButton Button)
 {
 	class'UR_Settings'.static.SetUseSteamSockets(!class'UR_Settings'.default.bUseSteamSockets);
-	`log("Shell: host mode " $ (class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Shell: host mode " $ (class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP"));
 	Poll();
 }
 
@@ -441,7 +456,7 @@ function OnCopyIdClicked(UIButton Button)
 {
 	Button.Movie.Pres.GetALocalPlayerController().CopyToClipboard(GetSteamIdToShow());
 	Button.SetText(m_strCopied);
-	`log("Shell: Steam id copied to the clipboard",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Shell: Steam id copied to the clipboard");
 }
 
 function OnLeaveClicked(UIButton Button)

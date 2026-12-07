@@ -155,7 +155,7 @@ static function ConsumeActionPoints(int Slot)
 	if (NewGameState == none)
 		return;
 	`TACTICALRULES.SubmitGameState(NewGameState);
-	`log("TurnSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, action points removed: " $ Names,, 'UnitedResistance');
+	class'UR_Log'.static.Add("TurnSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready, action points removed: " $ Names);
 }
 
 /// Host, polled by UR_TurnStatusListener: the turn ended without the button (no soldier could act any more,

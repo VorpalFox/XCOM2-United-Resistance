@@ -50,7 +50,7 @@ static function HostTick(UR_NetSpike Spike)
 		class'UR_Players'.static.AddString(string(Cues[Idx]), Params);
 		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_NARRATIVE, Params);
 		++Spike.NumNarrativesSent;
-		`log("NarrativeSync: our narrative " $ Key $ " sent to the players",, 'UnitedResistance');
+		class'UR_Log'.static.Add("NarrativeSync: our narrative " $ Key $ " sent to the players");
 	}
 	Spike.HostNarrativeKeys = Keys;
 }
@@ -77,13 +77,13 @@ static function OnReceive(array<byte> Params)
 	Pres = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres;
 	if (Pres == none || XComHQPresentationLayer(Pres) == none)
 	{
-		`log("NarrativeSync: the host's narrative " $ Path $ " ignored (not on the Avenger)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("NarrativeSync: the host's narrative " $ Path $ " ignored (not on the Avenger)");
 		return;
 	}
 	Moment = XComNarrativeMoment(DynamicLoadObject(Path, class'XComNarrativeMoment'));
 	if (Moment == none)
 	{
-		`log("NarrativeSync: the host's narrative " $ Path $ " not found here",, 'UnitedResistance');
+		class'UR_Log'.static.Add("NarrativeSync: the host's narrative " $ Path $ " not found here");
 		return;
 	}
 	// (the game makes the manager only in a standalone game)
@@ -96,5 +96,5 @@ static function OnReceive(array<byte> Params)
 		++Spike.NumNarrativesPlayed;
 		Spike.NarrativesPlayed.AddItem(Path);
 	}
-	`log("NarrativeSync: playing the host's narrative " $ Path $ " (" $ Cue $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("NarrativeSync: playing the host's narrative " $ Path $ " (" $ Cue $ ")");
 }

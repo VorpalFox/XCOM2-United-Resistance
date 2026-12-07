@@ -14,11 +14,16 @@ class UR_ReportHistory extends Object;
 static function Capture(out array<XComGameStateNetworkManager.PendingGameData> Pieces)
 {
 	local XComGameStateNetworkManager NetMgr;
+	local array<byte> BaseData;
 	local int Idx, Before;
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
 	Before = NetMgr.OutGameData.Length;
+	// SendHistory also becomes the base of the next partial histories (BaseHistoryData): sent to nobody, the host's
+	// next partial history to its players would be a delta from a base they never got. Kept as it was.
+	BaseData = NetMgr.BaseHistoryData;
 	NetMgr.SendHistory(`XCOMHISTORY, `XEVENTMGR);
+	NetMgr.BaseHistoryData = BaseData;
 	Idx = Before;
 	while (Idx < NetMgr.OutGameData.Length)
 	{
@@ -30,8 +35,8 @@ static function Capture(out array<XComGameStateNetworkManager.PendingGameData> P
 		else
 			++Idx;
 	}
-	`log("ReportHistory: " $ Pieces.Length $ " history pieces captured (queue " $ Before $ " -> " $ NetMgr.OutGameData.Length
-		$ "), " $ `XCOMHISTORY.GetNumGameStates() $ " frames",, 'UnitedResistance');
+	class'UR_Log'.static.Add("ReportHistory: " $ Pieces.Length $ " history pieces captured (queue " $ Before $ " -> " $ NetMgr.OutGameData.Length
+		$ "), " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
 }
 
 /// "URH1", the piece count, then per piece: total, offset, history index, order index, length, bytes.
@@ -99,7 +104,7 @@ static function Inject(const out array<XComGameStateNetworkManager.PendingGameDa
 		Piece.ConnectionIndex = 0;
 		NetMgr.InGameData.AddItem(Piece);
 	}
-	`log("ReportHistory: " $ Pieces.Length $ " history pieces given to the network manager as received",, 'UnitedResistance');
+	class'UR_Log'.static.Add("ReportHistory: " $ Pieces.Length $ " history pieces given to the network manager as received");
 }
 
 /// The pieces' bytes end to end (for ReceiveHistory, if the game wants the whole history at once).

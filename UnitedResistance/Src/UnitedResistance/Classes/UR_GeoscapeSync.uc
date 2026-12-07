@@ -73,7 +73,7 @@ static function OnClientGeoscape(int Slot, array<byte> Params)
 	Spike.GeoscapeReadySlots.RemoveItem(Slot);
 	if (bOn)
 		Spike.GeoscapeReadySlots.AddItem(Slot);
-	`log("GeoscapeSync: player " $ (Slot + 1) $ (bOn ? " is on the geoscape" : " left the geoscape"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("GeoscapeSync: player " $ (Slot + 1) $ (bOn ? " is on the geoscape" : " left the geoscape"));
 }
 
 //---------------------------------------------------------------------------------------
@@ -160,7 +160,7 @@ static function bool ShouldShowHostOnGeoscape()
 /// (automated test) Client: to the geoscape, like the Avenger's own way (the rooms' screens closed first).
 static function Join()
 {
-	`log("GeoscapeSync: we go to the geoscape",, 'UnitedResistance');
+	class'UR_Log'.static.Add("GeoscapeSync: we go to the geoscape");
 	`HQPRES.ClearUIToHUD();
 	`HQPRES.UIEnterStrategyMap();
 }

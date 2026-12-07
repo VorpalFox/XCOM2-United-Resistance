@@ -61,14 +61,14 @@ static function bool TryForward(XComGameState NewState)
 	BaseFrame = `XCOMHISTORY.GetNumGameStates();
 	if (!CheckState(NewState, class'UR_Settings'.static.GetPlayerId(), BaseFrame, NewIDs, Reason))
 	{
-		`log("StrategyChanges: not ours, blocked (" $ Context.SummaryString() $ "): " $ Reason,, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: not ours, blocked (" $ Context.SummaryString() $ "): " $ Reason);
 		return false;
 	}
 	Context.ChangeInfo = MakeTag(Spike.LocalSlot, BaseFrame, NewIDs) $ Context.ChangeInfo;
 	class'UR_NetSpike'.static.GetNetMgr().SendGameState(NewState, `XCOMHISTORY.GetCurrentHistoryIndex());
 	++Spike.NumStrategyForwarded;
-	`log("StrategyChanges: sent to the host (" $ DescribeObjects(NewState) $ "), frame " $ BaseFrame
-		$ (NewIDs.Length > 0 ? ", new objects " $ JoinInts(NewIDs) : ""),, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyChanges: sent to the host (" $ DescribeObjects(NewState) $ "), frame " $ BaseFrame
+		$ (NewIDs.Length > 0 ? ", new objects " $ JoinInts(NewIDs) : ""));
 	return true;
 }
 
@@ -91,11 +91,11 @@ static function ReceiveResult(array<byte> Params)
 	if (Accepted != 0)
 	{
 		++Spike.NumStrategyAccepted;
-		`log("StrategyChanges: the host applied our change",, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: the host applied our change");
 		return;
 	}
 	++Spike.NumStrategyRefused;
-	`log("StrategyChanges: the host refused our change: " $ Reason,, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyChanges: the host refused our change: " $ Reason);
 	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
 }
 
@@ -111,7 +111,7 @@ static function bool TryForwardDismiss(XComGameStateContext Context)
 	if (Order == none || Order.InputContext.OrderType != eHeadquartersOrderType_FireStaff
 		|| !class'UR_StrategyClientListener'.static.IsOwnSoldier(Order.InputContext.AcquireObjectReference.ObjectID))
 		return false;
-	`log("StrategyChanges: dismissing our soldier " $ Order.InputContext.AcquireObjectReference.ObjectID $ ", sent to the host",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyChanges: dismissing our soldier " $ Order.InputContext.AcquireObjectReference.ObjectID $ ", sent to the host");
 	class'UR_Players'.static.AddInt(Order.InputContext.AcquireObjectReference.ObjectID, Params);
 	class'UR_Players'.static.SendToHost(CMD_DISMISS, Params);
 	++GetSpike().NumStrategyForwarded;
@@ -123,7 +123,7 @@ static function SendGiveSoldier(int UnitID, int TargetSlot)
 {
 	local array<byte> Params;
 
-	`log("StrategyChanges: giving our soldier " $ UnitID $ " to the " $ class'UR_Players'.static.SlotName(TargetSlot) $ ", sent to the host",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyChanges: giving our soldier " $ UnitID $ " to the " $ class'UR_Players'.static.SlotName(TargetSlot) $ ", sent to the host");
 	class'UR_Players'.static.AddInt(UnitID, Params);
 	class'UR_Players'.static.AddInt(TargetSlot, Params);
 	class'UR_Players'.static.SendToHost(CMD_GIVE_SOLDIER, Params);
@@ -140,7 +140,7 @@ static function OnGiveSoldier(int PlayerSlot, array<byte> Params)
 	if (XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID)) == none || class'UR_Ownership'.static.OwnerSlotOf(UnitID) != PlayerSlot
 		|| !class'UR_Ownership'.static.IsAssignableSlot(TargetSlot) || TargetSlot == PlayerSlot)
 	{
-		`log("StrategyChanges: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " cannot give soldier " $ UnitID $ " (not its own)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " cannot give soldier " $ UnitID $ " (not its own)");
 		++GetSpike().NumStrategyRefused;
 		SendResult(PlayerSlot, false, "not its soldier");
 		return;
@@ -169,7 +169,7 @@ static function OnDismiss(int PlayerSlot, array<byte> Params)
 		Reason = Unit.GetFullName() $ " is in the squad being prepared";
 	if (Reason != "")
 	{
-		`log("StrategyChanges: dismissal by the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " refused: " $ Reason,, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: dismissal by the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " refused: " $ Reason);
 		++GetSpike().NumStrategyRefused;
 		SendResult(PlayerSlot, false, Reason);
 		return;
@@ -178,7 +178,7 @@ static function OnDismiss(int PlayerSlot, array<byte> Params)
 	CloseScreensOfUnit(UnitRef.ObjectID);
 	class'UIUtilities_Strategy'.static.GetXComHQ().FireStaff(UnitRef);
 	++GetSpike().NumStrategyApplied;
-	`log("StrategyChanges: " $ Unit.GetFullName() $ " dismissed by the " $ class'UR_Players'.static.SlotName(PlayerSlot),, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyChanges: " $ Unit.GetFullName() $ " dismissed by the " $ class'UR_Players'.static.SlotName(PlayerSlot));
 	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
 	SendResult(PlayerSlot, true, "");
 }
@@ -203,7 +203,7 @@ static function SendSquadSlot(int SlotIndex, int UnitID)
 {
 	local array<byte> Params;
 
-	`log("StrategyChanges: squad slot " $ SlotIndex $ " <- soldier " $ UnitID $ ", sent to the host",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyChanges: squad slot " $ SlotIndex $ " <- soldier " $ UnitID $ ", sent to the host");
 	class'UR_Players'.static.AddInt(SlotIndex, Params);
 	class'UR_Players'.static.AddInt(UnitID, Params);
 	class'UR_Players'.static.SendToHost(CMD_SQUAD_SLOT, Params);
@@ -234,13 +234,13 @@ static function OnHostReceived(XComGameState GameState)
 	Context = XComGameStateContext_ChangeContainer(GameState.GetContext());
 	if (Context == none || Left(Context.ChangeInfo, Len(TAG_PREFIX)) != TAG_PREFIX)
 	{
-		`log("StrategyChanges: a game state without our tag, ignored (" $ (GameState.GetContext() != none ? GameState.GetContext().SummaryString() : "no context") $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: a game state without our tag, ignored (" $ (GameState.GetContext() != none ? GameState.GetContext().SummaryString() : "no context") $ ")");
 		return;
 	}
 	ParseStringIntoArray(Context.ChangeInfo, Parts, "|", false);
 	if (Parts.Length < 4) // (the original info may be empty)
 	{
-		`log("StrategyChanges: malformed tag, ignored (" $ Context.ChangeInfo $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: malformed tag, ignored (" $ Context.ChangeInfo $ ")");
 		return;
 	}
 	Slot = int(Parts[1]);
@@ -263,12 +263,12 @@ static function OnHostReceived(XComGameState GameState)
 			if (NewID < NextID)
 				Reason = "ObjectID " $ NewID $ " already given on the host (next " $ NextID $ ")";
 		}
-		`log("StrategyChanges: new objects " $ JoinInts(NewIDs) $ ", host's next ObjectID " $ NextID,, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: new objects " $ JoinInts(NewIDs) $ ", host's next ObjectID " $ NextID);
 	}
 	if (Reason != "")
 	{
 		++Spike.NumStrategyRefused;
-		`log("StrategyChanges: change of the " $ class'UR_Players'.static.SlotName(Slot) $ " refused (" $ OriginalInfo $ "): " $ Reason,, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: change of the " $ class'UR_Players'.static.SlotName(Slot) $ " refused (" $ OriginalInfo $ "): " $ Reason);
 		SendResult(Slot, false, Reason);
 		return;
 	}
@@ -277,7 +277,7 @@ static function OnHostReceived(XComGameState GameState)
 	SquadScreen = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	if (SquadScreen != none && SquadScreen.UpdateState != none)
 	{
-		`log("StrategyChanges: the host's squad screen had a pending change, stored first",, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: the host's squad screen had a pending change, stored first");
 		SquadScreen.StoreGameStateChanges();
 	}
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(OriginalInfo);
@@ -293,9 +293,9 @@ static function OnHostReceived(XComGameState GameState)
 	while (NewIDs.Length > 0 && NextID <= MaxNewID && Guard++ < MAX_ID_RESERVE)
 		NextID = History.GetNextObjectID();
 	++Spike.NumStrategyApplied;
-	`log("StrategyChanges: change of the " $ class'UR_Players'.static.SlotName(Slot) $ " applied (" $ OriginalInfo $ ": "
+	class'UR_Log'.static.Add("StrategyChanges: change of the " $ class'UR_Players'.static.SlotName(Slot) $ " applied (" $ OriginalInfo $ ": "
 		$ DescribeObjects(NewGameState) $ "), frames now " $ History.GetNumGameStates()
-		$ (NewIDs.Length > 0 ? ", ObjectIDs reserved up to " $ NextID : ""),, 'UnitedResistance');
+		$ (NewIDs.Length > 0 ? ", ObjectIDs reserved up to " $ NextID : ""));
 	SendResult(Slot, true, "");
 }
 
@@ -323,7 +323,7 @@ static function OnSquadSlot(int PlayerSlot, array<byte> Params)
 		Reason = Unit.GetFullName() $ " cannot go (busy, hurt, or already in the squad)";
 	if (Reason != "")
 	{
-		`log("StrategyChanges: squad slot of the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " refused: " $ Reason,, 'UnitedResistance');
+		class'UR_Log'.static.Add("StrategyChanges: squad slot of the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " refused: " $ Reason);
 		++GetSpike().NumStrategyRefused;
 		SendResult(PlayerSlot, false, Reason);
 		return;
@@ -332,7 +332,7 @@ static function OnSquadSlot(int PlayerSlot, array<byte> Params)
 	Squad.ChangeSlot(UnitRef);
 	Squad.UpdateData();
 	++GetSpike().NumStrategyApplied;
-	`log("StrategyChanges: squad slot " $ SlotIndex $ " <- " $ (Unit != none ? Unit.GetFullName() : "none") $ " for the " $ class'UR_Players'.static.SlotName(PlayerSlot),, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyChanges: squad slot " $ SlotIndex $ " <- " $ (Unit != none ? Unit.GetFullName() : "none") $ " for the " $ class'UR_Players'.static.SlotName(PlayerSlot));
 	SendResult(PlayerSlot, true, "");
 }
 

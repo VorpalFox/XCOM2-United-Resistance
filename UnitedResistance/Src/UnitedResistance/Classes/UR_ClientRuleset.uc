@@ -54,8 +54,8 @@ function SetInteractive(bool bEnable)
 	{
 		ClearTimer(nameof(EnsurePlayerControl));
 	}
-	`log("ClientRuleset: interactive=" $ bEnable $ " (input state=" $ (LocalController != none ? string(LocalController.GetInputState()) : "none")
-		$ ", controller=" $ (LocalController != none ? string(LocalController.Class.Name) : "none") $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("ClientRuleset: interactive=" $ bEnable $ " (input state=" $ (LocalController != none ? string(LocalController.GetInputState()) : "none")
+		$ ", controller=" $ (LocalController != none ? string(LocalController.Class.Name) : "none") $ ")");
 	if (bEnable && UR_MPTacticalController(LocalController) == none)
 		class'UR_NetSpike'.static.Say("WARNING: the controller is not UR_MPTacticalController (class override missing, or another mod replaces it?): end turn and some UI states may not work");
 }
@@ -108,7 +108,7 @@ function CheckMissionEnd()
 		if (!bMissionEndSeen)
 			return;
 		MissionEndSeenTime = WorldInfo.RealTimeSeconds;
-		`log("ClientRuleset: the host's mission ended (frame " $ Index $ "), the summary shows once the visualization is done",, 'UnitedResistance');
+		class'UR_Log'.static.Add("ClientRuleset: the host's mission ended (frame " $ Index $ "), the summary shows once the visualization is done");
 	}
 	// Shown with the host's (its command comes once its end cinematic is over). The client's visualization is never "idle"
 	// here (measured: black screen until the host left), and a fixed delay showed it a second before the cinematic: the
@@ -116,8 +116,8 @@ function CheckMissionEnd()
 	if (!bHostSummaryShown && WorldInfo.RealTimeSeconds - MissionEndSeenTime < MISSION_END_MAX_WAIT)
 		return;
 	bMissionEndShown = true;
-	`log("ClientRuleset: showing the mission summary (host's shown=" $ bHostSummaryShown
-		$ ", waited " $ int(WorldInfo.RealTimeSeconds - MissionEndSeenTime) $ " s)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("ClientRuleset: showing the mission summary (host's shown=" $ bHostSummaryShown
+		$ ", waited " $ int(WorldInfo.RealTimeSeconds - MissionEndSeenTime) $ " s)");
 	if (`REPLAY.bInTutorial || MissionSourceIs('MissionSource_Final') || MissionSourceIs('MissionSource_LostAndAbandoned'))
 		return;
 	if (class'XComGameState_HeadquartersAlien'.static.WasChosenOnMission() && !MissionSourceIs('MissionSource_ChosenStronghold'))
@@ -148,12 +148,12 @@ function HideCombatUI()
 	if (TacticalPres.m_kTacticalHUD != none && TacticalPres.m_kTacticalHUD.bIsVisible)
 	{
 		TacticalPres.m_kTacticalHUD.Hide();
-		`log("ClientRuleset: the combat interface came back under the summary, hidden",, 'UnitedResistance');
+		class'UR_Log'.static.Add("ClientRuleset: the combat interface came back under the summary, hidden");
 	}
 	if (TacticalPres.m_kUnitFlagManager != none && TacticalPres.m_kUnitFlagManager.bIsVisible)
 	{
 		TacticalPres.m_kUnitFlagManager.Hide();
-		`log("ClientRuleset: the unit flags came back under the summary, hidden",, 'UnitedResistance');
+		class'UR_Log'.static.Add("ClientRuleset: the unit flags came back under the summary, hidden");
 	}
 	if (TacticalPres.m_kTurnOverlay != none && TacticalPres.m_kTurnOverlay.bIsVisible)
 		TacticalPres.m_kTurnOverlay.Hide();
@@ -228,7 +228,7 @@ function EnsureControllingPlayer(XComTacticalController LocalController)
 	if (XComPlayer == none || LocalController.ControllingPlayer.ObjectID == XComPlayer.ObjectID)
 		return;
 
-	`log("ClientRuleset: controlling player " $ LocalController.ControllingPlayer.ObjectID $ " -> XCOM player " $ XComPlayer.ObjectID,, 'UnitedResistance');
+	class'UR_Log'.static.Add("ClientRuleset: controlling player " $ LocalController.ControllingPlayer.ObjectID $ " -> XCOM player " $ XComPlayer.ObjectID);
 	LocalController.SetControllingPlayer(XComPlayer);
 	LocalController.SetTeamType(eTeam_XCom);
 }
@@ -252,7 +252,7 @@ function EnsureInputState(XComTacticalController LocalController)
 		|| (InputState == 'Cinematic' && !LocalController.m_bInCinematicMode))
 	{
 		LocalController.SetInputState('ActiveUnit_Moving', true);
-		`log("ClientRuleset: input " $ InputState $ " -> " $ LocalController.GetInputState(),, 'UnitedResistance');
+		class'UR_Log'.static.Add("ClientRuleset: input " $ InputState $ " -> " $ LocalController.GetInputState());
 	}
 }
 
@@ -292,7 +292,7 @@ function EnsureSelectedUnit(XComTacticalController LocalController)
 			// Re-enter the movement state so it attaches the movement preview to the new unit (it only does
 			// that when entered with an active unit; UR_TacticalController does it too, this covers its absence).
 			LocalController.SetInputState('ActiveUnit_Moving', true);
-			`log("ClientRuleset: selected " $ Units[Idx].GetFullName(),, 'UnitedResistance');
+			class'UR_Log'.static.Add("ClientRuleset: selected " $ Units[Idx].GetFullName());
 			return;
 		}
 	}
@@ -304,7 +304,7 @@ function EnsureSelectedUnit(XComTacticalController LocalController)
 		{
 			if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID) && LocalController.Visualizer_SelectUnit(Units[Idx]))
 			{
-				`log("ClientRuleset: selected " $ Units[Idx].GetFullName() $ " (none of ours can act)",, 'UnitedResistance');
+				class'UR_Log'.static.Add("ClientRuleset: selected " $ Units[Idx].GetFullName() $ " (none of ours can act)");
 				return;
 			}
 		}
@@ -354,7 +354,7 @@ simulated event bool SubmitGameState(XComGameState NewState)
 	if (!bInteractive)
 		return super.SubmitGameState(NewState);
 
-	`log("ClientRuleset: dropped a direct game state from the UI: " $ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"),, 'UnitedResistance');
+	class'UR_Log'.static.Add("ClientRuleset: dropped a direct game state from the UI: " $ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"));
 	if (NewState != none)
 		CachedHistory.CleanupPendingGameState(NewState);
 	return false;
@@ -370,7 +370,7 @@ simulated state LoadTacticalGame
 		if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
 		{
 			Count = class'UR_DlcParts'.static.StripFromHistory(CachedHistory);
-			`log("ClientRuleset: test client, " $ Count $ " DLC body part(s) replaced before creating the units",, 'UnitedResistance');
+			class'UR_Log'.static.Add("ClientRuleset: test client, " $ Count $ " DLC body part(s) replaced before creating the units");
 		}
 		super.BuildVisualizationForStartState();
 	}
@@ -385,7 +385,7 @@ function OnNotifyConnectionClosed(int ConnectionIdx)
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike != none && Spike.bIsSharedMissionClient)
 	{
-		`log("ClientRuleset: connection closed, base MP reaction skipped (co-op client)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("ClientRuleset: connection closed, base MP reaction skipped (co-op client)");
 		return;
 	}
 	super.OnNotifyConnectionClosed(ConnectionIdx);
@@ -397,7 +397,7 @@ function ReturnToMainMenu()
 {
 	local UR_NetSpike Spike;
 
-	`log("ClientRuleset: back to the main menu",, 'UnitedResistance');
+	class'UR_Log'.static.Add("ClientRuleset: back to the main menu");
 	// The connection to the host is lost: close it here, its error silenced. Left open, it closes just after the main
 	// menu loads, before UR_ShellListener silences that menu's errors, and the game sends us back to the title screen
 	// ("the active gamer profile changed"; measured). The main menu joins again (UR_NetSpike.OnBackToMainMenu).

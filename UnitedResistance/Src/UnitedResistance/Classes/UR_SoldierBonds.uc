@@ -36,7 +36,7 @@ static function Confirm(int UnitID1, int UnitID2)
 
 	if (class'UR_StrategyClientListener'.static.IsStrategyClient())
 	{
-		`log("SoldierBonds: we confirm the bond " $ UnitID1 $ " - " $ UnitID2 $ ", sent to the host",, 'UnitedResistance');
+		class'UR_Log'.static.Add("SoldierBonds: we confirm the bond " $ UnitID1 $ " - " $ UnitID2 $ ", sent to the host");
 		class'UR_Players'.static.AddInt(UnitID1, Params);
 		class'UR_Players'.static.AddInt(UnitID2, Params);
 		class'UR_Players'.static.SendToHost(CMD_BOND, Params);
@@ -62,7 +62,7 @@ static function ShowNotice(int Kind, int UnitID1, int UnitID2, int OtherSlot)
 	Text = Repl(Repl(Repl(Text, "%SOLDIER1", UnitName(UnitID1)), "%SOLDIER2", UnitName(UnitID2)), "%PLAYER", class'UR_Players'.static.ColoredSlotLabel(OtherSlot));
 	if (Kind == NOTICE_FORMED)
 		`XSTRATEGYSOUNDMGR.PlayPersistentSoundEvent("SoldierBond1_Confirm");
-	`log("SoldierBonds: notice " $ Kind $ " (" $ UnitID1 $ " - " $ UnitID2 $ ", player slot " $ OtherSlot $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("SoldierBonds: notice " $ Kind $ " (" $ UnitID1 $ " - " $ UnitID2 $ ", player slot " $ OtherSlot $ ")");
 	Pres = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres;
 	if (Pres == none)
 		return;
@@ -124,8 +124,8 @@ static function OnConfirm(int PlayerSlot, int UnitID1, int UnitID2)
 	if (Unit1 == none || Unit2 == none || !class'X2StrategyGameRulesetDataStructures'.static.CanHaveBondAtLevel(Unit1, Unit2, 1)
 		|| (PlayerSlot != Owner1 && PlayerSlot != Owner2))
 	{
-		`log("SoldierBonds: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " cannot bond " $ UnitID1 $ " - " $ UnitID2
-			$ " (owners " $ Owner1 $ ", " $ Owner2 $ ")",, 'UnitedResistance');
+		class'UR_Log'.static.Add("SoldierBonds: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " cannot bond " $ UnitID1 $ " - " $ UnitID2
+			$ " (owners " $ Owner1 $ ", " $ Owner2 $ ")");
 		Notify(PlayerSlot, NOTICE_REFUSED, UnitID1, UnitID2, PlayerSlot);
 		return;
 	}
@@ -135,8 +135,8 @@ static function OnConfirm(int PlayerSlot, int UnitID1, int UnitID2)
 	Other = PlayerSlot == Owner1 ? Owner2 : Owner1;
 	if (Spike.BondConfirms.Find(PairKey(UnitID1, UnitID2) $ Other) == INDEX_NONE)
 	{
-		`log("SoldierBonds: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " confirms the bond " $ UnitID1 $ " - " $ UnitID2
-			$ ", the " $ class'UR_Players'.static.SlotName(Other) $ " has not yet",, 'UnitedResistance');
+		class'UR_Log'.static.Add("SoldierBonds: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " confirms the bond " $ UnitID1 $ " - " $ UnitID2
+			$ ", the " $ class'UR_Players'.static.SlotName(Other) $ " has not yet");
 		Notify(PlayerSlot, NOTICE_WAITING, UnitID1, UnitID2, Other);
 		Notify(Other, NOTICE_PROPOSED, UnitID1, UnitID2, PlayerSlot);
 		return;
@@ -168,7 +168,7 @@ static function Form(XComGameState_Unit Unit1, XComGameState_Unit Unit2)
 	`XEVENTMGR.TriggerEvent('BondCreated', Unit1, Unit2, NewGameState);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
 	++GetSpike().NumBondsFormed;
-	`log("SoldierBonds: bond formed between " $ Unit1.GetFullName() $ " and " $ Unit2.GetFullName(),, 'UnitedResistance');
+	class'UR_Log'.static.Add("SoldierBonds: bond formed between " $ Unit1.GetFullName() $ " and " $ Unit2.GetFullName());
 	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
 }
 

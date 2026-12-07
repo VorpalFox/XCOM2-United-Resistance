@@ -74,7 +74,7 @@ function Poll()
 	{
 		PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 		PC.Pres.ScreenStack.Push(PC.Pres.Spawn(class'UR_UIWaitPlayers', PC.Pres));
-		`log("Host: wait screen opened (players loading the mission)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Host: wait screen opened (players loading the mission)");
 	}
 
 	// Once the host plays (no wait screen): a line while someone loads the mission (joined or came back).
@@ -102,7 +102,7 @@ function SetStatus(string Text)
 	}
 	StatusText.SetText(class'UIUtilities_Text'.static.GetColoredText(Text, eUIState_Warning, 24));
 	StatusText.Show();
-	`log("Host: " $ Text,, 'UnitedResistance');
+	class'UR_Log'.static.Add("Host: " $ Text);
 }
 
 static function UIText GetStatusText()

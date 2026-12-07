@@ -52,8 +52,8 @@ event OnInit(UIScreen Screen)
 {
 	// (audit: what the game's network tests see in a session, once per Avenger)
 	if (UIAvengerHUD(Screen) != none && (IsCoopHost() || IsStrategyClient()))
-		`log("Audit: Avenger, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
-			$ ", single player game " $ `XENGINE.IsSinglePlayerGame(),, 'UnitedResistance');
+		class'UR_Log'.static.Add("Audit: Avenger, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
+			$ ", single player game " $ `XENGINE.IsSinglePlayerGame());
 	if (IsCoopHost())
 	{
 		HostApplyTo(Screen);
@@ -88,6 +88,7 @@ function Poll()
 			HostApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
 		UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
 		RestoreFactionContinue(XComHQPresentationLayer(PC.Pres));
+		class'UR_BugReport'.static.MarkSharedGame("Avenger (host)");
 		return;
 	}
 	if (!IsStrategyClient())
@@ -96,6 +97,7 @@ function Poll()
 		ApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
 	UpdateDismissButton(XComHQPresentationLayer(PC.Pres));
 	UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
+	class'UR_BugReport'.static.MarkSharedGame("Avenger (client)");
 }
 
 /// Screens left as they are: only for looking around (or closing).
@@ -175,7 +177,7 @@ static function RestoreFactionContinue(XComHQPresentationLayer Pres)
 	Popup = UIFactionPopup(Pres.ScreenStack.GetCurrentScreen());
 	if (Popup == none || !Popup.bIsInited || Pres.m_kAvengerHUD.NavHelp.bContinueButton)
 		return;
-	`log("StrategyClient: a faction popup without its Continue button, put back",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyClient: a faction popup without its Continue button, put back");
 	Pres.m_kAvengerHUD.NavHelp.AddContinueButton(Popup.OnContinue);
 }
 
@@ -260,8 +262,8 @@ function FillSlotsWithOwners(UISquadSelect Squad)
 		Squad.m_iSelectedSlot = Slot;
 		Squad.ChangeSlot(Best != none ? Best.GetReference() : EmptyRef);
 		++NumChanged;
-		`log("SquadSelect: slot " $ Slot $ " (" $ class'UR_Players'.static.SlotName(SlotOwner) $ ") had " $ Unit.GetFullName() $ ", now "
-			$ (Best != none ? Best.GetFullName() : "empty"),, 'UnitedResistance');
+		class'UR_Log'.static.Add("SquadSelect: slot " $ Slot $ " (" $ class'UR_Players'.static.SlotName(SlotOwner) $ ") had " $ Unit.GetFullName() $ ", now "
+			$ (Best != none ? Best.GetFullName() : "empty"));
 	}
 	if (NumChanged > 0)
 		Squad.UpdateData();
@@ -297,7 +299,7 @@ function ArrangeClientAlert(UIAlert Alert)
 	Alert.Button1.Hide();
 	Alert.Button2.SetText(class'UR_AlertSync'.default.m_strClose);
 	Alert.Button2.OnClickedDelegate = OnClientAlertClose;
-	`log("StrategyClient: the host's alert " $ Alert.DisplayPropertySet.SecondaryRoutingKey $ ": its action is the host's, a close button here",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyClient: the host's alert " $ Alert.DisplayPropertySet.SecondaryRoutingKey $ ": its action is the host's, a close button here");
 }
 
 /// The game's overlay windows (rule of 2026-12-05, playtest 3: shown with the host's, closed by each player on its own
@@ -812,7 +814,7 @@ static function RefreshOpenScreens()
 	if (NumRefreshed > 0 && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() != none)
 		++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumScreenRefreshes;
 	if (NumRefreshed > 0)
-		`log("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed");
 }
 
 /// Reactivity, customization screens (UICustomize and its menus): they show the soldier of the customization manager
@@ -844,7 +846,7 @@ static function bool RefreshCustomization(XComHQPresentationLayer Pres)
 		Customize.Unit = Latest;
 		Customize.UpdateData();
 	}
-	`log("Reactivity: customization of " $ Latest.GetFullName() $ " shown again (changed by its player)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Reactivity: customization of " $ Latest.GetFullName() $ " shown again (changed by its player)");
 	return true;
 }
 
@@ -1025,7 +1027,7 @@ static function ShowHostOnlyWarning()
 		= class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds + WARNING_DURATION;
 	if (PC != none && PC.Pres != none && PC.Pres.ScreenStack.GetCurrentScreen() != none)
 		ShowLine(PC.Pres.ScreenStack.GetCurrentScreen());
-	`log("StrategyClient: action reserved to the host (warning shown)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("StrategyClient: action reserved to the host (warning shown)");
 }
 
 /// The line "<host> is on the geoscape" under the read-only line, on the top screen, while the host is on the geoscape

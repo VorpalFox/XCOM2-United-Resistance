@@ -109,3 +109,17 @@ m_strWaiting="Your confirmation of the bond between %SOLDIER1 and %SOLDIER2 is k
 m_strProposed="%PLAYER wants to bond %SOLDIER1 and %SOLDIER2. To accept, open the bonds of one of them and confirm the bond."
 m_strFormed="%SOLDIER1 and %SOLDIER2 are now bonded."
 m_strRefused="The bond between %SOLDIER1 and %SOLDIER2 is not possible: they are not your soldiers, or the bond is no longer available."
+
+[UR_BugReport]
+m_strButton="REPORT A BUG"
+m_strTitle="Bug report"
+m_strText="What happened? (optional: you can just press Confirm)"
+m_strInGameBox="I'm still in the game of the bug"
+m_strConsentTitle="BUG REPORTS"
+m_strConsentText="A report is sent to the United Resistance developer. It holds what you write, the mod's version, the session (players' names, connection mode, DLCs and mods) and the mod's last log lines; if you say you are still in the game where the problem happened, this game's state too.<br/><br/>Only the developer reads the logs and the game state. Your description may be published as a GitHub issue."
+m_strConsentAccept="I AGREE"
+m_strCrashTitle="The last co-op game stopped"
+m_strCrashText="Your last co-op game stopped in the middle (a crash, or the game was closed). Was there a problem? A report helps to fix it."
+m_strSentTitle="BUG REPORT"
+m_strSentText="Report sent, thank you! (reference: %ID)"
+m_strFailedText="The report could not be sent: %REASON"

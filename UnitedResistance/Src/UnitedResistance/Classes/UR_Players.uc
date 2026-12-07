@@ -250,7 +250,7 @@ static function AnswerHello(string PlayerId, string PlayerName, string Token, st
 		Spike.PlayerNames[Slot] = PlayerName;
 		Spike.PlayerTokens[Slot] = Token;
 		SetState(Slot, STATE_LOBBY);
-		`log("Players: player " $ (Slot + 1) $ " is back on the main menu after the mission",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Players: player " $ (Slot + 1) $ " is back on the main menu after the mission");
 		Welcome(Slot);
 		return;
 	}
@@ -268,7 +268,7 @@ static function AnswerHello(string PlayerId, string PlayerName, string Token, st
 		Spike.PlayerNames[Slot] = PlayerName;
 		Spike.PlayerTokens[Slot] = Token;
 		SetState(Slot, STATE_LOBBY); // changed since the roll call of its old connection: not counted absent
-		`log("Players: player " $ (Slot + 1) $ " reconnected",, 'UnitedResistance');
+		class'UR_Log'.static.Add("Players: player " $ (Slot + 1) $ " reconnected");
 		Welcome(Slot);
 		return;
 	}
@@ -350,7 +350,7 @@ static function StartRollCall()
 	Spike.RollCallDeadline = Spike.RollCallStart + ROLL_CALL_DELAY;
 	Params.Length = 0;
 	SendToSlot(ALL_SLOTS, CMD_ROLL_CALL, Params);
-	`log("Players: connection closed, roll call",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Players: connection closed, roll call");
 }
 
 /// Host, called regularly (UR_HostSync, UR_HostTacticalListener): end of the roll call, loading timeouts.
@@ -376,7 +376,7 @@ static function UpdatePresence()
 		{
 			Spike.HostNoticeLabel = ColoredSlotLabel(Slot); // shown for a while on the host's HUD (UR_HostTacticalListener)
 			Spike.HostNoticeTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
-			`log("Players: player " $ (Slot + 1) $ " did not finish loading the mission",, 'UnitedResistance');
+			class'UR_Log'.static.Add("Players: player " $ (Slot + 1) $ " did not finish loading the mission");
 			OnPlayerLost(Slot);
 			bChanged = true;
 		}
@@ -489,7 +489,7 @@ static function OnBackInMenu(int Slot)
 		return;
 	SetState(Slot, STATE_LOBBY);
 	SendRoster();
-	`log("Players: player " $ (Slot + 1) $ " is back on the main menu",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Players: player " $ (Slot + 1) $ " is back on the main menu");
 }
 
 /// Host: a player of the mission left: the host controls its soldiers until it is back.
@@ -570,7 +570,7 @@ static function SendHello()
 	AddString(class'UR_BuildInfo'.const.BUILD_ID, Params);
 	AddString(GameplayDlcs(), Params);
 	class'UR_NetSpike'.static.GetNetMgr().SendRemoteCommand(CMD_HELLO, Params);
-	`log("Players: hello sent (gameplay DLCs: " $ DlcDisplayNames(GameplayDlcs()) $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Players: hello sent (gameplay DLCs: " $ DlcDisplayNames(GameplayDlcs()) $ ")");
 }
 
 static function ReceiveRoster(array<byte> Params)

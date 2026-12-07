@@ -81,6 +81,9 @@
     <Content Include="Src\UnitedResistance\Classes\UR_SoldierBonds.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ReportLink.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ReportHistory.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_ReportSender.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_BugReport.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Log.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISoldierBondConfirmScreen.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect_ListItem.uc" />

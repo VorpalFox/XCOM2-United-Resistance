@@ -29,7 +29,7 @@ event OnInit(UIScreen Screen)
 	World.Spawn(class'UR_StrategyMarker');
 	if (!Spike.bHostingServer)
 		return;
-	`log("Strategy: the host is on the Avenger (screen " $ Screen.Class.Name $ ")",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Strategy: the host is on the Avenger (screen " $ Screen.Class.Name $ ")");
 	Spike.OnHostLeftMission();
 }
 

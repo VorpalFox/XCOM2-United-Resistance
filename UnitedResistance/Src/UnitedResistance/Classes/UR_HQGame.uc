@@ -32,11 +32,11 @@ function StartMatch()
 	// the game must not take it for an error (title screen, "the active gamer profile changed", even shown later in
 	// the mission: measured). UR_NetSpike.OnConnectionClosed takes the player back to the main menu.
 	PlayerController.bIgnoreNetworkMessages = true;
-	`log("HQGame: the host's Avenger, loaded from its history (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("HQGame: the host's Avenger, loaded from its history (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
 	// (automated test client only) the DLCs' body parts cannot be loaded there: the soldiers' pawns crashed the game a
 	// few seconds after the Avenger opened (see UR_DlcParts, same as UR_ClientRuleset for a mission).
 	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
-		`log("HQGame: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced",, 'UnitedResistance');
+		class'UR_Log'.static.Add("HQGame: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced");
 	m_kGameCore = Spawn(class'XGStrategy', self);
 	m_kGameCore.OnLoadedGame();
 	ModStartMatch();

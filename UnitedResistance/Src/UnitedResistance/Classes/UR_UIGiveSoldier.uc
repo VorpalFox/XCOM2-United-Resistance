@@ -77,7 +77,7 @@ static function Give(int GivenUnitID, int TargetSlot)
 	}
 	class'UR_Ownership'.static.SetPlannedOwner(GivenUnitID, TargetSlot);
 	class'UR_Ownership'.static.SendPlan();
-	`log("Ownership: soldier " $ GivenUnitID $ " given to the " $ class'UR_Players'.static.SlotName(TargetSlot),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Ownership: soldier " $ GivenUnitID $ " given to the " $ class'UR_Players'.static.SlotName(TargetSlot));
 }
 
 simulated function bool OnUnrealCommand(int cmd, int arg)

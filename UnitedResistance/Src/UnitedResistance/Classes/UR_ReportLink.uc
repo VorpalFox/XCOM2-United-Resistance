@@ -31,6 +31,7 @@ var string Header;               // the HTTP request line and headers
 var array<byte> Body;
 var int BodySent;
 var float StartTime, SentTime;
+var string Answer;               // the server's answer so far
 
 /// Sends Body to http://InHost:InPort/InPath (POST, ContentType).
 function Send(string InHost, int InPort, string InPath, string ContentType, const out array<byte> InBody)
@@ -49,7 +50,7 @@ function Send(string InHost, int InPort, string InPath, string ContentType, cons
 	ReceiveMode = RMODE_Event;
 	StartTime = WorldInfo.RealTimeSeconds;
 	ReportState = eURReport_Resolving;
-	`log("ReportLink: sending " $ Body.Length $ " bytes to " $ InHost $ ":" $ InPort $ InPath,, 'UnitedResistance');
+	class'UR_Log'.static.Add("ReportLink: sending " $ Body.Length $ " bytes to " $ InHost $ ":" $ InPort $ InPath);
 	Resolve(InHost);
 }
 
@@ -110,34 +111,60 @@ event Tick(float DeltaTime)
 		{
 			ReportState = eURReport_WaitingAnswer;
 			SentTime = WorldInfo.RealTimeSeconds;
-			`log("ReportLink: " $ Body.Length $ " bytes sent in " $ int((SentTime - StartTime) * 1000) $ " ms, waiting for the answer",, 'UnitedResistance');
+			class'UR_Log'.static.Add("ReportLink: " $ Body.Length $ " bytes sent in " $ int((SentTime - StartTime) * 1000) $ " ms, waiting for the answer");
 		}
 	}
 	else if (ReportState == eURReport_WaitingAnswer && WorldInfo.RealTimeSeconds - SentTime > ANSWER_TIMEOUT)
 		Fail("no answer from the server");
 }
 
+/// The server's answer, kept until it is complete: the status line, the headers, the body ("OK <id>").
 event ReceivedBinary(int Count, byte B[255])
 {
-	local string Text;
 	local int Idx;
 
 	if (ReportState != eURReport_WaitingAnswer && ReportState != eURReport_Sending)
 		return;
-	for (Idx = 0; Idx < Count && B[Idx] != 13 && B[Idx] != 10; ++Idx)
-		Text $= Chr(B[Idx]);
-	Result = Text;
-	if (InStr(Text, " 200") >= 0 || InStr(Text, " 201") >= 0)
+	for (Idx = 0; Idx < Count; ++Idx)
+		Answer $= Chr(B[Idx]);
+	TryFinish(false);
+}
+
+/// The answer read: its body once it is all there (Content-Length), or whatever came when the server closed.
+function TryFinish(bool bClosed)
+{
+	local string Status, Reply, Headers;
+	local int HeaderEnd, Length;
+
+	HeaderEnd = InStr(Answer, Chr(13) $ Chr(10) $ Chr(13) $ Chr(10));
+	if (HeaderEnd < 0)
+	{
+		if (bClosed)
+			Fail(Answer == "" ? "connection closed by the server" : "incomplete answer");
+		return;
+	}
+	Headers = Left(Answer, HeaderEnd);
+	Reply = Mid(Answer, HeaderEnd + 4);
+	Length = InStr(Locs(Headers), "content-length:") >= 0 ? int(Mid(Headers, InStr(Locs(Headers), "content-length:") + 15)) : -1;
+	if (!bClosed && (Length < 0 || Len(Reply) < Length))
+		return; // (more to come)
+	Status = InStr(Headers, Chr(13)) >= 0 ? Left(Headers, InStr(Headers, Chr(13))) : Headers;
+	class'UR_Log'.static.Add("ReportLink: the server answered '" $ Status $ "', '" $ Reply $ "'");
+	if (InStr(Status, " 200") >= 0 || InStr(Status, " 201") >= 0)
+	{
+		Result = Reply;
 		ReportState = eURReport_Done;
+		Close();
+	}
 	else
-		ReportState = eURReport_Failed;
-	`log("ReportLink: the server answered '" $ Text $ "'",, 'UnitedResistance');
-	Close();
+		Fail(Status $ (Reply != "" ? " (" $ Reply $ ")" : ""));
 }
 
 event Closed()
 {
-	if (ReportState == eURReport_Sending || ReportState == eURReport_WaitingAnswer || ReportState == eURReport_Connecting)
+	if (ReportState == eURReport_WaitingAnswer)
+		TryFinish(true);
+	else if (ReportState == eURReport_Sending || ReportState == eURReport_Connecting)
 		Fail("connection closed by the server");
 }
 
@@ -145,7 +172,7 @@ function Fail(string Why)
 {
 	Result = Why;
 	ReportState = eURReport_Failed;
-	`log("ReportLink: failed: " $ Why,, 'UnitedResistance');
+	class'UR_Log'.static.Add("ReportLink: failed: " $ Why);
 	if (IsConnected())
 		Close();
 }

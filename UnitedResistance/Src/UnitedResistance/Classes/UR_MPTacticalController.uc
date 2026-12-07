@@ -55,7 +55,7 @@ simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 		TacticalHUD = XComPresentationLayer(Pres).GetTacticalHUD();
 		if (TacticalHUD != none && TacticalHUD.m_isMenuRaised)
 		{
-			`log("MPTacticalController: selection changed while aiming, targeting canceled",, 'UnitedResistance');
+			class'UR_Log'.static.Add("MPTacticalController: selection changed while aiming, targeting canceled");
 			TacticalHUD.CancelTargetingAction();
 		}
 	}
@@ -69,7 +69,7 @@ event bool NotifyDisconnect(string Command)
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike != none && Spike.bIsSharedMissionClient)
 	{
-		`log("MPTacticalController: '" $ Command $ "' let through (co-op client)",, 'UnitedResistance');
+		class'UR_Log'.static.Add("MPTacticalController: '" $ Command $ "' let through (co-op client)");
 		return false;
 	}
 	return super.NotifyDisconnect(Command);

@@ -349,7 +349,7 @@ static simulated function CoopFraming_BuildVisualization(XComGameState Visualize
 	Idx = (Context != none && Spike != none) ? Spike.FramingTemplateNames.Find(Context.InputContext.AbilityTemplateName) : INDEX_NONE;
 	if (Idx == INDEX_NONE)
 	{
-		`log("CoopFraming: no original visualization for " $ (Context != none ? string(Context.InputContext.AbilityTemplateName) : "?"),, 'UnitedResistance');
+		class'UR_Log'.static.Add("CoopFraming: no original visualization for " $ (Context != none ? string(Context.InputContext.AbilityTemplateName) : "?"));
 		return;
 	}
 	Spike.FramingHolders[Idx].CallOriginal(VisualizeGameState);
@@ -426,6 +426,6 @@ static simulated function AddSoloSourceLookAt(XComGameStateContext_Ability Conte
 	else
 		LookAtAction.LookAtDuration = class'X2Action_CameraLookAt'.default.MultiTargetLookAtDuration;
 	++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumFramingLookAts;
-	`log("CoopFraming: camera on " $ SourceUnitState.GetFullName() $ " for " $ Context.InputContext.AbilityTemplateName
-		$ " (visible: " $ UnitVisualizer.IsVisible() $ ", " $ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumFramingLookAts $ " so far)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("CoopFraming: camera on " $ SourceUnitState.GetFullName() $ " for " $ Context.InputContext.AbilityTemplateName
+		$ " (visible: " $ UnitVisualizer.IsVisible() $ ", " $ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumFramingLookAts $ " so far)");
 }

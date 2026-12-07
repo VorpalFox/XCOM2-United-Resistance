@@ -119,7 +119,7 @@ static function GiveTo(int UnitID, int NewOwner)
 	SetOwner(UnitID, NewOwner);
 	SetPlannedOwner(UnitID, NewOwner); // the next missions too
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
-	`log("Ownership: " $ (Unit != none ? Unit.GetFullName() : string(UnitID)) $ " given to " $ OwnerName(NewOwner),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Ownership: " $ (Unit != none ? Unit.GetFullName() : string(UnitID)) $ " given to " $ OwnerName(NewOwner));
 	if (GetSpike().bOwnershipSet)
 	{
 		SendTable();
@@ -361,7 +361,7 @@ static function StorePlannedPlayers(array<int> UnitIDs, array<string> PlayerIds)
 		return;
 	}
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
-	`log("Ownership: players of " $ NumChanged $ " soldier(s) stored in the campaign",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Ownership: players of " $ NumChanged $ " soldier(s) stored in the campaign");
 }
 
 /// The player id (UR_Settings.CoopPlayerId) stored on the soldier, "" if none (the host). Stored as unit values of the
@@ -459,7 +459,7 @@ static function CyclePlannedOwner(int UnitID)
 	Idx = Slots.Find(GetPlannedOwner(UnitID));
 	SetPlannedOwner(UnitID, Slots[(Idx + 1) % Slots.Length]);
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
-	`log("Ownership: " $ (Unit != none ? Unit.GetFullName() : string(UnitID)) $ " planned for the " $ OwnerName(GetPlannedOwner(UnitID)),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Ownership: " $ (Unit != none ? Unit.GetFullName() : string(UnitID)) $ " planned for the " $ OwnerName(GetPlannedOwner(UnitID)));
 	SendPlan();
 }
 
@@ -523,7 +523,7 @@ static function ReceivePlan(array<byte> Params)
 			Names $= (Names == "" ? "" : ", ") $ SoldierName;
 	}
 	Spike.MyPlannedSoldiers = Names;
-	`log("Ownership: soldiers planned for us: " $ (Names == "" ? "none" : Names),, 'UnitedResistance');
+	class'UR_Log'.static.Add("Ownership: soldiers planned for us: " $ (Names == "" ? "none" : Names));
 }
 
 //---------------------------------------------------------------------------------------
@@ -546,7 +546,7 @@ static function SendTable()
 	}
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_OWNERSHIP, Params);
 	++Spike.NumTablesSent;
-	`log("Ownership: table sent (" $ Spike.OwnedUnitIDs.Length $ " units)",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Ownership: table sent (" $ Spike.OwnedUnitIDs.Length $ " units)");
 }
 
 /// Client: the host's table (replaces ours).

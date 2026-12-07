@@ -21,7 +21,7 @@ event OnInit(UIScreen Screen)
 	if (Spike == none || !Spike.bIsSharedMissionClient)
 		return;
 
-	`log("Tactical HUD ready on the client, waiting for the ruleset to finish loading",, 'UnitedResistance');
+	class'UR_Log'.static.Add("Tactical HUD ready on the client, waiting for the ruleset to finish loading");
 	NumPolls = 0;
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(PollStartReplay), self);
 }
@@ -37,7 +37,7 @@ function PollStartReplay()
 	if (Spike == none || Spike.StartClientReplay() || NumPolls >= MAX_POLLS)
 	{
 		if (NumPolls >= MAX_POLLS)
-			`log("Client replay: gave up waiting for the ruleset (state=" $ `TACTICALRULES.GetStateName() $ ")",, 'UnitedResistance');
+			class'UR_Log'.static.Add("Client replay: gave up waiting for the ruleset (state=" $ `TACTICALRULES.GetStateName() $ ")");
 		PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 		HUD = (PC != none && PC.Pres != none) ? PC.Pres.ScreenStack.GetFirstInstanceOf(class'UITacticalHUD') : none;
 		if (HUD != none)

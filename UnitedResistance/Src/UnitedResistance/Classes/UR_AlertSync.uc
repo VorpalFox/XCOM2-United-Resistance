@@ -54,7 +54,7 @@ static function HostTick(UR_NetSpike Spike)
 			if (Spike.HostAlertIds.Find(Id) != INDEX_NONE)
 				continue;
 			Spike.HostAlertIds.AddItem(Id);
-			`log("AlertSync: the host's screen " $ Pres.ScreenStack.Screens[Idx].Class.Name $ " to the players",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AlertSync: the host's screen " $ Pres.ScreenStack.Screens[Idx].Class.Name $ " to the players");
 			Params.Length = 0;
 			class'UR_Players'.static.AddString(Id, Params);
 			class'UR_Players'.static.AddString(string(Pres.ScreenStack.Screens[Idx].Class.Name), Params);
@@ -74,7 +74,7 @@ static function HostTick(UR_NetSpike Spike)
 			if (Spike.HostAlertIds.Find(Id) == INDEX_NONE)
 				Spike.HostAlertIds.AddItem(Id);
 			Spike.HostMissionKeys.AddItem(Key); // (a guerrilla op's window shows 2 or 3 missions: each choice sent)
-			`log("AlertSync: the host's mission window " $ Mission.Class.Name $ " (mission " $ Mission.MissionRef.ObjectID $ ") to the players",, 'UnitedResistance');
+			class'UR_Log'.static.Add("AlertSync: the host's mission window " $ Mission.Class.Name $ " (mission " $ Mission.MissionRef.ObjectID $ ") to the players");
 			Params.Length = 0;
 			class'UR_Players'.static.AddString(Id, Params);
 			class'UR_Players'.static.AddInt(Mission.MissionRef.ObjectID, Params);
@@ -89,7 +89,7 @@ static function HostTick(UR_NetSpike Spike)
 		if (Spike.HostAlertIds.Find(Id) != INDEX_NONE)
 			continue;
 		Spike.HostAlertIds.AddItem(Id);
-		`log("AlertSync: the host's alert " $ Alert.eAlertName $ " (" $ Id $ ") to the players",, 'UnitedResistance');
+		class'UR_Log'.static.Add("AlertSync: the host's alert " $ Alert.eAlertName $ " (" $ Id $ ") to the players");
 		Params.Length = 0;
 		class'UR_Players'.static.AddString(Id, Params);
 		WriteSet(Alert.DisplayPropertySet, Params);
@@ -187,7 +187,7 @@ static function OnReceiveAlert(array<byte> Params)
 	SetLocalCallback(Set, Pres);
 	Before = Pres.ScreenStack.Screens.Length;
 	Pres.CallUIAlert(Set);
-	`log("AlertSync: the host's alert " $ Set.SecondaryRoutingKey $ " shown here",, 'UnitedResistance');
+	class'UR_Log'.static.Add("AlertSync: the host's alert " $ Set.SecondaryRoutingKey $ " shown here");
 	if (Pres.ScreenStack.Screens.Length > Before && UIAlert(Pres.ScreenStack.GetCurrentScreen()) != none)
 	{
 		Spike.ClientAlertHostIds.AddItem(Id);
@@ -258,7 +258,7 @@ static function OnReceiveMissionWindow(array<byte> Params)
 	}
 	Before = Pres.ScreenStack.Screens.Length;
 	Pres.OnMissionSelected(MissionSite, true);
-	`log("AlertSync: the host's mission window (mission " $ MissionSite.ObjectID $ ", " $ MissionSite.Source $ ") shown here",, 'UnitedResistance');
+	class'UR_Log'.static.Add("AlertSync: the host's mission window (mission " $ MissionSite.ObjectID $ ", " $ MissionSite.Source $ ") shown here");
 	if (Pres.ScreenStack.Screens.Length > Before && UIMission(Pres.ScreenStack.GetCurrentScreen()) != none)
 	{
 		Spike.ClientAlertHostIds.AddItem(Id);
@@ -297,7 +297,7 @@ static function OnReceiveHostScreen(array<byte> Params)
 	case "UIFactionPopup": Pres.UIFactionPopup(XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)), (Flags & 1) != 0); break;
 	default: return;
 	}
-	`log("AlertSync: the host's screen " $ ClassName $ " shown here",, 'UnitedResistance');
+	class'UR_Log'.static.Add("AlertSync: the host's screen " $ ClassName $ " shown here");
 	if (Pres.ScreenStack.Screens.Length > Before)
 	{
 		Spike.ClientAlertHostIds.AddItem(Id);
@@ -334,7 +334,7 @@ static function OnReceiveClose(array<byte> Params)
 	// a new window of the host opens a new one), still known as a host's window (its name kept).
 	ScreenName = Spike.ClientAlertScreenNames[Idx];
 	Spike.ClientAlertHostIds[Idx] = "";
-	`log("AlertSync: the host closed its window, ours (" $ ScreenName $ ") stays until the player closes it",, 'UnitedResistance');
+	class'UR_Log'.static.Add("AlertSync: the host closed its window, ours (" $ ScreenName $ ") stays until the player closes it");
 }
 
 //---------------------------------------------------------------------------------------
