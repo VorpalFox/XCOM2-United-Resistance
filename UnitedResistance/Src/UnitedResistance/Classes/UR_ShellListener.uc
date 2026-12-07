@@ -145,7 +145,19 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked);
-	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked);
+	// Bug reports: not one of the session's buttons, so smaller, in the warning colour, on the right (AlignReportButton).
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked)
+		.SetFontSize(16).SetWarning(true);
+}
+
+/// The report button against the box's right edge, once Flash has given its width (UIButton.OnCommand "RealizeSize").
+function AlignReportButton()
+{
+	local UIPanel Button;
+
+	Button = FindBox() != none ? FindBox().GetChildByName('UR_ReportButton', false) : none;
+	if (Button != none && Button.Width > 0)
+		Button.SetX(BOX_WIDTH - 16 - Button.Width);
 }
 
 function OnReportClicked(UIButton Button)
@@ -248,6 +260,7 @@ function Poll()
 			Roster $= "<br/>" $ m_strYourSoldiers $ "<br/>" $ Repl(Spike.MyPlannedSoldiers, ", ", "<br/>");
 	}
 	UpdateMenuButtons(!Spike.bHostingServer && bInSession);
+	AlignReportButton(); // its width comes from Flash after the box is drawn
 
 	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster $ "|" $ class'UR_Settings'.default.bUseSteamSockets;
 	if (Signature == LastSignature)
@@ -333,10 +346,11 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 			ModeButton.Hide();
 		}
 	}
-	// bug reports, always there
+	// bug reports, always there, apart from the others
+	Y += 54;
+	CoopBox.GetChildByName('UR_ReportButton', false).SetY(Y);
+	AlignReportButton();
 	Y += 40;
-	CoopBox.GetChildByName('UR_ReportButton', false).SetPosition(16, Y);
-	Y += 46;
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
 }
 
