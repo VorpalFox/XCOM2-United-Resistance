@@ -28,6 +28,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -80,7 +81,12 @@ def fetch():
     for report in reports:
         rid = report["id"]
         folder = STORE / "pending" / rid
-        data = request(config, "GET", "/reports/" + rid)
+        try:
+            data = request(config, "GET", "/reports/" + rid)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:  # (the Worker's list lags up to a minute behind a deletion)
+                continue
+            raise
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "report.bin").write_bytes(data)
         try:
