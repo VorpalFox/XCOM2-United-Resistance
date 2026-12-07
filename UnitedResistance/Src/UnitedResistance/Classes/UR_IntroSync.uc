@@ -3,7 +3,7 @@
 //  PURPOSE: A new campaign's cinematics on the players' screens too. The host's game plays the War of the Chosen
 //           pre-intro (blocking: UIShellDifficulty.StartIntroMovie, WaitForMovie), then the intro as the loading
 //           movie of the Avenger and of Gatecrasher. The host tells the players when each starts (CMD_INTRO: it
-//           sees the 0.6 s StartIntroMovie timer from the main menu's poll, then the Avenger arrives); a player on
+//           sees the 0.6 s StartIntroMovie timer from the main menu's poll, then that timer gone: the pre-intro over); a player on
 //           its main menu plays the same movie, over the transfer screen (UR_UITransfer, "joining the host's
 //           mission"), which stays there while the host's server is down during the mission's creation. A host who
 //           skips the pre-intro reaches the Avenger sooner: the players skip to the intro with it.
@@ -19,13 +19,21 @@ static function HostPoll(UIShell Shell, UR_NetSpike Spike)
 	local UIScreen Difficulty;
 
 	Difficulty = Shell.Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UIShellDifficulty');
-	if (Difficulty == none || !Difficulty.IsTimerActive('StartIntroMovie'))
+	if (Difficulty != none && Difficulty.IsTimerActive('StartIntroMovie'))
+	{
+		if (Spike.IntroSent == 0)
+			Send(Spike, 1);
+	}
+	else if (Difficulty != none && Spike.IntroSent == 1)
+	{
+		// The pre-intro is over (it blocked the game, this is the first poll after it): the intro starts now, as the
+		// loading movie of the Avenger, and the Avenger's own screens may not come before Gatecrasher (playtest 7).
+		Send(Spike, 2);
+	}
+	else if (Difficulty == none)
 	{
 		Spike.IntroSent = 0;
-		return;
 	}
-	if (Spike.IntroSent == 0)
-		Send(Spike, 1);
 }
 
 /// Host, on the Avenger: after the pre-intro, the intro plays as the loading movie.

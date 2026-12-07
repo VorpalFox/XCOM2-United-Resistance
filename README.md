@@ -43,6 +43,14 @@
     <td align="center"><i>Host, join, see who is in the session</i></td>
     <td align="center"><i>Everyone's soldiers, in their player's colour</i></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="media/screenshot_avenger_squad.png" alt="The shared squad screen"></td>
+    <td width="50%"><img src="media/screenshot_mission_coopmenu.png" alt="The Co-op screen in a mission"></td>
+  </tr>
+  <tr>
+    <td align="center"><i>The squad leaves when every player is ready</i></td>
+    <td align="center"><i>In a mission: the players, and who commands each soldier</i></td>
+  </tr>
 </table>
 
 ## 🎮 How to play

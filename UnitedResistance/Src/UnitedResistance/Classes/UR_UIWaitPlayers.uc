@@ -37,17 +37,30 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	Text = Spawn(class'UIText', Panel).InitText('UR_WaitTitle');
 	Text.SetPosition(20, 14);
 	Text.SetWidth(PANEL_WIDTH - 40);
-	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strTitle, eUIState_Header, 26));
+	Text.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(m_strTitle, eUIState_Header, 26));
 
 	Text = Spawn(class'UIText', Panel).InitText('UR_WaitText');
 	Text.SetPosition(20, 56);
 	Text.SetWidth(PANEL_WIDTH - 40);
 
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_WaitSkip', m_strSkip, OnSkipClicked);
-	Button.SetPosition(20, PANEL_HEIGHT - 50);
+	Button.SetPosition(PANEL_WIDTH / 2 - 110, PANEL_HEIGHT - 50);
 
 	Refresh();
 	SetTimer(POLL_INTERVAL, true, nameof(Refresh));
+	SetTimer(0.1, true, nameof(CenterButton));
+}
+
+/// The button centred once Flash has given its width.
+function CenterButton()
+{
+	local UIPanel Button;
+
+	Button = GetChildByName('UR_WaitPanel', false).GetChildByName('UR_WaitSkip', false);
+	if (Button == none || Button.Width <= 0)
+		return;
+	Button.SetX((PANEL_WIDTH - Button.Width) / 2);
+	ClearTimer(nameof(CenterButton));
 }
 
 /// Who is loading; closes the screen once nobody is.
@@ -67,7 +80,7 @@ function Refresh()
 	}
 	Text = UIText(GetChildByName('UR_WaitPanel', false).GetChildByName('UR_WaitText', false));
 	if (Text != none)
-		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(Repl(m_strLoading, "%PLAYERS", LoadingPlayersText()), eUIState_Normal, 22));
+		Text.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(Repl(m_strLoading, "%PLAYERS", LoadingPlayersText()), eUIState_Normal, 22));
 }
 
 /// "Player 2, Player 3" (each in its colour): the players loading the mission.

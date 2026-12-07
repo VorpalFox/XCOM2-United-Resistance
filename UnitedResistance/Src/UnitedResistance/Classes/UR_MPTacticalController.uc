@@ -13,7 +13,8 @@
 //           - NotifyDisconnect: the base class blocks the "disconnect" command (to run the MP end of game);
 //             a co-op client lets it through, to go back to the main menu (see UR_ClientRuleset).
 //           - Visualizer_SelectUnit: if the selection changes while an ability is being aimed
-//             (e.g. the host's action moved the focus), cancel the targeting first.
+//             (e.g. the host's action moved the focus), cancel the targeting first. A move's start does not
+//             select the moving unit (the replay does it, the solo game does not).
 //---------------------------------------------------------------------------------------
 
 class UR_MPTacticalController extends XComMPTacticalController;
@@ -52,6 +53,14 @@ simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 	if (SelectedUnit != none && SelectedUnit.ObjectID != ControllingUnit.ObjectID
 		&& class'UR_ClientRuleset'.static.IsCoopClientActive())
 	{
+		// In a replay, every move's start selects the moving unit (X2Action_MoveBegin): the player who sent a soldier
+		// and picked the next one would get the first one back, so no move while another runs (playtest 7). The
+		// solo game keeps the player's selection: so do we (EnsureSelectedUnit still picks one when needed).
+		if (InStr(GetScriptTrace(), "X2Action_MoveBegin") != INDEX_NONE)
+		{
+			class'UR_Log'.static.Add("MPTacticalController: selection by a move's start ignored (" $ SelectedUnit.GetFullName() $ "), the player's kept");
+			return false;
+		}
 		TacticalHUD = XComPresentationLayer(Pres).GetTacticalHUD();
 		if (TacticalHUD != none && TacticalHUD.m_isMenuRaised)
 		{

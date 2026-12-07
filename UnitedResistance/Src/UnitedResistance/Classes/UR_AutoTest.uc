@@ -156,6 +156,7 @@ var string SpikeMap;
 var UR_ReportLink SpikeLink;
 var bool bSpikeCrashAsked, bSpikeCrashChecked;
 var int NumPassed, NumFailed;
+var int EarlyOtherID; // client: the soldier picked while the first move runs (playtest 7)
 var int TestUnitID, OtherUnitID, AbilityIndex, ActionPointsBefore, ResultsAtStart, TurnStartIndex;
 var TTile StartTile, CursorTile;
 var bool bSawEnemyTurn;
@@ -1844,6 +1845,12 @@ function RunScenario()
 			break;
 		}
 		ResultsAtStart = Spike.NumActionResults;
+		// Like a player: the next soldier picked at once, before the host's move plays here. Its start must not
+		// select the moving soldier again (UR_MPTacticalController.Visualizer_SelectUnit).
+		EarlyOtherID = 0;
+		Unit = Spike.LocalSlot == 1 ? FindOtherActingUnit(TestUnitID) : none;
+		if (Unit != none && PC.Visualizer_SelectUnit(Unit))
+			EarlyOtherID = Unit.ObjectID;
 		GotoStep(3);
 		break;
 
@@ -1852,6 +1859,9 @@ function RunScenario()
 		if (!SameTile(Unit.TileLocation, StartTile) && !bBusy)
 		{
 			Pass("move executed by the host and replayed (" $ Unit.GetFullName() $ ", host said: " $ Spike.LastActionResult $ ")");
+			if (EarlyOtherID != 0)
+				Check(PC.ControllingUnit.ObjectID == EarlyOtherID, "the soldier picked during the move is still selected after it ("
+					$ XComGameState_Unit(History.GetGameStateForObjectID(PC.ControllingUnit.ObjectID)).GetFullName() $ ")");
 			GotoStep(Spike.LocalSlot >= 2 ? 9 : 4);
 		}
 		else if (WaitTime > 30)
