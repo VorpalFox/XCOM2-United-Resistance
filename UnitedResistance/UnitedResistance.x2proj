@@ -86,6 +86,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_Log.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIWaitLaunch.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_IntroSync.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_PlayerPlaces.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISoldierBondConfirmScreen.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect_ListItem.uc" />

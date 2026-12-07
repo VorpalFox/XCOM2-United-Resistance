@@ -60,6 +60,7 @@ static function HostTick(bool bAlways)
 	class'UR_GeoscapeSync'.static.HostTick(Spike, Stage);
 	class'UR_AlertSync'.static.HostTick(Spike);
 	class'UR_NarrativeSync'.static.HostTick(Spike);
+	class'UR_PlayerPlaces'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
 	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE && Stage != STAGE_LAUNCH)
@@ -246,6 +247,7 @@ static function ClientTick()
 	Squad = UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	ClientTimeTick(Spike);
 	class'UR_GeoscapeSync'.static.ClientTick(Spike, Pres);
+	class'UR_PlayerPlaces'.static.ClientTick(Spike);
 	// (the geoscape: the client goes and leaves when it wants, to look: rule of 2026-12-05, UR_GeoscapeSync)
 	// The mission left with everyone ready (UR_SquadReady): we follow the host to the geoscape (its flight).
 	if (Spike.ClientSquadLaunched && (Spike.ClientPostMissionTarget == STAGE_GEOSCAPE || Spike.ClientPostMissionTarget == STAGE_LAUNCH) && Pres.StrategyMap2D == none

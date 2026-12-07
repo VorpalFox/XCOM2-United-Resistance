@@ -3,8 +3,8 @@
 //  PURPOSE: Level 3: one time, the host's. The geoscape's time is the host's (UR_PostMission: a client's time never runs,
 //           it shows the host's clock). Rule of 2026-12-05 (the Avenger and the geoscape go back and forth too often to
 //           make everyone go together): the host acts freely on its geoscape, its time runs as in solo; a client may go
-//           to the geoscape whenever it wants, to look only (its time paused, the map and scans deaf); while the host is
-//           on the geoscape and the client is not, a line tells it ("<host> is on the geoscape"). The host's windows
+//           to the geoscape whenever it wants, to look only (its time paused, the map and scans deaf); the players'
+//           list shows who is there (UR_PlayerPlaces). The host's windows
 //           reach the clients wherever they are (UR_AlertSync). The clients still say when they are on the geoscape
 //           (CMD_ON_GEOSCAPE: for the log and the tests).
 //           G3: the game moves the airships (the Avenger, the Skyranger, UFOs) only while the geoscape's time runs
@@ -19,7 +19,6 @@ const CMD_MOVERS = "UR_Movers";         // H -> C (all): int count, then per air
 const MOVERS_INTERVAL = 0.25;
 
 var localized string m_strWaitingLaunch; // client on the geoscape, the mission launched: the host confirms it
-var localized string m_strHostOnGeoscape; // "%PLAYER" (the host): client, while the host is on the geoscape and we are not
 
 //---------------------------------------------------------------------------------------
 // Host
@@ -145,16 +144,6 @@ static function ClientTick(UR_NetSpike Spike, XComHQPresentationLayer Pres)
 	Spike.ClientGeoscapeSent = OnMap;
 	class'UR_Players'.static.AddInt(OnMap, Params);
 	class'UR_Players'.static.SendToHost(CMD_ON_GEOSCAPE, Params);
-}
-
-/// Client: the host is on the geoscape and we are not (the line "<host> is on the geoscape").
-static function bool ShouldShowHostOnGeoscape()
-{
-	local UR_NetSpike Spike;
-
-	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	return Spike != none && Spike.bIsStrategyClient && Spike.ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_GEOSCAPE
-		&& `HQPRES != none && `HQPRES.StrategyMap2D == none;
 }
 
 /// (automated test) Client: to the geoscape, like the Avenger's own way (the rooms' screens closed first).

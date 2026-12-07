@@ -162,6 +162,13 @@ var array<int> ClientMoverIds;             // client: the host's airships in fli
 var array<Vector> ClientMoverPlaces;
 var array<Rotator> ClientMoverHeadings;
 var int NumMoverUpdates;      // host: clients on the geoscape
+var array<int> PlayerPlaces;           // on the Avenger: each slot's place (UR_PlayerPlaces)
+var array<int> PlayerActivities;       // on the Avenger: each slot's activity in its room (UR_PlayerPlaces.ACT_*)
+var string PlacesSignature;            // host: the places last sent
+var int ClientPlaceSent;               // client: our place as sent to the host
+var int ClientActivitySent;            // client: our activity as sent to the host
+var UIScreen PlacesScreen;             // the screen showing the players' places
+var int NumPlacesReceived;             // client: place lists received (tests)
 var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
 var float ClientMapJoinTime;            // client: last time we joined it (forced)
 var float ClientMapExitTime;              // client: last time our geoscape was closed (the host not on it)
@@ -871,6 +878,8 @@ function TryLoadStrategy()
 	bIsStrategyClient = true;
 	TransferKind = 0; // (its screen goes with the main menu)
 	ClientGeoscapeSent = -1; // tell the host where we are
+	ClientPlaceSent = -100; // (UR_PlayerPlaces: none sent yet)
+	ClientActivitySent = -1;
 	ClientPostMissionShown = class'UR_PostMission'.const.STAGE_NONE;
 	NumStrategyPartials = 0;
 	NumStrategyBlocked = 0;
@@ -1520,6 +1529,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Players'.static.OnBackInMenu(SenderSlot);
 	}
+	else if (Command == class'UR_PlayerPlaces'.const.CMD_PLACES)
+	{
+		class'UR_PlayerPlaces'.static.OnReceivePlaces(RawParams);
+	}
 	else if (Command == class'UR_GeoscapeSync'.const.CMD_MOVERS)
 	{
 		class'UR_GeoscapeSync'.static.OnReceiveMovers(RawParams);
@@ -1589,6 +1602,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		if (GetRole() == "host")
 			class'UR_StrategyChanges'.static.OnSquadSlot(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_PlayerPlaces'.const.CMD_PLACE)
+	{
+		if (GetRole() == "host")
+			class'UR_PlayerPlaces'.static.OnClientPlace(SenderSlot, RawParams);
 	}
 	else if (Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE)
 	{

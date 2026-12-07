@@ -2910,13 +2910,14 @@ function ClientGeoscapeTick(XComPlayerController PC)
 	{
 		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') == none)
 		{
-			// the host is on the geoscape, not us: a line says it; we go and look (UR_GeoscapeSync)
+			// the host is on the geoscape, not us: the players' list says it; we go and look (UR_GeoscapeSync)
 			if (JoinSeenTime == 0)
 				JoinSeenTime = Elapsed;
 			if (!bCheckedJoin && Elapsed - JoinSeenTime > 12)
 			{
 				bCheckedJoin = true;
-				Check(class'UR_StrategyClientListener'.static.JoinButtonShown(), "client avenger: the host is on the geoscape: a line says it");
+				Check(class'UR_PlayerPlaces'.static.ListShown() && class'UR_PlayerPlaces'.static.ShownPlace(class'UR_Players'.const.HOST_SLOT) == class'UR_PlayerPlaces'.const.PLACE_GEOSCAPE,
+					"client avenger: the host is on the geoscape: the players' list says it (host's place " $ class'UR_PlayerPlaces'.static.ShownPlace(class'UR_Players'.const.HOST_SLOT) $ ")");
 				class'UR_GeoscapeSync'.static.Join();
 			}
 			return;

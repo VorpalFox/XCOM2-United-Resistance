@@ -1030,8 +1030,7 @@ static function ShowHostOnlyWarning()
 	class'UR_Log'.static.Add("StrategyClient: action reserved to the host (warning shown)");
 }
 
-/// The line "<host> is on the geoscape" under the read-only line, on the top screen, while the host is on the geoscape
-/// and we are not (UR_GeoscapeSync: we may go and look, nothing more).
+/// The line "waiting for the launch" under the read-only line, on the geoscape once the squad left (the host confirms it).
 function UpdateJoinButton(UIScreen Screen)
 {
 	local UIText Line;
@@ -1040,7 +1039,7 @@ function UpdateJoinButton(UIScreen Screen)
 
 	Line = UIText(Screen.GetChildByName('UR_JoinGeoscape', false));
 	bWaitLaunch = UIStrategyMap(Screen) != none && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadLaunched;
-	bShow = (bWaitLaunch || class'UR_GeoscapeSync'.static.ShouldShowHostOnGeoscape()) && Screen.Movie != none && Screen.Movie.Pres != none
+	bShow = bWaitLaunch && Screen.Movie != none && Screen.Movie.Pres != none
 		&& Screen == Screen.Movie.Pres.ScreenStack.GetCurrentScreen();
 	if (Line == none)
 	{
@@ -1051,26 +1050,14 @@ function UpdateJoinButton(UIScreen Screen)
 		Line.SetPosition(-400, 34);
 		Line.SetWidth(800);
 	}
-	// the host on the geoscape (we are not); or, the mission launched, us on it: the host confirms the mission (playtest 4)
-	Text = bWaitLaunch ? class'UR_GeoscapeSync'.default.m_strWaitingLaunch : Repl(class'UR_GeoscapeSync'.default.m_strHostOnGeoscape, "%PLAYER",
-		class'UR_Players'.static.ColoredSlotLabel(class'UR_Players'.const.HOST_SLOT));
+	// the mission launched, us on the geoscape: the host confirms the mission (playtest 4). (Where the host is: UR_PlayerPlaces.)
+	Text = class'UR_GeoscapeSync'.default.m_strWaitingLaunch;
 	if (Line.HtmlText != class'UIUtilities_Text'.static.GetColoredText(Text, eUIState_Warning, 24))
 		Line.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(Text, eUIState_Warning, 24));
 	if (bShow)
 		Line.Show();
 	else
 		Line.Hide();
-}
-
-/// (automated test) The line "<host> is on the geoscape" is shown on the top screen.
-static function bool JoinButtonShown()
-{
-	local XComPlayerController PC;
-	local UIPanel Button;
-
-	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
-	Button = PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_JoinGeoscape', false);
-	return Button != none && Button.bIsVisible;
 }
 
 /// The line at the top of the screen (created once per screen, its text updated).
