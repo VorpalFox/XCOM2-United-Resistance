@@ -87,6 +87,7 @@ function Poll()
 		for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 			HostApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
 		UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
+		RestoreFactionContinue(XComHQPresentationLayer(PC.Pres));
 		return;
 	}
 	if (!IsStrategyClient())
@@ -159,6 +160,23 @@ function ApplyTo(UIScreen Screen)
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
 	DisableControls(Screen, 0);
+}
+
+/// Host: a faction popup on top without its Continue button. Playtest 6, the faction reveal: two popups of the same faction
+/// opened over each other (one before the faction hero's class movie, one at its end); they share the HUD's Continue
+/// button, so closing the top one removed the button of the one under it, and the host was stuck (only Enter or Escape
+/// closed it). The button goes back on the popup on top.
+static function RestoreFactionContinue(XComHQPresentationLayer Pres)
+{
+	local UIFactionPopup Popup;
+
+	if (Pres == none || Pres.m_kAvengerHUD == none || Pres.m_kAvengerHUD.NavHelp == none)
+		return;
+	Popup = UIFactionPopup(Pres.ScreenStack.GetCurrentScreen());
+	if (Popup == none || !Popup.bIsInited || Pres.m_kAvengerHUD.NavHelp.bContinueButton)
+		return;
+	`log("StrategyClient: a faction popup without its Continue button, put back",, 'UnitedResistance');
+	Pres.m_kAvengerHUD.NavHelp.AddContinueButton(Popup.OnContinue);
 }
 
 /// Host, every screen (OnInit, Poll): the players' soldiers are theirs. Their armory and customization greyed (the
