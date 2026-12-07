@@ -238,6 +238,10 @@ static function ClientTick()
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Pres = `HQPRES;
+	// Where the players are: also while the camera moves (the way to the geoscape: seconds, playtest 7)
+	if (Spike != none && Spike.bIsStrategyClient && Pres != none && Pres.ScreenStack != none && Pres.Get2DMovie().bIsInited
+		&& class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds >= class'UR_StrategyClientListener'.const.START_DELAY)
+		class'UR_PlayerPlaces'.static.ClientTick(Spike);
 	if (Spike == none || !Spike.bIsStrategyClient || Pres == none || Pres.ScreenStack == none || Pres.IsBusy()
 		|| Pres.ScreenStack.GetScreen(class'UIAvengerHUD') == none
 		|| class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < class'UR_StrategyClientListener'.const.START_DELAY)
@@ -247,7 +251,6 @@ static function ClientTick()
 	Squad = UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	ClientTimeTick(Spike);
 	class'UR_GeoscapeSync'.static.ClientTick(Spike, Pres);
-	class'UR_PlayerPlaces'.static.ClientTick(Spike);
 	// (the geoscape: the client goes and leaves when it wants, to look: rule of 2026-12-05, UR_GeoscapeSync)
 	// The mission left with everyone ready (UR_SquadReady): we follow the host to the geoscape (its flight).
 	if (Spike.ClientSquadLaunched && (Spike.ClientPostMissionTarget == STAGE_GEOSCAPE || Spike.ClientPostMissionTarget == STAGE_LAUNCH) && Pres.StrategyMap2D == none

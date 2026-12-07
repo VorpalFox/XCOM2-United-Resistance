@@ -647,13 +647,13 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN || Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE || Command == class'UR_SquadReady'.const.CMD_READY_STATE || Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT || Command == CMD_HOST_PLACE || Command == class'UR_SoldierBonds'.const.CMD_BOND_NOTICE || Command == class'UR_IntroSync'.const.CMD_INTRO || Command == class'UR_PlayerPlaces'.const.CMD_PLACES;
 }
 
-/// The colour of each player (unit flags, turn status): host dark blue, then yellow, green, violet.
+/// The colour of each player (unit flags, turn status): host dark blue, then orange yellow, green, violet.
 static function string SlotHtmlColor(int Slot)
 {
 	switch (Slot)
 	{
 	case 0: return "3A6EE8";
-	case 1: return "FDCE2B";
+	case 1: return "F59E1B"; // (orange yellow: the game's yellow, FDCE2B, is its warnings' and its halo's for a waiting cinematic)
 	case 2: return "53B45E";
 	default: return "B46BE8";
 	}

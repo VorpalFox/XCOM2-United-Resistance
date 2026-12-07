@@ -1,10 +1,10 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_PlayerPlaces.uc
 //  PURPOSE: On the Avenger, where every player is and what they do there:
-//           - a list on the left of the screen ("Host: Armory (Promoting a soldier)", "Player 2: Geoscape"...), the
+//           - a list in the lower left corner, above the geoscape's button (the alerts moved next to the shortcuts) ("Host: Armory (Promoting a soldier)", "Player 2: Geoscape"...), the
 //             names in the players' colours;
-//           - on the Avenger's view (the rooms' grid), a frame in each player's colour around their room, with their
-//             name (the geoscape is the bridge's room).
+//           - on the Avenger's view (the rooms' grid), each player's room lit in their colour (the game's halo of a room
+//             that needs attention, breathing), their names in its title (the geoscape is the bridge's room).
 //           Each client sends its place and activity to the host when they change (CMD_PLACE), the host sends
 //           everyone's when one changes (CMD_PLACES). Both are codes, read by each game in its own language: a room is
 //           its facility's object id (the same in every history: the host's), shown with the facility's name; the
@@ -26,8 +26,12 @@ const PLACE_AVENGER = 0;   // on the Avenger, in no room; above 0: a facility's 
 const ACT_NONE = 0;        // ACT_*: index in m_strActivities
 
 const LINE_HEIGHT = 26;
-const FRAME_SIZE = 3;      // the rooms' frames: thickness, and the gap between two players' frames in the same room
-const FRAME_GAP = 6;
+const SHADOW_ALPHA = 80;   // the list's shadow, like the clock's: this alpha (%) from the screen's edge on SHADOW_SOLID,
+const SHADOW_SOLID = 192;  // then fading out on SHADOW_FADE
+const SHADOW_FADE = 256;
+const SHADOW_STRIPS = 16;  // the fade: strips, each lighter than the last
+const HALO_DIM = 0.45;      // the players' halos breathe: their colour between full and this share of it (the alpha would
+const HALO_PERIOD = 2.0;    // fade the room's title too), in this many seconds
 
 var localized string m_strAvenger;
 var localized string m_strGeoscape;
@@ -248,152 +252,188 @@ static function string ListText(UR_NetSpike Spike, out int NumLines)
 	{
 		if (Spike.PlayerPlaces[Slot] == PLACE_AWAY)
 			continue;
-		Text $= (Text == "" ? "" : "<br/>") $ class'UR_Players'.static.ColoredSlotLabel(Slot) $ ": " $ PlaceName(Spike.PlayerPlaces[Slot], Spike.PlayerActivities[Slot]);
+		Text $= (Text == "" ? "" : "<br/>") $ "<b>" $ class'UR_Players'.static.ColoredSlotLabel(Slot) $ "</b>: " $ PlaceName(Spike.PlayerPlaces[Slot], Spike.PlayerActivities[Slot]);
 		++NumLines;
 	}
 	return NumLines >= 2 ? Text : "";
 }
 
-/// The list on the left of the current screen (one text per screen, hidden on the others), and the rooms' frames.
+/// The list on the left of the current screen (one per screen, hidden on the others), on a shadow; the rooms' halos.
 static function Draw(UR_NetSpike Spike)
 {
 	local UIScreen Screen;
+	local UIPanel Panel, Shadow;
 	local UIText List;
 	local string Text;
-	local int NumLines;
+	local int NumLines, Strip, Idx;
 
 	if (`HQPRES == none || `HQPRES.ScreenStack == none)
 		return;
 	Screen = `HQPRES.ScreenStack.GetCurrentScreen();
-	if (Spike.PlacesScreen != none && Spike.PlacesScreen != Screen && Spike.PlacesScreen.GetChildByName('UR_PlayerPlaces', false) != none)
-		Spike.PlacesScreen.GetChildByName('UR_PlayerPlaces', false).Hide();
-	Spike.PlacesScreen = Screen;
+	// Only on the top screen. (No screen kept in UR_NetSpike: it outlives the map, and a reference to the map's actors
+	// stops the game from freeing the map when it changes: a crash.)
+	for (Idx = 0; Idx < `HQPRES.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (`HQPRES.ScreenStack.Screens[Idx] != Screen && `HQPRES.ScreenStack.Screens[Idx] != none
+			&& `HQPRES.ScreenStack.Screens[Idx].GetChildByName('UR_PlayerPlaces', false) != none)
+			`HQPRES.ScreenStack.Screens[Idx].GetChildByName('UR_PlayerPlaces', false).Hide();
+	}
 	Text = ListText(Spike, NumLines);
 	if (`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none)
 		Text = ""; // (the squad screen: everybody is there, its own line says who is ready)
-	DrawFrames(Spike, Text != "");
+	DrawHalos(Spike, Text != "");
+	MoveToDoWidget();
 	if (Screen == none)
 		return;
-	List = UIText(Screen.GetChildByName('UR_PlayerPlaces', false));
-	if (List == none)
+	Panel = Screen.GetChildByName('UR_PlayerPlaces', false);
+	if (Panel == none)
 	{
 		if (Text == "")
 			return;
-		List = Screen.Spawn(class'UIText', Screen).InitText('UR_PlayerPlaces');
-		List.SetAnchor(class'UIUtilities'.const.ANCHOR_MIDDLE_LEFT); // (the top is taken by some rooms' own lines: playtest 7)
+		Panel = Screen.Spawn(class'UIPanel', Screen).InitPanel('UR_PlayerPlaces');
+		Panel.AnchorBottomLeft(); // above the geoscape's button, its corner freed (MoveToDoWidget; the top is taken by some rooms' own lines: playtest 7)
+		// The shadow of the clock (lower right corner), mirrored: dark against the screen's edge, then fading out.
+		Shadow = Screen.Spawn(class'UIPanel', Panel).InitPanel('UR_PlacesShadow', class'UIUtilities_Controls'.const.MC_GenericPixel);
+		Shadow.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
+		Shadow.SetAlpha(SHADOW_ALPHA);
+		Shadow.DisableMouseHit();
+		for (Strip = 0; Strip < SHADOW_STRIPS; ++Strip)
+		{
+			Shadow = Screen.Spawn(class'UIPanel', Panel).InitPanel(name("UR_PlacesFade" $ Strip), class'UIUtilities_Controls'.const.MC_GenericPixel);
+			Shadow.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
+			Shadow.SetAlpha(SHADOW_ALPHA * (SHADOW_STRIPS - Strip - 0.5) / SHADOW_STRIPS);
+			Shadow.SetX(SHADOW_SOLID + Strip * SHADOW_FADE / SHADOW_STRIPS);
+			Shadow.DisableMouseHit();
+		}
+		List = Screen.Spawn(class'UIText', Panel).InitText('UR_PlacesText');
+		List.SetPosition(20, 6);
+		List.SetWidth(SHADOW_SOLID + SHADOW_FADE);
 	}
-	List.SetPosition(30, -(NumLines * LINE_HEIGHT) / 2 - 60);
-	List.SetSize(560, NumLines * LINE_HEIGHT + 8);
+	Panel.SetPosition(0, -(NumLines * LINE_HEIGHT + 14) - 72);
+	Panel.GetChildByName('UR_PlacesShadow', false).SetSize(SHADOW_SOLID, NumLines * LINE_HEIGHT + 14);
+	for (Strip = 0; Strip < SHADOW_STRIPS; ++Strip)
+		Panel.GetChildByName(name("UR_PlacesFade" $ Strip), false).SetSize(SHADOW_FADE / SHADOW_STRIPS, NumLines * LINE_HEIGHT + 14);
+	List = UIText(Panel.GetChildByName('UR_PlacesText', false));
+	List.SetHeight(NumLines * LINE_HEIGHT + 8);
 	List.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(Text, eUIState_Normal, 20)); // (sent only when it changed)
 	if (Text == "")
-		List.Hide();
+		Panel.Hide();
 	else
-		List.Show();
+		Panel.Show();
 }
 
-/// On the Avenger's view, a frame in each player's colour around their room (several players: one inside the other),
-/// their name in its corner. Children of the rooms' grid, placed on its rooms' overlays every tick (the camera moves).
-static function DrawFrames(UR_NetSpike Spike, bool bShow)
+/// The to-do widget (the alerts' icons, bottom left by the geoscape's button) to the right of the shortcuts' bar: its
+/// corner is the players' list's. The game puts it back on each screen change (UIToDoWidget.RefreshLocation): every
+/// tick, moved again when it did. Not with a gamepad (the widget follows the navigation help there).
+static function MoveToDoWidget()
+{
+	local UIAvengerHUD HUD;
+	local float X, Y;
+
+	HUD = `HQPRES.m_kAvengerHUD;
+	if (HUD == none || HUD.ToDoWidget == none || HUD.Shortcuts == none || HUD.Shortcuts.CategoryBG == none || `ISCONTROLLERACTIVE)
+		return;
+	X = HUD.Shortcuts.X + HUD.Shortcuts.CategoryBG.Width + 16;
+	Y = HUD.Shortcuts.Y - 5;
+	if (HUD.ToDoWidget.Anchor != class'UIUtilities'.const.ANCHOR_BOTTOM_CENTER || HUD.ToDoWidget.X != X || HUD.ToDoWidget.Y != Y)
+	{
+		HUD.ToDoWidget.AnchorBottomCenter();
+		HUD.ToDoWidget.SetPosition(X, Y);
+	}
+}
+
+/// On the Avenger's view, each player's room lit like a room that needs attention (the game's own halo,
+/// UIFacilityGrid_FacilityOverlay), in the player's colour; several players in a room: their colours in turn. To tell
+/// it from the game's halo (a waiting cinematic: steady), ours breathes (its colour: HALO_*), and the room's title tab, shown
+/// all the time, names the players. The game redraws its overlays (focus, updates): ours are put back when it did.
+static function DrawHalos(UR_NetSpike Spike, bool bShow)
 {
 	local UIFacilityGrid Grid;
 	local UIFacilityGrid_FacilityOverlay Overlay;
 	local XComGameState_FacilityXCom Facility;
-	local array<int> RoomsDrawn;
-	local int Slot, Place, Inset, Idx;
+	local array<int> Slots;
+	local string HaloColor, Title;
+	local int Slot, Place, CicID, Idx;
+	local float Now, Glow;
 	local bool bOnView;
 
 	Grid = `HQPRES.m_kFacilityGrid;
 	if (Grid == none)
 		return;
-	bOnView = bShow && Grid.bIsVisible && (Grid.bIsFocused || `HQPRES.ScreenStack.GetCurrentScreen() == Grid);
-	for (Slot = 0; Slot < 4; ++Slot)
+	bOnView = bShow && Grid.bIsVisible;
+	Facility = `XCOMHQ.GetFacilityByName('CIC');
+	CicID = Facility != none ? Facility.ObjectID : -100;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	Glow = HALO_DIM + (1 - HALO_DIM) * (0.5 + 0.5 * Sin(Now * 2 * Pi / HALO_PERIOD));
+	foreach Grid.FacilityOverlays(Overlay)
 	{
-		Overlay = none;
-		Place = (bOnView && Slot < Spike.PlayerPlaces.Length) ? Spike.PlayerPlaces[Slot] : PLACE_AWAY;
-		if (Place == PLACE_GEOSCAPE)
+		Slots.Length = 0;
+		Facility = Overlay.GetFacility();
+		for (Slot = 0; bOnView && Facility != none && Slot < Spike.PlayerPlaces.Length; ++Slot)
 		{
-			Facility = `XCOMHQ.GetFacilityByName('CIC'); // the geoscape: the bridge
-			Place = Facility != none ? Facility.ObjectID : PLACE_AWAY;
+			Place = Spike.PlayerPlaces[Slot] == PLACE_GEOSCAPE ? CicID : Spike.PlayerPlaces[Slot]; // (the geoscape: the bridge)
+			if (Place == Facility.ObjectID)
+				Slots.AddItem(Slot);
 		}
-		if (Place > 0)
+		Idx = Spike.HaloRooms.Find(Overlay.RoomMapIndex);
+		if (Slots.Length == 0)
 		{
-			foreach Grid.FacilityOverlays(Overlay)
+			if (Idx != INDEX_NONE)
 			{
-				if (Overlay.GetFacility() != none && Overlay.GetFacility().ObjectID == Place && Overlay.bIsVisible)
-					break;
-				Overlay = none;
+				Spike.HaloRooms.Remove(Idx, 1);
+				Overlay.BGColor = ""; // (makes the game send its own colour, title and alpha again)
+				Overlay.Label = "";
+				Overlay.UpdateData();
 			}
-		}
-		if (Overlay == none)
-		{
-			ShowFrame(Grid, Slot, false, 0, 0, 0, 0, 0);
 			continue;
 		}
-		// the n-th player in this room: inside the previous frames
-		Inset = 0;
-		for (Idx = 0; Idx < RoomsDrawn.Length; ++Idx)
+		if (Idx == INDEX_NONE)
+			Spike.HaloRooms.AddItem(Overlay.RoomMapIndex);
+		Slot = Slots[int(Now / 1.5) % Slots.Length];
+		HaloColor = "0x" $ Dimmed(class'UR_Players'.static.SlotHtmlColor(Slot), Glow); // (the overlay's own form: UIUtilities_Colors.GetHexColorFromState)
+		if (Overlay.BGColor != HaloColor)
 		{
-			if (RoomsDrawn[Idx] == Place)
-				Inset += FRAME_GAP;
+			Overlay.BGColor = HaloColor;
+			Overlay.MC.FunctionString("setBGColor", HaloColor);
 		}
-		RoomsDrawn.AddItem(Place);
-		ShowFrame(Grid, Slot, true, Overlay.X + Inset, Overlay.Y + Inset, Overlay.Width - 2 * Inset, Overlay.Height - 2 * Inset, Inset);
+		if (!Overlay.bIsHighlighted)
+		{
+			Overlay.SetHighlighted(true);
+			Overlay.SetBorderAlpha(100);
+		}
+		Title = Facility.GetMyTemplate().DisplayName $ " -";
+		for (Idx = 0; Idx < Slots.Length; ++Idx)
+			Title $= (Idx == 0 ? " " : ", ") $ class'UR_Players'.static.ColoredSlotLabel(Slots[Idx]);
+		Overlay.SetLabel(Title); // (sent only when it changed)
 	}
 }
 
-/// One player's frame: four lines and the name (created once, then moved).
-static function ShowFrame(UIFacilityGrid Grid, int Slot, bool bShow, float X, float Y, float W, float H, int Inset)
+/// "RRGGBB" with each component times Share.
+static function string Dimmed(string Hex, float Share)
 {
-	local UIPanel Line;
-	local UIText Tag;
-	local name LineName;
-	local int Side;
+	local string Result;
+	local int Idx, Value;
 
-	for (Side = 0; Side < 4; ++Side)
+	for (Idx = 0; Idx < 3; ++Idx)
 	{
-		LineName = name("UR_Frame_" $ Slot $ "_" $ Side);
-		Line = Grid.GetChildByName(LineName, false);
-		if (Line == none)
-		{
-			if (!bShow)
-				continue;
-			Line = Grid.Spawn(class'UIPanel', Grid).InitPanel(LineName, class'UIUtilities_Controls'.const.MC_GenericPixel);
-			Line.SetColor(class'UR_Players'.static.SlotHtmlColor(Slot));
-			Line.SetAlpha(90);
-			Line.bShouldPlayGenericUIAudioEvents = false;
-			Line.DisableMouseHit();
-		}
-		if (!bShow)
-		{
-			Line.Hide();
-			continue;
-		}
-		switch (Side)
-		{
-		case 0: Line.SetPosition(X, Y); Line.SetSize(W, FRAME_SIZE); break;                  // top
-		case 1: Line.SetPosition(X, Y + H - FRAME_SIZE); Line.SetSize(W, FRAME_SIZE); break; // bottom
-		case 2: Line.SetPosition(X, Y); Line.SetSize(FRAME_SIZE, H); break;                  // left
-		case 3: Line.SetPosition(X + W - FRAME_SIZE, Y); Line.SetSize(FRAME_SIZE, H); break; // right
-		}
-		Line.Show();
+		Value = int(HexValue(Mid(Hex, Idx * 2, 2)) * Share);
+		Result $= Right(ToHex(Clamp(Value, 0, 255)), 2);
 	}
-	Tag = UIText(Grid.GetChildByName(name("UR_FrameTag_" $ Slot), false));
-	if (Tag == none)
+	return Result;
+}
+
+static function int HexValue(string Pair)
+{
+	local int Idx, Value, Digit;
+	local string C;
+
+	for (Idx = 0; Idx < Len(Pair); ++Idx)
 	{
-		if (!bShow)
-			return;
-		Tag = Grid.Spawn(class'UIText', Grid).InitText(name("UR_FrameTag_" $ Slot));
-		Tag.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(class'UR_Players'.static.ColoredSlotLabel(Slot), eUIState_Normal, 18));
-		Tag.SetSize(200, 24);
-		Tag.DisableMouseHit();
+		C = Caps(Mid(Pair, Idx, 1));
+		Digit = InStr("0123456789ABCDEF", C);
+		Value = Value * 16 + Max(Digit, 0);
 	}
-	if (!bShow)
-	{
-		Tag.Hide();
-		return;
-	}
-	Tag.SetPosition(X + FRAME_SIZE + 4, Y + H - FRAME_SIZE - 26 - Inset * 3); // (inside its frame; the next player's one line higher)
-	Tag.Show();
+	return Value;
 }
 
 /// (automated test) The place shown for a slot, and whether the list is on screen.
@@ -407,10 +447,10 @@ static function int ShownPlace(int Slot)
 
 static function bool ListShown()
 {
-	local UR_NetSpike Spike;
+	local UIScreen Screen;
 	local UIPanel List;
 
-	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	List = Spike.PlacesScreen != none ? Spike.PlacesScreen.GetChildByName('UR_PlayerPlaces', false) : none;
+	Screen = `HQPRES != none ? `HQPRES.ScreenStack.GetCurrentScreen() : none;
+	List = Screen != none ? Screen.GetChildByName('UR_PlayerPlaces', false) : none;
 	return List != none && List.bIsVisible;
 }

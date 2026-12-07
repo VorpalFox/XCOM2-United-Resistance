@@ -167,7 +167,7 @@ var array<int> PlayerActivities;       // on the Avenger: each slot's activity i
 var string PlacesSignature;            // host: the places last sent
 var int ClientPlaceSent;               // client: our place as sent to the host
 var int ClientActivitySent;            // client: our activity as sent to the host
-var UIScreen PlacesScreen;             // the screen showing the players' places
+var array<int> HaloRooms;               // the rooms' overlays lit in a player's colour (UR_PlayerPlaces, by RoomMapIndex)
 var int NumPlacesReceived;             // client: place lists received (tests)
 var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
 var float ClientMapJoinTime;            // client: last time we joined it (forced)
