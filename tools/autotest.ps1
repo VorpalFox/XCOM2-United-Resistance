@@ -33,6 +33,8 @@
 #                    the mission is shared; then as -CampaignEnd.
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
+#   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
+#                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu.
 #   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
 #   -BoxNames, -GamePath, -SandboxBase, -SandboxieStart, -GameArgs   paths and launch options of this PC.
 #
@@ -50,6 +52,7 @@ param(
     [switch]$CampaignEnd,
     [switch]$FromAvenger,
     [switch]$ContentDiff,
+    [switch]$ReportSpike,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -61,7 +64,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
+if ($ReportSpike) { $Clients = 0 }
+elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
 $numBoxes = $Clients + $(if ($Latecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
 $userGameDir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "My Games\XCOM2 War of the Chosen\XComGame"
@@ -135,7 +139,7 @@ if (-not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Sav
 # --- Test config (the host and each client get different files thanks to the sandbox overlay) ---
 $validUntil = (Get-Date).AddMinutes($TimeoutMinutes + 5).ToString("yyyyMMddHHmm")
 Remove-TestConfig
-Write-TestConfig $hostTestIni "host" $validUntil
+Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } else { "host" }) $validUntil
 foreach ($box in $clientBoxes) { Write-TestConfig $box.TestIni $box.Role $validUntil }
 
 $hostProc = $null

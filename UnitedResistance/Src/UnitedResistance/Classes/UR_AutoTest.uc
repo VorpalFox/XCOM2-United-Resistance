@@ -149,6 +149,10 @@ var bool bCheckedMenuRoster;   // client: the main menu listed the players
 var bool bCheckedReassign;     // host: a soldier given to a client and back during the mission
 var int JoinAttempts;
 var int Step;
+var array<XComGameStateNetworkManager.PendingGameData> SpikePieces; // -ReportSpike: the history captured in the mission
+var int SpikeFrames;
+var string SpikeMap;
+var UR_ReportLink SpikeLink;
 var int NumPassed, NumFailed;
 var int TestUnitID, OtherUnitID, AbilityIndex, ActionPointsBefore, ResultsAtStart, TurnStartIndex;
 var TTile StartTile, CursorTile;
@@ -193,7 +197,7 @@ function bool IsActive(Actor Clock)
 		if (Role != "")
 		{
 			Now = GetNowString(Clock);
-			bActive = (Role == "host" || Role == "client" || Role == "latecomer") && ValidUntil != "" && Now <= ValidUntil;
+			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike") && ValidUntil != "" && Now <= ValidUntil;
 			class'UR_Settings'.default.bUseSteamSockets = false; // the test clients run without Steam: direct IP (not saved)
 			`log("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
 				@ "-> " $ (bActive ? "ACTIVE" : "ignored"),, 'UnitedResistance');
@@ -255,8 +259,127 @@ function Tick(float DeltaTime, Actor Runner)
 
 	if (Role == "host")
 		HostTick();
+	else if (Role == "reportspike")
+		ReportSpikeTick(Runner);
 	else
 		ClientTick();
+}
+
+//---------------------------------------------------------------------------------------
+// Bug reports, technical spike (issue #63): -ReportSpike, the host's game alone. In a mission: the history's bytes
+// without a client (UR_ReportHistory.Capture), sent over raw TCP as an HTTP POST to a test server on this PC
+// (UR_ReportLink, 127.0.0.1:8099); back on the main menu: the same bytes given to the network manager as received
+// (UR_ReportHistory.Inject), the game must open the mission again the way a client joins one.
+//---------------------------------------------------------------------------------------
+
+function ReportSpikeTick(Actor Runner)
+{
+	local UR_NetSpike Spike;
+	local array<byte> Bytes;
+	local int SaveID, FramesNow;
+
+	Spike = GetSpike();
+	switch (Step)
+	{
+	case 0:
+		if (WaitTime < 5 || !`ONLINEEVENTMGR.bHasProfileSettings)
+			return;
+		SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
+		if (SaveID < 0)
+		{
+			Fail("report spike: save '" $ SaveFile $ "' not found");
+			Quit(2);
+			return;
+		}
+		`ONLINEEVENTMGR.LoadGame(SaveID, OnHostSaveLoaded);
+		Step = 1;
+		NextPhase();
+		return;
+	case 1:
+		if (`TACTICALRULES == none)
+		{
+			NextPhase();
+			return;
+		}
+		if (WaitTime < 20)
+			return;
+		SpikeFrames = `XCOMHISTORY.GetNumGameStates();
+		SpikeMap = class'UR_NetSpike'.static.GetPlotMapName();
+		SpikePieces.Length = 0;
+		class'UR_ReportHistory'.static.Capture(SpikePieces);
+		if (!Check(SpikePieces.Length > 0, "report spike: the game serializes its history without a client (" $ SpikePieces.Length $ " pieces, "
+			$ SpikeFrames $ " frames, map " $ SpikeMap $ ")"))
+		{
+			Quit(2);
+			return;
+		}
+		class'UR_ReportHistory'.static.Serialize(SpikePieces, Bytes);
+		Info("report spike: " $ Bytes.Length $ " bytes to send");
+		SpikeLink = Runner.Spawn(class'UR_ReportLink');
+		SpikeLink.Send("127.0.0.1", 8099, "/report", "application/octet-stream", Bytes);
+		Step = 2;
+		NextPhase();
+		return;
+	case 2:
+		if (SpikeLink.ReportState != eURReport_Done && SpikeLink.ReportState != eURReport_Failed && WaitTime < 60)
+			return;
+		Check(SpikeLink.ReportState == eURReport_Done, "report spike: the bytes reached the test server over raw TCP (" $ SpikeLink.Result
+			$ ", " $ SpikeLink.BodySent $ " bytes in " $ int(WaitTime) $ " s)");
+		SpikeLink = none;
+		`log("AUTOTEST report spike: back to the main menu",, 'UnitedResistance');
+		Runner.ConsoleCommand("disconnect");
+		Step = 3;
+		NextPhase();
+		return;
+	case 3:
+		if (`TACTICALRULES != none || class'UR_ShellListener'.static.FindBox() == none || WaitTime < 5)
+			return;
+		Spike.StartListening();
+		Spike.bLoadMissionRequested = true;
+		class'UR_ReportHistory'.static.Inject(SpikePieces);
+		Step = 4;
+		NextPhase();
+		return;
+	case 4:
+		// the game reassembles the pieces (UR_NetSpike.OnReceiveHistory), then opens the map as a client
+		if (!Spike.bIsSharedMissionClient)
+		{
+			if (WaitTime > 15)
+			{
+				Fail("report spike: the injected pieces were not taken as a received history (InGameData now " $ class'UR_NetSpike'.static.GetNetMgr().InGameData.Length $ ")");
+				Quit(2);
+			}
+			return;
+		}
+		Pass("report spike: the injected history was received, the map opens (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
+		Step = 5;
+		NextPhase();
+		return;
+	case 5:
+		if (UR_ClientRuleset(`TACTICALRULES) == none || !UR_ClientRuleset(`TACTICALRULES).bInteractive)
+		{
+			if (WaitTime > 180)
+			{
+				Fail("report spike: the mission did not open from the injected history within 180 s");
+				Quit(2);
+			}
+			return;
+		}
+		FramesNow = `XCOMHISTORY.GetNumGameStates();
+		Check(FramesNow == SpikeFrames && class'UR_NetSpike'.static.GetPlotMapName() == SpikeMap,
+			"report spike: the reported game reopened (" $ FramesNow $ " frames, map " $ class'UR_NetSpike'.static.GetPlotMapName() $ "; captured "
+			$ SpikeFrames $ ", " $ SpikeMap $ ", in " $ int(WaitTime) $ " s)");
+		Step = 6;
+		NextPhase();
+		return;
+	case 6:
+		if (WaitTime < 10) // (a screenshot can show it)
+			return;
+		`log("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s",, 'UnitedResistance');
+		Quit(2);
+		Step = 7;
+		return;
+	}
 }
 
 //---------------------------------------------------------------------------------------
