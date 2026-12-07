@@ -193,7 +193,10 @@ function Poll()
 	JoinState = Spike.PollJoin(POLL_INTERVAL);
 	UpdateTransferScreen(Spike, JoinState);
 	if (Spike.bHostingServer)
+	{
 		class'UR_Players'.static.UpdatePresence(); // players who left the session (roll call)
+		class'UR_IntroSync'.static.HostPoll(FindShell(), Spike); // a new campaign's movies, on the players' screens too
+	}
 
 	switch (JoinState)
 	{

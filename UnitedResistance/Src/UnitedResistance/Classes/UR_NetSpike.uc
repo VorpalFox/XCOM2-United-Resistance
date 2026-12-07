@@ -186,6 +186,7 @@ var int PendingRemoteHackOption;      // host: the client's choice, if it arrive
 var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
 var bool bClientTravelCancelled;       // client: a place picked on the geoscape, its flight blocked: the map's flight mode to undo
 var int TransferKind;                  // client: on the way with the host (1 to its mission, 2 back to its Avenger): UR_UITransfer over the main menu
+var int IntroSent;                     // host: the new campaign's movie the players were told about (UR_IntroSync: 0 none, 1, 2)
 var int NumTransferScreens;            // client: transfer screens shown (tests)
 var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s) with the transfer screen up
 var int HostPlace;                     // client: where the host is (UR_Players.CMD_HOST_PLACE: 0 main menu, 1 mission, 2 Avenger; -1 unknown)
@@ -1526,6 +1527,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_AlertSync'.const.CMD_ALERT)
 	{
 		class'UR_AlertSync'.static.OnReceiveAlert(RawParams);
+	}
+	else if (Command == class'UR_IntroSync'.const.CMD_INTRO)
+	{
+		class'UR_IntroSync'.static.OnReceive(RawParams);
 	}
 	else if (Command == class'UR_Players'.const.CMD_HOST_PLACE)
 	{

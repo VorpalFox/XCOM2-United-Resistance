@@ -31,6 +31,7 @@ event OnInit(UIScreen Screen)
 		return;
 	class'UR_Log'.static.Add("Strategy: the host is on the Avenger (screen " $ Screen.Class.Name $ ")");
 	Spike.OnHostLeftMission();
+	class'UR_IntroSync'.static.HostOnAvenger(Spike); // a new campaign: the intro, after the pre-intro
 }
 
 defaultproperties

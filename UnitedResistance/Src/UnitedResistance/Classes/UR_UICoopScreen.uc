@@ -165,8 +165,24 @@ function Rebuild()
 
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
 	Button.SetPosition(20, PanelHeight - 48);
+	// Same style as on the main menu (UR_ShellListener.CreateBox): smaller, warning colour, against the right edge.
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopReport', class'UR_BugReport'.default.m_strButton, OnReportClicked);
-	Button.SetPosition(PANEL_WIDTH - 240, PanelHeight - 48);
+	Button.SetFontSize(16).SetWarning(true);
+	Button.SetPosition(PANEL_WIDTH - 240, PanelHeight - 44);
+	SetTimer(0.1, true, nameof(AlignReportButton));
+}
+
+/// Right-aligned once Flash has given the button's width.
+function AlignReportButton()
+{
+	local UIPanel Panel, Button;
+
+	Panel = GetChildByName('UR_CoopPanel', false);
+	Button = Panel != none ? Panel.GetChildByName('UR_CoopReport', false) : none;
+	if (Button == none || Button.Width > 0)
+		ClearTimer(nameof(AlignReportButton));
+	if (Button != none && Button.Width > 0)
+		Button.SetX(PANEL_WIDTH - 20 - Button.Width);
 }
 
 static function string OwnerText(int UnitID)
