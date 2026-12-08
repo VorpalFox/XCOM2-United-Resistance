@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-1.0-blue" alt="Version 1.0">
+  <img src="https://img.shields.io/badge/version-1.1-blue" alt="Version 1.1">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -21,7 +21,7 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-> 🎉 **Version 1.0**, the first public release: the whole game is playable in co-op. Found a bug? There is a button for that in the game.
+> 🎉 **Version 1.1**: see where everyone is on the Avenger, the players' names instead of "Player 2", a new campaign's intro for everyone, and a client can move a soldier while another one still walks. Found a bug? There is a button for that in the game.
 
 ## ⚔️ What you get
 
@@ -31,8 +31,14 @@
 | 🛸 **A shared campaign** | The whole team is on the host's Avenger. Each player equips, promotes and customizes their own soldiers. |
 | ✅ **A shared squad screen** | Fill your slots with your soldiers and press **READY**. The Skyranger leaves when everyone is ready. |
 | 🎨 **Player colours** | Every soldier shows who commands them, in missions and in the soldier lists. |
+| 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. |
 | 🔌 **Drop in, drop out** | A player who loses the connection rejoins by themselves and gets their soldiers back. |
 | 🎲 **The real game** | The host runs XCOM 2's own rules, AI and randomness. Nothing is simplified. |
+
+<p align="center">
+  <img src="media/screenshot_avenger_main.png" alt="The Avenger: each player's room in their colour, and the players' list" width="100%">
+  <br><i>The Avenger: each player's room in their colour, and who is doing what</i>
+</p>
 
 <table>
   <tr>

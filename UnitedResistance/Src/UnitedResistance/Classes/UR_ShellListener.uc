@@ -43,9 +43,10 @@ var localized string m_strCopyId;
 var localized string m_strCopied;
 var localized string m_strModeIP;
 var localized string m_strModeSteam;
-var localized string m_strNameButton; // "%NAME": our name for the other players
+var localized string m_strNameButton; // the small button that changes our name for the other players
 var localized string m_strNameTitle;
-var localized string m_strNoName;     // in the button, when we have none (no Steam, none chosen)
+var localized string m_strNoName;     // our name's line, when we have none (no Steam, none chosen)
+var localized string m_strNameLine;   // "%NAME": our name for the other players, under MODE
 
 var string LastSignature; // what the box shows (a plain string: no screen reference)
 var string LastMessage;   // out of a session: why the last one ended ("" if none)
@@ -55,14 +56,26 @@ event OnInit(UIScreen Screen)
 {
 	local UIShell Shell;
 	local UR_NetSpike Spike;
+	local bool bOwnQuit;
 
 	Shell = UIShell(Screen);
 	if (Shell == none)
 		return;
 	Spike = GetSpike();
+	// A client back from the host's Avenger or mission with no reason from the host (mission ended, connection lost,
+	// following it: TransferKind) came by itself (the pause menu's quit): it leaves the session below, else the host
+	// would take it back at once (playtest 7).
+	bOwnQuit = (Spike.bIsStrategyClient || Spike.bIsSharedMissionClient) && !Spike.bHostingServer && !Spike.bRejoinPending
+		&& !Spike.bMissionEnded && Spike.TransferKind == 0;
 	// Back from a shared mission: forget it (client: stay in the session, or join the host again if the connection
 	// was lost; host: the players go back to the main menu too).
 	Spike.OnBackToMainMenu();
+	if (bOwnQuit && Spike.IsJoiningOrConnected())
+	{
+		class'UR_Log'.static.Add("Shell: we quit to the main menu ourselves: we leave the session");
+		Spike.LeaveSession();
+		LastMessage = m_strLeft;
+	}
 	if (Spike.bHostingServer)
 		Spike.OnHostLeftMission();
 	CreateBox(Shell);
@@ -148,7 +161,10 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked);
-	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_NameButton', m_strNoName, OnNameClicked);
+	// our name for the other players: a line, and a small button (like the report's) to change it
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_NameButton', m_strNameButton, OnNameClicked).SetFontSize(14);
+	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_NameText');
+	Text.SetWidth(BOX_WIDTH - 32);
 	// Bug reports: not one of the session's buttons, so smaller, in the warning colour, on the right (AlignReportButton).
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked)
 		.SetFontSize(16).SetWarning(true);
@@ -319,6 +335,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	{
 		ModeButton.Hide();
 		NameButton.Hide();
+		CoopBox.GetChildByName('UR_NameText', false).Hide();
 		HostButton.Hide();
 		JoinButton.Hide();
 		LeaveButton.SetPosition(16, Y);
@@ -354,15 +371,23 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 		{
 			ModeButton.Hide();
 		}
-		// our name for the other players (chosen here; else Steam's)
-		NameButton.SetText(Repl(m_strNameButton, "%NAME", class'UR_NetSpike'.static.GetLocalPlayerName() != ""
-			? Caps(Left(class'UR_NetSpike'.static.GetLocalPlayerName(), 12)) : m_strNoName));
-		NameButton.SetPosition(ModeButton.bIsVisible ? BOX_WIDTH / 2 : 16, Y);
-		NameButton.Show();
+		// our name for the other players (chosen here; else Steam's), under MODE; its button on the report's line
+		if (ModeButton.bIsVisible)
+			Y += 44;
+		Text = UIText(CoopBox.GetChildByName('UR_NameText', false));
+		Text.SetPosition(16, Y);
+		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(Repl(m_strNameLine, "%NAME", class'UR_NetSpike'.static.GetLocalPlayerName() != ""
+			? class'UR_NetSpike'.static.GetLocalPlayerName() : m_strNoName), eUIState_Normal, 16)); // (the report button's size)
+		Text.Show();
 	}
 	// bug reports, always there, apart from the others
-	Y += 54;
+	Y += bInSession ? 54 : 28; // (out of a session: right under our name's line, with its button)
 	CoopBox.GetChildByName('UR_ReportButton', false).SetY(Y);
+	if (!bInSession)
+	{
+		NameButton.SetPosition(16, Y);
+		NameButton.Show();
+	}
 	AlignReportButton();
 	Y += 40;
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);

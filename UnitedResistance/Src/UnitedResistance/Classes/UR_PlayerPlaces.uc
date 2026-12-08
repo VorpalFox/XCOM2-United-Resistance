@@ -44,7 +44,10 @@ const HALO_DIM = 0.45;      // the players' halos breathe: their colour between 
 const HALO_PERIOD = 2.0;    // fade the room's title too), in this many seconds
 const NAV_BUTTON_WIDTH = 52; // the navigation help's icon buttons (back, geoscape), moved next to the shortcuts (if Flash gives no width)
 const NAV_BUTTON_Y = 18;
-const GEOSCAPE_NEARER = 3; // the geoscape: the back button this many times nearer the middle (than one button's width away)
+const GEOSCAPE_NEARER = 3; // the geoscape: the back button this many times nearer the middle (than one button's width away),
+const GEOSCAPE_SHIFT = 1.5833; // then this many buttons' widths to the left,
+const GEOSCAPE_SCALE = 0.76; // and this much smaller (its bottom where it was)
+const GEOSCAPE_NUDGE = -4;  // and this many units more to the left (negative: towards the middle; playtest 7, to the pixel)
 
 var localized string m_strAvenger;
 var localized string m_strGeoscape;
@@ -393,8 +396,9 @@ static function MoveHudButtons(UR_NetSpike Spike)
 {
 	local UIAvengerHUD HUD;
 	local UIPanel Left;
-	local float X, Y, Width;
+	local float X, Y, Width, Height, Scale, OldScale;
 	local int NumLeft;
+	local bool bGeoscape;
 
 	HUD = `HQPRES.m_kAvengerHUD;
 	if (HUD == none || HUD.Shortcuts == none || HUD.Shortcuts.CategoryBG == none || `ISCONTROLLERACTIVE)
@@ -422,14 +426,33 @@ static function MoveHudButtons(UR_NetSpike Spike)
 		|| UIChooseFacility(`HQPRES.ScreenStack.GetCurrentScreen()) != none))
 		HUD.NavHelp.AddGeoscapeButton();
 	NumLeft = Max(1, (HUD.NavHelp.bBackButton ? 1 : 0) + (HUD.NavHelp.bGeoscapeButton ? 1 : 0));
-	Width = Left.MC.GetNum("_width");
+	bGeoscape = `HQPRES.StrategyMap2D != none && `HQPRES.StrategyMap2D.bIsVisible;
+	Scale = bGeoscape ? GEOSCAPE_SCALE : 1.0;
+	if (Left.Tag != name("Scale" $ int(Scale * 100))) // (the scale it has, kept in its tag)
+	{
+		OldScale = Left.Tag == name("Scale" $ int(GEOSCAPE_SCALE * 100)) ? GEOSCAPE_SCALE : 1.0;
+		Left.Tag = name("Scale" $ int(Scale * 100));
+		Left.SetPanelScale(Scale);
+	}
+	else
+	{
+		OldScale = Scale;
+	}
+	Width = Left.MC.GetNum("_width") / OldScale; // (its size without the scale)
+	Height = Left.MC.GetNum("_height") / OldScale;
 	if (Width <= 0)
 		Width = NumLeft * NAV_BUTTON_WIDTH;
-	if (`HQPRES.StrategyMap2D != none && `HQPRES.StrategyMap2D.bIsVisible)
-		X = -(Width + Width / NumLeft) / GEOSCAPE_NEARER; // the geoscape: no bar, nearer the middle (playtest 7)
-	else
-		X = HUD.Shortcuts.X - Width - 12; // left of the shortcuts' bar
 	Y = HUD.Shortcuts.Y + NAV_BUTTON_Y;
+	if (bGeoscape)
+	{
+		// the geoscape: no bar, nearer the middle; a bit smaller, its bottom where it was (playtest 7)
+		X = -(Width + Width / NumLeft) / GEOSCAPE_NEARER - GEOSCAPE_SHIFT * Width / NumLeft - GEOSCAPE_NUDGE;
+		Y += Height * (1 - GEOSCAPE_SCALE);
+	}
+	else
+	{
+		X = HUD.Shortcuts.X - Width - 12; // left of the shortcuts' bar
+	}
 	Left.SetAnchor(class'UIUtilities'.const.ANCHOR_BOTTOM_CENTER);
 	Left.SetPosition(X, Y);
 	Left.RealizeLocation(); // (sent again: the help's Flash places its container itself when its buttons change)
