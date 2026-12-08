@@ -31,6 +31,7 @@ event Tick(float DeltaTime)
 		Spike.bReconnecting = true; // the host is creating the mission (its server closed): the long delay
 		return;
 	}
+	Spike.CheckHistoryDelta(); // (2.0 #9: the host's changes that do not come)
 	JoinState = Spike.PollJoin(DeltaTime);
 	if (JoinState != LastState)
 	{

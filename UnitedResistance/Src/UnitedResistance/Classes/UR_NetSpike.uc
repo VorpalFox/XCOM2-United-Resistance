@@ -27,6 +27,11 @@ const CMD_LOAD_STRATEGY = "UR_LoadStrategy"; // H -> C (slot): level 3, open the
 const CMD_CLIENT_READY = "UR_ClientReady";
 const CMD_MOVE_REQUEST = "UR_MoveRequest";
 const CMD_MOVE_RESULT = "UR_MoveResult";
+const CMD_HISTORY_BASE = "UR_HistoryBase"; // C -> H: int our history's size, kept from the host's last send (2.0 #9); -1: send the whole history
+const MAX_BASE_SNAPSHOTS = 3;              // host: copies of the bases of the last sends kept (a player may have missed the last one)
+const HISTORY_DELTA_TIMEOUT = 60.0;          // client: seconds to wait for the changes the host announced before asking for the whole history
+                                             // (a delta that does not fit: the game asks for it by itself, OnSendError_RequestNewHistory)
+const CMD_REQUEST_NEW_HISTORY = "OnSendError_RequestNewHistory"; // the game, C -> H: a partial history did not fit our base, the host's game sends the whole history
 const CMD_MP_HISTORY_RECEIVED = "HistoryReceived"; // sent by X2TacticalMPGameRuleset on the client after each received history
 
 const DEFAULT_PORT = 7777;
@@ -75,6 +80,22 @@ var bool bOwnLeave;                   // client: inside our own Disconnect (its 
 var bool bLoadStrategyRequested;      // client: UR_LoadStrategy received, the Avenger opens once the history is there
 var bool bIsStrategyClient;           // client: on the host's Avenger (UR_HQGame)
 var int NumStrategyShares;            // host: strategy histories sent (automated test)
+// 2.0 #9: only the history's changes to a player that kept one of the host's last sends (a map opened in advance)
+struct HistoryBaseSnapshot
+{
+	var int NumStates;                 // history size at that send
+	var array<byte> Data;              // the network manager's BaseHistoryData right after it
+};
+var array<HistoryBaseSnapshot> BaseSnapshots; // host: the last sends' bases, the oldest first (the map changes empty BaseHistoryData)
+var int HostHistoryBase;              // host: history size at the last send to the players (the base of the next partial send), 0 unknown
+var array<int> ClientHistoryBases;    // host, per slot: the size of the history the player kept from our sends, -1 unknown
+var int NumDeltaSends, NumFullSends;  // host: histories sent to players opening a map (automated test)
+var int ExpectedHistoryStates;        // client: the size the host's changes bring our history to (0: a full history comes)
+var float DeltaWaitStart;             // client: RealTimeSeconds when the load request announcing the changes came
+var array<byte> ReceivedBaseData;     // client: BaseHistoryData after the last history received (the base of the host's next delta,
+                                      // checked by hash; the map changes empty it)
+var int ReceivedBaseStates;           // client: the history size then
+var int NumDeltasUsed, NumDeltaFallbacks; // client: histories brought up to date by the changes alone; those that needed the whole one
 var int StrategySentStates;           // host: history size at the last strategy send
 var int StrategySeenStates;           // host: history size at the last check
 var float StrategySettle, StrategyShareWait;
@@ -517,11 +538,12 @@ function StartAvengerPreload()
 	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root?game=XComGame.XComHeadquartersGame");
 }
 
-/// Client in a shared mission that is over (the host's summary seen): the host goes back to its Avenger if the mission came
-/// from it.
+/// Client, the host left the shared mission (CMD_MISSION_END): it goes back to its Avenger if the mission came from it.
+/// (Not waiting for the end's frames: a slow client may not have them yet. A host going to its main menu instead cancels
+/// the preload, CMD_HOST_PLACE.)
 function bool CanPreloadAvenger()
 {
-	return bCameFromAvenger && !class'UR_Settings'.default.bNoMapPreload && UR_ClientRuleset(`TACTICALRULES) != none && UR_ClientRuleset(`TACTICALRULES).bMissionEndSeen;
+	return bCameFromAvenger && !class'UR_Settings'.default.bNoMapPreload && UR_ClientRuleset(`TACTICALRULES) != none;
 }
 
 function bool IsJoiningOrConnected()
@@ -852,7 +874,7 @@ function ShareMission()
 	// checked by the automated test), but only the targets are asked to load.
 	History = `XCOMHISTORY;
 	class'UR_Log'.static.Add("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "') for " $ Targets.Length $ " player(s)");
-	SendHistoryThrottled(History);
+	class'UR_Players'.static.AddInt(SendHistoryTo(Targets), Params);
 	GetOrSpawnHostSync().OnFullHistorySent();
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_MISSION, Params);
@@ -924,6 +946,7 @@ function HostStrategyTick(float DeltaTime)
 	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
 		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	OnHistorySent(false);
 	StrategySentStates = NumStates;
 }
 
@@ -957,10 +980,10 @@ function ShareStrategy()
 		class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_AVENGER);
 	++NumStrategyShares;
 	class'UR_Log'.static.Add("Strategy: sending the campaign (" $ `XCOMHISTORY.GetNumGameStates() $ " frames) to " $ Targets.Length $ " player(s), they open the Avenger");
-	SendHistoryThrottled(`XCOMHISTORY);
+	Params.Length = 0;
+	class'UR_Players'.static.AddInt(SendHistoryTo(Targets), Params);
 	StrategySentStates = `XCOMHISTORY.GetNumGameStates();
 	StrategySeenStates = StrategySentStates;
-	Params.Length = 0;
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_STRATEGY, Params);
 	class'UR_Players'.static.SendRoster();
@@ -1015,6 +1038,105 @@ function SendHistoryThrottled(XComGameStateHistory History)
 	QueuedBefore = GetNetMgr().OutGameData.Length;
 	GetNetMgr().SendHistory(History, `XEVENTMGR);
 	GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	OnHistorySent(true);
+}
+
+/// Host: a history went to every connection (full, or the changes since the last one): it is the base of the next
+/// partial send. The players that had the last one have this one too.
+function OnHistorySent(bool bFull)
+{
+	local int Slot, NumStates;
+	local HistoryBaseSnapshot Snapshot;
+
+	NumStates = `XCOMHISTORY.GetNumGameStates();
+	for (Slot = 1; Slot < ClientHistoryBases.Length; ++Slot)
+	{
+		if (bFull || (ClientHistoryBases[Slot] == HostHistoryBase && HostHistoryBase > 0))
+			ClientHistoryBases[Slot] = (bFull && Slot < PlayerStates.Length && PlayerStates[Slot] == class'UR_Players'.const.STATE_EMPTY) ? -1 : NumStates;
+	}
+	HostHistoryBase = NumStates;
+	Snapshot.NumStates = NumStates;
+	Snapshot.Data = GetNetMgr().BaseHistoryData;
+	BaseSnapshots.AddItem(Snapshot);
+	if (BaseSnapshots.Length > MAX_BASE_SNAPSHOTS)
+		BaseSnapshots.Remove(0, BaseSnapshots.Length - MAX_BASE_SNAPSHOTS);
+}
+
+/// Host: the history for the players about to open a map (Targets). Only its changes since the last send (the game's
+/// SendPartialHistory: a binary delta from that send, BaseHistoryData) when every target kept that send (2.0 #9: it
+/// opened the map in advance, its history untouched), else the whole history. Returns the size the targets' history
+/// must reach, 0 after a full send.
+function int SendHistoryTo(array<int> Targets)
+{
+	local int NumStates, QueuedBefore, Base, SnapshotIdx;
+
+	NumStates = `XCOMHISTORY.GetNumGameStates();
+	Base = GetCommonHistoryBase(Targets);
+	SnapshotIdx = BaseSnapshots.Find('NumStates', Base);
+	if (Base <= 0 || Base >= NumStates || SnapshotIdx == INDEX_NONE || class'UR_Settings'.default.bNoHistoryDelta)
+	{
+		++NumFullSends;
+		class'UR_Log'.static.Add("History: the whole history (" $ NumStates $ " frames) for " $ Targets.Length $ " player(s) (their common base: " $ Base
+			$ " frames, " $ (SnapshotIdx == INDEX_NONE ? "not" : "") $ " among our last sends)");
+		SendHistoryThrottled(`XCOMHISTORY);
+		return 0;
+	}
+	++NumDeltaSends;
+	// the delta from the send they kept, not from our last one (BaseHistoryData)
+	GetNetMgr().BaseHistoryData = BaseSnapshots[SnapshotIdx].Data;
+	HostHistoryBase = Base;
+	QueuedBefore = GetNetMgr().OutGameData.Length;
+	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
+	class'UR_Log'.static.Add("History: only the changes, frames " $ Base $ " -> " $ NumStates $ ", for " $ Targets.Length $ " player(s) ("
+		$ (GetNetMgr().OutGameData.Length - QueuedBefore) $ " piece(s) instead of the whole history)");
+	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED || GetOrSpawnHistorySender().IsSending())
+		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	OnHistorySent(false);
+	return NumStates;
+}
+
+/// Host: the history size every target kept, also every other player whose history follows ours (on the Avenger or
+/// in the mission: our partial sends go to every connection); -1 if they differ or one is unknown.
+function int GetCommonHistoryBase(array<int> Targets)
+{
+	local int Slot, Base;
+
+	Base = -1;
+	for (Slot = 1; Slot < PlayerStates.Length; ++Slot)
+	{
+		if (Targets.Find(Slot) == INDEX_NONE && PlayerStates[Slot] != class'UR_Players'.const.STATE_AVENGER
+			&& PlayerStates[Slot] != class'UR_Players'.const.STATE_SYNCED && PlayerStates[Slot] != class'UR_Players'.const.STATE_LOADING)
+			continue;
+		if (Slot >= ClientHistoryBases.Length || ClientHistoryBases[Slot] <= 0 || (Base > 0 && ClientHistoryBases[Slot] != Base))
+			return -1;
+		Base = ClientHistoryBases[Slot];
+	}
+	return Base;
+}
+
+/// Host: a player's history base (CMD_HISTORY_BASE). -1: it did not get the changes we announced, the whole history
+/// and the load request again.
+function OnClientHistoryBase(int Slot, int NumStates)
+{
+	local array<byte> Params;
+
+	while (ClientHistoryBases.Length <= Slot)
+		ClientHistoryBases.AddItem(-1);
+	class'UR_Log'.static.Add("History: " $ class'UR_Players'.static.SlotName(Slot) $ " kept " $ NumStates $ " frames (our last send: " $ HostHistoryBase $ ")");
+	ClientHistoryBases[Slot] = NumStates;
+	if (NumStates >= 0)
+		return;
+	if (PlayerStates[Slot] != class'UR_Players'.const.STATE_AVENGER && PlayerStates[Slot] != class'UR_Players'.const.STATE_LOADING)
+		return; // not opening a map
+	++NumFullSends;
+	class'UR_Log'.static.Add("History: " $ class'UR_Players'.static.SlotName(Slot) $ " missed the changes, the whole history again");
+	SendHistoryThrottled(`XCOMHISTORY);
+	if (FindHostSync() != none)
+		FindHostSync().OnFullHistorySent();
+	if (`TACTICALRULES == none)
+		StrategySentStates = `XCOMHISTORY.GetNumGameStates();
+	class'UR_Players'.static.AddInt(0, Params);
+	class'UR_Players'.static.SendToSlot(Slot, `TACTICALRULES != none ? CMD_LOAD_MISSION : CMD_LOAD_STRATEGY, Params);
 }
 
 static function UR_HistorySender GetOrSpawnHistorySender()
@@ -1055,6 +1177,8 @@ function ResendFullHistory()
 function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received full history: " $ `XCOMHISTORY.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "'");
+	KeepReceivedBase();
+	ExpectedHistoryStates = 0; // (the changes did not fit: the whole history instead)
 	class'UR_HistoryReceiver'.static.OnHistoryArrived(true); // tell the host at once: we may open a map below
 	if (bIsSharedMissionClient)
 	{
@@ -1074,6 +1198,76 @@ function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventMa
 		TryLoadStrategy();
 	else
 		TryLoadSharedMission();
+}
+
+/// Client: a history (full or partial) arrived: keep its base, the next delta's (2.0 #9).
+function KeepReceivedBase()
+{
+	ReceivedBaseData = GetNetMgr().BaseHistoryData;
+	ReceivedBaseStates = `XCOMHISTORY.GetNumGameStates();
+}
+
+/// Client, welcomed on a map opened in advance: the size of the history we kept, its base given back to the network
+/// manager (emptied by the map change); -1 if it is not the last one received.
+function int RestoreReceivedBase()
+{
+	if (ReceivedBaseStates <= 0 || ReceivedBaseStates != `XCOMHISTORY.GetNumGameStates() || ReceivedBaseData.Length == 0)
+		return -1;
+	GetNetMgr().BaseHistoryData = ReceivedBaseData;
+	return ReceivedBaseStates;
+}
+
+/// Client: tell the host the size of the history we kept from its last send (2.0 #9), -1 for none.
+function SendHistoryBase(int NumStates)
+{
+	local array<byte> Params;
+
+	class'UR_Log'.static.Add("History: telling the host we kept " $ NumStates $ " frames (base data " $ GetNetMgr().BaseHistoryData.Length $ " bytes)");
+	class'UR_Players'.static.AddInt(NumStates, Params);
+	class'UR_Players'.static.SendToHost(CMD_HISTORY_BASE, Params);
+}
+
+/// Client: a load request (mission or Avenger), with the size the host's changes bring our history to, 0 if the host
+/// sent the whole history.
+function OnLoadRequest(int ExpectedStates)
+{
+	ExpectedHistoryStates = ExpectedStates;
+	if (ExpectedStates <= 0)
+		return;
+	DeltaWaitStart = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	class'UR_Log'.static.Add("History: the host sends only its changes, up to " $ ExpectedStates $ " frames (we have " $ `XCOMHISTORY.GetNumGameStates() $ ")");
+	CheckHistoryDelta();
+}
+
+/// Client, the host's changes announced: our history is ready once it reaches the announced size. If the changes did
+/// not fit our history (it did not reach that size) or did not come, the whole history (fallback).
+function CheckHistoryDelta()
+{
+	local int NumStates;
+
+	if (ExpectedHistoryStates <= 0 || bHistoryReceived)
+		return;
+	NumStates = `XCOMHISTORY.GetNumGameStates();
+	if (NumStates == ExpectedHistoryStates)
+	{
+		class'UR_Log'.static.Add("History: up to date from the host's changes alone (" $ NumStates $ " frames, "
+			$ int(class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - DeltaWaitStart) $ " s after the load request)");
+		ExpectedHistoryStates = 0;
+		++NumDeltasUsed;
+		bHistoryReceived = true;
+		class'UR_HistoryReceiver'.static.OnHistoryArrived(true);
+		if (bLoadStrategyRequested)
+			TryLoadStrategy();
+		else
+			TryLoadSharedMission();
+		return;
+	}
+	if (NumStates < ExpectedHistoryStates && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - DeltaWaitStart < HISTORY_DELTA_TIMEOUT)
+		return;
+	class'UR_Log'.static.Add("History: the host's changes did not bring us to " $ ExpectedHistoryStates $ " frames (" $ NumStates $ "), asking for the whole history");
+	ExpectedHistoryStates = 0;
+	++NumDeltaFallbacks;
+	SendHistoryBase(-1);
 }
 
 /// Client side: load the host's map once we have both its history and its load request.
@@ -1192,7 +1386,13 @@ function SetClientGameClass(string GameClass)
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
+	KeepReceivedBase();
 	class'UR_HistoryReceiver'.static.OnHistoryArrived(false);
+	if (ExpectedHistoryStates > 0)
+	{
+		CheckHistoryDelta();
+		return;
+	}
 	// (automated test client only) the host's new unit states bring back the DLC body parts (measured after Gatecrasher:
 	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier), see UR_DlcParts.
 	if (bIsStrategyClient && class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
@@ -1250,7 +1450,7 @@ function OnConnectionClosed(int ConnectionIdx)
 			UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
 		bRejoinPending = true;
 		HostPlace = -1;
-		if (CanPreloadAvenger())
+		if (CanPreloadAvenger() && (bMissionEnded || UR_ClientRuleset(`TACTICALRULES).bMissionEndSeen))
 		{
 			// the mission is over and came from the host's Avenger: the host goes back there (2.0 #8)
 			class'UR_Log'.static.Add("Connection to the host lost after the mission: opening its Avenger in advance");
@@ -1641,6 +1841,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			LocalSlot = class'UR_Players'.static.GetInt(RawParams);
 			Say("Welcomed by the host: you are player " $ (LocalSlot + 1));
 			class'UR_ContentCheck'.static.ClientCheck("");
+			SendHistoryBase((bAvengerPreload || PreloadMapName != "") ? RestoreReceivedBase() : -1);
 		}
 	}
 	else if (Command == class'UR_Players'.const.CMD_REFUSED)
@@ -1680,6 +1881,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_PRESENT)
 	{
 		class'UR_Players'.static.OnPresent(SenderSlot);
+	}
+	else if (Command == CMD_HISTORY_BASE)
+	{
+		OnClientHistoryBase(SenderSlot, class'UR_Players'.static.GetInt(RawParams));
 	}
 	else if (Command == class'UR_Players'.const.CMD_SUMMARY_SHOWN)
 	{
@@ -1815,12 +2020,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Log'.static.Add("Received load strategy request");
 		bLoadStrategyRequested = true;
+		OnLoadRequest(class'UR_Players'.static.GetInt(RawParams));
 		TryLoadStrategy();
 	}
 	else if (Command == CMD_LOAD_MISSION)
 	{
 		class'UR_Log'.static.Add("Received load mission request");
 		bLoadMissionRequested = true;
+		OnLoadRequest(class'UR_Players'.static.GetInt(RawParams));
 		TryLoadSharedMission();
 	}
 	else if (Command == CMD_MOVE_REQUEST)
@@ -1913,6 +2120,18 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		{
 			class'UR_Log'.static.Add("Received pong #" $ PingId $ " (unknown ping id)");
 		}
+	}
+	else if (Command == CMD_REQUEST_NEW_HISTORY && GetRole() == "host")
+	{
+		// The changes did not fit a player's base: the game has just queued the whole history, unpaced (lost pieces, 2.0 #9).
+		++NumFullSends;
+		class'UR_Log'.static.Add("History: a player could not apply our changes, the game sends the whole history (paced)");
+		GetOrSpawnHistorySender().TakeOver(0);
+		OnHistorySent(true);
+		if (FindHostSync() != none)
+			FindHostSync().OnFullHistorySent();
+		if (`TACTICALRULES == none)
+			StrategySentStates = `XCOMHISTORY.GetNumGameStates();
 	}
 	else
 	{

@@ -1699,6 +1699,10 @@ function ClientTick()
 			else
 				Check(Spike.NumPreloadsUsed >= 1 && Spike.NumTransferScreens == 0, "client: on the way from the host's Avenger to its mission, its map opened in advance, no main menu ("
 					$ Spike.NumPreloadsUsed $ "/" $ Spike.NumPreloads $ " map(s) used, " $ Spike.NumTransferScreens $ " transfer screen(s))");
+			// 2.0 #9: the map opened in advance kept our history, the host sent only its changes
+			if (!class'UR_Settings'.default.bNoMapPreload && !class'UR_Settings'.default.bNoHistoryDelta)
+				Check(Spike.NumDeltasUsed >= 1 && Spike.NumDeltaFallbacks == 0, "client: on the way to the mission, only the history's changes came ("
+					$ Spike.NumDeltasUsed $ " used, " $ Spike.NumDeltaFallbacks $ " whole history asked)");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -4457,6 +4461,9 @@ function ClientMissionEndTick()
 		else
 			Check(GetSpike().NumAvengerPreloadsUsed >= 1 && GetSpike().NumTransferScreens == 0, "mission end: on the way back, the host's Avenger opened in advance, no main menu ("
 				$ GetSpike().NumAvengerPreloadsUsed $ "/" $ GetSpike().NumAvengerPreloads $ " used, " $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
+		if (!class'UR_Settings'.default.bNoMapPreload && !class'UR_Settings'.default.bNoHistoryDelta)
+			Check(GetSpike().NumDeltasUsed >= 2 && GetSpike().NumDeltaFallbacks == 0, "mission end: on the way back too, only the history's changes came ("
+				$ GetSpike().NumDeltasUsed $ " used, " $ GetSpike().NumDeltaFallbacks $ " whole history asked)");
 		MEStep = 8;
 		NextPhase();
 		return;
