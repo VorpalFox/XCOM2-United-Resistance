@@ -69,7 +69,15 @@ The co-op session is not tied to a mission. The players join it on the main menu
 - no player is loading: frames sent during a load would be lost;
 - the previous send has been acknowledged (`HistoryReceived`, sent by the game's multiplayer ruleset).
 
-Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue at 300 KB/s.
+Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue little by little:
+
+- it announces each big transfer to the clients (`UR_XferStart`: its number of pieces);
+- each client counts the pieces received so far (`UR_HistoryReceiver`, the network manager's `InGameData`) and acknowledges them every frame (`UR_XferAck`);
+- the host keeps at most `AckWindow` pieces (128, about 78 KB) given and not yet acknowledged, by the slowest client. The transfer goes as fast as the link allows;
+- one transfer at a time: the next starts once every client has the previous one;
+- without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1.
+
+The window and a ceiling are set in `Config/XComGame.ini` (`[UnitedResistance.UR_HistorySender]`).
 
 ### A client's action
 
@@ -172,7 +180,7 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `X2DownloadableContentInfo_UnitedResistance` | Entry point: console commands, template patches, holds `UR_NetSpike`. |
 | `UR_NetSpike` | Lives for the whole game (it survives map changes): connection, the dispatch of every remote command (`OnRemoteCommand`), sharing missions and the campaign. |
 | `UR_Players`, `UR_Settings`, `UR_ContentCheck` | Players and slots, command addressing, roll call. The player's own config. The DLC and mod comparison. |
-| `UR_HostSync`, `UR_HistorySender` | Host: broadcasting the history, throttled sending. |
+| `UR_HostSync`, `UR_HistorySender`, `UR_HistoryReceiver` | Host: broadcasting the history, sending it at the pace of the clients' acknowledgements. Client: counting and acknowledging the pieces. |
 | `UR_ClientRuleset`, `UR_MPTacticalController`, `UR_ClientTacticalListener` | Client in a mission: catches its actions, unlocks the interface during the replay, starts the replay. |
 | `UR_Actions`, `UR_UIHackingScreen`, `UR_AbilityRules` | Client actions: network format, checks and execution on the host, hacking. |
 | `UR_Ownership`, `UR_TacticalController`, `UR_UIUnitFlag`, `UR_UICoopScreen` | Who plays which soldier: the table, the stored owner, the selection rules, the flags, the Co-op screen of the pause menu. |
