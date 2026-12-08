@@ -200,6 +200,9 @@ var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s)
 var int HostPlace;                     // client: where the host is (UR_Players.CMD_HOST_PLACE: 0 main menu, 1 mission, 2 Avenger; -1 unknown)
 var bool bRejoinPending;              // client: the connection to the host was lost in a mission, join it again from the main menu
 var int NumFullHistoriesInMission;    // client: full histories received while already in the shared mission (URResendHistory)
+var bool bCameFromAvenger;           // client: this mission came from the host's Avenger: at its end the host goes back there (2.0 #8)
+var bool bAvengerPreload;            // client: the Avenger opened in advance after the mission, waiting for the host's history (2.0 #8, UR_HQGame)
+var int NumAvengerPreloads, NumAvengerPreloadsUsed; // client (automated test)
 var bool bClientMissionComing;        // client: the host launched a mission from the Avenger and did not cancel it (UR_PostMission)
 var string PreloadMapName;            // client: the mission's map opened in advance, its battle waiting for the host's history (2.0 #7, UR_MPTacticalGRI)
 var float PreloadLoadedTime;          // client: RealTimeSeconds when that map was loaded (on that map)
@@ -467,6 +470,7 @@ function StartPreload()
 	bJoining = false;
 	PreloadMapName = MapName;
 	bClientMissionComing = false;
+	bCameFromAvenger = true;
 	PreloadLoadedTime = 0;
 	++NumPreloads;
 	TransferKind = 0;
@@ -477,10 +481,47 @@ function StartPreload()
 /// Client: the map opened in advance is not used (another map comes, or back to the main menu).
 function CancelPreload()
 {
+	if (bAvengerPreload)
+		class'UR_Log'.static.Add("Preload: the Avenger not used");
+	bAvengerPreload = false;
 	if (PreloadMapName == "")
 		return;
 	class'UR_Log'.static.Add("Preload: '" $ PreloadMapName $ "' not used");
 	PreloadMapName = "";
+}
+
+/// Client, at the end of a mission that came from the host's Avenger (UR_ClientRuleset.PreloadAvenger): open the Avenger
+/// now instead of the main menu; UR_HQGame holds the strategy layer until the host's history comes (2.0 #8), and
+/// UR_PreloadWaiter joins the host again from there. The client keeps its history (the main menu would empty it).
+function StartAvengerPreload()
+{
+	class'UR_Log'.static.Add("Back from the shared mission to the host's Avenger, opened in advance (mission ended=" $ bMissionEnded $ ")");
+	bIsSharedMissionClient = false;
+	bMissionEnded = false;
+	bRejoinPending = false;
+	bLoadMissionRequested = false;
+	bLoadStrategyRequested = false;
+	bHistoryReceived = false;
+	EndTurnReadySlots.Length = 0;
+	PendingClientHackUnitID = 0;
+	OwnedUnitIDs.Length = 0;
+	OwnedUnitOwners.Length = 0;
+	LocalSlot = -1;
+	Leave();
+	bJoining = false;
+	bAvengerPreload = true;
+	++NumAvengerPreloads;
+	TransferKind = 0;
+	// From a tactical map the "game=" option of the last map carries over, and the MP tactical game honours it: name the
+	// Avenger's class (UR_HQGame through its override).
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root?game=XComGame.XComHeadquartersGame");
+}
+
+/// Client in a shared mission that is over (the host's summary seen): the host goes back to its Avenger if the mission came
+/// from it.
+function bool CanPreloadAvenger()
+{
+	return bCameFromAvenger && !class'UR_Settings'.default.bNoMapPreload && UR_ClientRuleset(`TACTICALRULES) != none && UR_ClientRuleset(`TACTICALRULES).bMissionEndSeen;
 }
 
 function bool IsJoiningOrConnected()
@@ -934,8 +975,9 @@ function TryLoadStrategy()
 		return;
 	bLoadStrategyRequested = false;
 	bHistoryReceived = false;
-	CancelPreload();
 	bClientMissionComing = false;
+	bCameFromAvenger = false;
+	PreloadMapName = "";
 	bIsStrategyClient = true;
 	TransferKind = 0; // (its screen goes with the main menu)
 	ClientGeoscapeSent = -1; // tell the host where we are
@@ -947,6 +989,16 @@ function TryLoadStrategy()
 	NumStrategyForwarded = 0;
 	NumStrategyAccepted = 0;
 	NumStrategyRefused = 0;
+	if (bAvengerPreload && UR_HQGame(`XCOMGAME) != none && UR_HQGame(`XCOMGAME).bStartDeferred)
+	{
+		// the Avenger opened in advance after the mission (2.0 #8): its strategy layer starts now, from this history
+		bAvengerPreload = false;
+		++NumAvengerPreloadsUsed;
+		class'UR_Log'.static.Add("Strategy: the host's Avenger already open, starting it (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
+		UR_HQGame(`XCOMGAME).ReleaseStart();
+		return;
+	}
+	bAvengerPreload = false;
 	class'UR_Log'.static.Add("Strategy: opening the host's Avenger (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
 	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root"); // UR_HQGame (forced class of this map)
 }
@@ -1044,6 +1096,11 @@ function TryLoadSharedMission()
 		return;
 	}
 
+	if (bAvengerPreload)
+	{
+		class'UR_Log'.static.Add("Load mission: the host shares a mission instead of its Avenger");
+		bAvengerPreload = false;
+	}
 	// The mission's map opened in advance (2.0 #7): its battle starts now, from this history.
 	if (PreloadMapName != "")
 	{
@@ -1192,8 +1249,15 @@ function OnConnectionClosed(int ConnectionIdx)
 		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
 			UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
 		bRejoinPending = true;
-		TransferKind = 2;
 		HostPlace = -1;
+		if (CanPreloadAvenger())
+		{
+			// the mission is over and came from the host's Avenger: the host goes back there (2.0 #8)
+			class'UR_Log'.static.Add("Connection to the host lost after the mission: opening its Avenger in advance");
+			UR_ClientRuleset(`TACTICALRULES).SetTimer(1.0, false, 'PreloadAvenger');
+			return;
+		}
+		TransferKind = 2;
 		Say("Connection to the host lost: back to the main menu to join again");
 		UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
 	}
@@ -1223,6 +1287,13 @@ function ReturnToMenuAfterMissionEnd()
 		return;
 	if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
 		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+	if (CanPreloadAvenger())
+	{
+		class'UR_Log'.static.Add("The host left the mission: opening its Avenger in advance");
+		bRejoinPending = true;
+		UR_ClientRuleset(`TACTICALRULES).SetTimer(1.0, false, 'PreloadAvenger');
+		return;
+	}
 	Say("The host left the mission: back to the main menu (you stay in the co-op session)");
 	UR_ClientRuleset(`TACTICALRULES).SetTimer(2.0, false, 'ReturnToMainMenu');
 }
@@ -1240,6 +1311,7 @@ function OnBackToMainMenu()
 		class'UR_Log'.static.Add("Back to the main menu from the host's Avenger (" $ NumStrategyBlocked $ " change(s) blocked, " $ NumStrategyPartials $ " partial histories received)");
 		bIsStrategyClient = false;
 		bRejoinPending = false;
+		bCameFromAvenger = true; // (the next mission, if any, comes from the Avenger)
 		LocalSlot = -1;
 		Leave();
 		if (JoinAddress != "")
@@ -1649,6 +1721,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		HostPlace = class'UR_Players'.static.GetInt(RawParams);
 		class'UR_Log'.static.Add("The host is " $ (HostPlace == 0 ? "on its main menu" : (HostPlace == 1 ? "in a mission" : "on its Avenger")));
+		if (bAvengerPreload && HostPlace == 0)
+		{
+			// the Avenger opened in advance, but the host went to its main menu: there too
+			class'UR_Log'.static.Add("Preload: the host is not going back to its Avenger, to the main menu");
+			CancelPreload();
+			bIsStrategyClient = true; // (OnBackToMainMenu joins the host again)
+			class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("disconnect");
+		}
 	}
 	else if (Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT)
 	{

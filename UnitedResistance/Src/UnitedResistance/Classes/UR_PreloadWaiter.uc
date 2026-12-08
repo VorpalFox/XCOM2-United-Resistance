@@ -19,7 +19,7 @@ event Tick(float DeltaTime)
 
 	super.Tick(DeltaTime);
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike == none || Spike.PreloadMapName == "")
+	if (Spike == none || (Spike.PreloadMapName == "" && !Spike.bAvengerPreload))
 	{
 		Destroy();
 		return;

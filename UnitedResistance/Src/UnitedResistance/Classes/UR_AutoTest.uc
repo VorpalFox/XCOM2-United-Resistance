@@ -4404,7 +4404,8 @@ function ClientMissionEndTick()
 			}
 			return;
 		}
-		MEStep = 2;
+		// 2.0 #8: back with the host to its Avenger opened in advance, without the main menu
+		MEStep = (CampaignEnd && !class'UR_Settings'.default.bNoMapPreload) ? 5 : 2;
 		NextPhase();
 		return;
 	case 2: // on the main menu, in the session again (the client joins the host's restarted server by itself)
@@ -4444,13 +4445,18 @@ function ClientMissionEndTick()
 		{
 			if (WaitTime > 300)
 			{
-				Fail("mission end: the host's Avenger did not open 300 s after the return to the main menu");
+				Fail("mission end: the host's Avenger did not open 300 s after the first mission");
 				Finish();
 			}
 			return;
 		}
 		Pass("mission end: the host's Avenger opened after the mission");
-		Check(GetSpike().NumTransferScreens >= (GetSpike().NumPreloadsUsed > 0 ? 1 : 2), "mission end: on the way back with the host, our main menu hidden (" $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
+		// 2.0 #8: the host's Avenger opens in advance, without the main menu; with bNoMapPreload, the main menu hidden.
+		if (class'UR_Settings'.default.bNoMapPreload)
+			Check(GetSpike().NumTransferScreens >= 2, "mission end: on the way back with the host, our main menu hidden (" $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
+		else
+			Check(GetSpike().NumAvengerPreloadsUsed >= 1 && GetSpike().NumTransferScreens == 0, "mission end: on the way back, the host's Avenger opened in advance, no main menu ("
+				$ GetSpike().NumAvengerPreloadsUsed $ "/" $ GetSpike().NumAvengerPreloads $ " used, " $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
 		MEStep = 8;
 		NextPhase();
 		return;

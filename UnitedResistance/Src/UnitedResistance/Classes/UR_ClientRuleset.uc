@@ -391,6 +391,18 @@ function OnNotifyConnectionClosed(int ConnectionIdx)
 	super.OnNotifyConnectionClosed(ConnectionIdx);
 }
 
+/// Timer set by UR_NetSpike (the end of a mission that came from the host's Avenger): open that Avenger now, instead of
+/// the main menu (2.0 #8). The connection is closed here, its error silenced (see ReturnToMainMenu).
+function PreloadAvenger()
+{
+	local UR_NetSpike Spike;
+
+	class'UR_Log'.static.Add("ClientRuleset: to the host's Avenger");
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	GetALocalPlayerController().bIgnoreNetworkMessages = true;
+	Spike.StartAvengerPreload();
+}
+
 /// Timer set by UR_NetSpike.OnConnectionClosed: leave the mission (UR_MPTacticalController lets the
 /// "disconnect" command through), the main menu then joins the host again (UR_NetSpike.OnBackToMainMenu).
 function ReturnToMainMenu()

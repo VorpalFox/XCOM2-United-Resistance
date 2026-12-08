@@ -10,12 +10,14 @@
 
 class UR_HQGame extends XComHeadquartersGame;
 
+var bool bStartDeferred; // the Avenger opened in advance after a mission (2.0 #8): the strategy layer waits for the host's history
+
 static function bool IsStrategyClient()
 {
 	local UR_NetSpike Spike;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	return Spike != none && Spike.bIsStrategyClient;
+	return Spike != none && (Spike.bIsStrategyClient || Spike.bAvengerPreload);
 }
 
 function StartMatch()
@@ -23,6 +25,16 @@ function StartMatch()
 	if (!IsStrategyClient())
 	{
 		super.StartMatch();
+		return;
+	}
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bAvengerPreload)
+	{
+		// Opened in advance at the end of a mission (2.0 #8): the history here is still the mission's. The strategy layer
+		// starts once the host's comes (UR_NetSpike.TryLoadStrategy, ReleaseStart); UR_PreloadWaiter joins the host again.
+		bStartDeferred = true;
+		PlayerController.bIgnoreNetworkMessages = true;
+		class'UR_Log'.static.Add("Preload: the Avenger loaded, waiting for the host's history");
+		Spawn(class'UR_PreloadWaiter');
 		return;
 	}
 	super(XComGameInfo).StartMatch();
@@ -40,6 +52,15 @@ function StartMatch()
 	m_kGameCore = Spawn(class'XGStrategy', self);
 	m_kGameCore.OnLoadedGame();
 	ModStartMatch();
+}
+
+/// UR_NetSpike.TryLoadStrategy: the host's history is in, the strategy layer starts from it.
+function ReleaseStart()
+{
+	if (!bStartDeferred)
+		return;
+	bStartDeferred = false;
+	StartMatch();
 }
 
 simulated function class<X2GameRuleset> GetGameRulesetClass()
