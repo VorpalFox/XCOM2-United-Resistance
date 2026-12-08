@@ -114,6 +114,7 @@ Hacking takes two steps (`UR_UIHackingScreen`). The game reads the chosen reward
   - **Creating a mission**: with a connection open, the game thinks it is a multiplayer game and skips the solo steps (aliens, objectives, intro). So `UR_HostRuleset` closes the server during the creation and reopens it after the intro.
   - **Leaving a mission**: this goes through the game's `disconnect` command. On the new map, the host takes a roll call (`UR_ServerProbe`) and restarts its server if nobody answers.
 - **Transfer screen**: while a client reconnects, a black screen (`UR_UITransfer`) hides its main menu.
+- **The mission's map in advance** (2.0): when the host leaves its Avenger for the mission it launched, the client opens that mission's map at once instead of the main menu (the plot is chosen when the mission appears on the geoscape: `GeneratedMission.Plot`). Its GRI (`UR_MPTacticalGRI`) holds the battle until the host's history comes, the loading screen still up, while `UR_PreloadWaiter` joins the host again from there. The client keeps its history, which the main menu would empty. `UR_Settings.bNoMapPreload` gives back the main menu.
 - **Crash fix**: on the host, `UR_HostRuleset` empties the network manager's list of contexts when the map ends. Otherwise it keeps references to the mission's actors and the game crashes on the next map.
 
 ## 4. The campaign: the shared Avenger
@@ -183,6 +184,7 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `UR_Players`, `UR_Settings`, `UR_ContentCheck` | Players and slots, command addressing, roll call. The player's own config. The DLC and mod comparison. |
 | `UR_HostSync`, `UR_HistorySender`, `UR_HistoryReceiver` | Host: broadcasting the history, sending it at the pace of the clients' acknowledgements. Client: counting and acknowledging the pieces. |
 | `UR_ClientRuleset`, `UR_MPTacticalController`, `UR_ClientTacticalListener` | Client in a mission: catches its actions, unlocks the interface during the replay, starts the replay. |
+| `UR_MPTacticalGRI`, `UR_PreloadWaiter` | Client: the mission's map opened in advance, its battle waiting for the host's history. |
 | `UR_Actions`, `UR_UIHackingScreen`, `UR_AbilityRules` | Client actions: network format, checks and execution on the host, hacking. |
 | `UR_Ownership`, `UR_TacticalController`, `UR_UIUnitFlag`, `UR_UICoopScreen` | Who plays which soldier: the table, the stored owner, the selection rules, the flags, the Co-op screen of the pause menu. |
 | `UR_TurnSync`, `UR_TurnStatusListener` | Simultaneous XCOM turn. |

@@ -1693,7 +1693,12 @@ function ClientTick()
 			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
 			Check(Spike.NarrativesPlayed.Find(TEST_NARRATIVE) != INDEX_NONE,
 				"client: the host's narrative moment played here too (" $ Spike.NumNarrativesPlayed $ " played)");
-			Check(Spike.NumTransferScreens >= 1, "client: on the way from the host's Avenger to its mission, our main menu hidden (" $ Spike.NumTransferScreens $ " transfer screen(s))");
+			// 2.0 #7: the mission's map opens in advance, without the main menu (UR_MPTacticalGRI); with bNoMapPreload, the main menu hidden.
+			if (class'UR_Settings'.default.bNoMapPreload)
+				Check(Spike.NumTransferScreens >= 1, "client: on the way from the host's Avenger to its mission, our main menu hidden (" $ Spike.NumTransferScreens $ " transfer screen(s))");
+			else
+				Check(Spike.NumPreloadsUsed >= 1 && Spike.NumTransferScreens == 0, "client: on the way from the host's Avenger to its mission, its map opened in advance, no main menu ("
+					$ Spike.NumPreloadsUsed $ "/" $ Spike.NumPreloads $ " map(s) used, " $ Spike.NumTransferScreens $ " transfer screen(s))");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -4445,7 +4450,7 @@ function ClientMissionEndTick()
 			return;
 		}
 		Pass("mission end: the host's Avenger opened after the mission");
-		Check(GetSpike().NumTransferScreens >= 2, "mission end: on the way back with the host, our main menu hidden (" $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
+		Check(GetSpike().NumTransferScreens >= (GetSpike().NumPreloadsUsed > 0 ? 1 : 2), "mission end: on the way back with the host, our main menu hidden (" $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
 		MEStep = 8;
 		NextPhase();
 		return;

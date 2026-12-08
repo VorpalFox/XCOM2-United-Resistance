@@ -383,7 +383,7 @@ function OnNotifyConnectionClosed(int ConnectionIdx)
 	local UR_NetSpike Spike;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike != none && Spike.bIsSharedMissionClient)
+	if (Spike != none && (Spike.bIsSharedMissionClient || Spike.PreloadMapName != ""))
 	{
 		class'UR_Log'.static.Add("ClientRuleset: connection closed, base MP reaction skipped (co-op client)");
 		return;

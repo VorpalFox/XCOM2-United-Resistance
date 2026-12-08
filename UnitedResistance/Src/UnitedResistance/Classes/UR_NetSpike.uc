@@ -200,6 +200,10 @@ var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s)
 var int HostPlace;                     // client: where the host is (UR_Players.CMD_HOST_PLACE: 0 main menu, 1 mission, 2 Avenger; -1 unknown)
 var bool bRejoinPending;              // client: the connection to the host was lost in a mission, join it again from the main menu
 var int NumFullHistoriesInMission;    // client: full histories received while already in the shared mission (URResendHistory)
+var bool bClientMissionComing;        // client: the host launched a mission from the Avenger and did not cancel it (UR_PostMission)
+var string PreloadMapName;            // client: the mission's map opened in advance, its battle waiting for the host's history (2.0 #7, UR_MPTacticalGRI)
+var float PreloadLoadedTime;          // client: RealTimeSeconds when that map was loaded (on that map)
+var int NumPreloads, NumPreloadsUsed;  // client: maps opened in advance; those whose battle started there (automated test)
 
 //---------------------------------------------------------------------------------------
 // Connection
@@ -425,6 +429,60 @@ function StartReconnect()
 	Join(JoinAddress, JoinPort);
 }
 
+/// Client: not in a mission: the main menu, the Avenger, or a mission's map opened in advance whose battle has not
+/// started (a closed connection there is joined again, as on the main menu).
+function bool IsOutOfMission()
+{
+	return `TACTICALRULES == none || PreloadMapName != "";
+}
+
+/// Client on the host's Avenger: the map of the mission the host launched (its mission site's plot, chosen when the site
+/// appeared on the geoscape), "" if unknown.
+static function string GetLaunchedPlotMapName()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_MissionSite Mission;
+
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	if (XComHQ == none || XComHQ.MissionRef.ObjectID == 0)
+		return "";
+	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.MissionRef.ObjectID));
+	return Mission != none ? Mission.GeneratedMission.Plot.MapName : "";
+}
+
+/// Client (UR_StrategyClientRuleset.PreloadMission): leave the Avenger for the launched mission's map. Its battle waits for
+/// the host's history (UR_MPTacticalGRI), UR_PreloadWaiter joins the host again from there.
+function StartPreload()
+{
+	local string MapName;
+
+	MapName = GetLaunchedPlotMapName();
+	class'UR_Log'.static.Add("Back from the host's Avenger to its mission's map (" $ NumStrategyBlocked $ " change(s) blocked, " $ NumStrategyPartials $ " partial histories received)");
+	bIsStrategyClient = false;
+	bRejoinPending = false;
+	bLoadMissionRequested = false;
+	bHistoryReceived = false;
+	LocalSlot = -1;
+	Leave();
+	bJoining = false;
+	PreloadMapName = MapName;
+	bClientMissionComing = false;
+	PreloadLoadedTime = 0;
+	++NumPreloads;
+	TransferKind = 0;
+	class'UR_Log'.static.Add("Preload: 'open " $ MapName $ "?game=" $ ClientGameClass $ "'");
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open" @ MapName $ "?game=" $ ClientGameClass);
+}
+
+/// Client: the map opened in advance is not used (another map comes, or back to the main menu).
+function CancelPreload()
+{
+	if (PreloadMapName == "")
+		return;
+	class'UR_Log'.static.Add("Preload: '" $ PreloadMapName $ "' not used");
+	PreloadMapName = "";
+}
+
 function bool IsJoiningOrConnected()
 {
 	return bJoining || GetNetMgr().HasClientConnection();
@@ -438,7 +496,7 @@ function Leave()
 	// the title screen because the active gamer profile changed"). Leaving is wanted here: the game's own flag
 	// silences it (reset by StartJoin). In a mission the connection loss is handled by UR_ClientRuleset.
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
-	if (`TACTICALRULES == none && PC != none)
+	if (IsOutOfMission() && PC != none)
 		PC.bIgnoreNetworkMessages = true;
 	bOwnLeave = true;
 	GetNetMgr().Disconnect();
@@ -876,6 +934,8 @@ function TryLoadStrategy()
 		return;
 	bLoadStrategyRequested = false;
 	bHistoryReceived = false;
+	CancelPreload();
+	bClientMissionComing = false;
 	bIsStrategyClient = true;
 	TransferKind = 0; // (its screen goes with the main menu)
 	ClientGeoscapeSent = -1; // tell the host where we are
@@ -984,6 +1044,23 @@ function TryLoadSharedMission()
 		return;
 	}
 
+	// The mission's map opened in advance (2.0 #7): its battle starts now, from this history.
+	if (PreloadMapName != "")
+	{
+		if (PreloadMapName ~= GetPlotMapName() && class'UR_MPTacticalGRI'.static.Find() != none && class'UR_MPTacticalGRI'.static.Find().bBattleDeferred)
+		{
+			class'UR_Log'.static.Add("Load mission: '" $ PreloadMapName $ "' already open for " $ int(class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - PreloadLoadedTime) $ " s");
+			PreloadMapName = "";
+			++NumPreloadsUsed;
+			bIsSharedMissionClient = true;
+			TransferKind = 0;
+			class'UR_MPTacticalGRI'.static.Find().ReleaseBattle();
+			return;
+		}
+		class'UR_Log'.static.Add("Load mission: the map opened in advance is '" $ PreloadMapName $ "', the host's '" $ GetPlotMapName() $ "'");
+		CancelPreload();
+	}
+
 	// The history has no start state on top, so XComTacticalGRI.InitBattle will take the LoadGame path,
 	// rebuilding everything from the history exactly like a saved game.
 	MapCommand = "open" @ GetPlotMapName() $ "?game=" $ ClientGameClass;
@@ -1086,11 +1163,21 @@ function OnConnectionClosed(int ConnectionIdx)
 	class'UR_Log'.static.Add("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length);
 	if (GetRole() == "host")
 		class'UR_Players'.static.StartRollCall(); // which player left? (UR_Players.UpdatePresence)
-	else if (bJoining && LocalSlot < 0 && `TACTICALRULES == none && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
+	else if (bJoining && LocalSlot < 0 && IsOutOfMission() && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
 		bJoinAttemptClosed = true; // a join attempt failed: PollJoin tries again (not our own Leave just before a Join)
-	else if (GetRole() != "host" && LocalSlot > 0 && `TACTICALRULES == none && !bOwnLeave && !bIsSharedMissionClient)
+	else if (GetRole() != "host" && LocalSlot > 0 && IsOutOfMission() && !bOwnLeave && !bIsSharedMissionClient)
 		bLostHost = true; // welcomed, the connection to the host closed on the main menu: PollJoin reconnects
-	if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
+	if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none
+		&& bClientMissionComing && GetLaunchedPlotMapName() != "" && !class'UR_Settings'.default.bNoMapPreload)
+	{
+		// The host left the Avenger for the mission it launched (it creates it: SuspendServer): open that mission's map now,
+		// its battle waits for the host's history (2.0 #7, UR_MPTacticalGRI).
+		bRejoinPending = true;
+		HostPlace = -1;
+		class'UR_Log'.static.Add("Connection to the host lost on the Avenger after the launch: opening the mission's map in advance");
+		UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(0.5, false, 'PreloadMission');
+	}
+	else if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
 	{
 		// The host left the Avenger (it creates a mission: SuspendServer) or stopped: back to the main menu, join again
 		// (hidden by UR_UITransfer).

@@ -65,6 +65,14 @@ simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool b
 	return false;
 }
 
+/// Timer set by UR_NetSpike.OnConnectionClosed: the host left the Avenger for the mission it launched: its map opens now,
+/// instead of the main menu (2.0 #7). The dead connection is closed there, its error silenced.
+function PreloadMission()
+{
+	GetALocalPlayerController().bIgnoreNetworkMessages = true;
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().StartPreload();
+}
+
 /// Timer set by UR_NetSpike.OnConnectionClosed: the host left the Avenger, back to the main menu (it joins again).
 function ReturnToMainMenu()
 {

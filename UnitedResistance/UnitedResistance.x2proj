@@ -31,6 +31,8 @@
     <Content Include="Src\UnitedResistance\Classes\UR_SquadReady.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HistorySender.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HistoryReceiver.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_MPTacticalGRI.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_PreloadWaiter.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ServerProbe.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyMarker.uc" />
