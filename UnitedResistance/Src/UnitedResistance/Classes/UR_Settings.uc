@@ -11,6 +11,7 @@ class UR_Settings extends Object config(UnitedResistanceUser);
 
 var config string LastJoinAddress; // last address typed in the "Join (co-op)" box
 var config string CoopPlayerId;        // this game's player id (UR_Players), drawn once
+var config string DisplayName;        // the name shown to the other players ('': the game's, i.e. Steam's; UR_NetSpike.GetLocalPlayerName)
 var config bool bUseSteamSockets;      // host: listen through Steam instead of the direct IP (UR_NetSpike.AddSteamSockets; one or the other)
 var config bool bReportConsent;        // the player accepted what a bug report sends (UR_BugReport)
 var config string SharedGameRunning;   // "" or where a co-op game was going on (mission, avenger): set during it, cleared on a
@@ -67,6 +68,16 @@ static function SetUseSteamSockets(bool bUseSteam)
 	Settings.bUseSteamSockets = bUseSteam;
 	Settings.SaveConfig();
 	class'UR_Settings'.default.bUseSteamSockets = bUseSteam;
+}
+
+static function SetDisplayName(string NewName)
+{
+	local UR_Settings Settings;
+
+	Settings = new class'UR_Settings';
+	Settings.DisplayName = NewName;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.DisplayName = NewName;
 }
 
 static function SetReportConsent(bool bConsent)

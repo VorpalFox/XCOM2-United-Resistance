@@ -25,13 +25,26 @@ const PLACE_AVENGER = 0;   // on the Avenger, in no room; above 0: a facility's 
 
 const ACT_NONE = 0;        // ACT_*: index in m_strActivities
 
-const LINE_HEIGHT = 26;
 const SHADOW_ALPHA = 80;   // the list's shadow, like the clock's: this alpha (%) from the screen's edge on SHADOW_SOLID,
 const SHADOW_SOLID = 192;  // then fading out on SHADOW_FADE
 const SHADOW_FADE = 256;
 const SHADOW_STRIPS = 16;  // the fade: strips, each lighter than the last
+const MAX_ROWS = 4;        // the list's rows: one per player
+const ROW_X = 10;
+const ROW_HEIGHT = 32;
+const ROW_GAP = 4;
+const PAD_TOP = 14;        // (more above than below: the rows sit low, playtest 7)
+const PAD_BOTTOM = 8;
+const NAME_WIDTH = 170;    // the names' boxes, all this wide (the places aligned); a longer name: two lines
+const NAME_CHARS_PER_LINE = 17;
+const NAME_BOX_ALPHA = 60;
+const NAME_FONT = 22;
+const PLACE_FONT = 20;
 const HALO_DIM = 0.45;      // the players' halos breathe: their colour between full and this share of it (the alpha would
 const HALO_PERIOD = 2.0;    // fade the room's title too), in this many seconds
+const NAV_BUTTON_WIDTH = 52; // the navigation help's icon buttons (back, geoscape), moved next to the shortcuts (if Flash gives no width)
+const NAV_BUTTON_Y = 18;
+const GEOSCAPE_NEARER = 3; // the geoscape: the back button this many times nearer the middle (than one button's width away)
 
 var localized string m_strAvenger;
 var localized string m_strGeoscape;
@@ -241,31 +254,32 @@ static function OnReceivePlaces(array<byte> Params)
 // The list and the rooms' frames
 //---------------------------------------------------------------------------------------
 
-/// "Host: Armory<br/>Player 2: Geoscape", the players on the Avenger; empty when we are alone there.
-static function string ListText(UR_NetSpike Spike, out int NumLines)
+/// The players on the Avenger, by slot; none when we are alone there.
+static function ListedSlots(UR_NetSpike Spike, out array<int> Slots)
 {
-	local string Text;
 	local int Slot;
 
-	NumLines = 0;
+	Slots.Length = 0;
 	for (Slot = 0; Slot < Spike.PlayerPlaces.Length; ++Slot)
 	{
-		if (Spike.PlayerPlaces[Slot] == PLACE_AWAY)
-			continue;
-		Text $= (Text == "" ? "" : "<br/>") $ "<b>" $ class'UR_Players'.static.ColoredSlotLabel(Slot) $ "</b>: " $ PlaceName(Spike.PlayerPlaces[Slot], Spike.PlayerActivities[Slot]);
-		++NumLines;
+		if (Spike.PlayerPlaces[Slot] != PLACE_AWAY)
+			Slots.AddItem(Slot);
 	}
-	return NumLines >= 2 ? Text : "";
+	if (Slots.Length < 2)
+		Slots.Length = 0;
 }
 
-/// The list on the left of the current screen (one per screen, hidden on the others), on a shadow; the rooms' halos.
+/// The list in the lower left corner of the current screen (one per screen, hidden on the others), on a shadow: a row
+/// per player, the name in a box of its colour, then the place. The rooms' halos.
 static function Draw(UR_NetSpike Spike)
 {
 	local UIScreen Screen;
-	local UIPanel Panel, Shadow;
-	local UIText List;
-	local string Text;
-	local int NumLines, Strip, Idx;
+	local UIPanel Panel, Shadow, NameBox;
+	local UIText NameText, PlaceText;
+	local array<int> Slots;
+	local string Label;
+	local int Strip, Idx, Row, Height, RowY;
+	local bool bTwoLines;
 
 	if (`HQPRES == none || `HQPRES.ScreenStack == none)
 		return;
@@ -278,20 +292,20 @@ static function Draw(UR_NetSpike Spike)
 			&& `HQPRES.ScreenStack.Screens[Idx].GetChildByName('UR_PlayerPlaces', false) != none)
 			`HQPRES.ScreenStack.Screens[Idx].GetChildByName('UR_PlayerPlaces', false).Hide();
 	}
-	Text = ListText(Spike, NumLines);
+	ListedSlots(Spike, Slots);
 	if (`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none)
-		Text = ""; // (the squad screen: everybody is there, its own line says who is ready)
-	DrawHalos(Spike, Text != "");
-	MoveToDoWidget();
+		Slots.Length = 0; // (the squad screen: everybody is there, its own line says who is ready)
+	DrawHalos(Spike, Slots.Length > 0);
+	MoveHudButtons(Spike);
 	if (Screen == none)
 		return;
 	Panel = Screen.GetChildByName('UR_PlayerPlaces', false);
 	if (Panel == none)
 	{
-		if (Text == "")
+		if (Slots.Length == 0)
 			return;
 		Panel = Screen.Spawn(class'UIPanel', Screen).InitPanel('UR_PlayerPlaces');
-		Panel.AnchorBottomLeft(); // above the geoscape's button, its corner freed (MoveToDoWidget; the top is taken by some rooms' own lines: playtest 7)
+		Panel.AnchorBottomLeft(); // its own corner (MoveHudButtons; the top is taken by some rooms' own lines: playtest 7)
 		// The shadow of the clock (lower right corner), mirrored: dark against the screen's edge, then fading out.
 		Shadow = Screen.Spawn(class'UIPanel', Panel).InitPanel('UR_PlacesShadow', class'UIUtilities_Controls'.const.MC_GenericPixel);
 		Shadow.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
@@ -305,41 +319,120 @@ static function Draw(UR_NetSpike Spike)
 			Shadow.SetX(SHADOW_SOLID + Strip * SHADOW_FADE / SHADOW_STRIPS);
 			Shadow.DisableMouseHit();
 		}
-		List = Screen.Spawn(class'UIText', Panel).InitText('UR_PlacesText');
-		List.SetPosition(20, 6);
-		List.SetWidth(SHADOW_SOLID + SHADOW_FADE);
+		// a row per player: the name in a box of its colour (all the same width: the places are aligned), the place
+		for (Row = 0; Row < MAX_ROWS; ++Row)
+		{
+			NameBox = Screen.Spawn(class'UIPanel', Panel).InitPanel(name("UR_PlaceBox" $ Row), class'UIUtilities_Controls'.const.MC_GenericPixel);
+			NameBox.SetSize(NAME_WIDTH, ROW_HEIGHT);
+			NameBox.SetX(ROW_X);
+			NameBox.DisableMouseHit();
+			NameText = Screen.Spawn(class'UIText', Panel).InitText(name("UR_PlaceName" $ Row));
+			NameText.SetWidth(NAME_WIDTH - 8);
+			NameText.SetX(ROW_X + 4);
+			PlaceText = Screen.Spawn(class'UIText', Panel).InitText(name("UR_PlacePlace" $ Row));
+			PlaceText.SetWidth(SHADOW_SOLID + SHADOW_FADE - ROW_X - NAME_WIDTH - 12);
+			PlaceText.SetX(ROW_X + NAME_WIDTH + 12);
+		}
 	}
-	Panel.SetPosition(0, -(NumLines * LINE_HEIGHT + 14) - 72);
-	Panel.GetChildByName('UR_PlacesShadow', false).SetSize(SHADOW_SOLID, NumLines * LINE_HEIGHT + 14);
+	Height = PAD_TOP + Slots.Length * (ROW_HEIGHT + ROW_GAP) - ROW_GAP + PAD_BOTTOM;
+	// against the screen's bottom; above the geoscape's button when it is in the corner (the geoscape's own help)
+	Panel.SetPosition(0, -Height - (Spike.bHudButtonsMoved ? 0 : 72));
+	Panel.GetChildByName('UR_PlacesShadow', false).SetSize(SHADOW_SOLID, Height);
 	for (Strip = 0; Strip < SHADOW_STRIPS; ++Strip)
-		Panel.GetChildByName(name("UR_PlacesFade" $ Strip), false).SetSize(SHADOW_FADE / SHADOW_STRIPS, NumLines * LINE_HEIGHT + 14);
-	List = UIText(Panel.GetChildByName('UR_PlacesText', false));
-	List.SetHeight(NumLines * LINE_HEIGHT + 8);
-	List.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(Text, eUIState_Normal, 20)); // (sent only when it changed)
-	if (Text == "")
+		Panel.GetChildByName(name("UR_PlacesFade" $ Strip), false).SetSize(SHADOW_FADE / SHADOW_STRIPS, Height);
+	for (Row = 0; Row < MAX_ROWS; ++Row)
+	{
+		NameBox = Panel.GetChildByName(name("UR_PlaceBox" $ Row), false);
+		NameText = UIText(Panel.GetChildByName(name("UR_PlaceName" $ Row), false));
+		PlaceText = UIText(Panel.GetChildByName(name("UR_PlacePlace" $ Row), false));
+		if (Row >= Slots.Length)
+		{
+			NameBox.Hide();
+			NameText.Hide();
+			PlaceText.Hide();
+			continue;
+		}
+		RowY = PAD_TOP + Row * (ROW_HEIGHT + ROW_GAP);
+		Label = class'UR_Players'.static.SlotLabel(Slots[Row]);
+		bTwoLines = Len(Label) > NAME_CHARS_PER_LINE; // (a long name: two lines, centred in its box)
+		if (NameBox.Tag != name(class'UR_Players'.static.SlotHtmlColor(Slots[Row])))
+		{
+			// (SetColor makes the panel opaque again: its alpha after it)
+			NameBox.Tag = name(class'UR_Players'.static.SlotHtmlColor(Slots[Row]));
+			NameBox.SetColor(class'UR_Players'.static.SlotHtmlColor(Slots[Row]));
+			NameBox.Alpha = -1;
+			NameBox.SetAlpha(NAME_BOX_ALPHA);
+		}
+		NameBox.SetY(RowY);
+		NameText.SetHeight(ROW_HEIGHT);
+		NameText.SetY(RowY + (bTwoLines ? 1 : (ROW_HEIGHT - NAME_FONT - 8) / 2));
+		NameText.SetCenteredText("<font size='" $ (bTwoLines ? NAME_FONT - 4 : NAME_FONT) $ "' color='#FFFFFF'><b>" $ Label $ "</b></font>");
+		PlaceText.SetHeight(ROW_HEIGHT);
+		PlaceText.SetY(RowY + (ROW_HEIGHT - PLACE_FONT - 8) / 2);
+		PlaceText.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(PlaceName(Spike.PlayerPlaces[Slots[Row]], Spike.PlayerActivities[Slots[Row]]), eUIState_Normal, PLACE_FONT));
+		NameBox.Show();
+		NameText.Show();
+		PlaceText.Show();
+	}
+	if (Slots.Length == 0)
 		Panel.Hide();
 	else
 		Panel.Show();
 }
 
-/// The to-do widget (the alerts' icons, bottom left by the geoscape's button) to the right of the shortcuts' bar: its
-/// corner is the players' list's. The game puts it back on each screen change (UIToDoWidget.RefreshLocation): every
-/// tick, moved again when it did. Not with a gamepad (the widget follows the navigation help there).
-static function MoveToDoWidget()
+/// The Avenger's bottom bar gathered in its middle, the lower left corner left to the players' list (playtest 7):
+/// - the to-do widget (the alerts' icons) to the right of the shortcuts' bar;
+/// - the navigation help's left buttons (the geoscape's, the back button) to its left; on the geoscape (no bar), nearer
+///   the middle.
+/// The game puts them back (UIToDoWidget.RefreshLocation on each screen change, the navigation help's Flash when its
+/// buttons change): every tick, moved again. The buttons' right edge stays put (the geoscape's button, the last one,
+/// does not move when the back button comes: their width is read from Flash). While the Avenger's HUD is shown (also
+/// when the shortcuts' bar is not: the corner's own place could not be put back cleanly); not with a gamepad (the
+/// widget and the help follow the gamepad's own layout).
+static function MoveHudButtons(UR_NetSpike Spike)
 {
 	local UIAvengerHUD HUD;
-	local float X, Y;
+	local UIPanel Left;
+	local float X, Y, Width;
+	local int NumLeft;
 
 	HUD = `HQPRES.m_kAvengerHUD;
-	if (HUD == none || HUD.ToDoWidget == none || HUD.Shortcuts == none || HUD.Shortcuts.CategoryBG == none || `ISCONTROLLERACTIVE)
+	if (HUD == none || HUD.Shortcuts == none || HUD.Shortcuts.CategoryBG == none || `ISCONTROLLERACTIVE)
 		return;
-	X = HUD.Shortcuts.X + HUD.Shortcuts.CategoryBG.Width + 16;
-	Y = HUD.Shortcuts.Y - 5;
-	if (HUD.ToDoWidget.Anchor != class'UIUtilities'.const.ANCHOR_BOTTOM_CENTER || HUD.ToDoWidget.X != X || HUD.ToDoWidget.Y != Y)
+	if (HUD.ToDoWidget != none)
 	{
-		HUD.ToDoWidget.AnchorBottomCenter();
-		HUD.ToDoWidget.SetPosition(X, Y);
+		X = HUD.Shortcuts.X + HUD.Shortcuts.CategoryBG.Width + 16;
+		Y = HUD.Shortcuts.Y - 5;
+		if (HUD.ToDoWidget.Anchor != class'UIUtilities'.const.ANCHOR_BOTTOM_CENTER || HUD.ToDoWidget.X != X || HUD.ToDoWidget.Y != Y)
+		{
+			HUD.ToDoWidget.AnchorBottomCenter();
+			HUD.ToDoWidget.SetPosition(X, Y);
+		}
 	}
+	Left = HUD.NavHelp != none ? HUD.NavHelp.LeftContainer : none;
+	if (Left == none)
+		return;
+	// the Avenger's screens (its HUD shown), and the geoscape (the same help)
+	Spike.bHudButtonsMoved = HUD.bIsVisible || `HQPRES.StrategyMap2D != none;
+	if (!Spike.bHudButtonsMoved)
+		return;
+	// The building screens show only the back button (the geoscape's with a gamepad): the geoscape's too (playtest 7;
+	// its hotlink closes them first).
+	if (HUD.bIsVisible && !HUD.NavHelp.bGeoscapeButton && (UIBuildFacilities(`HQPRES.ScreenStack.GetCurrentScreen()) != none
+		|| UIChooseFacility(`HQPRES.ScreenStack.GetCurrentScreen()) != none))
+		HUD.NavHelp.AddGeoscapeButton();
+	NumLeft = Max(1, (HUD.NavHelp.bBackButton ? 1 : 0) + (HUD.NavHelp.bGeoscapeButton ? 1 : 0));
+	Width = Left.MC.GetNum("_width");
+	if (Width <= 0)
+		Width = NumLeft * NAV_BUTTON_WIDTH;
+	if (`HQPRES.StrategyMap2D != none && `HQPRES.StrategyMap2D.bIsVisible)
+		X = -(Width + Width / NumLeft) / GEOSCAPE_NEARER; // the geoscape: no bar, nearer the middle (playtest 7)
+	else
+		X = HUD.Shortcuts.X - Width - 12; // left of the shortcuts' bar
+	Y = HUD.Shortcuts.Y + NAV_BUTTON_Y;
+	Left.SetAnchor(class'UIUtilities'.const.ANCHOR_BOTTOM_CENTER);
+	Left.SetPosition(X, Y);
+	Left.RealizeLocation(); // (sent again: the help's Flash places its container itself when its buttons change)
 }
 
 /// On the Avenger's view, each player's room lit like a room that needs attention (the game's own halo,

@@ -41,8 +41,7 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	NextY = Movie.UI_RES_Y / 2 - 70;
 	for (Idx = 0; Idx < TargetSlots.Length; ++Idx)
 	{
-		Button = Spawn(class'UIButton', self).InitButton(name("UR_GiveTo" $ Idx), Caps(TargetSlots[Idx] == class'UR_Players'.const.HOST_SLOT ? class'UR_Players'.default.m_strHost
-			: Repl(class'UR_Players'.default.m_strPlayer, "%N", string(TargetSlots[Idx] + 1))), OnTargetClicked);
+		Button = Spawn(class'UIButton', self).InitButton(name("UR_GiveTo" $ Idx), Caps(class'UR_Players'.static.SlotLabel(TargetSlots[Idx])), OnTargetClicked);
 		Button.SetPosition(Movie.UI_RES_X / 2 - 120, NextY);
 		Button.SetWidth(240);
 		NextY += 50;

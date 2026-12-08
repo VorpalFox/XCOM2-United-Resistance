@@ -43,6 +43,9 @@ var localized string m_strCopyId;
 var localized string m_strCopied;
 var localized string m_strModeIP;
 var localized string m_strModeSteam;
+var localized string m_strNameButton; // "%NAME": our name for the other players
+var localized string m_strNameTitle;
+var localized string m_strNoName;     // in the button, when we have none (no Steam, none chosen)
 
 var string LastSignature; // what the box shows (a plain string: no screen reference)
 var string LastMessage;   // out of a session: why the last one ended ("" if none)
@@ -145,6 +148,7 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_NameButton', m_strNoName, OnNameClicked);
 	// Bug reports: not one of the session's buttons, so smaller, in the warning colour, on the right (AlignReportButton).
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked)
 		.SetFontSize(16).SetWarning(true);
@@ -265,7 +269,7 @@ function Poll()
 	UpdateMenuButtons(!Spike.bHostingServer && bInSession);
 	AlignReportButton(); // its width comes from Flash after the box is drawn
 
-	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster $ "|" $ class'UR_Settings'.default.bUseSteamSockets;
+	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster $ "|" $ class'UR_Settings'.default.bUseSteamSockets $ "|" $ class'UR_Settings'.default.DisplayName;
 	if (Signature == LastSignature)
 		return;
 	LastSignature = Signature;
@@ -278,7 +282,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 {
 	local UIPanel CoopBox;
 	local UIText Text;
-	local UIButton HostButton, JoinButton, LeaveButton, CopyButton, ModeButton;
+	local UIButton HostButton, JoinButton, LeaveButton, CopyButton, ModeButton, NameButton;
 	local int Y;
 
 	CoopBox = FindBox();
@@ -310,9 +314,11 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	LeaveButton = UIButton(CoopBox.GetChildByName('UR_LeaveButton', false));
 	CopyButton = UIButton(CoopBox.GetChildByName('UR_CopyIdButton', false));
 	ModeButton = UIButton(CoopBox.GetChildByName('UR_ModeButton', false));
+	NameButton = UIButton(CoopBox.GetChildByName('UR_NameButton', false));
 	if (bInSession)
 	{
 		ModeButton.Hide();
+		NameButton.Hide();
 		HostButton.Hide();
 		JoinButton.Hide();
 		LeaveButton.SetPosition(16, Y);
@@ -337,9 +343,9 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 		JoinButton.SetPosition(BOX_WIDTH / 2, Y);
 		JoinButton.Show();
 		// How HOST listens: direct IP or Steam (only with Steam running). The players join either way.
+		Y += 40;
 		if (class'UR_NetSpike'.static.GetLocalSteamId() != "")
 		{
-			Y += 40;
 			ModeButton.SetText(class'UR_Settings'.default.bUseSteamSockets ? m_strModeSteam : m_strModeIP);
 			ModeButton.SetPosition(16, Y);
 			ModeButton.Show();
@@ -348,6 +354,11 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 		{
 			ModeButton.Hide();
 		}
+		// our name for the other players (chosen here; else Steam's)
+		NameButton.SetText(Repl(m_strNameButton, "%NAME", class'UR_NetSpike'.static.GetLocalPlayerName() != ""
+			? Caps(Left(class'UR_NetSpike'.static.GetLocalPlayerName(), 12)) : m_strNoName));
+		NameButton.SetPosition(ModeButton.bIsVisible ? BOX_WIDTH / 2 : 16, Y);
+		NameButton.Show();
 	}
 	// bug reports, always there, apart from the others
 	Y += 54;
@@ -445,6 +456,26 @@ function OnJoinClicked(UIButton Button)
 		DialogData.strInputBoxText = Clipboard;
 	DialogData.fnCallbackAccepted = OnAddressEntered;
 	Button.Movie.Pres.UIInputDialog(DialogData);
+}
+
+function OnNameClicked(UIButton Button)
+{
+	local TInputDialogData DialogData;
+
+	DialogData.strTitle = m_strNameTitle;
+	DialogData.iMaxChars = class'UR_Players'.const.MAX_NAME_LENGTH;
+	DialogData.strInputBoxText = class'UR_NetSpike'.static.GetLocalPlayerName();
+	DialogData.fnCallbackAccepted = OnNameEntered;
+	Button.Movie.Pres.UIInputDialog(DialogData);
+}
+
+/// Our name (empty: back to Steam's). Sent with the next hello, or set on the host's slot when it hosts.
+function OnNameEntered(string Text)
+{
+	class'UR_Settings'.static.SetDisplayName(class'UR_Players'.static.CleanName(Text));
+	class'UR_Log'.static.Add("Shell: name for the other players: '" $ class'UR_NetSpike'.static.GetLocalPlayerName() $ "'");
+	LastSignature = "";
+	Poll();
 }
 
 function OnAddressEntered(string Text)

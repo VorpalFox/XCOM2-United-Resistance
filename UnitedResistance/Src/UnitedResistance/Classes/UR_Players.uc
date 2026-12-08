@@ -23,6 +23,7 @@ class UR_Players extends Object;
 
 const MAX_PLAYERS = 4;
 const HOST_SLOT = 0;
+const MAX_NAME_LENGTH = 24; // a player's name, at most (CleanName)
 const ALL_SLOTS = -1;
 const ROLL_CALL_DELAY = 3.0;
 const LOADING_TIMEOUT = 150.0; // seconds a player may take to load the mission before being marked away
@@ -666,9 +667,36 @@ static function string ColorForSlot(string Text, int Slot)
 }
 
 /// "Host" / "Player 2" in the player's colour (screens).
+/// A player's name, else "Host", "Player 2".
+static function string SlotLabel(int Slot)
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	if (Spike != none && Slot >= 0 && Slot < Spike.PlayerNames.Length && CleanName(Spike.PlayerNames[Slot]) != "")
+		return CleanName(Spike.PlayerNames[Slot]);
+	return Slot == HOST_SLOT ? default.m_strHost : Repl(default.m_strPlayer, "%N", string(Slot + 1));
+}
+
+/// A name fit to show (in HTML texts): no markup, MAX_NAME_LENGTH characters at most; "" for the game's placeholders
+/// (no Steam: "Player", "SteamworksNotInitialized#...").
+static function string CleanName(string RawName)
+{
+	local string Clean;
+
+	if (RawName == "Player" || InStr(RawName, "SteamworksNotInitialized") != INDEX_NONE)
+		return "";
+	Clean = Repl(Repl(Repl(Repl(RawName, "<", ""), ">", ""), "&", ""), "\"", "");
+	while (Left(Clean, 1) == " ")
+		Clean = Mid(Clean, 1);
+	while (Right(Clean, 1) == " ")
+		Clean = Left(Clean, Len(Clean) - 1);
+	return Left(Clean, MAX_NAME_LENGTH);
+}
+
 static function string ColoredSlotLabel(int Slot)
 {
-	return ColorForSlot(Slot == HOST_SLOT ? default.m_strHost : Repl(default.m_strPlayer, "%N", string(Slot + 1)), Slot);
+	return ColorForSlot(SlotLabel(Slot), Slot);
 }
 
 /// The players in the game, for the lobby lists: "Host, Player 2 (you), Player 3 (away)".

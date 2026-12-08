@@ -167,6 +167,7 @@ var array<int> PlayerActivities;       // on the Avenger: each slot's activity i
 var string PlacesSignature;            // host: the places last sent
 var int ClientPlaceSent;               // client: our place as sent to the host
 var int ClientActivitySent;            // client: our activity as sent to the host
+var bool bHudButtonsMoved;              // the geoscape's and back buttons moved to the middle (UR_PlayerPlaces.MoveHudButtons)
 var array<int> HaloRooms;               // the rooms' overlays lit in a player's colour (UR_PlayerPlaces, by RoomMapIndex)
 var int NumPlacesReceived;             // client: place lists received (tests)
 var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
@@ -1791,12 +1792,16 @@ static function string GetRole()
 }
 
 /// The local player's name (sent to the host in UR_Hello).
+/// Our name for the other players: the one chosen in the main menu's box, else the game's (Steam's, when Steam runs);
+/// "" when there is none worth showing (they then see "Player N", UR_Players.SlotLabel).
 static function string GetLocalPlayerName()
 {
 	local PlayerController PC;
 
+	if (class'UR_Settings'.default.DisplayName != "")
+		return class'UR_Players'.static.CleanName(class'UR_Settings'.default.DisplayName);
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
-	return (PC != none && PC.PlayerReplicationInfo != none && PC.PlayerReplicationInfo.PlayerName != "") ? PC.PlayerReplicationInfo.PlayerName : "Player";
+	return (PC != none && PC.PlayerReplicationInfo != none) ? class'UR_Players'.static.CleanName(PC.PlayerReplicationInfo.PlayerName) : "";
 }
 
 static function string GetLocalName()

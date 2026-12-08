@@ -15,8 +15,6 @@ const POLL_INTERVAL = 0.5;
 
 var localized string m_strWaitingFor;  // "%NAMES"
 var localized string m_strReady;       // "%NAMES"
-var localized string m_strHost;
-var localized string m_strPlayer;      // "%N"
 
 var string LastText;
 
@@ -96,8 +94,7 @@ function string GetText(UR_NetSpike Spike)
 	{
 		if (Slot == Spike.LocalSlot)
 			continue;
-		SlotLabel = (Slot == class'UR_Players'.const.HOST_SLOT) ? m_strHost : Repl(m_strPlayer, "%N", string(Slot + 1));
-		SlotLabel = class'UR_Players'.static.ColorForSlot(SlotLabel, Slot);
+		SlotLabel = class'UR_Players'.static.ColoredSlotLabel(Slot);
 		if (class'UR_TurnSync'.static.IsReady(Slot))
 			Ready $= (Ready == "" ? "" : ", ") $ SlotLabel;
 		else if (Slot == class'UR_Players'.const.HOST_SLOT || Spike.PlayerStates[Slot] == class'UR_Players'.const.STATE_SYNCED)
