@@ -4045,6 +4045,7 @@ function AvengerLaunchTick()
 					"avenger: it shows the player's renaming without leaving it (" $ PC.Pres.GetCustomizationUnit().GetNickName(true) $ ")");
 				PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize').CloseScreen();
 			}
+			CheckArmoryLookRefresh(PC, CrewSoldier(0));
 			if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu') != none)
 				PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu').CloseScreen();
 			Check(GetSpike().NumStrategyApplied > 0 && GetSpike().NumStrategyRefused > 0 && CrewSoldier(0).GetNickName(true) == TEST_NICKNAME,
@@ -4366,6 +4367,32 @@ static function SpawnGuerrillaOp()
 	MissionState = XComGameState_MissionSite(NewGameState.CreateNewStateObject(class'XComGameState_MissionSite'));
 	MissionState.BuildMission(MissionSource, RegionState.GetRandom2DLocationInRegion(), RegionState.GetReference(), MissionRewards, , false, , float(24 * 3600));
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+}
+
+/// Host, the player's soldier's armory open (2.0 #10): its look changed as by the player (its change applied here, then the
+/// screens refreshed as UR_StrategyChanges does), the armory's pawn shows it.
+function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit)
+{
+	local XComGameState NewGameState;
+	local XComGameState_Unit NewUnit;
+	local UIArmory Armory;
+	local int Tint;
+
+	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+	if (!Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none, "avenger: the player's soldier's armory shows its pawn"))
+		return;
+	// the player's soldier (the player may have given it to us since)
+	class'UR_Ownership'.static.SetPlannedOwner(Unit.ObjectID, class'UR_Players'.const.HOST_SLOT + 1);
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID));
+	Tint = Unit.kAppearance.iArmorTint == 1 ? 2 : 1;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: the player's soldier's look");
+	NewUnit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+	NewUnit.kAppearance.iArmorTint = Tint;
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
+	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+	Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none && XComHumanPawn(Armory.ActorPawn).m_kAppearance.iArmorTint == Tint,
+		"avenger: the player's soldier's armory shows its new look at once (armor colour " $ Tint $ ")");
 }
 
 /// The game's end-of-mission screen, if shown.
