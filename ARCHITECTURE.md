@@ -74,6 +74,7 @@ Big histories go out through `UR_HistorySender`. The game puts all the pieces of
 - it announces each big transfer to the clients (`UR_XferStart`: its number of pieces);
 - each client counts the pieces received so far (`UR_HistoryReceiver`, the network manager's `InGameData`) and acknowledges them every frame (`UR_XferAck`);
 - the host keeps at most `AckWindow` pieces (128, about 78 KB) given and not yet acknowledged, by the slowest client. The transfer goes as fast as the link allows;
+- beyond the window, the pieces go on at 300 KB/s, the pace of version 1, up to 240 unacknowledged: slow acknowledgements never make a transfer slower than version 1;
 - one transfer at a time: the next starts once every client has the previous one;
 - without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1.
 

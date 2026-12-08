@@ -14,7 +14,8 @@
 //           AckWindow pieces given but not acknowledged. The losses most likely came from too much data in flight at
 //           once (not measured: Unreal 3 keeps at most 256 reliable bunches in flight per channel, and version 1 never
 //           lost anything with 64 pieces queued). A window well under that does not overflow, at any speed: the
-//           transfer goes as fast as the link and the two games' frames allow.
+//           transfer goes as fast as the link and the two games' frames allow. Version 1's pace comes on top of the window, so that slow
+//           acknowledgements never make it slower than version 1 (GivePieces).
 //
 //           A transfer is one series of pieces (BunchOffset 0 to TotalBunches - 1). They go one at a time: the next one
 //           starts once every client has the previous one, so that the windows of two transfers never add up. Before
@@ -35,6 +36,7 @@ const CMD_XFER_ACK = "UR_XferAck";     // C -> H: int transfer id, int pieces re
 const BYTES_PER_SECOND = 300000.0; // the pace without acknowledgements (version 1): about 14 s for a campaign's history
 const MAX_QUEUED = 64;            // pieces in the game's queue at most, at that pace (also: "big" partial history for UR_HostSync)
 const DEFAULT_ACK_WINDOW = 128;   // pieces given and not yet acknowledged, at most (78 KB): see AckWindow
+const MAX_IN_FLIGHT = 240;        // with version 1's pace on top of the window: never more unacknowledged (under 256)
 const FIRST_ACK_TIMEOUT = 2.0;    // seconds without any acknowledgement at the start of a transfer: go on at BYTES_PER_SECOND
 const STALL_TIMEOUT = 3.0;        // seconds without progress, the window full or everything given: go on without the acknowledgements
 const MISSING_GRACE = 1.0;        // seconds a connected client may stay silent before the window stops waiting for it
@@ -44,7 +46,8 @@ var config int MaxBytesPerSecond;  // a ceiling with the acknowledgements, 0: no
 
 var array<XComGameStateNetworkManager.PendingGameData> Pending; // pieces taken out of the queue, in order
 var array<byte> PendingShared;      // per piece: 1 if its transfer goes to every connection (one series for all), 0 one per connection
-var float Budget;                   // bytes allowed now
+var float Budget;                   // bytes allowed now at BYTES_PER_SECOND (beyond the window, or without acknowledgements)
+var float CeilingBudget;            // bytes allowed now under MaxBytesPerSecond
 var float StartTime, LastLogTime;
 var int TotalPieces, GivenPieces;
 
@@ -173,6 +176,7 @@ function StartTransfer()
 	XferProgressTime = XferStartTime;
 	XferExpected = class'UR_NetSpike'.static.GetNetMgr().Connections.Length;
 	Budget = 0;
+	CeilingBudget = 0;
 	AckXfer.Length = class'UR_Players'.const.MAX_PLAYERS;
 	AckCount.Length = class'UR_Players'.const.MAX_PLAYERS;
 	AckDone.Length = class'UR_Players'.const.MAX_PLAYERS;
@@ -338,7 +342,7 @@ function EndTransfer(bool bAcknowledged)
 function GivePieces(float DeltaTime)
 {
 	local XComGameStateNetworkManager NetMgr;
-	local int WindowSize;
+	local int WindowSize, InFlightCap;
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
 	if (bXferPaced)
@@ -351,14 +355,26 @@ function GivePieces(float DeltaTime)
 		}
 		return;
 	}
+	// The window, plus version 1's pace on top of it: with slow acknowledgements (a client at a low frame rate, a long
+	// round trip) the window alone was slower than version 1 (measured: 17 s instead of 14.8 for a campaign's history,
+	// the same with a window of 250). The pieces beyond the window go at BYTES_PER_SECOND, never more than
+	// MAX_IN_FLIGHT unacknowledged.
 	WindowSize = GetWindow();
+	InFlightCap = Max(WindowSize, MAX_IN_FLIGHT);
+	Budget = FMin(Budget + DeltaTime * BYTES_PER_SECOND, BYTES_PER_SECOND * 0.25);
 	if (MaxBytesPerSecond > 0)
-		Budget = FMin(Budget + DeltaTime * MaxBytesPerSecond, MaxBytesPerSecond * 0.25);
-	while (XferGiven < XferTotal && Pending.Length > 0 && XferGiven - XferAcked < WindowSize && NetMgr.OutGameData.Length < WindowSize
-		&& (MaxBytesPerSecond <= 0 || Budget > 0))
+		CeilingBudget = FMin(CeilingBudget + DeltaTime * MaxBytesPerSecond, MaxBytesPerSecond * 0.25);
+	while (XferGiven < XferTotal && Pending.Length > 0 && XferGiven - XferAcked < InFlightCap && NetMgr.OutGameData.Length < InFlightCap
+		&& (MaxBytesPerSecond <= 0 || CeilingBudget > 0))
 	{
-		if (MaxBytesPerSecond > 0)
+		if (XferGiven - XferAcked >= WindowSize)
+		{
+			if (Budget <= 0)
+				break;
 			Budget -= Pending[0].GameStateRaw.Length;
+		}
+		if (MaxBytesPerSecond > 0)
+			CeilingBudget -= Pending[0].GameStateRaw.Length;
 		GiveOne(NetMgr);
 	}
 }
