@@ -2992,6 +2992,7 @@ function ClientSquadTick(XComPlayerController PC)
 	local UISquadSelect_ListItem Item;
 	local StateObjectReference NoUnit;
 	local int Idx, NumOurs, NumOursOk, NumOthers, NumOthersOk, Forwarded;
+	local array<int> Players;
 
 	if (bCheckedSquad)
 		return;
@@ -3039,7 +3040,11 @@ function ClientSquadTick(XComPlayerController PC)
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
-		Check(NumOurs == Squad.SoldierSlotCount / 2 && NumOursOk == NumOurs, "client avenger: our share of the squad's slots, editable (" $ NumOursOk $ "/" $ NumOurs $ ")");
+		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
+		class'UR_Ownership'.static.GetAssignableSlots(Players);
+		Check(Players.Length > 0 && NumOurs >= Squad.SoldierSlotCount / Players.Length && NumOurs <= (Squad.SoldierSlotCount + Players.Length - 1) / Players.Length
+			&& NumOursOk == NumOurs, "client avenger: our share of the squad's slots (" $ Squad.SoldierSlotCount $ " for " $ Players.Length $ " players), editable ("
+			$ NumOursOk $ "/" $ NumOurs $ ")");
 		Check(NumOthers > 0 && NumOthersOk == NumOthers, "client avenger: the host's slots are locked (" $ NumOthersOk $ "/" $ NumOthers $ ")");
 		// a slot of the host: refused here, nothing sent
 		Forwarded = GetSpike().NumStrategyForwarded;
@@ -3275,6 +3280,13 @@ function AvengerClientTick(XComPlayerController PC)
 	case 10:
 		// Level 3, step 4: the host gave us the crew's first soldier (HostAvengerTick); we rename it like a screen
 		// does (a change container submitted to the ruleset): it goes to the host, which applies it, and comes back.
+		// The changes of a soldier (10 to 24) are player 2's test; players 3 and 4 only check the rest.
+		if (GetSpike().LocalSlot > 1)
+		{
+			Info("client avenger: the changes of a soldier are player 2's test (we are player " $ (GetSpike().LocalSlot + 1) $ ")");
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
 		Unit = CrewSoldier(0);
 		if (Unit == none || class'UR_Ownership'.static.GetStoredPlayerId(Unit) != class'UR_Settings'.static.GetPlayerId())
 		{
@@ -4267,19 +4279,27 @@ function AvengerLaunchTick()
 	}
 }
 
-/// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; one soldier in two goes to player 2.
+/// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; its soldiers go round the players, player 2
+/// first, then the next players, then the host (2 players: one in two to player 2).
 function PlanSquadByGiving()
 {
 	local array<XComGameState_Unit> Units;
-	local int Idx, NumWrong, Wanted;
+	local array<int> Slots;
+	local int Idx, NumWrong, Wanted, Slot;
 
 	class'UR_Ownership'.static.GetSquadUnits(Units);
+	// player 2, the next players, the host last (a soldier given earlier, e.g. for the promotion test on the Avenger, may
+	// be in the squad: it goes to its turn's player)
+	for (Slot = 1; Slot < GetSpike().PlayerStates.Length; ++Slot)
+	{
+		if (GetSpike().PlayerStates[Slot] != class'UR_Players'.const.STATE_EMPTY)
+			Slots.AddItem(Slot);
+	}
+	Slots.AddItem(class'UR_Players'.const.HOST_SLOT);
 	NumPlannedForClient = 0;
-	// One in two to player 2, the others to the host (a soldier given to player 2 earlier, e.g. for the promotion test on
-	// the Avenger, may be in the squad: it goes back to the host).
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		Wanted = (Idx % 2 == 0) ? 1 : 0;
+		Wanted = Slots[Idx % Slots.Length];
 		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted)
 			class'UR_UIGiveSoldier'.static.Give(Units[Idx].ObjectID, Wanted);
 		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted)
@@ -4287,7 +4307,8 @@ function PlanSquadByGiving()
 		else if (Wanted == 1)
 			++NumPlannedForClient;
 	}
-	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") given to player 2");
+	Check(Units.Length > 0 && NumWrong == 0, "avenger: the squad's " $ Units.Length $ " soldier(s) shared between the " $ Slots.Length $ " players ("
+		$ NumPlannedForClient $ " to player 2)");
 	// Level 3, step 3: the plan is kept in the campaign, on the soldiers (unit values of the base game).
 	Check(CountStoredFor(Units, GetSpike().PlayerIds[1]) == NumPlannedForClient,
 		"avenger: the plan is stored on the soldiers, in the campaign (" $ CountStoredFor(Units, GetSpike().PlayerIds[1]) $ " with player 2's id)");
