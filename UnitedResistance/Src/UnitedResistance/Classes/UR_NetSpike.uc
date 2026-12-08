@@ -909,9 +909,19 @@ static function UR_HistorySender GetOrSpawnHistorySender()
 {
 	local UR_HistorySender Sender;
 
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HistorySender', Sender)
+	Sender = FindHistorySender();
+	if (Sender != none)
 		return Sender;
 	return class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_HistorySender');
+}
+
+static function UR_HistorySender FindHistorySender()
+{
+	local UR_HistorySender Sender;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HistorySender', Sender)
+		return Sender;
+	return none;
 }
 
 /// (dev) Host, in a shared mission: full history again to every connected client, without asking them to load.
@@ -933,6 +943,7 @@ function ResendFullHistory()
 function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received full history: " $ `XCOMHISTORY.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "'");
+	class'UR_HistoryReceiver'.static.OnHistoryArrived(true); // tell the host at once: we may open a map below
 	if (bIsSharedMissionClient)
 	{
 		// Already in the mission: later histories are handled by the replay (step 2b). A full one comes when the
@@ -1047,6 +1058,7 @@ function SetClientGameClass(string GameClass)
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
+	class'UR_HistoryReceiver'.static.OnHistoryArrived(false);
 	// (automated test client only) the host's new unit states bring back the DLC body parts (measured after Gatecrasher:
 	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier), see UR_DlcParts.
 	if (bIsStrategyClient && class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
@@ -1603,6 +1615,16 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		if (GetRole() == "host")
 			class'UR_StrategyChanges'.static.OnSquadSlot(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_HistorySender'.const.CMD_XFER_ACK)
+	{
+		// (2.0, issue #6) a client's count of the history pieces received: no log, it comes every frame of a transfer
+		if (GetRole() == "host" && FindHistorySender() != none)
+			FindHistorySender().OnAckParams(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_HistorySender'.const.CMD_XFER_START)
+	{
+		class'UR_HistoryReceiver'.static.OnTransferStart(RawParams);
 	}
 	else if (Command == class'UR_PlayerPlaces'.const.CMD_PLACE)
 	{
