@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | *(none)* | A shared mission: hosting from the main menu, joining, automatic sharing, giving soldiers, the client's scenario (moves, abilities, grenades, shots, end turn, enemy turn, hacking with a hacking save), disconnection and reconnection. |
 | `-Clients 2` or `3` | 3 or 4 players. Players 3 and 4 play a short scenario. |
 | `-Latecomer` | One more client joins during the mission. |
-| `-HostInMission` | The host loads the save first, then hosts from the mission (`URHost`) with a help window open: the players must not wait for its click. |
+| `-HostInMission` | The host loads the save first, then hosts from the mission (`URHost`) with a help window open: the players get the mission without waiting for its click, and see it once loaded. |
 | `-MissionEnd` | The host leaves the mission; the clients go back to the menu, still in the session; a second mission is shared. |
 | `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission. |
 | `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission: the host wins it and goes back to the Avenger, and the clients follow. |

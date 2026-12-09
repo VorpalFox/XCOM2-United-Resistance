@@ -85,6 +85,7 @@ var float QuitDelay;
 // Host
 var bool bLoadRequested, bHosting, bMissionReady, bShared, bCheckedWaitScreen, bQuicksaveTested, bHostEndedTurn;
 var bool bHelpBoxOpened;     // host: a help window opened before the first share (it must not hold the share)
+var bool bClientHelpChecked; // client: the host's help window shown here once the mission loaded
 var int NumSharedClients; // clients loading the mission at its first share
 var float AllSyncedTime;  // host: Elapsed when every client was synchronized
 var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
@@ -1702,6 +1703,14 @@ function ClientTick()
 	{
 		WaitTime = 0; // not synchronized yet
 		return;
+	}
+	if (HostInMission && !bClientHelpChecked)
+	{
+		// the host shared the mission with a help window open (UR_NetSpike.ShowHostHelpBoxes)
+		bClientHelpChecked = true;
+		Check(`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none, "client: the host's help window shown here once the mission loaded");
+		while (`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none)
+			`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox').CloseScreen();
 	}
 	if (MissionEnd)
 	{

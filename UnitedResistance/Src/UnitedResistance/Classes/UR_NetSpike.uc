@@ -95,6 +95,7 @@ var int ExpectedHistoryStates;        // client: the size the host's changes bri
 var float DeltaWaitStart;             // client: RealTimeSeconds when the load request announcing the changes came
 var array<byte> ReceivedBaseData;     // client: BaseHistoryData after the last history received (the base of the host's next delta,
                                       // checked by hash; the map changes empty it)
+var int HelpBoxesFromFrame;           // client: the host's help windows still open or waiting from this history frame (0: none)
 var int ReceivedBaseStates;           // client: the history size then
 var int NumDeltasUsed, NumDeltaFallbacks; // client: histories brought up to date by the changes alone; those that needed the whole one
 var int StrategySentStates;           // host: history size at the last strategy send
@@ -947,6 +948,64 @@ function HostAutoShare(float DeltaTime)
 	ShareMission();
 }
 
+/// Host, sharing the mission: the first history frame of the help windows (modal tutorial boxes) open or waiting on
+/// our screen, 0 if none. A client loading the mission does not play the visualization of the frames it loads: it
+/// shows them itself once loaded (ShowHostHelpBoxes; playtest: a campaign save opened with two of them).
+static function int GetOpenHelpFrame()
+{
+	local array<X2Action> Nodes;
+	local X2Action Node;
+	local int FromFrame;
+
+	if (`XCOMVISUALIZATIONMGR.VisualizationTree == none)
+		return 0;
+	`XCOMVISUALIZATIONMGR.GetNodesOfType(`XCOMVISUALIZATIONMGR.VisualizationTree, class'X2Action_ShowTutorialPopup', Nodes);
+	foreach Nodes(Node)
+	{
+		if (!Node.bCompleted && Node.StateChangeContext != none && Node.StateChangeContext.AssociatedState != none
+			&& (FromFrame == 0 || Node.StateChangeContext.AssociatedState.HistoryIndex < FromFrame))
+			FromFrame = Node.StateChangeContext.AssociatedState.HistoryIndex;
+	}
+	return FromFrame;
+}
+
+/// Client, the shared mission loaded: the host's help windows still open when it was sent (GetOpenHelpFrame), and those
+/// after them in the history. Pushed last first: they close in the host's order.
+function ShowHostHelpBoxes()
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_TutorialBox Context;
+	local XComPresentationLayer Pres;
+	local int Frame, NumShown;
+
+	History = `XCOMHISTORY;
+	Pres = `PRES;
+	if (HelpBoxesFromFrame <= 0 || Pres == none)
+		return;
+	for (Frame = History.GetNumGameStates() - 1; Frame >= HelpBoxesFromFrame; --Frame)
+	{
+		Context = XComGameStateContext_TutorialBox(History.GetGameStateFromHistory(Frame).GetContext());
+		if (Context == none || Context.BoxType != TutorialBoxType_Modal || Context.Remove)
+			continue;
+		Pres.UITutorialBox(Context.ExplicitTitle, GetHelpBoxText(Context), Context.ImagePath);
+		++NumShown;
+	}
+	class'UR_Log'.static.Add("Client: the host's help windows shown (" $ NumShown $ ", from frame " $ HelpBoxesFromFrame $ ")");
+	HelpBoxesFromFrame = 0;
+}
+
+/// A tutorial box's text, as X2Action_ShowTutorialPopup reads it.
+static function string GetHelpBoxText(XComGameStateContext_TutorialBox Context)
+{
+	local X2MissionNarrativeTemplate NarrativeTemplate;
+
+	if (Context.ExplicitText != "")
+		return Context.ExplicitText;
+	NarrativeTemplate = class'X2MissionNarrativeTemplateManager'.static.GetMissionNarrativeTemplateManager().FindMissionNarrativeTemplate(
+		`TACTICALMISSIONMGR.ActiveMission.sType, `TACTICALMISSIONMGR.MissionQuestItemTemplate);
+	return NarrativeTemplate != none ? NarrativeTemplate.GetObjectiveText(Context.ObjectiveTextIndex) : "";
+}
+
 /// Host: a help window is on screen (a modal tutorial box: the "first time" windows of UR_TacticalController, or the
 /// mission's). Its visualization (X2Action_ShowTutorialPopup, no timeout) keeps the visualizer busy until the host
 /// closes it: the players would wait for that click (playtest: a campaign save opened with two of them, the client
@@ -1027,6 +1086,7 @@ function ShareMission()
 	History = `XCOMHISTORY;
 	class'UR_Log'.static.Add("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "') for " $ Targets.Length $ " player(s)");
 	class'UR_Players'.static.AddInt(SendHistoryTo(Targets), Params);
+	class'UR_Players'.static.AddInt(GetOpenHelpFrame(), Params);
 	GetOrSpawnHostSync().OnFullHistorySent();
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_MISSION, Params);
@@ -1288,6 +1348,8 @@ function OnClientHistoryBase(int Slot, int NumStates)
 	if (`TACTICALRULES == none)
 		StrategySentStates = `XCOMHISTORY.GetNumGameStates();
 	class'UR_Players'.static.AddInt(0, Params);
+	if (`TACTICALRULES != none)
+		class'UR_Players'.static.AddInt(GetOpenHelpFrame(), Params);
 	class'UR_Players'.static.SendToSlot(Slot, `TACTICALRULES != none ? CMD_LOAD_MISSION : CMD_LOAD_STRATEGY, Params);
 }
 
@@ -1518,6 +1580,7 @@ function bool StartClientReplay()
 	{
 		UR_ClientRuleset(`TACTICALRULES).SetInteractive(true);
 		Say("Synchronized with the host, your actions are sent to the host");
+		ShowHostHelpBoxes();
 	}
 	else
 	{
@@ -2206,6 +2269,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		class'UR_Log'.static.Add("Received load mission request");
 		bLoadMissionRequested = true;
 		OnLoadRequest(class'UR_Players'.static.GetInt(RawParams));
+		HelpBoxesFromFrame = RawParams.Length >= 4 ? class'UR_Players'.static.GetInt(RawParams) : 0;
 		TryLoadSharedMission();
 	}
 	else if (Command == CMD_MOVE_REQUEST)

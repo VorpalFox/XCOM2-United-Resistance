@@ -17,7 +17,7 @@
 #   -Latecomer       one more client, in the next box, started once the host's log shows the mission shared: it joins
 #                    during the mission and must get it, with no soldier.
 #   -HostInMission   the host loads the save first, then hosts from the mission (URHost) instead of the HOST button, a help
-#                    window open: the players get the mission without waiting for its click.
+#                    window open: the players get the mission without waiting for its click, and see it once loaded.
 #   -MissionEnd      instead of the scenario: the host leaves the mission from the pause menu, the clients go back to the
 #                    main menu and stay in the session (the host's server restarted if needed), the host loads the save
 #                    again and the second mission is shared with every client.
