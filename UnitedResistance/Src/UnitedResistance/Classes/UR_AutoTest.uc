@@ -84,6 +84,8 @@ var float QuitDelay;
 
 // Host
 var bool bLoadRequested, bHosting, bMissionReady, bShared, bCheckedWaitScreen, bQuicksaveTested, bHostEndedTurn;
+var bool bHelpBoxOpened;     // host: a help window opened before the first share (it must not hold the share)
+var bool bClientHelpChecked; // client: the host's help window shown here once the mission loaded
 var int NumSharedClients; // clients loading the mission at its first share
 var float AllSyncedTime;  // host: Elapsed when every client was synchronized
 var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
@@ -739,8 +741,18 @@ function HostTick()
 			Info("host: end of the loading screen, a key pressed to start the mission");
 			class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination = true;
 		}
-		if (`TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
+		if (HostInMission && !bHelpBoxOpened && `TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
+		{
+			// Like the "first time" help windows of a campaign save (playtest): open before the players join, the share
+			// must not wait for its click (its visualization keeps the visualizer busy).
+			bHelpBoxOpened = true;
+			class'XComGameStateContext_TutorialBox'.static.AddModalTutorialBoxToHistoryExplicit("Autotest", "A help window open on the host");
+			Info("host: a help window opened before hosting");
+			return;
+		}
+		if (`TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions' && WaitTime > 3
+			&& (bHelpBoxOpened ? `PRES.IsTutorialBoxShown() : !class'XComGameStateVisualizationMgr'.static.VisualizerBusy()))
 		{
 			bMissionReady = true;
 			if (HostInMission)
@@ -750,6 +762,7 @@ function HostTick()
 			}
 			class'UR_Log'.static.Add("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")");
 			CheckRuleOverrides();
+			Check(IsOurModEntryCached(), "host: our mod entry found in the event manager's list (FindNetSpike without a copy, 2.0 #78)");
 			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active in the mission (solo rules restored)");
 			if (FromAvenger)
 			{
@@ -779,6 +792,13 @@ function HostTick()
 				Check(CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) == CountSoldiersOf(-1) && CountSoldiersOf(-1) > 0,
 					"host: every soldier is the host's when the mission is shared (" $ CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) $ " of " $ CountSoldiersOf(-1) $ ")");
 			Check(GetSpike().bWaitForPlayers, "host: the host waits for the players at the first share");
+			if (bHelpBoxOpened && `PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none)
+			{
+				Pass("host: the mission was shared with the help window still open");
+				`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox').CloseScreen();
+			}
+			else if (bHelpBoxOpened)
+				Fail("host: the help window was not open any more at the share");
 			NextPhase();
 		}
 		else if (WaitTime > (HostInMission ? 300 : 60))
@@ -1392,6 +1412,8 @@ function OnHostQuicksave(bool bWasSuccessful)
 function OnHostSaveLoaded(bool bWasSuccessful)
 {
 	class'UR_Log'.static.Add("AUTOTEST host: save read " $ (bWasSuccessful ? "OK" : "FAILED"));
+	if (bWasSuccessful)
+		GetSpike().OnHostLoadingSave(`ONLINEEVENTMGR.SaveNameToID(SaveFile)); // (as the load screen does: UR_UILoadGame)
 	if (!bWasSuccessful)
 	{
 		Fail("host: could not read the save");
@@ -1605,6 +1627,8 @@ function ClientTick()
 			bCheckedAvenger = true;
 			AvClientTime = Elapsed;
 			Pass("client: on the host's Avenger, loaded from its history (" $ `XCOMHISTORY.GetNumGameStates() $ " frames), changes blocked, network errors silenced");
+			if (!class'UR_Settings'.default.bNoMapPreload)
+				Check(Spike.NumSavePreloads == 1, "client: the Avenger opened while the host loaded its save (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
 		}
 		// -FromAvenger: the soldiers the host planned for us on the squad screen arrive (shown in the main menu box;
 		// on the Avenger, the box is not there).
@@ -1637,6 +1661,8 @@ function ClientTick()
 			if (!bLoggedConnectedMP)
 			{
 				bLoggedConnectedMP = true;
+				if (!HostInMission && !class'UR_Settings'.default.bNoMapPreload)
+					Check(Spike.NumSavePreloads == 1, "client: the host's save map opened while the host loaded it (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
 				Info("client: IsMultiPlayerGame once connected, before loading = " $ `XENGINE.IsMultiPlayerGame());
 			}
 			return; // the mission is loading
@@ -1657,7 +1683,7 @@ function ClientTick()
 			}
 		}
 		else if (bJoinedThroughMenu && !Spike.bJoining && Spike.LocalSlot < 0 && Spike.JoinRefusal == ""
-			&& !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+			&& !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection() && Spike.PreloadMapName == "" && !Spike.bAvengerPreload)
 		{
 			// the join gave up (60 s: the host was still loading its save, -HostInMission): join again
 			class'UR_Log'.static.Add("AUTOTEST client: the join gave up, joining again");
@@ -1679,6 +1705,14 @@ function ClientTick()
 		WaitTime = 0; // not synchronized yet
 		return;
 	}
+	if (HostInMission && !bClientHelpChecked)
+	{
+		// the host shared the mission with a help window open (UR_NetSpike.ShowHostHelpBoxes)
+		bClientHelpChecked = true;
+		Check(`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none, "client: the host's help window shown here once the mission loaded");
+		while (`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none)
+			`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox').CloseScreen();
+	}
 	if (MissionEnd)
 	{
 		Pass("mission end: client synchronized in the first mission");
@@ -1693,7 +1727,16 @@ function ClientTick()
 			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
 			Check(Spike.NarrativesPlayed.Find(TEST_NARRATIVE) != INDEX_NONE,
 				"client: the host's narrative moment played here too (" $ Spike.NumNarrativesPlayed $ " played)");
-			Check(Spike.NumTransferScreens >= 1, "client: on the way from the host's Avenger to its mission, our main menu hidden (" $ Spike.NumTransferScreens $ " transfer screen(s))");
+			// 2.0 #7: the mission's map opens in advance, without the main menu (UR_MPTacticalGRI); with bNoMapPreload, the main menu hidden.
+			if (class'UR_Settings'.default.bNoMapPreload)
+				Check(Spike.NumTransferScreens >= 1, "client: on the way from the host's Avenger to its mission, our main menu hidden (" $ Spike.NumTransferScreens $ " transfer screen(s))");
+			else
+				Check(Spike.NumPreloadsUsed >= 1 && Spike.NumTransferScreens == 0, "client: on the way from the host's Avenger to its mission, its map opened in advance, no main menu ("
+					$ Spike.NumPreloadsUsed $ "/" $ Spike.NumPreloads $ " map(s) used, " $ Spike.NumTransferScreens $ " transfer screen(s))");
+			// 2.0 #9: the map opened in advance kept our history, the host sent only its changes
+			if (!class'UR_Settings'.default.bNoMapPreload && !class'UR_Settings'.default.bNoHistoryDelta)
+				Check(Spike.NumDeltasUsed >= 1 && Spike.NumDeltaFallbacks == 0, "client: on the way to the mission, only the history's changes came ("
+					$ Spike.NumDeltasUsed $ " used, " $ Spike.NumDeltaFallbacks $ " whole history asked)");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
@@ -2983,6 +3026,7 @@ function ClientSquadTick(XComPlayerController PC)
 	local UISquadSelect_ListItem Item;
 	local StateObjectReference NoUnit;
 	local int Idx, NumOurs, NumOursOk, NumOthers, NumOthersOk, Forwarded;
+	local array<int> Players;
 
 	if (bCheckedSquad)
 		return;
@@ -3030,7 +3074,11 @@ function ClientSquadTick(XComPlayerController PC)
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
-		Check(NumOurs == Squad.SoldierSlotCount / 2 && NumOursOk == NumOurs, "client avenger: our share of the squad's slots, editable (" $ NumOursOk $ "/" $ NumOurs $ ")");
+		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
+		class'UR_Ownership'.static.GetAssignableSlots(Players);
+		Check(Players.Length > 0 && NumOurs >= Squad.SoldierSlotCount / Players.Length && NumOurs <= (Squad.SoldierSlotCount + Players.Length - 1) / Players.Length
+			&& NumOursOk == NumOurs, "client avenger: our share of the squad's slots (" $ Squad.SoldierSlotCount $ " for " $ Players.Length $ " players), editable ("
+			$ NumOursOk $ "/" $ NumOurs $ ")");
 		Check(NumOthers > 0 && NumOthersOk == NumOthers, "client avenger: the host's slots are locked (" $ NumOthersOk $ "/" $ NumOthers $ ")");
 		// a slot of the host: refused here, nothing sent
 		Forwarded = GetSpike().NumStrategyForwarded;
@@ -3266,6 +3314,13 @@ function AvengerClientTick(XComPlayerController PC)
 	case 10:
 		// Level 3, step 4: the host gave us the crew's first soldier (HostAvengerTick); we rename it like a screen
 		// does (a change container submitted to the ruleset): it goes to the host, which applies it, and comes back.
+		// The changes of a soldier (10 to 24) are player 2's test; players 3 and 4 only check the rest.
+		if (GetSpike().LocalSlot > 1)
+		{
+			Info("client avenger: the changes of a soldier are player 2's test (we are player " $ (GetSpike().LocalSlot + 1) $ ")");
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
 		Unit = CrewSoldier(0);
 		if (Unit == none || class'UR_Ownership'.static.GetStoredPlayerId(Unit) != class'UR_Settings'.static.GetPlayerId())
 		{
@@ -4036,6 +4091,7 @@ function AvengerLaunchTick()
 					"avenger: it shows the player's renaming without leaving it (" $ PC.Pres.GetCustomizationUnit().GetNickName(true) $ ")");
 				PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize').CloseScreen();
 			}
+			CheckArmoryLookRefresh(PC, CrewSoldier(0));
 			if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu') != none)
 				PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu').CloseScreen();
 			Check(GetSpike().NumStrategyApplied > 0 && GetSpike().NumStrategyRefused > 0 && CrewSoldier(0).GetNickName(true) == TEST_NICKNAME,
@@ -4257,19 +4313,27 @@ function AvengerLaunchTick()
 	}
 }
 
-/// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; one soldier in two goes to player 2.
+/// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; its soldiers go round the players, player 2
+/// first, then the next players, then the host (2 players: one in two to player 2).
 function PlanSquadByGiving()
 {
 	local array<XComGameState_Unit> Units;
-	local int Idx, NumWrong, Wanted;
+	local array<int> Slots;
+	local int Idx, NumWrong, Wanted, Slot;
 
 	class'UR_Ownership'.static.GetSquadUnits(Units);
+	// player 2, the next players, the host last (a soldier given earlier, e.g. for the promotion test on the Avenger, may
+	// be in the squad: it goes to its turn's player)
+	for (Slot = 1; Slot < GetSpike().PlayerStates.Length; ++Slot)
+	{
+		if (GetSpike().PlayerStates[Slot] != class'UR_Players'.const.STATE_EMPTY)
+			Slots.AddItem(Slot);
+	}
+	Slots.AddItem(class'UR_Players'.const.HOST_SLOT);
 	NumPlannedForClient = 0;
-	// One in two to player 2, the others to the host (a soldier given to player 2 earlier, e.g. for the promotion test on
-	// the Avenger, may be in the squad: it goes back to the host).
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		Wanted = (Idx % 2 == 0) ? 1 : 0;
+		Wanted = Slots[Idx % Slots.Length];
 		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted)
 			class'UR_UIGiveSoldier'.static.Give(Units[Idx].ObjectID, Wanted);
 		if (class'UR_Ownership'.static.GetPlannedOwner(Units[Idx].ObjectID) != Wanted)
@@ -4277,7 +4341,8 @@ function PlanSquadByGiving()
 		else if (Wanted == 1)
 			++NumPlannedForClient;
 	}
-	Check(Units.Length > 0 && NumWrong == 0, "avenger: " $ NumPlannedForClient $ " soldier(s) of the squad (" $ Units.Length $ ") given to player 2");
+	Check(Units.Length > 0 && NumWrong == 0, "avenger: the squad's " $ Units.Length $ " soldier(s) shared between the " $ Slots.Length $ " players ("
+		$ NumPlannedForClient $ " to player 2)");
 	// Level 3, step 3: the plan is kept in the campaign, on the soldiers (unit values of the base game).
 	Check(CountStoredFor(Units, GetSpike().PlayerIds[1]) == NumPlannedForClient,
 		"avenger: the plan is stored on the soldiers, in the campaign (" $ CountStoredFor(Units, GetSpike().PlayerIds[1]) $ " with player 2's id)");
@@ -4359,6 +4424,32 @@ static function SpawnGuerrillaOp()
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
 }
 
+/// Host, the player's soldier's armory open (2.0 #10): its look changed as by the player (its change applied here, then the
+/// screens refreshed as UR_StrategyChanges does), the armory's pawn shows it.
+function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit)
+{
+	local XComGameState NewGameState;
+	local XComGameState_Unit NewUnit;
+	local UIArmory Armory;
+	local int Tint;
+
+	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+	if (!Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none, "avenger: the player's soldier's armory shows its pawn"))
+		return;
+	// the player's soldier (the player may have given it to us since)
+	class'UR_Ownership'.static.SetPlannedOwner(Unit.ObjectID, class'UR_Players'.const.HOST_SLOT + 1);
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID));
+	Tint = Unit.kAppearance.iArmorTint == 1 ? 2 : 1;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: the player's soldier's look");
+	NewUnit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+	NewUnit.kAppearance.iArmorTint = Tint;
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
+	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+	Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none && XComHumanPawn(Armory.ActorPawn).m_kAppearance.iArmorTint == Tint,
+		"avenger: the player's soldier's armory shows its new look at once (armor colour " $ Tint $ ")");
+}
+
 /// The game's end-of-mission screen, if shown.
 static function UIMissionSummary MissionSummaryScreen()
 {
@@ -4378,6 +4469,14 @@ function ClientMissionEndTick()
 	switch (MEStep)
 	{
 	case 1: // in the first mission, until the host leaves it
+		if (LoadInMission && Spike.NumSavePreloads >= 2 && !class'UR_ClientRuleset'.static.IsCoopClientActive())
+		{
+			// the host loads the save from the mission: its map opened in advance from ours, no main menu (playtest)
+			Pass("mission end: the host loads a save from the mission, its map opened in advance here (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
+			MEStep = 3;
+			NextPhase();
+			return;
+		}
 		if (`TACTICALRULES != none)
 		{
 			// the end's summary comes with the host's (UR_HostSync.CheckSummaryShown), not on a delay
@@ -4399,10 +4498,19 @@ function ClientMissionEndTick()
 			}
 			return;
 		}
-		MEStep = 2;
+		// 2.0 #8: back with the host to its Avenger opened in advance, without the main menu
+		MEStep = (CampaignEnd && !class'UR_Settings'.default.bNoMapPreload) ? 5 : 2;
 		NextPhase();
 		return;
 	case 2: // on the main menu, in the session again (the client joins the host's restarted server by itself)
+		if (Spike.PreloadMapName != "" || Spike.bIsSharedMissionClient)
+		{
+			// the host loaded the next save at once: its map opened in advance, the main menu left before its checks
+			Info("mission end: the host's next save came before the main menu's checks, its map opened in advance");
+			MEStep = CampaignEnd ? 5 : 3;
+			NextPhase();
+			return;
+		}
 		if (class'UR_ShellListener'.static.FindBox() == none || WaitTime < 3)
 			return;
 		if ((Spike.LocalSlot <= 0 || !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection()
@@ -4427,6 +4535,8 @@ function ClientMissionEndTick()
 			return;
 		}
 		Pass("mission end: synchronized in the second mission, shared by the host by itself");
+		if (!LoadInMission && !class'UR_Settings'.default.bNoMapPreload)
+			Check(Spike.NumSavePreloads >= 2, "mission end: the second save's map opened while the host loaded it (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
 		MEStep = 4;
 		NextPhase();
 		return;
@@ -4439,13 +4549,21 @@ function ClientMissionEndTick()
 		{
 			if (WaitTime > 300)
 			{
-				Fail("mission end: the host's Avenger did not open 300 s after the return to the main menu");
+				Fail("mission end: the host's Avenger did not open 300 s after the first mission");
 				Finish();
 			}
 			return;
 		}
 		Pass("mission end: the host's Avenger opened after the mission");
-		Check(GetSpike().NumTransferScreens >= 2, "mission end: on the way back with the host, our main menu hidden (" $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
+		// 2.0 #8: the host's Avenger opens in advance, without the main menu; with bNoMapPreload, the main menu hidden.
+		if (class'UR_Settings'.default.bNoMapPreload)
+			Check(GetSpike().NumTransferScreens >= 2, "mission end: on the way back with the host, our main menu hidden (" $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
+		else
+			Check(GetSpike().NumAvengerPreloadsUsed >= 1 && GetSpike().NumTransferScreens == 0, "mission end: on the way back, the host's Avenger opened in advance, no main menu ("
+				$ GetSpike().NumAvengerPreloadsUsed $ "/" $ GetSpike().NumAvengerPreloads $ " used, " $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
+		if (!class'UR_Settings'.default.bNoMapPreload && !class'UR_Settings'.default.bNoHistoryDelta)
+			Check(GetSpike().NumDeltasUsed >= 2 && GetSpike().NumDeltaFallbacks == 0, "mission end: on the way back too, only the history's changes came ("
+				$ GetSpike().NumDeltasUsed $ " used, " $ GetSpike().NumDeltaFallbacks $ " whole history asked)");
 		MEStep = 8;
 		NextPhase();
 		return;
@@ -4990,4 +5108,18 @@ static function int FindTurnBegin(int AfterIndex, bool bXCom)
 static function UR_NetSpike GetSpike()
 {
 	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+}/// FindNetSpike reads the event manager's own list (2.0 #78): our entry must be in it, with the spike.
+static function bool IsOurModEntryCached()
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < `ONLINEEVENTMGR.m_cachedDLCInfos.Length; ++Idx)
+	{
+		if (X2DownloadableContentInfo_UnitedResistance(`ONLINEEVENTMGR.m_cachedDLCInfos[Idx]) != none
+			&& X2DownloadableContentInfo_UnitedResistance(`ONLINEEVENTMGR.m_cachedDLCInfos[Idx]).NetSpike != none)
+			return true;
+	}
+	return false;
 }
+
+

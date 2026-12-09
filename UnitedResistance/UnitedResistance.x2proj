@@ -30,6 +30,9 @@
     <Content Include="Src\UnitedResistance\Classes\UR_SquadSelectListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_SquadReady.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HistorySender.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_HistoryReceiver.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_MPTacticalGRI.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_PreloadWaiter.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ServerProbe.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_StrategyMarker.uc" />
@@ -77,6 +80,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIAfterAction.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UITransfer.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UILoadGame.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIGiveSoldier.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_SoldierBonds.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ReportLink.uc" />

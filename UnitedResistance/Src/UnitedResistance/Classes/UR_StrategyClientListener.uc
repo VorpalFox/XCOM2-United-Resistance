@@ -744,6 +744,7 @@ static function RefreshOpenScreens()
 		return;
 	if (RefreshCustomization(Pres))
 		++NumRefreshed;
+	NumRefreshed += RefreshArmoryPawns(Pres);
 	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
 	{
 		Screen = Pres.ScreenStack.Screens[Idx];
@@ -815,6 +816,40 @@ static function RefreshOpenScreens()
 		++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumScreenRefreshes;
 	if (NumRefreshed > 0)
 		class'UR_Log'.static.Add("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed");
+}
+
+/// Reactivity (2.0 #10): a soldier of another player whose look that player changed. The armory screens showing it make
+/// its pawn again from the latest state (as UIArmory.CycleToSoldier, for the same soldier). Not under an open customization:
+/// its manager holds the pawn then (RefreshCustomization). Returns the screens refreshed.
+static function int RefreshArmoryPawns(XComHQPresentationLayer Pres)
+{
+	local array<UIArmory> Stale;
+	local UIArmory Armory;
+	local XComGameState_Unit Unit;
+	local Rotator Rotation;
+	local int Idx;
+
+	if (Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize') != none)
+		return 0;
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Armory = UIArmory(Pres.ScreenStack.Screens[Idx]);
+		if (Armory == none || !Armory.bIsInited || XComHumanPawn(Armory.ActorPawn) == none)
+			continue;
+		Unit = Armory.GetUnit();
+		if (Unit == none || IsOwnSoldier(Unit.ObjectID) || XComHumanPawn(Armory.ActorPawn).m_kAppearance == Unit.kAppearance)
+			continue;
+		Stale.AddItem(Armory);
+	}
+	foreach Stale(Armory)
+	{
+		Rotation = Armory.ActorPawn != none ? Armory.ActorPawn.Rotation : Rotation;
+		Armory.ReleasePawn(true);
+		Armory.CreateSoldierPawn(Rotation);
+	}
+	if (Stale.Length > 0)
+		class'UR_Log'.static.Add("Reactivity: the look of " $ Stale[0].GetUnit().GetFullName() $ " shown again on " $ Stale.Length $ " armory screen(s) (changed by its player)");
+	return Stale.Length;
 }
 
 /// Reactivity, customization screens (UICustomize and its menus): they show the soldier of the customization manager

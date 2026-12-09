@@ -220,6 +220,12 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientSquadKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientLootKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientSquadLaunched = class'UR_Players'.static.GetInt(Params) != 0;
+	// The host's way to the mission (2.0 #7): launched, until it cancels (back to a screen of the Avenger). Once it confirms on
+	// the Skyranger's arrival its screens go (stage none) and the launch flag with them: the mission still comes.
+	if (Spike.ClientSquadLaunched)
+		Spike.bClientMissionComing = true;
+	else if (Spike.ClientPostMissionTarget != STAGE_NONE)
+		Spike.bClientMissionComing = false;
 	if (UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')) != none && Spike.bIsStrategyClient)
 		UR_UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).UpdateData(false); // the host changed its squad
 	class'UR_Log'.static.Add("PostMission: the host is at stage " $ Spike.ClientPostMissionTarget);

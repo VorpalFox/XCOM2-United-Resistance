@@ -37,7 +37,7 @@ const CMD_ROLL_CALL = "UR_RollCall"; // H -> C (all)
 const CMD_PRESENT = "UR_Present";   // C -> H
 const CMD_HOST_PLACE = "UR_HostPlace"; // H -> C (all): int where the host is: 0 main menu, 1 mission, 2 Avenger (UR_UITransfer)
 const CMD_SUMMARY_SHOWN = "UR_Summary"; // H -> C (all): the host's mission summary is on screen (UR_HostSync): the clients show theirs
-const CMD_MISSION_END = "UR_MissionEnd"; // H -> C (all): the host left the mission, back to the main menu (session kept)
+const CMD_MISSION_END = "UR_MissionEnd"; // H -> C (all): int where the host is now (as CMD_HOST_PLACE): it left the mission (session kept)
 const CMD_IN_MENU = "UR_InMenu";    // C -> H: back on the main menu after a mission, ready for the next one
 const CMD_SESSION_CLOSED = "UR_Closed"; // H -> C (all): the host ended the session (LEAVE): do not try to reconnect
 
@@ -213,8 +213,14 @@ static function SendHostPlace()
 {
 	local array<byte> Params;
 
-	AddInt(`TACTICALRULES != none ? 1 : (`HQPRES != none ? 2 : 0), Params);
+	AddInt(GetHostPlace(), Params);
 	SendToSlot(ALL_SLOTS, CMD_HOST_PLACE, Params);
+}
+
+/// Host: 0 main menu, 1 mission, 2 Avenger.
+static function int GetHostPlace()
+{
+	return `TACTICALRULES != none ? 1 : (`HQPRES != none ? 2 : 0);
 }
 
 static function AnswerHello(string PlayerId, string PlayerName, string Token, string BuildId, string Dlcs)
@@ -448,6 +454,7 @@ static function bool EndSharedMission()
 			SetState(Slot, STATE_LOBBY); // it is on the main menu, joining again
 	}
 	Params.Length = 0;
+	AddInt(GetHostPlace(), Params); // where we are now: a player opens our Avenger in advance if we are there
 	SendToSlot(ALL_SLOTS, CMD_MISSION_END, Params);
 	SendRoster();
 	class'UR_NetSpike'.static.Say("Co-op: the shared mission is over, the players go back to the main menu");
@@ -634,7 +641,8 @@ static function bool IsClientCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION || Command == class'UR_Actions'.const.CMD_END_TURN
 		|| Command == class'UR_Actions'.const.CMD_HACK_CHOICE || Command == class'UR_Actions'.const.CMD_HACK_CANCEL
 		|| Command == class'UR_NetSpike'.const.CMD_CLIENT_READY || Command == class'UR_NetSpike'.const.CMD_MOVE_REQUEST
-		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER || Command == class'UR_SquadReady'.const.CMD_READY || Command == class'UR_SoldierBonds'.const.CMD_BOND || Command == class'UR_PlayerPlaces'.const.CMD_PLACE;
+		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER || Command == class'UR_SquadReady'.const.CMD_READY || Command == class'UR_SoldierBonds'.const.CMD_BOND || Command == class'UR_PlayerPlaces'.const.CMD_PLACE
+		|| Command == class'UR_HistorySender'.const.CMD_XFER_ACK || Command == class'UR_NetSpike'.const.CMD_HISTORY_BASE;
 }
 
 /// Commands sent by the host (prefixed with the slot they are for).
@@ -644,8 +652,9 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_NetSpike'.const.CMD_MOVE_RESULT || Command == class'UR_TurnSync'.const.CMD_TURN_STATUS
 		|| Command == class'UR_Ownership'.const.CMD_OWNERSHIP || Command == CMD_WELCOME || Command == CMD_REFUSED
 		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == CMD_SUMMARY_SHOWN || Command == class'UR_Ownership'.const.CMD_PLAN
-		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY
-		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN || Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE || Command == class'UR_SquadReady'.const.CMD_READY_STATE || Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT || Command == CMD_HOST_PLACE || Command == class'UR_SoldierBonds'.const.CMD_BOND_NOTICE || Command == class'UR_IntroSync'.const.CMD_INTRO || Command == class'UR_PlayerPlaces'.const.CMD_PLACES;
+		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY || Command == class'UR_NetSpike'.const.CMD_SAVE_MAP
+		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN || Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE || Command == class'UR_SquadReady'.const.CMD_READY_STATE || Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT || Command == CMD_HOST_PLACE || Command == class'UR_SoldierBonds'.const.CMD_BOND_NOTICE || Command == class'UR_IntroSync'.const.CMD_INTRO || Command == class'UR_PlayerPlaces'.const.CMD_PLACES
+		|| Command == class'UR_HistorySender'.const.CMD_XFER_START;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then orange yellow, green, violet.

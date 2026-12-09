@@ -131,8 +131,36 @@ function OnItemClicked(UIList ContainerList, int ItemIndex)
 	}
 	if (Menu != none && ItemIndex == Menu.m_optExitGame)
 		class'UR_BugReport'.static.QuitClicked(); // (a normal way out of the co-op game, not a crash)
+	if (Menu != none && ItemIndex == Menu.m_optQuitGame && class'UR_AutosaveMgr'.static.IsHostingSession())
+	{
+		// the host quits the game: the game's dialog, but its Accept tells the players first
+		if (Menu.m_bIsIronman)
+			`AUTOSAVEMGR.DoAutosave();
+		RaiseQuitDialog(Menu);
+		return;
+	}
 	if (Menu != none)
 		Menu.OnChildClicked(ContainerList, ItemIndex);
+}
+
+/// Like UIPauseMenu.QuitGameDialogue (the host's game is never a ranked one).
+function RaiseQuitDialog(UIPauseMenu Menu)
+{
+	local TDialogueBoxData DialogData;
+
+	DialogData.eType = eDialog_Warning;
+	DialogData.strTitle = Menu.m_kQuitGameDialogue_title;
+	DialogData.strText = Menu.m_kQuitGameDialogue_body;
+	DialogData.strAccept = Menu.m_sAccept;
+	DialogData.strCancel = Menu.m_sCancel;
+	DialogData.fnCallback = OnQuitDialog;
+	Menu.Movie.Pres.UIRaiseDialog(DialogData);
+}
+
+function OnQuitDialog(Name eAction)
+{
+	if (eAction == 'eUIAction_Accept')
+		class'UR_NetSpike'.static.QuitGameTellingPlayers(FindMenu());
 }
 
 /// (automated test) Index of the Co-op entry in the open pause menu, -1 if none.

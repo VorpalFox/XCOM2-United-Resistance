@@ -24,7 +24,7 @@ event OnInit(UIScreen Screen)
 	if (PC == none || XComHQPresentationLayer(PC.Pres) == none)
 		return;
 	World = class'WorldInfo'.static.GetWorldInfo();
-	foreach World.AllActors(class'UR_StrategyMarker', Marker)
+	foreach World.DynamicActors(class'UR_StrategyMarker', Marker)
 		return; // this map was handled already
 	World.Spawn(class'UR_StrategyMarker');
 	if (!Spike.bHostingServer)

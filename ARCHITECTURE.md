@@ -69,7 +69,16 @@ The co-op session is not tied to a mission. The players join it on the main menu
 - no player is loading: frames sent during a load would be lost;
 - the previous send has been acknowledged (`HistoryReceived`, sent by the game's multiplayer ruleset).
 
-Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue at 300 KB/s.
+Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue little by little:
+
+- it announces each big transfer to the clients (`UR_XferStart`: its number of pieces);
+- each client counts the pieces received so far (`UR_HistoryReceiver`, the network manager's `InGameData`) and acknowledges them every frame (`UR_XferAck`);
+- the host keeps at most `AckWindow` pieces (128, about 78 KB) given and not yet acknowledged, by the slowest client. The transfer goes as fast as the link allows;
+- beyond the window, the pieces go on at 300 KB/s, the pace of version 1, up to 240 unacknowledged: slow acknowledgements never make a transfer slower than version 1;
+- one transfer at a time: the next starts once every client has the previous one;
+- without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1.
+
+The window and a ceiling are set in `Config/XComGame.ini` (`[UnitedResistance.UR_HistorySender]`).
 
 ### A client's action
 
@@ -104,7 +113,12 @@ Hacking takes two steps (`UR_UIHackingScreen`). The game reads the chosen reward
 - **The host's server goes down at two moments**, and the clients go back to the main menu and join again (`UR_NetSpike.StartReconnect`):
   - **Creating a mission**: with a connection open, the game thinks it is a multiplayer game and skips the solo steps (aliens, objectives, intro). So `UR_HostRuleset` closes the server during the creation and reopens it after the intro.
   - **Leaving a mission**: this goes through the game's `disconnect` command. On the new map, the host takes a roll call (`UR_ServerProbe`) and restarts its server if nobody answers.
-- **Transfer screen**: while a client reconnects, a black screen (`UR_UITransfer`) hides its main menu.
+- **Transfer screen**: while a client reconnects, a black screen (`UR_UITransfer`) hides its main menu. Its Cancel button leaves the session.
+- **End of the session**: a host that quits the game (exit to desktop, from the pause menu or the main menu) first tells its players (`UR_Closed`), then quits half a second later. They go back to their main menu, which says the host closed the session.
+- **The mission's map in advance** (2.0): when the host leaves its Avenger for the mission it launched, the client opens that mission's map at once instead of the main menu (the plot is chosen when the mission appears on the geoscape: `GeneratedMission.Plot`). Its GRI (`UR_MPTacticalGRI`) holds the battle until the host's history comes, the loading screen still up, while `UR_PreloadWaiter` joins the host again from there. The client keeps its history, which the main menu would empty. `UR_Settings.bNoMapPreload` gives back the main menu.
+- **The Avenger in advance** (2.0): the same on the way back. When the host leaves a mission for its Avenger (its mission-end message says where it is now), the client opens `Avenger_Root` at once (with `game=`, since the tactical map's option carries over). `UR_HQGame` holds its start until the host's history comes, and `UR_PreloadWaiter` joins the host again. If the host goes to its main menu instead, the client drops the Avenger and goes there too.
+- **A loaded save's map in advance** (2.0): once the host has read a save (`UR_UILoadGame`), it sends the save's map (`UR_SaveMap`). A client on its main menu, on the host's Avenger or in its mission opens it at once, the Avenger or a mission's map, as above, and gets the new history whole. The host does the same for the players on their main menu when it creates a mission (a new campaign's first one). While it waits there, `UR_PreloadWaiter` keeps the game's connection errors silent.
+- **Only the history's changes** (2.0): a client that opened the map in advance kept its history, so the host sends it only what changed (`SendHistoryTo`), about 1 MB instead of 4–8 MB. A partial history is a binary delta from the last history sent (`BaseHistoryData`), and the client checks that base by hash. A map change empties that base on both sides, so each keeps a copy: the host the last three sends, the client the last one it received. Once welcomed, the client tells the host how many frames it kept (`UR_HistoryBase`). The host sends the delta from that send when every player concerned kept the same one, and the whole history otherwise. Its load request names the frame count to reach. If the delta does not fit, the client's game asks for the whole history by itself; the host paces that send. `UR_Settings.bNoHistoryDelta` always sends the whole history.
 - **Crash fix**: on the host, `UR_HostRuleset` empties the network manager's list of contexts when the map ends. Otherwise it keeps references to the mission's actors and the game crashes on the next map.
 
 ## 4. The campaign: the shared Avenger
@@ -125,7 +139,7 @@ When the host is on its Avenger, the players of the session get its campaign:
 |---|---|
 | `UR_StrategyClientRuleset` | The client's strategy ruleset. Every strategy screen changes the campaign through `SubmitGameState`. Here, a change that only touches the player's own soldiers goes to the host; any other change is blocked. |
 | `UR_StrategyChanges` | The host receives a client's changed game state and checks it: only that player's soldiers and their items, and nothing the host changed since the client's history frame. If it passes, the host copies it into a game state of its own and submits it. Actions that are not game states go as commands: dismissal, giving a soldier, a squad slot. |
-| `UR_StrategyClientListener` | On every strategy screen (every 0.25 s, because screens rebuild their controls): the "host's Avenger: view only" line, and the action controls greyed, except on the player's own soldiers. It also rebuilds the open screens when a change arrives (`RefreshOpenScreens`). On the host, it greys the other players' soldiers. |
+| `UR_StrategyClientListener` | On every strategy screen (every 0.25 s, because screens rebuild their controls): the "host's Avenger: view only" line, and the action controls greyed, except on the player's own soldiers. It also rebuilds the open screens when a change arrives (`RefreshOpenScreens`), including another player's soldier's look: its customization and its armory pawn. On the host, it greys the other players' soldiers. |
 | `UR_PostMission` | The host's stage after a mission (after-action report, loot, squad screen, geoscape, departure) goes to the clients. A client opens the same screens: it loads the Avenger like a save, and the game skips these screens on a load. |
 | `UR_UISquadSelect`, `UR_SquadReady` | The host's squad screen on the clients, with the slots split between the players: each player fills their own slots with their own soldiers. Every player has a READY button; the mission leaves when everybody is ready. |
 | `UR_GeoscapeSync` | The time is the host's. A client may look at the geoscape at any time, read only: its own time is paused, it shows the host's clock and flying aircraft, and the map items ignore its clicks. |
@@ -172,8 +186,9 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `X2DownloadableContentInfo_UnitedResistance` | Entry point: console commands, template patches, holds `UR_NetSpike`. |
 | `UR_NetSpike` | Lives for the whole game (it survives map changes): connection, the dispatch of every remote command (`OnRemoteCommand`), sharing missions and the campaign. |
 | `UR_Players`, `UR_Settings`, `UR_ContentCheck` | Players and slots, command addressing, roll call. The player's own config. The DLC and mod comparison. |
-| `UR_HostSync`, `UR_HistorySender` | Host: broadcasting the history, throttled sending. |
+| `UR_HostSync`, `UR_HistorySender`, `UR_HistoryReceiver` | Host: broadcasting the history, sending it at the pace of the clients' acknowledgements. Client: counting and acknowledging the pieces. |
 | `UR_ClientRuleset`, `UR_MPTacticalController`, `UR_ClientTacticalListener` | Client in a mission: catches its actions, unlocks the interface during the replay, starts the replay. |
+| `UR_MPTacticalGRI`, `UR_PreloadWaiter`, `UR_UILoadGame` | Client: the mission's map (or the Avenger, `UR_HQGame`) opened in advance, waiting for the host's history; the host's load screen, which tells the save's map. |
 | `UR_Actions`, `UR_UIHackingScreen`, `UR_AbilityRules` | Client actions: network format, checks and execution on the host, hacking. |
 | `UR_Ownership`, `UR_TacticalController`, `UR_UIUnitFlag`, `UR_UICoopScreen` | Who plays which soldier: the table, the stored owner, the selection rules, the flags, the Co-op screen of the pause menu. |
 | `UR_TurnSync`, `UR_TurnStatusListener` | Simultaneous XCOM turn. |

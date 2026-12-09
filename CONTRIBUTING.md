@@ -45,10 +45,10 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | *(none)* | A shared mission: hosting from the main menu, joining, automatic sharing, giving soldiers, the client's scenario (moves, abilities, grenades, shots, end turn, enemy turn, hacking with a hacking save), disconnection and reconnection. |
 | `-Clients 2` or `3` | 3 or 4 players. Players 3 and 4 play a short scenario. |
 | `-Latecomer` | One more client joins during the mission. |
-| `-HostInMission` | The host loads the save first, then hosts from the mission (`URHost`). |
-| `-MissionEnd` | The host leaves the mission; the clients go back to the menu, still in the session; a second mission is shared. |
-| `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission. |
-| `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission: the host wins it and goes back to the Avenger, and the clients follow. |
+| `-HostInMission` | The host loads the save first, then hosts from the mission (`URHost`) with a help window open: the players get the mission without waiting for its click, and see it once loaded. |
+| `-MissionEnd` | The host leaves the mission; the clients go back to the menu, still in the session; the host loads the save again, the clients open its map meanwhile. |
+| `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission; the clients open its map from theirs. |
+| `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission save (`-SaveFile`; `save_UR_Test` is a skirmish): the host wins it and goes back to the Avenger, and the clients follow. |
 | `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, the squad screen, a mission, the way back. |
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
 | `-ReportSpike` | Bug reports, the host's game alone. It needs the test server `tools/reports/test_server.py` started first; with `-ReportToWorker`, the real report server instead. Checks: the question after a crash, the history serialized and sent, the consent, the form, the report sent, and the game reopened from the history. |
@@ -71,7 +71,7 @@ Limits:
 ## Pitfalls
 
 - **Global enum values**: the values of any enum of the game are visible everywhere, case-insensitively, and win over a constant of the same name. Our `STATE_READY` was worth 1 (`TcpLink.STATE_Ready`) inside its class. Before naming a constant, search for the name in the game's sources.
-- **No actor reference in an object that outlives the map** (`UR_NetSpike`, the DLCInfo, every `UIScreenListener`): the old map can then not be freed, and the game crashes ("World … not cleaned up by garbage collection"). Find actors and screens again at each call (`AllActors`, `GetFirstInstanceOf`, `GetChildByName`), and set timers on the screen itself.
+- **No actor reference in an object that outlives the map** (`UR_NetSpike`, the DLCInfo, every `UIScreenListener`): the old map can then not be freed, and the game crashes ("World … not cleaned up by garbage collection"). Find actors and screens again at each call (`DynamicActors`, which skips the static actors of the map, `GetFirstInstanceOf`, `GetChildByName`), and set timers on the screen itself.
 - **`ModClassOverrides` apply to the exact class the game creates**, not to its subclasses. The multiplayer game creates `XComMPTacticalController`, so overriding `XComTacticalController` does not reach it. A comment after the `[Engine.Engine]` header silently disables every override.
 - **`ScreenStack.GetScreen(class'X')` finds the exact class only.** An overridden screen is no longer found by the game code that looks it up this way. Search the game for `GetScreen(class'X')` before overriding a screen. In the mod, always use `GetFirstInstanceOf`.
 - **Input during a replay**: `SetInputState` does nothing while `bInReplay` is true; the client forces it.

@@ -24,7 +24,7 @@ static function EnsureRunner(string Where)
 	if (Test == none || !Test.IsActive(World))
 		return;
 
-	foreach World.AllActors(class'UR_AutoTestRunner', Runner)
+	foreach World.DynamicActors(class'UR_AutoTestRunner', Runner)
 	{
 		return; // already running on this map
 	}

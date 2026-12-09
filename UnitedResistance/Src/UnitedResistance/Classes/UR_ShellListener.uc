@@ -70,6 +70,11 @@ event OnInit(UIScreen Screen)
 	// Back from a shared mission: forget it (client: stay in the session, or join the host again if the connection
 	// was lost; host: the players go back to the main menu too).
 	Spike.OnBackToMainMenu();
+	if (Spike.LastSessionMessage == "closed")
+	{
+		LastMessage = m_strClosed; // the host ended the session while we were on its Avenger or in its mission
+		Spike.LastSessionMessage = "";
+	}
 	if (bOwnQuit && Spike.IsJoiningOrConnected())
 	{
 		class'UR_Log'.static.Add("Shell: we quit to the main menu ourselves: we leave the session");
@@ -230,6 +235,7 @@ function Poll()
 		break;
 	case "closed":
 		LastMessage = m_strClosed;
+		Spike.LastSessionMessage = "";
 		break;
 	}
 	if (Spike.LastSessionMessage != "" && Spike.LastSessionMessage != "closed")
@@ -411,6 +417,8 @@ function UpdateMenuButtons(bool bBlock)
 		return;
 	for (Idx = 0; Idx < Shell.MainMenu.Length; ++Idx)
 	{
+		if (Shell.MainMenu[Idx].MCName == 'Exit')
+			Shell.MainMenu[Idx].OnClickedDelegate = OnExitClicked; // (the host tells its players first)
 		if (!IsGameButton(Shell.MainMenu[Idx].MCName))
 			continue;
 		if (bBlock && !Shell.MainMenu[Idx].IsDisabled)
@@ -426,6 +434,15 @@ function UpdateMenuButtons(bool bBlock)
 	}
 	if (!bBlock)
 		BlockedButtons.Length = 0;
+}
+
+/// "Exit to desktop": a host tells its players the session ends first (UR_NetSpike.TellSessionEnds).
+function OnExitClicked(UIButton Button)
+{
+	if (GetSpike().bHostingServer)
+		class'UR_NetSpike'.static.QuitGameTellingPlayers(FindShell());
+	else if (FindShell() != none)
+		FindShell().OnMenuButtonClicked(Button);
 }
 
 /// Main menu buttons that start or load a game (UIFinalShell, and UIShell's developer menu).

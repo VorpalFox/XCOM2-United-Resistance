@@ -383,12 +383,24 @@ function OnNotifyConnectionClosed(int ConnectionIdx)
 	local UR_NetSpike Spike;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike != none && Spike.bIsSharedMissionClient)
+	if (Spike != none && (Spike.bIsSharedMissionClient || Spike.PreloadMapName != ""))
 	{
 		class'UR_Log'.static.Add("ClientRuleset: connection closed, base MP reaction skipped (co-op client)");
 		return;
 	}
 	super.OnNotifyConnectionClosed(ConnectionIdx);
+}
+
+/// Timer set by UR_NetSpike (the end of a mission that came from the host's Avenger): open that Avenger now, instead of
+/// the main menu (2.0 #8). The connection is closed here, its error silenced (see ReturnToMainMenu).
+function PreloadAvenger()
+{
+	local UR_NetSpike Spike;
+
+	class'UR_Log'.static.Add("ClientRuleset: to the host's Avenger");
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	GetALocalPlayerController().bIgnoreNetworkMessages = true;
+	Spike.StartAvengerPreload();
 }
 
 /// Timer set by UR_NetSpike.OnConnectionClosed: leave the mission (UR_MPTacticalController lets the

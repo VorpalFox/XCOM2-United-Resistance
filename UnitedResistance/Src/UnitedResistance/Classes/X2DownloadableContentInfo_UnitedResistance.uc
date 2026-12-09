@@ -8,7 +8,7 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
-const MOD_VERSION = "1.1"; // shown on the main menu (UR_ShellListener)
+const MOD_VERSION = "2.0"; // shown on the main menu (UR_ShellListener)
 
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
@@ -249,13 +249,25 @@ function UR_NetSpike GetNetSpike()
 }
 
 /// The single spike instance, held by the DLCInfo object registered with the game
-/// (so that console commands and screen listeners share the same state).
+/// (so that console commands and screen listeners share the same state). Called dozens of times per frame: read in the
+/// event manager's own list of the mods' entries (m_cachedDLCInfos, the one GetDLCInfos fills), not in the copy that
+/// GetDLCInfos returns (2.0 #78). (A static function cannot keep it: only config defaults can be written, and an object
+/// cannot be config.)
 static function UR_NetSpike FindNetSpike()
 {
 	local array<X2DownloadableContentInfo> DLCInfos;
 	local X2DownloadableContentInfo DLCInfo;
 	local X2DownloadableContentInfo_UnitedResistance OurInfo;
+	local XComOnlineEventMgr EventMgr;
+	local int Idx;
 
+	EventMgr = `ONLINEEVENTMGR;
+	for (Idx = 0; Idx < EventMgr.m_cachedDLCInfos.Length; ++Idx)
+	{
+		OurInfo = X2DownloadableContentInfo_UnitedResistance(EventMgr.m_cachedDLCInfos[Idx]);
+		if (OurInfo != none && OurInfo.NetSpike != none)
+			return OurInfo.NetSpike;
+	}
 	DLCInfos = `ONLINEEVENTMGR.GetDLCInfos(false);
 	foreach DLCInfos(DLCInfo)
 	{

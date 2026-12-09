@@ -27,6 +27,12 @@ const CMD_LOAD_STRATEGY = "UR_LoadStrategy"; // H -> C (slot): level 3, open the
 const CMD_CLIENT_READY = "UR_ClientReady";
 const CMD_MOVE_REQUEST = "UR_MoveRequest";
 const CMD_MOVE_RESULT = "UR_MoveResult";
+const CMD_SAVE_MAP = "UR_SaveMap"; // H -> C (all): string the map of the save the host loads: the players open it in advance
+const CMD_HISTORY_BASE = "UR_HistoryBase"; // C -> H: int our history's size, kept from the host's last send (2.0 #9); -1: send the whole history
+const MAX_BASE_SNAPSHOTS = 3;              // host: copies of the bases of the last sends kept (a player may have missed the last one)
+const HISTORY_DELTA_TIMEOUT = 60.0;          // client: seconds to wait for the changes the host announced before asking for the whole history
+                                             // (a delta that does not fit: the game asks for it by itself, OnSendError_RequestNewHistory)
+const CMD_REQUEST_NEW_HISTORY = "OnSendError_RequestNewHistory"; // the game, C -> H: a partial history did not fit our base, the host's game sends the whole history
 const CMD_MP_HISTORY_RECEIVED = "HistoryReceived"; // sent by X2TacticalMPGameRuleset on the client after each received history
 
 const DEFAULT_PORT = 7777;
@@ -75,6 +81,23 @@ var bool bOwnLeave;                   // client: inside our own Disconnect (its 
 var bool bLoadStrategyRequested;      // client: UR_LoadStrategy received, the Avenger opens once the history is there
 var bool bIsStrategyClient;           // client: on the host's Avenger (UR_HQGame)
 var int NumStrategyShares;            // host: strategy histories sent (automated test)
+// 2.0 #9: only the history's changes to a player that kept one of the host's last sends (a map opened in advance)
+struct HistoryBaseSnapshot
+{
+	var int NumStates;                 // history size at that send
+	var array<byte> Data;              // the network manager's BaseHistoryData right after it
+};
+var array<HistoryBaseSnapshot> BaseSnapshots; // host: the last sends' bases, the oldest first (the map changes empty BaseHistoryData)
+var int HostHistoryBase;              // host: history size at the last send to the players (the base of the next partial send), 0 unknown
+var array<int> ClientHistoryBases;    // host, per slot: the size of the history the player kept from our sends, -1 unknown
+var int NumDeltaSends, NumFullSends;  // host: histories sent to players opening a map (automated test)
+var int ExpectedHistoryStates;        // client: the size the host's changes bring our history to (0: a full history comes)
+var float DeltaWaitStart;             // client: RealTimeSeconds when the load request announcing the changes came
+var array<byte> ReceivedBaseData;     // client: BaseHistoryData after the last history received (the base of the host's next delta,
+                                      // checked by hash; the map changes empty it)
+var int HelpBoxesFromFrame;           // client: the host's help windows still open or waiting from this history frame (0: none)
+var int ReceivedBaseStates;           // client: the history size then
+var int NumDeltasUsed, NumDeltaFallbacks; // client: histories brought up to date by the changes alone; those that needed the whole one
 var int StrategySentStates;           // host: history size at the last strategy send
 var int StrategySeenStates;           // host: history size at the last check
 var float StrategySettle, StrategyShareWait;
@@ -200,6 +223,15 @@ var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s)
 var int HostPlace;                     // client: where the host is (UR_Players.CMD_HOST_PLACE: 0 main menu, 1 mission, 2 Avenger; -1 unknown)
 var bool bRejoinPending;              // client: the connection to the host was lost in a mission, join it again from the main menu
 var int NumFullHistoriesInMission;    // client: full histories received while already in the shared mission (URResendHistory)
+var bool bCameFromAvenger;           // client: this mission came from the host's Avenger: at its end the host goes back there (2.0 #8)
+var int MissionEndPlace;              // client: where the host went when it left the shared mission (CMD_MISSION_END, as HostPlace), -1 unknown
+var int NumSavePreloads;              // client: maps opened in advance because the host loaded a save (automated test)
+var bool bAvengerPreload;            // client: the Avenger opened in advance after the mission, waiting for the host's history (2.0 #8, UR_HQGame)
+var int NumAvengerPreloads, NumAvengerPreloadsUsed; // client (automated test)
+var bool bClientMissionComing;        // client: the host launched a mission from the Avenger and did not cancel it (UR_PostMission)
+var string PreloadMapName;            // client: the mission's map opened in advance, its battle waiting for the host's history (2.0 #7, UR_MPTacticalGRI)
+var float PreloadLoadedTime;          // client: RealTimeSeconds when that map was loaded (on that map)
+var int NumPreloads, NumPreloadsUsed;  // client: maps opened in advance; those whose battle started there (automated test)
 
 //---------------------------------------------------------------------------------------
 // Connection
@@ -425,6 +457,209 @@ function StartReconnect()
 	Join(JoinAddress, JoinPort);
 }
 
+/// Client: not in a mission: the main menu, the Avenger, or a mission's map opened in advance whose battle has not
+/// started (a closed connection there is joined again, as on the main menu).
+function bool IsOutOfMission()
+{
+	return `TACTICALRULES == none || PreloadMapName != "";
+}
+
+/// Client on the host's Avenger: the map of the mission the host launched (its mission site's plot, chosen when the site
+/// appeared on the geoscape), "" if unknown.
+static function string GetLaunchedPlotMapName()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_MissionSite Mission;
+
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	if (XComHQ == none || XComHQ.MissionRef.ObjectID == 0)
+		return "";
+	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.MissionRef.ObjectID));
+	return Mission != none ? Mission.GeneratedMission.Plot.MapName : "";
+}
+
+/// Client (UR_StrategyClientRuleset.PreloadMission): leave the Avenger for the launched mission's map. Its battle waits for
+/// the host's history (UR_MPTacticalGRI), UR_PreloadWaiter joins the host again from there.
+function StartPreload()
+{
+	local string MapName;
+
+	MapName = GetLaunchedPlotMapName();
+	class'UR_Log'.static.Add("Back from the host's Avenger to its mission's map (" $ NumStrategyBlocked $ " change(s) blocked, " $ NumStrategyPartials $ " partial histories received)");
+	bIsStrategyClient = false;
+	bRejoinPending = false;
+	bLoadMissionRequested = false;
+	bHistoryReceived = false;
+	LocalSlot = -1;
+	Leave();
+	bJoining = false;
+	PreloadMapName = MapName;
+	bClientMissionComing = false;
+	bCameFromAvenger = true;
+	PreloadLoadedTime = 0;
+	++NumPreloads;
+	TransferKind = 0;
+	class'UR_Log'.static.Add("Preload: 'open " $ MapName $ "?game=" $ ClientGameClass $ "'");
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open" @ MapName $ "?game=" $ ClientGameClass);
+}
+
+/// Host, a save read (UR_UILoadGame), its map about to load: the players open that map now, as the host does, instead of
+/// after it (playtest: they waited for the host's whole load). Its map from the save's header (MapCommand: "open
+/// Avenger_Root?game=..." or "open <plot>?game=...?LoadingSave").
+function OnHostLoadingSave(int SaveID)
+{
+	local array<OnlineSaveGame> SaveGames;
+	local array<byte> Params;
+	local string MapName;
+	local int Idx;
+
+	if (!bHostingServer || GetNetMgr().Connections.Length == 0 || class'UR_Settings'.default.bNoMapPreload)
+		return;
+	`ONLINEEVENTMGR.GetSaveGames(SaveGames);
+	for (Idx = 0; Idx < SaveGames.Length; ++Idx)
+	{
+		if (`ONLINEEVENTMGR.SaveNameToID(SaveGames[Idx].Filename) == SaveID && SaveGames[Idx].SaveGames.Length > 0)
+			MapName = GetMapOfCommand(SaveGames[Idx].SaveGames[0].SaveGameHeader.MapCommand);
+	}
+	class'UR_Log'.static.Add("Host: loading save " $ SaveID $ ", its map '" $ MapName $ "' told to the players");
+	if (MapName == "")
+		return;
+	class'UR_Players'.static.AddString(MapName, Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_SAVE_MAP, Params);
+}
+
+/// "open Map?options" -> "Map".
+static function string GetMapOfCommand(string MapCommand)
+{
+	local string MapName;
+
+	MapName = Repl(MapCommand, "open ", "");
+	if (InStr(MapName, "?") >= 0)
+		MapName = Left(MapName, InStr(MapName, "?"));
+	return MapName;
+}
+
+/// Client (CMD_SAVE_MAP): the host loads a save. On the main menu or the host's Avenger, open its map now: the Avenger
+/// (its strategy layer waits for the host's history, UR_HQGame) or a mission's map (its battle waits, UR_MPTacticalGRI).
+/// UR_PreloadWaiter joins the host again from there; the host's history comes whole (a new one).
+function OnHostSaveMap(string MapName)
+{
+	local bool bOnMainMenu, bInMission;
+
+	bOnMainMenu = `TACTICALRULES == none && !bIsStrategyClient && !bIsSharedMissionClient && !bAvengerPreload && PreloadMapName == "";
+	bInMission = bIsSharedMissionClient && UR_ClientRuleset(`TACTICALRULES) != none;
+	if (MapName == "" || class'UR_Settings'.default.bNoMapPreload || LocalSlot <= 0 || !(bOnMainMenu || bIsStrategyClient || bInMission))
+	{
+		class'UR_Log'.static.Add("The host's next map ('" $ MapName $ "'): not opened in advance here");
+		return;
+	}
+	class'UR_Log'.static.Add("The host's next map: opening '" $ MapName $ "' in advance (from " $ (bIsStrategyClient ? "its Avenger" : (bInMission ? "its mission" : "the main menu")) $ ")");
+	if (bInMission)
+	{
+		// the host loads a save from the mission (playtest: players reload after a mistake): leave this one
+		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
+			UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+		bIsSharedMissionClient = false;
+		bMissionEnded = false;
+		MissionEndPlace = -1;
+		EndTurnReadySlots.Length = 0;
+		PendingClientHackUnitID = 0;
+		OwnedUnitIDs.Length = 0;
+		OwnedUnitOwners.Length = 0;
+	}
+	bIsStrategyClient = false;
+	bRejoinPending = false;
+	bLoadMissionRequested = false;
+	bLoadStrategyRequested = false;
+	bHistoryReceived = false;
+	bClientMissionComing = false;
+	bCameFromAvenger = false;
+	ReceivedBaseStates = 0; // a new history: the host sends it whole
+	ReceivedBaseData.Length = 0;
+	LocalSlot = -1;
+	Leave();
+	bJoining = false;
+	TransferKind = 0;
+	++NumSavePreloads;
+	if (MapName ~= "Avenger_Root")
+	{
+		bAvengerPreload = true;
+		++NumAvengerPreloads;
+		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root?game=XComGame.XComHeadquartersGame");
+		return;
+	}
+	PreloadMapName = MapName;
+	PreloadLoadedTime = 0;
+	++NumPreloads;
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open" @ MapName $ "?game=" $ ClientGameClass);
+}
+
+/// Client: the map opened in advance is not used (another map comes, or back to the main menu).
+function CancelPreload()
+{
+	if (bAvengerPreload)
+		class'UR_Log'.static.Add("Preload: the Avenger not used");
+	bAvengerPreload = false;
+	if (PreloadMapName == "")
+		return;
+	class'UR_Log'.static.Add("Preload: '" $ PreloadMapName $ "' not used");
+	PreloadMapName = "";
+}
+
+/// Client, at the end of a mission that came from the host's Avenger (UR_ClientRuleset.PreloadAvenger): open the Avenger
+/// now instead of the main menu; UR_HQGame holds the strategy layer until the host's history comes (2.0 #8), and
+/// UR_PreloadWaiter joins the host again from there. The client keeps its history (the main menu would empty it).
+function StartAvengerPreload()
+{
+	class'UR_Log'.static.Add("Back from the shared mission to the host's Avenger, opened in advance (mission ended=" $ bMissionEnded $ ")");
+	bIsSharedMissionClient = false;
+	bMissionEnded = false;
+	bRejoinPending = false;
+	bLoadMissionRequested = false;
+	bLoadStrategyRequested = false;
+	bHistoryReceived = false;
+	EndTurnReadySlots.Length = 0;
+	PendingClientHackUnitID = 0;
+	OwnedUnitIDs.Length = 0;
+	OwnedUnitOwners.Length = 0;
+	LocalSlot = -1;
+	Leave();
+	bJoining = false;
+	bAvengerPreload = true;
+	MissionEndPlace = -1;
+	++NumAvengerPreloads;
+	TransferKind = 0;
+	// From a tactical map the "game=" option of the last map carries over, and the MP tactical game honours it: name the
+	// Avenger's class (UR_HQGame through its override).
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root?game=XComGame.XComHeadquartersGame");
+}
+
+/// Client, the host left the shared mission (CMD_MISSION_END): it goes back to its Avenger if the mission came from it,
+/// or is a campaign's (one loaded from a save, the campaign's first: playtest). (Not waiting for the end's frames: a slow
+/// client may not have them yet. A host going to its main menu instead cancels the preload, CMD_HOST_PLACE.)
+function bool CanPreloadAvenger()
+{
+	return (MissionEndPlace >= 0 ? MissionEndPlace == 2 : (bCameFromAvenger || IsCampaignMission())) && !class'UR_Settings'.default.bNoMapPreload && UR_ClientRuleset(`TACTICALRULES) != none;
+}
+
+/// The mission in the history ends on the Avenger: a campaign's, as X2TacticalGameRuleset.NextSessionCommand decides it
+/// (not a skirmish, a ladder or a challenge).
+static function bool IsCampaignMission()
+{
+	local XComGameStateHistory History;
+	local XComGameState_BattleData BattleData;
+
+	History = `XCOMHISTORY;
+	BattleData = XComGameState_BattleData(History.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
+	if (BattleData == none || BattleData.m_strDesc ~= "Challenge Mode" || BattleData.m_strDesc == "BenchmarkTest")
+		return false;
+	if (History.GetSingleGameStateObjectForClass(class'XComGameState_LadderProgress', true) != none)
+		return false;
+	if (BattleData.bIsTacticalQuickLaunch && !`REPLAY.bInTutorial)
+		return false;
+	return History.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true) != none;
+}
+
 function bool IsJoiningOrConnected()
 {
 	return bJoining || GetNetMgr().HasClientConnection();
@@ -438,7 +673,7 @@ function Leave()
 	// the title screen because the active gamer profile changed"). Leaving is wanted here: the game's own flag
 	// silences it (reset by StartJoin). In a mission the connection loss is handled by UR_ClientRuleset.
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
-	if (`TACTICALRULES == none && PC != none)
+	if (IsOutOfMission() && PC != none)
 		PC.bIgnoreNetworkMessages = true;
 	bOwnLeave = true;
 	GetNetMgr().Disconnect();
@@ -496,8 +731,22 @@ function RestartServer()
 /// (PollJoin) once ResumeServer opens it again.
 function SuspendServer()
 {
+	local array<byte> Params;
+	local int Slot;
+
 	if (!bHostingServer || bServerSuspended)
 		return;
+	// The players on their main menu (a new campaign's first mission) open the mission's map now, while we create it
+	// (UR_NetSpike.OnHostSaveMap). Those on the Avenger open it by themselves (2.0 #7).
+	for (Slot = class'UR_Players'.const.HOST_SLOT + 1; Slot < PlayerStates.Length && GetPlotMapName() != "" && !class'UR_Settings'.default.bNoMapPreload; ++Slot)
+	{
+		if (PlayerStates[Slot] != class'UR_Players'.const.STATE_LOBBY)
+			continue;
+		Params.Length = 0;
+		class'UR_Players'.static.AddString(GetPlotMapName(), Params);
+		class'UR_Players'.static.SendToSlot(Slot, CMD_SAVE_MAP, Params);
+		class'UR_Log'.static.Add("Host: player " $ (Slot + 1) $ " told the mission's map '" $ GetPlotMapName() $ "' (it opens it while we create the mission)");
+	}
 	class'UR_Players'.static.SuspendPlayers();
 	GetNetMgr().Disconnect();
 	bServerSuspended = true;
@@ -582,7 +831,7 @@ function OnHostLeftMission(optional bool bOnlyIfShared)
 		return;
 	}
 	class'UR_Players'.static.StartRollCall();
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_ServerProbe', Probe)
 		return; // already probing on this map
 	bHeardFromClient = false; // a flag, not a time: RealTimeSeconds starts again from 0 on each map (measured)
 	if (class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_ServerProbe') == none)
@@ -634,6 +883,47 @@ function LeaveSession()
 	LocalSlot = 0;
 }
 
+/// Host quitting the game (exit to desktop: pause menu, main menu): tell the players the session ends, so they go back to
+/// their main menu with that message instead of waiting to join again (playtest). True if anyone was told: the exit then
+/// waits a moment for the message to go out.
+function bool TellSessionEnds()
+{
+	local array<byte> Params;
+
+	if (!bHostingServer || bServerSuspended || GetNetMgr().Connections.Length == 0)
+		return false;
+	class'UR_Log'.static.Add("Host: we quit the game, the players are told the session ends");
+	Params.Length = 0;
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, class'UR_Players'.const.CMD_SESSION_CLOSED, Params);
+	return true;
+}
+
+/// Host: TellSessionEnds, then quit the game (after a moment if anyone was told). Holder runs the delay: a screen (its
+/// timers run while the game is paused).
+static function QuitGameTellingPlayers(Actor Holder)
+{
+	local UR_NetSpike Spike;
+
+	class'UR_BugReport'.static.ClearSharedGame(); // (a normal way out, not a crash)
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike != none && Spike.TellSessionEnds() && Holder != none)
+	{
+		Holder.SetTimer(0.5, false, nameof(QuitGameNow), Spike);
+		return;
+	}
+	Spike.QuitGameNow();
+}
+
+function QuitGameNow()
+{
+	local XComPlayerController PC;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (PC != none && PC.Pres != none)
+		PC.Pres.UIEndGame();
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("exit");
+}
+
 /// True while a co-op session runs here (hosting, or welcomed in a host's session).
 function bool IsInSession()
 {
@@ -680,10 +970,80 @@ function HostAutoShare(float DeltaTime)
 	}
 	AutoShareElapsed += DeltaTime;
 	if (AutoShareElapsed < AUTO_SHARE_DELAY || Rules.BuildingLatentGameState || Rules.GetStateName() != 'TurnPhase_UnitActions'
-		|| class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		|| (class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && !IsHostReadingHelp()))
 		return;
 	AutoShareElapsed = 0;
 	ShareMission();
+}
+
+/// Host, sharing the mission: the first history frame of the help windows (modal tutorial boxes) open or waiting on
+/// our screen, 0 if none. A client loading the mission does not play the visualization of the frames it loads: it
+/// shows them itself once loaded (ShowHostHelpBoxes; playtest: a campaign save opened with two of them).
+static function int GetOpenHelpFrame()
+{
+	local array<X2Action> Nodes;
+	local X2Action Node;
+	local int FromFrame;
+
+	if (`XCOMVISUALIZATIONMGR.VisualizationTree == none)
+		return 0;
+	`XCOMVISUALIZATIONMGR.GetNodesOfType(`XCOMVISUALIZATIONMGR.VisualizationTree, class'X2Action_ShowTutorialPopup', Nodes);
+	foreach Nodes(Node)
+	{
+		if (!Node.bCompleted && Node.StateChangeContext != none && Node.StateChangeContext.AssociatedState != none
+			&& (FromFrame == 0 || Node.StateChangeContext.AssociatedState.HistoryIndex < FromFrame))
+			FromFrame = Node.StateChangeContext.AssociatedState.HistoryIndex;
+	}
+	return FromFrame;
+}
+
+/// Client, the shared mission loaded: the host's help windows still open when it was sent (GetOpenHelpFrame), and those
+/// after them in the history. Pushed last first: they close in the host's order.
+function ShowHostHelpBoxes()
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_TutorialBox Context;
+	local XComPresentationLayer Pres;
+	local int Frame, NumShown;
+
+	History = `XCOMHISTORY;
+	Pres = `PRES;
+	if (HelpBoxesFromFrame <= 0 || Pres == none)
+		return;
+	for (Frame = History.GetNumGameStates() - 1; Frame >= HelpBoxesFromFrame; --Frame)
+	{
+		Context = XComGameStateContext_TutorialBox(History.GetGameStateFromHistory(Frame).GetContext());
+		if (Context == none || Context.BoxType != TutorialBoxType_Modal || Context.Remove)
+			continue;
+		Pres.UITutorialBox(Context.ExplicitTitle, GetHelpBoxText(Context), Context.ImagePath);
+		++NumShown;
+	}
+	class'UR_Log'.static.Add("Client: the host's help windows shown (" $ NumShown $ ", from frame " $ HelpBoxesFromFrame $ ")");
+	HelpBoxesFromFrame = 0;
+}
+
+/// A tutorial box's text, as X2Action_ShowTutorialPopup reads it.
+static function string GetHelpBoxText(XComGameStateContext_TutorialBox Context)
+{
+	local X2MissionNarrativeTemplate NarrativeTemplate;
+
+	if (Context.ExplicitText != "")
+		return Context.ExplicitText;
+	NarrativeTemplate = class'X2MissionNarrativeTemplateManager'.static.GetMissionNarrativeTemplateManager().FindMissionNarrativeTemplate(
+		`TACTICALMISSIONMGR.ActiveMission.sType, `TACTICALMISSIONMGR.MissionQuestItemTemplate);
+	return NarrativeTemplate != none ? NarrativeTemplate.GetObjectiveText(Context.ObjectiveTextIndex) : "";
+}
+
+/// Host: a help window is on screen (a modal tutorial box: the "first time" windows of UR_TacticalController, or the
+/// mission's). Its visualization (X2Action_ShowTutorialPopup, no timeout) keeps the visualizer busy until the host
+/// closes it: the players would wait for that click (playtest: a campaign save opened with two of them, the client
+/// stayed on its loading screen). Nothing else plays meanwhile: the mission can be shared.
+static function bool IsHostReadingHelp()
+{
+	local XComPresentationLayer Pres;
+
+	Pres = `PRES;
+	return Pres != none && Pres.IsTutorialBoxShown();
 }
 
 /// Host side, in a tactical mission: send the full history, then ask the clients to load it.
@@ -753,7 +1113,8 @@ function ShareMission()
 	// checked by the automated test), but only the targets are asked to load.
 	History = `XCOMHISTORY;
 	class'UR_Log'.static.Add("Share: sending full history (" $ History.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "') for " $ Targets.Length $ " player(s)");
-	SendHistoryThrottled(History);
+	class'UR_Players'.static.AddInt(SendHistoryTo(Targets), Params);
+	class'UR_Players'.static.AddInt(GetOpenHelpFrame(), Params);
 	GetOrSpawnHostSync().OnFullHistorySent();
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_MISSION, Params);
@@ -786,7 +1147,7 @@ function HostStrategyTick(float DeltaTime)
 	if (!bHostingServer || bServerSuspended || `TACTICALRULES != none || GetRole() != "host")
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_ServerProbe', Probe)
 		return; // the server may be restarted: wait for the check
 	if (GetOrSpawnHistorySender().IsSending())
 		return;
@@ -825,6 +1186,7 @@ function HostStrategyTick(float DeltaTime)
 	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
 		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	OnHistorySent(false);
 	StrategySentStates = NumStates;
 }
 
@@ -858,10 +1220,10 @@ function ShareStrategy()
 		class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_AVENGER);
 	++NumStrategyShares;
 	class'UR_Log'.static.Add("Strategy: sending the campaign (" $ `XCOMHISTORY.GetNumGameStates() $ " frames) to " $ Targets.Length $ " player(s), they open the Avenger");
-	SendHistoryThrottled(`XCOMHISTORY);
+	Params.Length = 0;
+	class'UR_Players'.static.AddInt(SendHistoryTo(Targets), Params);
 	StrategySentStates = `XCOMHISTORY.GetNumGameStates();
 	StrategySeenStates = StrategySentStates;
-	Params.Length = 0;
 	foreach Targets(Slot)
 		class'UR_Players'.static.SendToSlot(Slot, CMD_LOAD_STRATEGY, Params);
 	class'UR_Players'.static.SendRoster();
@@ -876,6 +1238,9 @@ function TryLoadStrategy()
 		return;
 	bLoadStrategyRequested = false;
 	bHistoryReceived = false;
+	bClientMissionComing = false;
+	bCameFromAvenger = false;
+	PreloadMapName = "";
 	bIsStrategyClient = true;
 	TransferKind = 0; // (its screen goes with the main menu)
 	ClientGeoscapeSent = -1; // tell the host where we are
@@ -887,6 +1252,16 @@ function TryLoadStrategy()
 	NumStrategyForwarded = 0;
 	NumStrategyAccepted = 0;
 	NumStrategyRefused = 0;
+	if (bAvengerPreload && UR_HQGame(`XCOMGAME) != none && UR_HQGame(`XCOMGAME).bStartDeferred)
+	{
+		// the Avenger opened in advance after the mission (2.0 #8): its strategy layer starts now, from this history
+		bAvengerPreload = false;
+		++NumAvengerPreloadsUsed;
+		class'UR_Log'.static.Add("Strategy: the host's Avenger already open, starting it (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
+		UR_HQGame(`XCOMGAME).ReleaseStart();
+		return;
+	}
+	bAvengerPreload = false;
 	class'UR_Log'.static.Add("Strategy: opening the host's Avenger (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
 	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root"); // UR_HQGame (forced class of this map)
 }
@@ -903,15 +1278,126 @@ function SendHistoryThrottled(XComGameStateHistory History)
 	QueuedBefore = GetNetMgr().OutGameData.Length;
 	GetNetMgr().SendHistory(History, `XEVENTMGR);
 	GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	OnHistorySent(true);
+}
+
+/// Host: a history went to every connection (full, or the changes since the last one): it is the base of the next
+/// partial send. The players that had the last one have this one too.
+function OnHistorySent(bool bFull)
+{
+	local int Slot, NumStates;
+	local HistoryBaseSnapshot Snapshot;
+
+	NumStates = `XCOMHISTORY.GetNumGameStates();
+	for (Slot = 1; Slot < ClientHistoryBases.Length; ++Slot)
+	{
+		if (bFull || (ClientHistoryBases[Slot] == HostHistoryBase && HostHistoryBase > 0))
+			ClientHistoryBases[Slot] = (bFull && Slot < PlayerStates.Length && PlayerStates[Slot] == class'UR_Players'.const.STATE_EMPTY) ? -1 : NumStates;
+	}
+	HostHistoryBase = NumStates;
+	Snapshot.NumStates = NumStates;
+	Snapshot.Data = GetNetMgr().BaseHistoryData;
+	BaseSnapshots.AddItem(Snapshot);
+	if (BaseSnapshots.Length > MAX_BASE_SNAPSHOTS)
+		BaseSnapshots.Remove(0, BaseSnapshots.Length - MAX_BASE_SNAPSHOTS);
+}
+
+/// Host: the history for the players about to open a map (Targets). Only its changes since the last send (the game's
+/// SendPartialHistory: a binary delta from that send, BaseHistoryData) when every target kept that send (2.0 #9: it
+/// opened the map in advance, its history untouched), else the whole history. Returns the size the targets' history
+/// must reach, 0 after a full send.
+function int SendHistoryTo(array<int> Targets)
+{
+	local int NumStates, QueuedBefore, Base, SnapshotIdx;
+
+	NumStates = `XCOMHISTORY.GetNumGameStates();
+	Base = GetCommonHistoryBase(Targets);
+	SnapshotIdx = BaseSnapshots.Find('NumStates', Base);
+	if (Base <= 0 || Base >= NumStates || SnapshotIdx == INDEX_NONE || class'UR_Settings'.default.bNoHistoryDelta)
+	{
+		++NumFullSends;
+		class'UR_Log'.static.Add("History: the whole history (" $ NumStates $ " frames) for " $ Targets.Length $ " player(s) (their common base: " $ Base
+			$ " frames, " $ (SnapshotIdx == INDEX_NONE ? "not" : "") $ " among our last sends)");
+		SendHistoryThrottled(`XCOMHISTORY);
+		return 0;
+	}
+	++NumDeltaSends;
+	// the delta from the send they kept, not from our last one (BaseHistoryData)
+	GetNetMgr().BaseHistoryData = BaseSnapshots[SnapshotIdx].Data;
+	HostHistoryBase = Base;
+	QueuedBefore = GetNetMgr().OutGameData.Length;
+	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
+	class'UR_Log'.static.Add("History: only the changes, frames " $ Base $ " -> " $ NumStates $ ", for " $ Targets.Length $ " player(s) ("
+		$ (GetNetMgr().OutGameData.Length - QueuedBefore) $ " piece(s) instead of the whole history)");
+	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED || GetOrSpawnHistorySender().IsSending())
+		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	OnHistorySent(false);
+	return NumStates;
+}
+
+/// Host: the history size every target kept, also every other player whose history follows ours (on the Avenger or
+/// in the mission: our partial sends go to every connection); -1 if they differ or one is unknown.
+function int GetCommonHistoryBase(array<int> Targets)
+{
+	local int Slot, Base;
+
+	Base = -1;
+	for (Slot = 1; Slot < PlayerStates.Length; ++Slot)
+	{
+		if (Targets.Find(Slot) == INDEX_NONE && PlayerStates[Slot] != class'UR_Players'.const.STATE_AVENGER
+			&& PlayerStates[Slot] != class'UR_Players'.const.STATE_SYNCED && PlayerStates[Slot] != class'UR_Players'.const.STATE_LOADING)
+			continue;
+		if (Slot >= ClientHistoryBases.Length || ClientHistoryBases[Slot] <= 0 || (Base > 0 && ClientHistoryBases[Slot] != Base))
+			return -1;
+		Base = ClientHistoryBases[Slot];
+	}
+	return Base;
+}
+
+/// Host: a player's history base (CMD_HISTORY_BASE). -1: it did not get the changes we announced, the whole history
+/// and the load request again.
+function OnClientHistoryBase(int Slot, int NumStates)
+{
+	local array<byte> Params;
+
+	while (ClientHistoryBases.Length <= Slot)
+		ClientHistoryBases.AddItem(-1);
+	class'UR_Log'.static.Add("History: " $ class'UR_Players'.static.SlotName(Slot) $ " kept " $ NumStates $ " frames (our last send: " $ HostHistoryBase $ ")");
+	ClientHistoryBases[Slot] = NumStates;
+	if (NumStates >= 0)
+		return;
+	if (PlayerStates[Slot] != class'UR_Players'.const.STATE_AVENGER && PlayerStates[Slot] != class'UR_Players'.const.STATE_LOADING)
+		return; // not opening a map
+	++NumFullSends;
+	class'UR_Log'.static.Add("History: " $ class'UR_Players'.static.SlotName(Slot) $ " missed the changes, the whole history again");
+	SendHistoryThrottled(`XCOMHISTORY);
+	if (FindHostSync() != none)
+		FindHostSync().OnFullHistorySent();
+	if (`TACTICALRULES == none)
+		StrategySentStates = `XCOMHISTORY.GetNumGameStates();
+	class'UR_Players'.static.AddInt(0, Params);
+	if (`TACTICALRULES != none)
+		class'UR_Players'.static.AddInt(GetOpenHelpFrame(), Params);
+	class'UR_Players'.static.SendToSlot(Slot, `TACTICALRULES != none ? CMD_LOAD_MISSION : CMD_LOAD_STRATEGY, Params);
 }
 
 static function UR_HistorySender GetOrSpawnHistorySender()
 {
 	local UR_HistorySender Sender;
 
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HistorySender', Sender)
+	Sender = FindHistorySender();
+	if (Sender != none)
 		return Sender;
 	return class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_HistorySender');
+}
+
+static function UR_HistorySender FindHistorySender()
+{
+	local UR_HistorySender Sender;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_HistorySender', Sender)
+		return Sender;
+	return none;
 }
 
 /// (dev) Host, in a shared mission: full history again to every connected client, without asking them to load.
@@ -933,6 +1419,9 @@ function ResendFullHistory()
 function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received full history: " $ `XCOMHISTORY.GetNumGameStates() $ " frames, map '" $ GetPlotMapName() $ "'");
+	KeepReceivedBase();
+	ExpectedHistoryStates = 0; // (the changes did not fit: the whole history instead)
+	class'UR_HistoryReceiver'.static.OnHistoryArrived(true); // tell the host at once: we may open a map below
 	if (bIsSharedMissionClient)
 	{
 		// Already in the mission: later histories are handled by the replay (step 2b). A full one comes when the
@@ -953,6 +1442,76 @@ function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventMa
 		TryLoadSharedMission();
 }
 
+/// Client: a history (full or partial) arrived: keep its base, the next delta's (2.0 #9).
+function KeepReceivedBase()
+{
+	ReceivedBaseData = GetNetMgr().BaseHistoryData;
+	ReceivedBaseStates = `XCOMHISTORY.GetNumGameStates();
+}
+
+/// Client, welcomed on a map opened in advance: the size of the history we kept, its base given back to the network
+/// manager (emptied by the map change); -1 if it is not the last one received.
+function int RestoreReceivedBase()
+{
+	if (ReceivedBaseStates <= 0 || ReceivedBaseStates != `XCOMHISTORY.GetNumGameStates() || ReceivedBaseData.Length == 0)
+		return -1;
+	GetNetMgr().BaseHistoryData = ReceivedBaseData;
+	return ReceivedBaseStates;
+}
+
+/// Client: tell the host the size of the history we kept from its last send (2.0 #9), -1 for none.
+function SendHistoryBase(int NumStates)
+{
+	local array<byte> Params;
+
+	class'UR_Log'.static.Add("History: telling the host we kept " $ NumStates $ " frames (base data " $ GetNetMgr().BaseHistoryData.Length $ " bytes)");
+	class'UR_Players'.static.AddInt(NumStates, Params);
+	class'UR_Players'.static.SendToHost(CMD_HISTORY_BASE, Params);
+}
+
+/// Client: a load request (mission or Avenger), with the size the host's changes bring our history to, 0 if the host
+/// sent the whole history.
+function OnLoadRequest(int ExpectedStates)
+{
+	ExpectedHistoryStates = ExpectedStates;
+	if (ExpectedStates <= 0)
+		return;
+	DeltaWaitStart = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	class'UR_Log'.static.Add("History: the host sends only its changes, up to " $ ExpectedStates $ " frames (we have " $ `XCOMHISTORY.GetNumGameStates() $ ")");
+	CheckHistoryDelta();
+}
+
+/// Client, the host's changes announced: our history is ready once it reaches the announced size. If the changes did
+/// not fit our history (it did not reach that size) or did not come, the whole history (fallback).
+function CheckHistoryDelta()
+{
+	local int NumStates;
+
+	if (ExpectedHistoryStates <= 0 || bHistoryReceived)
+		return;
+	NumStates = `XCOMHISTORY.GetNumGameStates();
+	if (NumStates == ExpectedHistoryStates)
+	{
+		class'UR_Log'.static.Add("History: up to date from the host's changes alone (" $ NumStates $ " frames, "
+			$ int(class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - DeltaWaitStart) $ " s after the load request)");
+		ExpectedHistoryStates = 0;
+		++NumDeltasUsed;
+		bHistoryReceived = true;
+		class'UR_HistoryReceiver'.static.OnHistoryArrived(true);
+		if (bLoadStrategyRequested)
+			TryLoadStrategy();
+		else
+			TryLoadSharedMission();
+		return;
+	}
+	if (NumStates < ExpectedHistoryStates && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - DeltaWaitStart < HISTORY_DELTA_TIMEOUT)
+		return;
+	class'UR_Log'.static.Add("History: the host's changes did not bring us to " $ ExpectedHistoryStates $ " frames (" $ NumStates $ "), asking for the whole history");
+	ExpectedHistoryStates = 0;
+	++NumDeltaFallbacks;
+	SendHistoryBase(-1);
+}
+
 /// Client side: load the host's map once we have both its history and its load request.
 function TryLoadSharedMission()
 {
@@ -971,6 +1530,28 @@ function TryLoadSharedMission()
 	{
 		class'UR_Log'.static.Add("Load mission: FAILED, no BattleData / plot map in the received history");
 		return;
+	}
+
+	if (bAvengerPreload)
+	{
+		class'UR_Log'.static.Add("Load mission: the host shares a mission instead of its Avenger");
+		bAvengerPreload = false;
+	}
+	// The mission's map opened in advance (2.0 #7): its battle starts now, from this history.
+	if (PreloadMapName != "")
+	{
+		if (PreloadMapName ~= GetPlotMapName() && class'UR_MPTacticalGRI'.static.Find() != none && class'UR_MPTacticalGRI'.static.Find().bBattleDeferred)
+		{
+			class'UR_Log'.static.Add("Load mission: '" $ PreloadMapName $ "' already open for " $ int(class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - PreloadLoadedTime) $ " s");
+			PreloadMapName = "";
+			++NumPreloadsUsed;
+			bIsSharedMissionClient = true;
+			TransferKind = 0;
+			class'UR_MPTacticalGRI'.static.Find().ReleaseBattle();
+			return;
+		}
+		class'UR_Log'.static.Add("Load mission: the map opened in advance is '" $ PreloadMapName $ "', the host's '" $ GetPlotMapName() $ "'");
+		CancelPreload();
 	}
 
 	// The history has no start state on top, so XComTacticalGRI.InitBattle will take the LoadGame path,
@@ -1027,6 +1608,7 @@ function bool StartClientReplay()
 	{
 		UR_ClientRuleset(`TACTICALRULES).SetInteractive(true);
 		Say("Synchronized with the host, your actions are sent to the host");
+		ShowHostHelpBoxes();
 	}
 	else
 	{
@@ -1047,6 +1629,13 @@ function SetClientGameClass(string GameClass)
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
+	KeepReceivedBase();
+	class'UR_HistoryReceiver'.static.OnHistoryArrived(false);
+	if (ExpectedHistoryStates > 0)
+	{
+		CheckHistoryDelta();
+		return;
+	}
 	// (automated test client only) the host's new unit states bring back the DLC body parts (measured after Gatecrasher:
 	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier), see UR_DlcParts.
 	if (bIsStrategyClient && class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
@@ -1074,18 +1663,29 @@ function OnConnectionClosed(int ConnectionIdx)
 	class'UR_Log'.static.Add("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length);
 	if (GetRole() == "host")
 		class'UR_Players'.static.StartRollCall(); // which player left? (UR_Players.UpdatePresence)
-	else if (bJoining && LocalSlot < 0 && `TACTICALRULES == none && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
+	else if (bJoining && LocalSlot < 0 && IsOutOfMission() && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
 		bJoinAttemptClosed = true; // a join attempt failed: PollJoin tries again (not our own Leave just before a Join)
-	else if (GetRole() != "host" && LocalSlot > 0 && `TACTICALRULES == none && !bOwnLeave && !bIsSharedMissionClient)
+	else if (GetRole() != "host" && LocalSlot > 0 && IsOutOfMission() && !bOwnLeave && !bIsSharedMissionClient)
 		bLostHost = true; // welcomed, the connection to the host closed on the main menu: PollJoin reconnects
-	if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
+	if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none
+		&& bClientMissionComing && !bHostClosedSession && GetLaunchedPlotMapName() != "" && !class'UR_Settings'.default.bNoMapPreload)
+	{
+		// The host left the Avenger for the mission it launched (it creates it: SuspendServer): open that mission's map now,
+		// its battle waits for the host's history (2.0 #7, UR_MPTacticalGRI).
+		bRejoinPending = true;
+		HostPlace = -1;
+		class'UR_Log'.static.Add("Connection to the host lost on the Avenger after the launch: opening the mission's map in advance");
+		UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(0.5, false, 'PreloadMission');
+	}
+	else if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
 	{
 		// The host left the Avenger (it creates a mission: SuspendServer) or stopped: back to the main menu, join again
 		// (hidden by UR_UITransfer).
 		bRejoinPending = true;
-		TransferKind = 1;
+		TransferKind = bHostClosedSession ? 0 : 1;
 		HostPlace = -1;
-		Say("Connection to the host lost on the Avenger: back to the main menu to join again");
+		Say(bHostClosedSession ? "The host ended the session: back to the main menu"
+			: "Connection to the host lost on the Avenger: back to the main menu to join again");
 		UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(1.0, false, 'ReturnToMainMenu');
 	}
 	if (UR_ClientRuleset(`TACTICALRULES) != none && bIsSharedMissionClient && !bRejoinPending)
@@ -1093,9 +1693,16 @@ function OnConnectionClosed(int ConnectionIdx)
 		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
 			UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
 		bRejoinPending = true;
-		TransferKind = 2;
 		HostPlace = -1;
-		Say("Connection to the host lost: back to the main menu to join again");
+		if (!bHostClosedSession && CanPreloadAvenger() && (bMissionEnded || UR_ClientRuleset(`TACTICALRULES).bMissionEndSeen))
+		{
+			// the mission is over and came from the host's Avenger: the host goes back there (2.0 #8)
+			class'UR_Log'.static.Add("Connection to the host lost after the mission: opening its Avenger in advance");
+			UR_ClientRuleset(`TACTICALRULES).SetTimer(1.0, false, 'PreloadAvenger');
+			return;
+		}
+		TransferKind = bHostClosedSession ? 0 : 2;
+		Say(bHostClosedSession ? "The host ended the session: back to the main menu" : "Connection to the host lost: back to the main menu to join again");
 		UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
 	}
 	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
@@ -1124,6 +1731,13 @@ function ReturnToMenuAfterMissionEnd()
 		return;
 	if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
 		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+	if (CanPreloadAvenger())
+	{
+		class'UR_Log'.static.Add("The host left the mission: opening its Avenger in advance");
+		bRejoinPending = true;
+		UR_ClientRuleset(`TACTICALRULES).SetTimer(1.0, false, 'PreloadAvenger');
+		return;
+	}
 	Say("The host left the mission: back to the main menu (you stay in the co-op session)");
 	UR_ClientRuleset(`TACTICALRULES).SetTimer(2.0, false, 'ReturnToMainMenu');
 }
@@ -1135,18 +1749,17 @@ function OnBackToMainMenu()
 {
 	local array<byte> Params;
 
+	MissionEndPlace = -1;
 	if (bIsStrategyClient)
 	{
 		// Back from the host's Avenger: join the session again (the host will send the mission, or the Avenger again).
 		class'UR_Log'.static.Add("Back to the main menu from the host's Avenger (" $ NumStrategyBlocked $ " change(s) blocked, " $ NumStrategyPartials $ " partial histories received)");
 		bIsStrategyClient = false;
 		bRejoinPending = false;
+		bCameFromAvenger = true; // (the next mission, if any, comes from the Avenger)
 		LocalSlot = -1;
 		Leave();
-		if (JoinAddress != "")
-			StartJoin(JoinAddress $ (JoinPort > 0 ? ":" $ JoinPort : ""));
-		else
-			StartJoin(class'UR_Settings'.static.GetLastJoinAddress());
+		JoinHostAgain();
 		return;
 	}
 	if (!bIsSharedMissionClient)
@@ -1175,15 +1788,35 @@ function OnBackToMainMenu()
 	if (bRejoinPending)
 	{
 		bRejoinPending = false;
-		if (JoinAddress != "")
-			StartJoin(JoinAddress $ (JoinPort > 0 ? ":" $ JoinPort : ""));
-		else
-			StartJoin(class'UR_Settings'.static.GetLastJoinAddress());
+		JoinHostAgain();
 	}
 	else
 	{
 		bJoining = false;
 	}
+}
+
+/// Client, back on the main menu from the host's Avenger or mission: join the host again, unless it ended the session
+/// (it quit the game: UR_Closed): then out of it, the main menu says why (UR_ShellListener).
+function JoinHostAgain()
+{
+	if (bHostClosedSession)
+	{
+		class'UR_Log'.static.Add("The host ended the session: not joining it again");
+		bHostClosedSession = false;
+		bJoining = false;
+		bRejoinPending = false;
+		bCameFromAvenger = false;
+		LocalSlot = 0;
+		PlayerStates.Length = 0;
+		TransferKind = 0;
+		LastSessionMessage = "closed";
+		return;
+	}
+	if (JoinAddress != "")
+		StartJoin(JoinAddress $ (JoinPort > 0 ? ":" $ JoinPort : ""));
+	else
+		StartJoin(class'UR_Settings'.static.GetLastJoinAddress());
 }
 
 /// Host side: the live sync actor of the current tactical world (spawned on demand).
@@ -1204,7 +1837,7 @@ static function UR_HostSync FindHostSync()
 {
 	local UR_HostSync Sync;
 
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HostSync', Sync)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_HostSync', Sync)
 	{
 		return Sync;
 	}
@@ -1470,6 +2103,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			LocalSlot = class'UR_Players'.static.GetInt(RawParams);
 			Say("Welcomed by the host: you are player " $ (LocalSlot + 1));
 			class'UR_ContentCheck'.static.ClientCheck("");
+			SendHistoryBase((bAvengerPreload || PreloadMapName != "") ? RestoreReceivedBase() : -1);
 		}
 	}
 	else if (Command == class'UR_Players'.const.CMD_REFUSED)
@@ -1510,6 +2144,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Players'.static.OnPresent(SenderSlot);
 	}
+	else if (Command == CMD_HISTORY_BASE)
+	{
+		OnClientHistoryBase(SenderSlot, class'UR_Players'.static.GetInt(RawParams));
+	}
 	else if (Command == class'UR_Players'.const.CMD_SUMMARY_SHOWN)
 	{
 		class'UR_Log'.static.Add("Received: the host's mission summary is shown");
@@ -1518,13 +2156,20 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == class'UR_Players'.const.CMD_MISSION_END)
 	{
-		class'UR_Log'.static.Add("Received mission end from the host");
+		MissionEndPlace = RawParams.Length > 0 ? class'UR_Players'.static.GetInt(RawParams) : -1;
+		class'UR_Log'.static.Add("Received mission end from the host (its place now: " $ MissionEndPlace $ ")");
 		OnMissionEnd();
+	}
+	else if (Command == CMD_SAVE_MAP)
+	{
+		OnHostSaveMap(class'UR_Players'.static.GetString(RawParams));
 	}
 	else if (Command == class'UR_Players'.const.CMD_SESSION_CLOSED)
 	{
 		class'UR_Log'.static.Add("The host ended the session");
 		bHostClosedSession = true;
+		if (bIsStrategyClient || bIsSharedMissionClient)
+			OnConnectionClosed(-1); // (it quits the game: not waiting for its connection to drop)
 	}
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{
@@ -1550,6 +2195,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		HostPlace = class'UR_Players'.static.GetInt(RawParams);
 		class'UR_Log'.static.Add("The host is " $ (HostPlace == 0 ? "on its main menu" : (HostPlace == 1 ? "in a mission" : "on its Avenger")));
+		if (bAvengerPreload && HostPlace == 0)
+		{
+			// the Avenger opened in advance, but the host went to its main menu: there too
+			class'UR_Log'.static.Add("Preload: the host is not going back to its Avenger, to the main menu");
+			CancelPreload();
+			bIsStrategyClient = true; // (OnBackToMainMenu joins the host again)
+			class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("disconnect");
+		}
 	}
 	else if (Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT)
 	{
@@ -1604,6 +2257,16 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		if (GetRole() == "host")
 			class'UR_StrategyChanges'.static.OnSquadSlot(SenderSlot, RawParams);
 	}
+	else if (Command == class'UR_HistorySender'.const.CMD_XFER_ACK)
+	{
+		// (2.0, issue #6) a client's count of the history pieces received: no log, it comes every frame of a transfer
+		if (GetRole() == "host" && FindHistorySender() != none)
+			FindHistorySender().OnAckParams(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_HistorySender'.const.CMD_XFER_START)
+	{
+		class'UR_HistoryReceiver'.static.OnTransferStart(RawParams);
+	}
 	else if (Command == class'UR_PlayerPlaces'.const.CMD_PLACE)
 	{
 		if (GetRole() == "host")
@@ -1626,12 +2289,15 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Log'.static.Add("Received load strategy request");
 		bLoadStrategyRequested = true;
+		OnLoadRequest(class'UR_Players'.static.GetInt(RawParams));
 		TryLoadStrategy();
 	}
 	else if (Command == CMD_LOAD_MISSION)
 	{
 		class'UR_Log'.static.Add("Received load mission request");
 		bLoadMissionRequested = true;
+		OnLoadRequest(class'UR_Players'.static.GetInt(RawParams));
+		HelpBoxesFromFrame = RawParams.Length >= 4 ? class'UR_Players'.static.GetInt(RawParams) : 0;
 		TryLoadSharedMission();
 	}
 	else if (Command == CMD_MOVE_REQUEST)
@@ -1724,6 +2390,18 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		{
 			class'UR_Log'.static.Add("Received pong #" $ PingId $ " (unknown ping id)");
 		}
+	}
+	else if (Command == CMD_REQUEST_NEW_HISTORY && GetRole() == "host")
+	{
+		// The changes did not fit a player's base: the game has just queued the whole history, unpaced (lost pieces, 2.0 #9).
+		++NumFullSends;
+		class'UR_Log'.static.Add("History: a player could not apply our changes, the game sends the whole history (paced)");
+		GetOrSpawnHistorySender().TakeOver(0);
+		OnHistorySent(true);
+		if (FindHostSync() != none)
+			FindHostSync().OnFullHistorySent();
+		if (`TACTICALRULES == none)
+			StrategySentStates = `XCOMHISTORY.GetNumGameStates();
 	}
 	else
 	{
@@ -1819,5 +2497,6 @@ defaultproperties
 	ClientGameClass="XComGame.XComMPTacticalGame"
 	ReadyTurnIndex=-2
 	LocalSlot=0
+	MissionEndPlace=-1
 	bForwardActions=true
 }
