@@ -1392,6 +1392,8 @@ function OnHostQuicksave(bool bWasSuccessful)
 function OnHostSaveLoaded(bool bWasSuccessful)
 {
 	class'UR_Log'.static.Add("AUTOTEST host: save read " $ (bWasSuccessful ? "OK" : "FAILED"));
+	if (bWasSuccessful)
+		GetSpike().OnHostLoadingSave(`ONLINEEVENTMGR.SaveNameToID(SaveFile)); // (as the load screen does: UR_UILoadGame)
 	if (!bWasSuccessful)
 	{
 		Fail("host: could not read the save");
@@ -1605,6 +1607,8 @@ function ClientTick()
 			bCheckedAvenger = true;
 			AvClientTime = Elapsed;
 			Pass("client: on the host's Avenger, loaded from its history (" $ `XCOMHISTORY.GetNumGameStates() $ " frames), changes blocked, network errors silenced");
+			if (!class'UR_Settings'.default.bNoMapPreload)
+				Check(Spike.NumSavePreloads == 1, "client: the Avenger opened while the host loaded its save (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
 		}
 		// -FromAvenger: the soldiers the host planned for us on the squad screen arrive (shown in the main menu box;
 		// on the Avenger, the box is not there).
@@ -1637,6 +1641,8 @@ function ClientTick()
 			if (!bLoggedConnectedMP)
 			{
 				bLoggedConnectedMP = true;
+				if (!HostInMission && !class'UR_Settings'.default.bNoMapPreload)
+					Check(Spike.NumSavePreloads == 1, "client: the host's save map opened while the host loaded it (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
 				Info("client: IsMultiPlayerGame once connected, before loading = " $ `XENGINE.IsMultiPlayerGame());
 			}
 			return; // the mission is loading
@@ -1657,7 +1663,7 @@ function ClientTick()
 			}
 		}
 		else if (bJoinedThroughMenu && !Spike.bJoining && Spike.LocalSlot < 0 && Spike.JoinRefusal == ""
-			&& !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+			&& !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection() && Spike.PreloadMapName == "" && !Spike.bAvengerPreload)
 		{
 			// the join gave up (60 s: the host was still loading its save, -HostInMission): join again
 			class'UR_Log'.static.Add("AUTOTEST client: the join gave up, joining again");
@@ -4461,6 +4467,14 @@ function ClientMissionEndTick()
 		NextPhase();
 		return;
 	case 2: // on the main menu, in the session again (the client joins the host's restarted server by itself)
+		if (Spike.PreloadMapName != "" || Spike.bIsSharedMissionClient)
+		{
+			// the host loaded the next save at once: its map opened in advance, the main menu left before its checks
+			Info("mission end: the host's next save came before the main menu's checks, its map opened in advance");
+			MEStep = CampaignEnd ? 5 : 3;
+			NextPhase();
+			return;
+		}
 		if (class'UR_ShellListener'.static.FindBox() == none || WaitTime < 3)
 			return;
 		if ((Spike.LocalSlot <= 0 || !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection()
@@ -4485,6 +4499,8 @@ function ClientMissionEndTick()
 			return;
 		}
 		Pass("mission end: synchronized in the second mission, shared by the host by itself");
+		if (!LoadInMission && !class'UR_Settings'.default.bNoMapPreload)
+			Check(Spike.NumSavePreloads >= 2, "mission end: the second save's map opened while the host loaded it (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
 		MEStep = 4;
 		NextPhase();
 		return;

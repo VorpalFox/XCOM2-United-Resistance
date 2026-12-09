@@ -5,7 +5,8 @@
 //           the Avenger, so the client goes through the main menu to join again (UR_NetSpike.TransferKind, set when
 //           the connection is lost there); the player no longer sees that menu. It goes with the main menu when the
 //           next map loads; UR_ShellListener removes it earlier when the join fails, or when the host is on its
-//           main menu itself (UR_Players.CMD_HOST_PLACE). Nothing to click: the keys do nothing.
+//           main menu itself (UR_Players.CMD_HOST_PLACE). Its Cancel button (or Escape) leaves the session: the main menu
+//           comes back at once (playtest: the host gone, the screen waited for it).
 //---------------------------------------------------------------------------------------
 
 class UR_UITransfer extends UIScreen;
@@ -13,6 +14,8 @@ class UR_UITransfer extends UIScreen;
 var localized string m_strToMission;   // TransferKind 1
 var localized string m_strToAvenger;   // TransferKind 2
 var localized string m_strConnecting;  // the line below
+
+var UIButton CancelButton;
 
 simulated function InitScreen(XComPlayerController InitController, UIMovie InitMovie, optional name InitName)
 {
@@ -36,11 +39,40 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	Line.SetPosition(Movie.UI_RES_X / 2 - 600, Movie.UI_RES_Y / 2 + 10);
 	Line.SetWidth(1200);
 	Line.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(m_strConnecting, eUIState_Normal, 20));
+	CancelButton = Spawn(class'UIButton', self).InitButton('UR_TransferCancel', class'UIDialogueBox'.default.m_strDefaultCancelLabel, OnCancelClicked);
+	CancelButton.SetPosition(Movie.UI_RES_X / 2 - 75, Movie.UI_RES_Y / 2 + 80);
+	CancelButton.SetWidth(150);
 }
 
 simulated function bool OnUnrealCommand(int cmd, int arg)
 {
+	if ((cmd == class'UIUtilities_Input'.const.FXS_KEY_ESCAPE || cmd == class'UIUtilities_Input'.const.FXS_BUTTON_B
+		|| cmd == class'UIUtilities_Input'.const.FXS_R_MOUSE_DOWN)
+		&& CheckInputIsReleaseOrDirectionRepeat(cmd, arg))
+		Cancel();
 	return true; // the main menu under it stays out of reach
+}
+
+simulated function OnCancelClicked(UIButton Button)
+{
+	Cancel();
+}
+
+/// Not waiting for the host any more: out of its session, the main menu shown again.
+simulated function Cancel()
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	class'UR_Log'.static.Add("Transfer: cancelled by the player, leaving the session");
+	if (Spike != none)
+	{
+		Spike.TransferKind = 0;
+		Spike.TransferPolls = 0;
+		Spike.bRejoinPending = false;
+		Spike.LeaveSession();
+	}
+	CloseScreen();
 }
 
 defaultproperties

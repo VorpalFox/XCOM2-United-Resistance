@@ -80,6 +80,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIAfterAction.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UITransfer.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UILoadGame.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIGiveSoldier.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_SoldierBonds.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ReportLink.uc" />
