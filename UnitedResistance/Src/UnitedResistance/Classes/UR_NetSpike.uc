@@ -941,10 +941,22 @@ function HostAutoShare(float DeltaTime)
 	}
 	AutoShareElapsed += DeltaTime;
 	if (AutoShareElapsed < AUTO_SHARE_DELAY || Rules.BuildingLatentGameState || Rules.GetStateName() != 'TurnPhase_UnitActions'
-		|| class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		|| (class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && !IsHostReadingHelp()))
 		return;
 	AutoShareElapsed = 0;
 	ShareMission();
+}
+
+/// Host: a help window is on screen (a modal tutorial box: the "first time" windows of UR_TacticalController, or the
+/// mission's). Its visualization (X2Action_ShowTutorialPopup, no timeout) keeps the visualizer busy until the host
+/// closes it: the players would wait for that click (playtest: a campaign save opened with two of them, the client
+/// stayed on its loading screen). Nothing else plays meanwhile: the mission can be shared.
+static function bool IsHostReadingHelp()
+{
+	local XComPresentationLayer Pres;
+
+	Pres = `PRES;
+	return Pres != none && Pres.IsTutorialBoxShown();
 }
 
 /// Host side, in a tactical mission: send the full history, then ask the clients to load it.

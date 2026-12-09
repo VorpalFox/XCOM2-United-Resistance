@@ -84,6 +84,7 @@ var float QuitDelay;
 
 // Host
 var bool bLoadRequested, bHosting, bMissionReady, bShared, bCheckedWaitScreen, bQuicksaveTested, bHostEndedTurn;
+var bool bHelpBoxOpened;     // host: a help window opened before the first share (it must not hold the share)
 var int NumSharedClients; // clients loading the mission at its first share
 var float AllSyncedTime;  // host: Elapsed when every client was synchronized
 var int CoopStep;         // pause menu / Co-op screen sequence (HostCoopTick, client steps 60-62)
@@ -739,8 +740,18 @@ function HostTick()
 			Info("host: end of the loading screen, a key pressed to start the mission");
 			class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination = true;
 		}
-		if (`TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
+		if (HostInMission && !bHelpBoxOpened && `TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
+		{
+			// Like the "first time" help windows of a campaign save (playtest): open before the players join, the share
+			// must not wait for its click (its visualization keeps the visualizer busy).
+			bHelpBoxOpened = true;
+			class'XComGameStateContext_TutorialBox'.static.AddModalTutorialBoxToHistoryExplicit("Autotest", "A help window open on the host");
+			Info("host: a help window opened before hosting");
+			return;
+		}
+		if (`TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions' && WaitTime > 3
+			&& (bHelpBoxOpened ? `PRES.IsTutorialBoxShown() : !class'XComGameStateVisualizationMgr'.static.VisualizerBusy()))
 		{
 			bMissionReady = true;
 			if (HostInMission)
@@ -779,6 +790,13 @@ function HostTick()
 				Check(CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) == CountSoldiersOf(-1) && CountSoldiersOf(-1) > 0,
 					"host: every soldier is the host's when the mission is shared (" $ CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) $ " of " $ CountSoldiersOf(-1) $ ")");
 			Check(GetSpike().bWaitForPlayers, "host: the host waits for the players at the first share");
+			if (bHelpBoxOpened && `PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none)
+			{
+				Pass("host: the mission was shared with the help window still open");
+				`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox').CloseScreen();
+			}
+			else if (bHelpBoxOpened)
+				Fail("host: the help window was not open any more at the share");
 			NextPhase();
 		}
 		else if (WaitTime > (HostInMission ? 300 : 60))
