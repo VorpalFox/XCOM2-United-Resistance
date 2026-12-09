@@ -544,15 +544,29 @@ static function string GetMapOfCommand(string MapCommand)
 /// UR_PreloadWaiter joins the host again from there; the host's history comes whole (a new one).
 function OnHostSaveMap(string MapName)
 {
-	local bool bOnMainMenu;
+	local bool bOnMainMenu, bInMission;
 
 	bOnMainMenu = `TACTICALRULES == none && !bIsStrategyClient && !bIsSharedMissionClient && !bAvengerPreload && PreloadMapName == "";
-	if (MapName == "" || class'UR_Settings'.default.bNoMapPreload || LocalSlot <= 0 || !(bOnMainMenu || bIsStrategyClient))
+	bInMission = bIsSharedMissionClient && UR_ClientRuleset(`TACTICALRULES) != none;
+	if (MapName == "" || class'UR_Settings'.default.bNoMapPreload || LocalSlot <= 0 || !(bOnMainMenu || bIsStrategyClient || bInMission))
 	{
-		class'UR_Log'.static.Add("The host loads a save ('" $ MapName $ "'): not opened in advance here");
+		class'UR_Log'.static.Add("The host's next map ('" $ MapName $ "'): not opened in advance here");
 		return;
 	}
-	class'UR_Log'.static.Add("The host loads a save: opening its map '" $ MapName $ "' in advance (from " $ (bIsStrategyClient ? "its Avenger" : "the main menu") $ ")");
+	class'UR_Log'.static.Add("The host's next map: opening '" $ MapName $ "' in advance (from " $ (bIsStrategyClient ? "its Avenger" : (bInMission ? "its mission" : "the main menu")) $ ")");
+	if (bInMission)
+	{
+		// the host loads a save from the mission (playtest: players reload after a mistake): leave this one
+		if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
+			UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+		bIsSharedMissionClient = false;
+		bMissionEnded = false;
+		MissionEndPlace = -1;
+		EndTurnReadySlots.Length = 0;
+		PendingClientHackUnitID = 0;
+		OwnedUnitIDs.Length = 0;
+		OwnedUnitOwners.Length = 0;
+	}
 	bIsStrategyClient = false;
 	bRejoinPending = false;
 	bLoadMissionRequested = false;
@@ -717,8 +731,22 @@ function RestartServer()
 /// (PollJoin) once ResumeServer opens it again.
 function SuspendServer()
 {
+	local array<byte> Params;
+	local int Slot;
+
 	if (!bHostingServer || bServerSuspended)
 		return;
+	// The players on their main menu (a new campaign's first mission) open the mission's map now, while we create it
+	// (UR_NetSpike.OnHostSaveMap). Those on the Avenger open it by themselves (2.0 #7).
+	for (Slot = class'UR_Players'.const.HOST_SLOT + 1; Slot < PlayerStates.Length && GetPlotMapName() != "" && !class'UR_Settings'.default.bNoMapPreload; ++Slot)
+	{
+		if (PlayerStates[Slot] != class'UR_Players'.const.STATE_LOBBY)
+			continue;
+		Params.Length = 0;
+		class'UR_Players'.static.AddString(GetPlotMapName(), Params);
+		class'UR_Players'.static.SendToSlot(Slot, CMD_SAVE_MAP, Params);
+		class'UR_Log'.static.Add("Host: player " $ (Slot + 1) $ " told the mission's map '" $ GetPlotMapName() $ "' (it opens it while we create the mission)");
+	}
 	class'UR_Players'.static.SuspendPlayers();
 	GetNetMgr().Disconnect();
 	bServerSuspended = true;

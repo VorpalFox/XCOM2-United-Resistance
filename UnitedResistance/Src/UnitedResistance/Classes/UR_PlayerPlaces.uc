@@ -40,6 +40,7 @@ const NAME_CHARS_PER_LINE = 17;
 const NAME_BOX_ALPHA = 60;
 const NAME_FONT = 22;
 const PLACE_FONT = 20;
+const ACTIVITY_FONT = 16; // the activity after the place, smaller and in italics (playtest)
 const HALO_DIM = 0.45;      // the players' halos breathe: their colour between full and this share of it (the alpha would
 const HALO_PERIOD = 2.0;    // fade the room's title too), in this many seconds
 const NAV_BUTTON_WIDTH = 52; // the navigation help's icon buttons (back, geoscape), moved next to the shortcuts (if Flash gives no width)
@@ -138,8 +139,9 @@ static function int LocalActivity()
 	return ACT_NONE;
 }
 
-/// A place (and activity) in our language: "Armory (Promoting a soldier)".
-static function string PlaceName(int Place, optional int Activity)
+/// A place (and activity) in our language: "Armory (Promoting a soldier)". ActivityFontSize: the activity in that size,
+/// in italics (HTML).
+static function string PlaceName(int Place, optional int Activity, optional int ActivityFontSize)
 {
 	local XComGameState_FacilityXCom Facility;
 	local string Text;
@@ -152,9 +154,11 @@ static function string PlaceName(int Place, optional int Activity)
 		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Place));
 		Text = Facility != none ? Facility.GetMyTemplate().DisplayName : default.m_strAvenger;
 	}
-	if (Activity > ACT_NONE && Activity < ArrayCount(default.m_strActivities) && default.m_strActivities[Activity] != "")
-		Text $= " (" $ default.m_strActivities[Activity] $ ")";
-	return Text;
+	if (Activity <= ACT_NONE || Activity >= ArrayCount(default.m_strActivities) || default.m_strActivities[Activity] == "")
+		return Text;
+	if (ActivityFontSize > 0)
+		return Text $ " <font size='" $ ActivityFontSize $ "'><i>(" $ default.m_strActivities[Activity] $ ")</i></font>";
+	return Text $ " (" $ default.m_strActivities[Activity] $ ")";
 }
 
 //---------------------------------------------------------------------------------------
@@ -372,7 +376,7 @@ static function Draw(UR_NetSpike Spike)
 		NameText.SetCenteredText("<font size='" $ (bTwoLines ? NAME_FONT - 4 : NAME_FONT) $ "' color='#FFFFFF'><b>" $ Label $ "</b></font>");
 		PlaceText.SetHeight(ROW_HEIGHT);
 		PlaceText.SetY(RowY + (ROW_HEIGHT - PLACE_FONT - 8) / 2);
-		PlaceText.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(PlaceName(Spike.PlayerPlaces[Slots[Row]], Spike.PlayerActivities[Slots[Row]]), eUIState_Normal, PLACE_FONT));
+		PlaceText.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(PlaceName(Spike.PlayerPlaces[Slots[Row]], Spike.PlayerActivities[Slots[Row]], ACTIVITY_FONT), eUIState_Normal, PLACE_FONT));
 		NameBox.Show();
 		NameText.Show();
 		PlaceText.Show();

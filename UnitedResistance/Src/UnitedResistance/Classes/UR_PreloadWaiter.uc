@@ -31,6 +31,10 @@ event Tick(float DeltaTime)
 		Spike.bReconnecting = true; // the host is creating the mission (its server closed): the long delay
 		return;
 	}
+	// A connection that closes here (the host's server down while it loads a save) must not make the game send us to the
+	// title screen ("the active gamer profile changed", playtest): StartJoin cleared the game's flag that silences it.
+	if (GetALocalPlayerController() != none)
+		GetALocalPlayerController().bIgnoreNetworkMessages = true;
 	Spike.CheckHistoryDelta(); // (2.0 #9: the host's changes that do not come)
 	JoinState = Spike.PollJoin(DeltaTime);
 	if (JoinState != LastState)

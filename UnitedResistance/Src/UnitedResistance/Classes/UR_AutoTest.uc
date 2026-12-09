@@ -4469,6 +4469,14 @@ function ClientMissionEndTick()
 	switch (MEStep)
 	{
 	case 1: // in the first mission, until the host leaves it
+		if (LoadInMission && Spike.NumSavePreloads >= 2 && !class'UR_ClientRuleset'.static.IsCoopClientActive())
+		{
+			// the host loads the save from the mission: its map opened in advance from ours, no main menu (playtest)
+			Pass("mission end: the host loads a save from the mission, its map opened in advance here (" $ Spike.NumSavePreloads $ " save map(s) opened in advance)");
+			MEStep = 3;
+			NextPhase();
+			return;
+		}
 		if (`TACTICALRULES != none)
 		{
 			// the end's summary comes with the host's (UR_HostSync.CheckSummaryShown), not on a delay
