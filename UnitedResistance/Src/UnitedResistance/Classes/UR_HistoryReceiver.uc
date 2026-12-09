@@ -25,6 +25,8 @@ const GIVE_UP_SECONDS = 60.0; // a transfer that stopped moving: the host went o
 var bool bTracking;
 var int XferId, XferTotal, XferKind;  // XferKind: 0 full history, 1 partial
 var int Count, LastSentCount;
+var int Scanned;                      // InGameData entries already counted in Count (2.0 #73: only the new ones each frame)
+var int LastOffset, LastBunches;      // the last counted entry: if it changed, InGameData changed before it, count again
 var bool bSeenPieces;                 // some of its pieces were in InGameData
 var bool bArrivedSeen;                // a history of the same kind arrived since the last tick
 var float StartTime, ChangeTime;
@@ -34,7 +36,7 @@ static function UR_HistoryReceiver Find()
 {
 	local UR_HistoryReceiver Receiver;
 
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HistoryReceiver', Receiver)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_HistoryReceiver', Receiver)
 		return Receiver;
 	return none;
 }
@@ -78,6 +80,7 @@ function StartTracking(int Id, int Total, int Kind)
 	XferTotal = Total;
 	XferKind = Kind;
 	Count = 0;
+	Scanned = 0;
 	LastSentCount = 0;
 	bSeenPieces = false;
 	bArrivedSeen = false;
@@ -88,8 +91,10 @@ function StartTracking(int Id, int Total, int Kind)
 	CountPieces();
 }
 
-/// This transfer's pieces now in the network manager's InGameData.
-function CountPieces()
+/// This transfer's pieces now in the network manager's InGameData: only the entries added since the last count (up to
+/// 12 000 for a campaign's history, every frame: it slowed the client and its acknowledgements). Everything again if
+/// entries were taken out (bAll, the array shorter, or its last counted entry changed: a history reassembled).
+function CountPieces(optional bool bAll)
 {
 	local XComGameStateNetworkManager NetMgr;
 	local int Idx, Found;
@@ -97,12 +102,22 @@ function CountPieces()
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
 	bFull = XferKind == 0;
-	for (Idx = 0; Idx < NetMgr.InGameData.Length; ++Idx)
+	if (bAll || Scanned > NetMgr.InGameData.Length || (Scanned > 0
+		&& (NetMgr.InGameData[Scanned - 1].BunchOffset != LastOffset || NetMgr.InGameData[Scanned - 1].TotalBunches != LastBunches)))
+		Scanned = 0;
+	Found = Scanned > 0 ? Count : 0;
+	for (Idx = Scanned; Idx < NetMgr.InGameData.Length; ++Idx)
 	{
 		if (NetMgr.InGameData[Idx].TotalBunches != XferTotal)
 			continue;
 		if (bFull ? NetMgr.InGameData[Idx].GameDataType == eGDT_History : NetMgr.InGameData[Idx].GameDataType == eGDT_HistoryDelta)
 			++Found;
+	}
+	Scanned = NetMgr.InGameData.Length;
+	if (Scanned > 0)
+	{
+		LastOffset = NetMgr.InGameData[Scanned - 1].BunchOffset;
+		LastBunches = NetMgr.InGameData[Scanned - 1].TotalBunches;
 	}
 	if (Found > 0)
 		bSeenPieces = true;
@@ -116,7 +131,7 @@ event Tick(float DeltaTime)
 	super.Tick(DeltaTime);
 	if (!bTracking)
 		return;
-	CountPieces();
+	CountPieces(bArrivedSeen);
 	if (bArrivedSeen)
 	{
 		bArrivedSeen = false;

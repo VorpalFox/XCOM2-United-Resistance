@@ -40,12 +40,15 @@ const MAX_IN_FLIGHT = 240;        // with version 1's pace on top of the window:
 const FIRST_ACK_TIMEOUT = 2.0;    // seconds without any acknowledgement at the start of a transfer: go on at BYTES_PER_SECOND
 const STALL_TIMEOUT = 3.0;        // seconds without progress, the window full or everything given: go on without the acknowledgements
 const MISSING_GRACE = 1.0;        // seconds a connected client may stay silent before the window stops waiting for it
+const COMPACT_EVERY = 512;        // pieces given before the given ones are removed from Pending (see PendingHead)
 
 var config int AckWindow;          // 0: DEFAULT_ACK_WINDOW; -1: no acknowledgements, version 1's fixed pace
 var config int MaxBytesPerSecond;  // a ceiling with the acknowledgements, 0: none
 
 var array<XComGameStateNetworkManager.PendingGameData> Pending; // pieces taken out of the queue, in order
 var array<byte> PendingShared;      // per piece: 1 if its transfer goes to every connection (one series for all), 0 one per connection
+var int PendingHead;                // the next piece to give in Pending: the given ones are removed every COMPACT_EVERY
+                                    // pieces, not one by one (each removal shifts the rest: 12 000 pieces for a campaign)
 var float Budget;                   // bytes allowed now at BYTES_PER_SECOND (beyond the window, or without acknowledgements)
 var float CeilingBudget;            // bytes allowed now under MaxBytesPerSecond
 var float StartTime, LastLogTime;
@@ -73,13 +76,16 @@ var float LastTransferSeconds;      // (automated test) the last tracked transfe
 function TakeOver(int QueuedBefore)
 {
 	local XComGameStateNetworkManager NetMgr;
-	local int Idx, Taken, Series, FirstNew;
+	local array<XComGameStateNetworkManager.PendingGameData> Kept;
+	local int Idx, Start, Taken, Series, FirstNew;
 	local byte Shared;
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
 	FirstNew = Pending.Length;
-	Idx = Min(QueuedBefore, NetMgr.OutGameData.Length);
-	while (Idx < NetMgr.OutGameData.Length)
+	Start = Min(QueuedBefore, NetMgr.OutGameData.Length);
+	// The pieces after Start are moved out, the others kept in order; then one removal instead of one per piece
+	// (2.0 #72: about 12 000 removals for a campaign's history, each one shifting the rest of the queue).
+	for (Idx = Start; Idx < NetMgr.OutGameData.Length; ++Idx)
 	{
 		if ((NetMgr.OutGameData[Idx].GameDataType == eGDT_History || NetMgr.OutGameData[Idx].GameDataType == eGDT_HistoryDelta)
 			&& NetMgr.OutGameData[Idx].PendingState == ePDS_NotHandled)
@@ -87,13 +93,18 @@ function TakeOver(int QueuedBefore)
 			if (NetMgr.OutGameData[Idx].BunchOffset == 0)
 				++Series;
 			Pending.AddItem(NetMgr.OutGameData[Idx]);
-			NetMgr.OutGameData.Remove(Idx, 1);
 			++Taken;
 		}
 		else
 		{
-			++Idx;
+			Kept.AddItem(NetMgr.OutGameData[Idx]);
 		}
+	}
+	if (Taken > 0)
+	{
+		NetMgr.OutGameData.Remove(Start, NetMgr.OutGameData.Length - Start);
+		for (Idx = 0; Idx < Kept.Length; ++Idx)
+			NetMgr.OutGameData.AddItem(Kept[Idx]);
 	}
 	// One send makes one series for every connection, or one series per connection: the native code is not readable.
 	// Several series from one send mean one per connection; the clients' acknowledgements are read accordingly.
@@ -106,8 +117,14 @@ function TakeOver(int QueuedBefore)
 		Budget = 0;
 	}
 	TotalPieces += Taken;
-	class'UR_Log'.static.Add("HistorySender: " $ Taken $ " history pieces taken over in " $ Series $ " series (" $ Pending.Length $ " waiting), "
+	class'UR_Log'.static.Add("HistorySender: " $ Taken $ " history pieces taken over in " $ Series $ " series (" $ NumWaiting() $ " waiting), "
 		$ (UseAcks() ? "acknowledged window of " $ GetWindow() $ " pieces" : "sending at " $ int(BYTES_PER_SECOND / 1000) $ " KB/s"));
+}
+
+/// Pieces taken over and not given yet.
+function int NumWaiting()
+{
+	return Pending.Length - PendingHead;
 }
 
 function bool UseAcks()
@@ -125,26 +142,27 @@ event Tick(float DeltaTime)
 	local XComGameStateNetworkManager NetMgr;
 
 	super.Tick(DeltaTime);
-	if (Pending.Length == 0 && !bInTransfer)
+	if (NumWaiting() == 0 && !bInTransfer)
 		return;
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
 	if (!NetMgr.HasConnections())
 	{
-		class'UR_Log'.static.Add("HistorySender: no connection any more, " $ Pending.Length $ " pieces dropped");
+		class'UR_Log'.static.Add("HistorySender: no connection any more, " $ NumWaiting() $ " pieces dropped");
 		Pending.Length = 0;
 		PendingShared.Length = 0;
+		PendingHead = 0;
 		bInTransfer = false;
 		GivenPieces = TotalPieces;
 		return;
 	}
 	if (bInTransfer)
 		UpdateTransfer();
-	if (!bInTransfer && Pending.Length > 0)
+	if (!bInTransfer && NumWaiting() > 0)
 		StartTransfer();
 	if (bInTransfer)
 		GivePieces(DeltaTime);
 
-	if (Pending.Length > 0 && WorldInfo.RealTimeSeconds - LastLogTime > 5)
+	if (NumWaiting() > 0 && WorldInfo.RealTimeSeconds - LastLogTime > 5)
 	{
 		LastLogTime = WorldInfo.RealTimeSeconds;
 		class'UR_Log'.static.Add("HistorySender: " $ GivenPieces $ "/" $ TotalPieces $ " pieces given (transfer #" $ XferId $ ": " $ XferGiven $ " given, "
@@ -163,14 +181,14 @@ function StartTransfer()
 	bInTransfer = true;
 	// The series runs up to the next piece that starts one (BunchOffset 0).
 	XferTotal = 1;
-	while (XferTotal < Pending.Length && Pending[XferTotal].BunchOffset != 0)
+	while (XferTotal < NumWaiting() && Pending[PendingHead + XferTotal].BunchOffset != 0)
 		++XferTotal;
 	XferGiven = 0;
 	XferAcked = 0;
 	XferBytes = 0;
-	bXferShared = PendingShared[0] == 1;
+	bXferShared = PendingShared[PendingHead] == 1;
 	// A series cut in the middle (should not happen: TakeOver takes whole sends) is not counted: fixed pace.
-	bXferPaced = !UseAcks() || Pending[0].BunchOffset != 0 || XferTotal != Pending[0].TotalBunches;
+	bXferPaced = !UseAcks() || Pending[PendingHead].BunchOffset != 0 || XferTotal != Pending[PendingHead].TotalBunches;
 	bXferTracked = !bXferPaced && XferTotal > GetWindow();
 	XferStartTime = WorldInfo.RealTimeSeconds;
 	XferProgressTime = XferStartTime;
@@ -190,7 +208,7 @@ function StartTransfer()
 	{
 		class'UR_Players'.static.AddInt(XferId, Params);
 		class'UR_Players'.static.AddInt(XferTotal, Params);
-		class'UR_Players'.static.AddInt(Pending[0].GameDataType == eGDT_History ? 0 : 1, Params);
+		class'UR_Players'.static.AddInt(Pending[PendingHead].GameDataType == eGDT_History ? 0 : 1, Params);
 		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_XFER_START, Params);
 	}
 	else if (bXferPaced)
@@ -334,7 +352,7 @@ function EndTransfer(bool bAcknowledged)
 		if (AutoTest != none)
 			AutoTest.Info("history " $ Summary);
 	}
-	if (Pending.Length == 0)
+	if (NumWaiting() == 0)
 		class'UR_Log'.static.Add("HistorySender: all " $ TotalPieces $ " pieces given to the network in " $ int(WorldInfo.RealTimeSeconds - StartTime) $ " s");
 }
 
@@ -348,9 +366,9 @@ function GivePieces(float DeltaTime)
 	if (bXferPaced)
 	{
 		Budget = FMin(Budget + DeltaTime * BYTES_PER_SECOND, BYTES_PER_SECOND * 0.25);
-		while (XferGiven < XferTotal && Pending.Length > 0 && Budget > 0 && NetMgr.OutGameData.Length < MAX_QUEUED)
+		while (XferGiven < XferTotal && NumWaiting() > 0 && Budget > 0 && NetMgr.OutGameData.Length < MAX_QUEUED)
 		{
-			Budget -= Pending[0].GameStateRaw.Length;
+			Budget -= Pending[PendingHead].GameStateRaw.Length;
 			GiveOne(NetMgr);
 		}
 		return;
@@ -364,27 +382,32 @@ function GivePieces(float DeltaTime)
 	Budget = FMin(Budget + DeltaTime * BYTES_PER_SECOND, BYTES_PER_SECOND * 0.25);
 	if (MaxBytesPerSecond > 0)
 		CeilingBudget = FMin(CeilingBudget + DeltaTime * MaxBytesPerSecond, MaxBytesPerSecond * 0.25);
-	while (XferGiven < XferTotal && Pending.Length > 0 && XferGiven - XferAcked < InFlightCap && NetMgr.OutGameData.Length < InFlightCap
+	while (XferGiven < XferTotal && NumWaiting() > 0 && XferGiven - XferAcked < InFlightCap && NetMgr.OutGameData.Length < InFlightCap
 		&& (MaxBytesPerSecond <= 0 || CeilingBudget > 0))
 	{
 		if (XferGiven - XferAcked >= WindowSize)
 		{
 			if (Budget <= 0)
 				break;
-			Budget -= Pending[0].GameStateRaw.Length;
+			Budget -= Pending[PendingHead].GameStateRaw.Length;
 		}
 		if (MaxBytesPerSecond > 0)
-			CeilingBudget -= Pending[0].GameStateRaw.Length;
+			CeilingBudget -= Pending[PendingHead].GameStateRaw.Length;
 		GiveOne(NetMgr);
 	}
 }
 
 function GiveOne(XComGameStateNetworkManager NetMgr)
 {
-	XferBytes += Pending[0].GameStateRaw.Length;
-	NetMgr.OutGameData.AddItem(Pending[0]);
-	Pending.Remove(0, 1);
-	PendingShared.Remove(0, 1);
+	XferBytes += Pending[PendingHead].GameStateRaw.Length;
+	NetMgr.OutGameData.AddItem(Pending[PendingHead]);
+	++PendingHead;
+	if (PendingHead == Pending.Length || PendingHead >= COMPACT_EVERY)
+	{
+		Pending.Remove(0, PendingHead);
+		PendingShared.Remove(0, PendingHead);
+		PendingHead = 0;
+	}
 	++GivenPieces;
 	++XferGiven;
 }
@@ -392,7 +415,7 @@ function GiveOne(XComGameStateNetworkManager NetMgr)
 /// (automated test, UR_NetSpike) Pieces still waiting, or a transfer not yet received by every client.
 function bool IsSending()
 {
-	return Pending.Length > 0 || bInTransfer;
+	return NumWaiting() > 0 || bInTransfer;
 }
 
 defaultproperties

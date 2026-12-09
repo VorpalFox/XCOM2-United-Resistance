@@ -71,7 +71,7 @@ Limits:
 ## Pitfalls
 
 - **Global enum values**: the values of any enum of the game are visible everywhere, case-insensitively, and win over a constant of the same name. Our `STATE_READY` was worth 1 (`TcpLink.STATE_Ready`) inside its class. Before naming a constant, search for the name in the game's sources.
-- **No actor reference in an object that outlives the map** (`UR_NetSpike`, the DLCInfo, every `UIScreenListener`): the old map can then not be freed, and the game crashes ("World … not cleaned up by garbage collection"). Find actors and screens again at each call (`AllActors`, `GetFirstInstanceOf`, `GetChildByName`), and set timers on the screen itself.
+- **No actor reference in an object that outlives the map** (`UR_NetSpike`, the DLCInfo, every `UIScreenListener`): the old map can then not be freed, and the game crashes ("World … not cleaned up by garbage collection"). Find actors and screens again at each call (`DynamicActors`, which skips the static actors of the map, `GetFirstInstanceOf`, `GetChildByName`), and set timers on the screen itself.
 - **`ModClassOverrides` apply to the exact class the game creates**, not to its subclasses. The multiplayer game creates `XComMPTacticalController`, so overriding `XComTacticalController` does not reach it. A comment after the `[Engine.Engine]` header silently disables every override.
 - **`ScreenStack.GetScreen(class'X')` finds the exact class only.** An overridden screen is no longer found by the game code that looks it up this way. Search the game for `GetScreen(class'X')` before overriding a screen. In the mod, always use `GetFirstInstanceOf`.
 - **Input during a replay**: `SetInputState` does nothing while `bInReplay` is true; the client forces it.

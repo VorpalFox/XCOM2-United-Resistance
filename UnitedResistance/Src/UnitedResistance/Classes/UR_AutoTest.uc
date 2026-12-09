@@ -762,6 +762,7 @@ function HostTick()
 			}
 			class'UR_Log'.static.Add("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")");
 			CheckRuleOverrides();
+			Check(IsOurModEntryCached(), "host: our mod entry found in the event manager's list (FindNetSpike without a copy, 2.0 #78)");
 			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active in the mission (solo rules restored)");
 			if (FromAvenger)
 			{
@@ -5099,4 +5100,18 @@ static function int FindTurnBegin(int AfterIndex, bool bXCom)
 static function UR_NetSpike GetSpike()
 {
 	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+}/// FindNetSpike reads the event manager's own list (2.0 #78): our entry must be in it, with the spike.
+static function bool IsOurModEntryCached()
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < `ONLINEEVENTMGR.m_cachedDLCInfos.Length; ++Idx)
+	{
+		if (X2DownloadableContentInfo_UnitedResistance(`ONLINEEVENTMGR.m_cachedDLCInfos[Idx]) != none
+			&& X2DownloadableContentInfo_UnitedResistance(`ONLINEEVENTMGR.m_cachedDLCInfos[Idx]).NetSpike != none)
+			return true;
+	}
+	return false;
 }
+
+

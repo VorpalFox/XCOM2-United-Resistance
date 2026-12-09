@@ -803,7 +803,7 @@ function OnHostLeftMission(optional bool bOnlyIfShared)
 		return;
 	}
 	class'UR_Players'.static.StartRollCall();
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_ServerProbe', Probe)
 		return; // already probing on this map
 	bHeardFromClient = false; // a flag, not a time: RealTimeSeconds starts again from 0 on each map (measured)
 	if (class'WorldInfo'.static.GetWorldInfo().Spawn(class'UR_ServerProbe') == none)
@@ -1119,7 +1119,7 @@ function HostStrategyTick(float DeltaTime)
 	if (!bHostingServer || bServerSuspended || `TACTICALRULES != none || GetRole() != "host")
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_ServerProbe', Probe)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_ServerProbe', Probe)
 		return; // the server may be restarted: wait for the check
 	if (GetOrSpawnHistorySender().IsSending())
 		return;
@@ -1367,7 +1367,7 @@ static function UR_HistorySender FindHistorySender()
 {
 	local UR_HistorySender Sender;
 
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HistorySender', Sender)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_HistorySender', Sender)
 		return Sender;
 	return none;
 }
@@ -1809,7 +1809,7 @@ static function UR_HostSync FindHostSync()
 {
 	local UR_HostSync Sync;
 
-	foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'UR_HostSync', Sync)
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_HostSync', Sync)
 	{
 		return Sync;
 	}
