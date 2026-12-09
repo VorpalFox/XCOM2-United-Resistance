@@ -46,9 +46,9 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-Clients 2` or `3` | 3 or 4 players. Players 3 and 4 play a short scenario. |
 | `-Latecomer` | One more client joins during the mission. |
 | `-HostInMission` | The host loads the save first, then hosts from the mission (`URHost`) with a help window open: the players get the mission without waiting for its click, and see it once loaded. |
-| `-MissionEnd` | The host leaves the mission; the clients go back to the menu, still in the session; a second mission is shared. |
-| `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission. |
-| `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission: the host wins it and goes back to the Avenger, and the clients follow. |
+| `-MissionEnd` | The host leaves the mission; the clients go back to the menu, still in the session; the host loads the save again, the clients open its map meanwhile. |
+| `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission; the clients open its map from theirs. |
+| `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission save (`-SaveFile`; `save_UR_Test` is a skirmish): the host wins it and goes back to the Avenger, and the clients follow. |
 | `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, the squad screen, a mission, the way back. |
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
 | `-ReportSpike` | Bug reports, the host's game alone. It needs the test server `tools/reports/test_server.py` started first; with `-ReportToWorker`, the real report server instead. Checks: the question after a crash, the history serialized and sent, the consent, the form, the report sent, and the game reopened from the history. |
