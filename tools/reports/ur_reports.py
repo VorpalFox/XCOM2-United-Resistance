@@ -14,10 +14,13 @@ issues. Only the description and a summary go into the public issue: the logs an
     python3 ur_reports.py reject <id>      keeps it aside, no issue
 
 Standard library only; `gh` (GitHub CLI) for approve. Config: ~/.config/ur-reports/config.json (mode 600).
-Reports: ~/ur-reports/{pending,approved,rejected}/<id>/ (report.bin, summary.json, description.txt, log.txt, history.urh).
+Reports: ~/ur-reports/{pending,approved,rejected}/<id>/ (report.bin, summary.json, description.txt, log.txt, history.urh,
+picture.png).
 
-Report format "URR1" (UR_BugReport.uc): "URR1", then three sections, each a 4-byte little-endian length and its bytes:
-the summary (JSON, UTF-8), the mod's log (UTF-8), the game's history ("URH1", may be empty).
+Report format "URR1" (UR_BugReport.uc): "URR1", then four sections, each a 4-byte little-endian length and its bytes:
+the summary (JSON, UTF-8), the mod's log (UTF-8), the game's history ("URH1", may be empty), a picture of the game
+("URI1", width and height as 4-byte little-endian ints, then RGB bytes, rows from the top; may be empty). Reports of
+mods before 2.2 have no fourth section.
 """
 
 import getpass
@@ -30,6 +33,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 
 CONFIG = Path.home() / ".config" / "ur-reports" / "config.json"
@@ -67,12 +71,34 @@ def sections(data):
     if data[:4] != b"URR1":
         raise ValueError("not a URR1 report")
     pos, parts = 4, []
-    for _ in range(3):
+    for index in range(4):
+        if index == 3 and pos >= len(data):  # (before 2.2: no picture)
+            parts.append(b"")
+            break
         (length,) = struct.unpack_from("<I", data, pos)
         pos += 4
         parts.append(data[pos:pos + length])
         pos += length
     return parts
+
+
+def picture_png(picture):
+    """The report's picture section ("URI1", width, height, RGB rows) as PNG bytes, or None."""
+    if picture[:4] != b"URI1":
+        return None
+    width, height = struct.unpack_from("<II", picture, 4)
+    pixels = picture[12:]
+    if width <= 0 or height <= 0 or len(pixels) != width * height * 3:
+        raise ValueError(f"picture of {len(pixels)} bytes for {width}x{height}")
+    stride = width * 3
+    raw = b"".join(b"\x00" + pixels[row * stride:(row + 1) * stride] for row in range(height))
+
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body
+                + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
 def fetch():
@@ -90,13 +116,16 @@ def fetch():
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "report.bin").write_bytes(data)
         try:
-            summary, log, history = sections(data)
+            summary, log, history, picture = sections(data)
             info = json.loads(summary.decode("utf-8", "replace"))
             (folder / "summary.json").write_text(json.dumps(info, indent=2, ensure_ascii=False))
             (folder / "description.txt").write_text(info.get("description", ""))
             (folder / "log.txt").write_bytes(log)
             if history:
                 (folder / "history.urh").write_bytes(history)
+            png = picture_png(picture)
+            if png:
+                (folder / "picture.png").write_bytes(png)
         except (ValueError, struct.error, json.JSONDecodeError) as error:
             (folder / "error.txt").write_text(f"Could not read the report: {error}\n")
         request(config, "DELETE", "/reports/" + rid)
@@ -118,7 +147,8 @@ def list_reports():
         info = summary_of(folder)
         description = (info.get("description") or "(no description)").splitlines()[0][:70]
         print(f"{folder.name}  {info.get('role', '?'):6}  {info.get('version', '?'):10}  "
-              f"{'history' if (folder / 'history.urh').exists() else '       '}  {description}")
+              f"{'history' if (folder / 'history.urh').exists() else '       '}  "
+              f"{'picture' if (folder / 'picture.png').exists() else '       '}  {description}")
 
 
 def find(rid):

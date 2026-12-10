@@ -368,6 +368,7 @@ function ReportSpikeTick(Actor Runner)
 		}
 		class'UR_Settings'.static.SetReportConsent(false);
 		Spike.LastReportResult = "";
+		Spike.LastReportPicture = "";
 		class'UR_BugReport'.static.Open();
 		Step = 10;
 		NextPhase();
@@ -422,6 +423,8 @@ function ReportSpikeTick(Actor Runner)
 		}
 		Check(InStr(Spike.LastReportResult, "sent OK") == 0, "report: sent with the game's history, the server answered (" $ Spike.LastReportResult
 			$ ", " $ int(WaitTime) $ " s; " $ Spike.RecentLog.Length $ " log lines kept)");
+		Check(InStr(Spike.LastReportPicture, "x") > 0 && InStr(Spike.LastReportPicture, "failed") < 0,
+			"report: a picture of the game goes with it (" $ Spike.LastReportPicture $ ")");
 		Step = 13;
 		NextPhase();
 		return;

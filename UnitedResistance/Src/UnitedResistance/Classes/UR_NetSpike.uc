@@ -112,6 +112,7 @@ var bool bLastGameChecked;            // the first main menu checked whether the
 var string LastGameStopped;           // where it stopped, "" if it did not (UR_BugReport.CheckLastGame)
 var float QuitClickTime;              // the pause menu's quit was clicked (UR_BugReport.QuitClicked)
 var string LastReportResult;          // (automated test) the last report's outcome
+var string LastReportPicture;         // (automated test) the last report's picture ("960x540", "failed: ...", "no")
 var array<string> BondConfirms;      // host: first-bond confirmations, "soldier|soldier|player slot" (UR_SoldierBonds)
 var int NumBondsFormed;               // host: bonds formed through UR_SoldierBonds
 var int NumBondNotices;               // client: bond notices received from the host

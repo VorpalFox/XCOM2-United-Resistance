@@ -86,7 +86,7 @@
 
 ## 🐞 Found a bug?
 
-Click **REPORT A BUG**, in the main menu box or in the pause menu's **Co-op** screen. Write a line if you like, then confirm. Still in the game where it happened? Tick the box: the report then carries this game's state, so we can reopen it. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
+Click **REPORT A BUG**, in the main menu box or in the pause menu's **Co-op** screen. Write a line if you like, then confirm. Still in the game where it happened? Tick the box: the report then carries this game's state, so we can reopen it, and a picture of the game's scene. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
 ## 🗺️ Coming next
 
