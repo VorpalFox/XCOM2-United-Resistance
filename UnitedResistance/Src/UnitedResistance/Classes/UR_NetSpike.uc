@@ -192,6 +192,7 @@ var int ClientPlaceSent;               // client: our place as sent to the host
 var int ClientActivitySent;            // client: our activity as sent to the host
 var bool bHudButtonsMoved;              // the geoscape's and back buttons moved to the middle (UR_PlayerPlaces.MoveHudButtons)
 var array<int> HaloRooms;               // the rooms' overlays lit in a player's colour (UR_PlayerPlaces, by RoomMapIndex)
+var array<name> StaleScreens;           // strategy screens changed by the other side while hidden: refreshed on their return (#75)
 var string PlacesDrawKey;               // what the players' list shows (UR_PlayerPlaces.Draw): drawn again when it changes (#71)
 var float LastHaloTime;                 // RealTimeSeconds of the halos' last breath (UR_PlayerPlaces.DrawHalos, HALO_INTERVAL)
 var int NumPlacesReceived;             // client: place lists received (tests)

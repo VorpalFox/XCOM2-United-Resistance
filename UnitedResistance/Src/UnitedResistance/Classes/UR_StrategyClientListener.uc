@@ -69,6 +69,8 @@ event OnInit(UIScreen Screen)
 
 event OnReceiveFocus(UIScreen Screen)
 {
+	if (IsStrategyClient() || IsCoopHost())
+		RefreshIfStale(Screen);
 	if (IsStrategyClient())
 		ApplyTo(Screen);
 }
@@ -747,79 +749,43 @@ static function RefreshArmoryScreens()
 /// Reactivity (playtest of 2026-12-04): the other side changed the campaign (client: a partial history of the host;
 /// host: a change of a client applied), the open screens of the strategy show it now, without leaving and coming back.
 /// Each screen rebuilt by its own function of the game, from the latest states (its copy of the Avenger HQ read again),
-/// its list keeping its selection. Not refreshed: the squad screens (done apart). Customization: see RefreshCustomization.
+/// its list keeping its selection. A hidden screen is only marked, refreshed as it gets the focus back (#75). Not
+/// refreshed: the squad screens (done apart). Customization: see RefreshCustomization.
 static function RefreshOpenScreens()
 {
 	local XComHQPresentationLayer Pres;
+	local UR_NetSpike Spike;
 	local UIScreen Screen;
-	local UIList List;
-	local int Idx, Selected, NumRefreshed;
+	local int Idx, NumRefreshed;
 
 	Pres = XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres);
 	if (Pres == none)
 		return;
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (RefreshCustomization(Pres))
 		++NumRefreshed;
 	NumRefreshed += RefreshArmoryPawns(Pres);
+	// (the marks of screens closed while hidden dropped)
+	for (Idx = Spike != none ? Spike.StaleScreens.Length - 1 : -1; Idx >= 0; --Idx)
+	{
+		if (!IsInStack(Pres, Spike.StaleScreens[Idx]))
+			Spike.StaleScreens.Remove(Idx, 1);
+	}
 	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
 	{
 		Screen = Pres.ScreenStack.Screens[Idx];
 		if (Screen == none || !Screen.bIsInited)
 			continue;
-		List = none;
-		if (UIArmory(Screen) != none)
+		// A hidden screen: marked, refreshed when it gets the focus back (OnReceiveFocus, #75). (Its name: no reference
+		// to the map's actors in UR_NetSpike.)
+		if (!Screen.bIsVisible && Screen != Pres.ScreenStack.GetCurrentScreen() && Spike != none && IsRefreshable(Screen))
 		{
-			RefreshArmoryScreen(Screen);
-		}
-		else if (UIAfterAction(Screen) != none)
-		{
-			// promotions made by the other side (B2); its pawns are kept (made only once)
-			UIAfterAction(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-			UIAfterAction(Screen).UpdateData();
-		}
-		else if (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
-			|| UIInventory_Storage(Screen) != none))
-		{
-			// research, proving ground, engineering, storage
-			List = UIInventory(Screen).List;
-			Selected = List != none ? List.SelectedIndex : -1;
-			UIInventory(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ(true);
-			if (UISimpleCommodityScreen(Screen) != none)
-				UISimpleCommodityScreen(Screen).GetItems();
-			UIInventory(Screen).PopulateData();
-		}
-		else if (UIRecruitSoldiers(Screen) != none)
-		{
-			List = UIRecruitSoldiers(Screen).List;
-			Selected = List != none ? List.SelectedIndex : -1;
-			UIRecruitSoldiers(Screen).UpdateData();
-		}
-		else if (UIPersonnel(Screen) != none)
-		{
-			List = UIPersonnel(Screen).m_kList;
-			Selected = List != none ? List.SelectedIndex : -1;
-			UIPersonnel(Screen).RefreshData();
-		}
-		else if (UIFacilityGrid(Screen) != none)
-		{
-			UIFacilityGrid(Screen).UpdateData(); // the rooms (a facility built by the other side: playtest 3)
-		}
-		else if (UIFacility_Powercore(Screen) != none)
-		{
-			UIFacility_Powercore(Screen).UpdateData(); // the labs: the research in progress (C4)
-			UIFacility(Screen).RealizeStaffSlots();
-		}
-		else if (UIFacility(Screen) != none)
-		{
-			UIFacility(Screen).RealizeStaffSlots();
-		}
-		else
-		{
+			if (Spike.StaleScreens.Find(Screen.Name) == INDEX_NONE)
+				Spike.StaleScreens.AddItem(Screen.Name);
 			continue;
 		}
-		if (List != none && Selected >= 0 && Selected < List.ItemCount)
-			List.SetSelectedIndex(Selected);
-		++NumRefreshed;
+		if (RefreshScreen(Screen))
+			++NumRefreshed;
 	}
 	if (Pres.m_kAvengerHUD != none && Pres.m_kAvengerHUD.bIsInited)
 	{
@@ -828,10 +794,108 @@ static function RefreshOpenScreens()
 		if (Pres.m_kAvengerHUD.Shortcuts != none && Pres.m_kAvengerHUD.Shortcuts.bIsInited)
 			Pres.m_kAvengerHUD.Shortcuts.UpdateCategories();
 	}
-	if (NumRefreshed > 0 && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() != none)
-		++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumScreenRefreshes;
+	if (NumRefreshed > 0 && Spike != none)
+		++Spike.NumScreenRefreshes;
 	if (NumRefreshed > 0)
 		class'UR_Log'.static.Add("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed");
+}
+
+/// A screen of that name in the stack.
+static function bool IsInStack(XComHQPresentationLayer Pres, name ScreenName)
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (Pres.ScreenStack.Screens[Idx] != none && Pres.ScreenStack.Screens[Idx].Name == ScreenName)
+			return true;
+	}
+	return false;
+}
+
+/// A screen RefreshScreen redraws.
+static function bool IsRefreshable(UIScreen Screen)
+{
+	return UIArmory(Screen) != none || UIAfterAction(Screen) != none || UIRecruitSoldiers(Screen) != none || UIPersonnel(Screen) != none
+		|| UIFacilityGrid(Screen) != none || UIFacility(Screen) != none
+		|| (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
+			|| UIInventory_Storage(Screen) != none));
+}
+
+/// One open screen redrawn from the latest history (the other side's change); false if it is not one we redraw.
+static function bool RefreshScreen(UIScreen Screen)
+{
+	local UIList List;
+	local int Selected;
+
+	if (UIArmory(Screen) != none)
+	{
+		RefreshArmoryScreen(Screen);
+	}
+	else if (UIAfterAction(Screen) != none)
+	{
+		// promotions made by the other side (B2); its pawns are kept (made only once)
+		UIAfterAction(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		UIAfterAction(Screen).UpdateData();
+	}
+	else if (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
+		|| UIInventory_Storage(Screen) != none))
+	{
+		// research, proving ground, engineering, storage
+		List = UIInventory(Screen).List;
+		Selected = List != none ? List.SelectedIndex : -1;
+		UIInventory(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ(true);
+		if (UISimpleCommodityScreen(Screen) != none)
+			UISimpleCommodityScreen(Screen).GetItems();
+		UIInventory(Screen).PopulateData();
+	}
+	else if (UIRecruitSoldiers(Screen) != none)
+	{
+		List = UIRecruitSoldiers(Screen).List;
+		Selected = List != none ? List.SelectedIndex : -1;
+		UIRecruitSoldiers(Screen).UpdateData();
+	}
+	else if (UIPersonnel(Screen) != none)
+	{
+		List = UIPersonnel(Screen).m_kList;
+		Selected = List != none ? List.SelectedIndex : -1;
+		UIPersonnel(Screen).RefreshData();
+	}
+	else if (UIFacilityGrid(Screen) != none)
+	{
+		UIFacilityGrid(Screen).UpdateData(); // the rooms (a facility built by the other side: playtest 3)
+	}
+	else if (UIFacility_Powercore(Screen) != none)
+	{
+		UIFacility_Powercore(Screen).UpdateData(); // the labs: the research in progress (C4)
+		UIFacility(Screen).RealizeStaffSlots();
+	}
+	else if (UIFacility(Screen) != none)
+	{
+		UIFacility(Screen).RealizeStaffSlots();
+	}
+	else
+	{
+		return false;
+	}
+	if (List != none && Selected >= 0 && Selected < List.ItemCount)
+		List.SetSelectedIndex(Selected);
+	return true;
+}
+
+/// A screen marked stale while hidden (RefreshOpenScreens) redrawn as it gets the focus back.
+static function RefreshIfStale(UIScreen Screen)
+{
+	local UR_NetSpike Spike;
+	local int Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Idx = Spike != none ? Spike.StaleScreens.Find(Screen.Name) : INDEX_NONE;
+	if (Idx == INDEX_NONE)
+		return;
+	Spike.StaleScreens.Remove(Idx, 1);
+	if (Screen.bIsInited && RefreshScreen(Screen))
+		class'UR_Log'.static.Add("Reactivity: " $ Screen.Class.Name $ " refreshed as it came back (changed while hidden)");
 }
 
 /// Reactivity (2.0 #10): a soldier of another player whose look that player changed. The armory screens showing it make
