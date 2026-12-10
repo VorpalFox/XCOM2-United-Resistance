@@ -62,7 +62,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 
 The script's header (`tools/autotest.ps1`) describes every option, and `UR_AutoTest.uc` the steps and their checks.
 
-**The pre-release series**, `tools/autotest_all.ps1`, runs one scenario after the other (about an hour and a half) and prints one report: each scenario's status, its counts, and its failures. It keeps, per scenario, the script's output and every game's whole `Launch.log` (`-OutDir`, a new folder in `%TEMP%` by default), and exits with 1 if anything failed. `-Only Standard,FromAvenger` runs some of them. It needs these saves in the host's `SaveData` folder (other names with `-Saves`):
+**The pre-release series**, `tools/autotest_all.ps1`, runs one scenario after the other (75 minutes for its 14 scenarios at version 2.1) and prints one report: each scenario's status, its counts, and its failures. It keeps, per scenario, the script's output and every game's whole `Launch.log` (`-OutDir`, a new folder in `%TEMP%` by default), and exits with 1 if anything failed. `-Only Standard,FromAvenger` runs some of them. It needs these saves in the host's `SaveData` folder (other names with `-Saves`):
 
 | Save | Scenarios |
 |---|---|
