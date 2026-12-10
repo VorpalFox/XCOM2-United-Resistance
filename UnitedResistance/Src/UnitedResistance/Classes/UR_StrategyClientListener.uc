@@ -33,6 +33,7 @@ var localized string m_strOtherPlayer; // a soldier of another player (greyed in
 // arrows at the bottom), the controls greyed for the previous one are given back (measured: they looked active, stayed blocked).
 var array<string> ArmoryScreenNames;
 var array<int> ArmoryUnitIDs;
+var float LastPollTime; // Poll: every screen has its timer, the work done once per POLL_INTERVAL (#74)
 var name FilledSquadScreen; // host: the squad screen whose slots were given to their players (FillSlotsWithOwners)
 
 
@@ -76,11 +77,17 @@ event OnReceiveFocus(UIScreen Screen)
 function Poll()
 {
 	local XComPlayerController PC;
+	local float Now;
 	local int Idx;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none || PC.Pres == none)
 		return;
+	// (each screen's timer calls this: N screens, N walks of the N screens every POLL_INTERVAL before #74)
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (Now >= LastPollTime && Now - LastPollTime < POLL_INTERVAL * 0.8)
+		return;
+	LastPollTime = Now;
 	class'UR_Effect_Suppression'.static.SyncDescriptionValue(); // (audit S3: the description's suppression penalty)
 	if (IsCoopHost())
 	{
@@ -94,7 +101,16 @@ function Poll()
 	if (!IsStrategyClient())
 		return;
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		// (a hidden screen: done again when it gets the focus back, OnReceiveFocus; its line hidden: #74)
+		if (PC.Pres.ScreenStack.Screens[Idx] != none && !PC.Pres.ScreenStack.Screens[Idx].bIsVisible
+			&& PC.Pres.ScreenStack.Screens[Idx] != PC.Pres.ScreenStack.GetCurrentScreen())
+		{
+			HideOurLines(PC.Pres.ScreenStack.Screens[Idx]);
+			continue;
+		}
 		ApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
+	}
 	UpdateDismissButton(XComHQPresentationLayer(PC.Pres));
 	UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
 	class'UR_BugReport'.static.MarkSharedGame("Avenger (client)");
@@ -1072,7 +1088,7 @@ function UpdateJoinButton(UIScreen Screen)
 	local string Text;
 	local bool bShow, bWaitLaunch;
 
-	Line = UIText(Screen.GetChildByName('UR_JoinGeoscape', false));
+	Line = UIText(class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_JoinGeoscape'));
 	bWaitLaunch = UIStrategyMap(Screen) != none && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadLaunched;
 	bShow = bWaitLaunch && Screen.Movie != none && Screen.Movie.Pres != none
 		&& Screen == Screen.Movie.Pres.ScreenStack.GetCurrentScreen();
@@ -1095,6 +1111,19 @@ function UpdateJoinButton(UIScreen Screen)
 		Line.Hide();
 }
 
+/// A hidden screen's lines hidden (only the top screen shows them).
+static function HideOurLines(UIScreen Screen)
+{
+	local UIPanel Line;
+
+	Line = class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_ReadOnlyLine');
+	if (Line != none && Line.bIsVisible)
+		Line.Hide();
+	Line = class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_JoinGeoscape');
+	if (Line != none && Line.bIsVisible)
+		Line.Hide();
+}
+
 /// The line at the top of the screen (created once per screen, its text updated).
 static function ShowLine(UIScreen Screen)
 {
@@ -1102,7 +1131,7 @@ static function ShowLine(UIScreen Screen)
 	local string NewText;
 	local bool bWarning;
 
-	Line = UIText(Screen.GetChildByName('UR_ReadOnlyLine', false));
+	Line = UIText(class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_ReadOnlyLine'));
 	// Only on the top screen: the screens below often stay visible (measured: two lines over each other in the armory).
 	if (Screen.Movie != none && Screen.Movie.Pres != none && Screen != Screen.Movie.Pres.ScreenStack.GetCurrentScreen())
 	{

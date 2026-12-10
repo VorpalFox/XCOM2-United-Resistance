@@ -3970,6 +3970,12 @@ static function bool SubmitPromotion(XComGameState_Unit Unit)
 	return false;
 }
 
+/// A pop-up the test may close (an alert, an overlay, a dialog).
+static function bool IsPopup(UIScreen Screen)
+{
+	return Screen != none && (class'UR_StrategyClientListener'.static.IsOverlayScreen(Screen) || UIDialogueBox(Screen) != none);
+}
+
 /// The screen (by class name) is open, nothing in it is active; then closed (except the geoscape: the host goes on).
 function CheckScreenInactive(XComPlayerController PC, string ClassName)
 {
@@ -3986,6 +3992,14 @@ function CheckScreenInactive(XComPlayerController PC, string ClassName)
 	{
 		Info("client avenger: " $ ClassName $ " did not open (top screen " $ PC.Pres.ScreenStack.GetCurrentScreen().Class.Name $ "), not checked");
 		return;
+	}
+	// A pop-up over it (measured: the policies' new card alert): the listener skips hidden screens (#74) and does them as
+	// they get the focus back; the pop-ups closed, the screen checked as the player would see it.
+	for (Idx = 0; Idx < 5 && UIStrategyMap(Screen) == none && PC.Pres.ScreenStack.GetCurrentScreen() != Screen && !Screen.bIsVisible
+		&& IsPopup(PC.Pres.ScreenStack.GetCurrentScreen()); ++Idx)
+	{
+		Info("client avenger: " $ PC.Pres.ScreenStack.GetCurrentScreen().Class.Name $ " over " $ ClassName $ ", closed first");
+		PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
 	}
 	// The geoscape's map and its info buttons stay usable; its scan buttons (fly the Avenger, scan) shown but deaf.
 	Count = class'UR_StrategyClientListener'.static.CountActiveControls(Screen, Found,, UIStrategyMap(Screen) != none);
