@@ -143,7 +143,6 @@ function ApplyTo(UIScreen Screen)
 		return; // the map is still starting
 	if (UIStrategyMap(Screen) != none)
 	{
-		HideScanButtons(Screen, 0);
 		DisableMapItems(Screen, 0);
 		return;
 	}
@@ -695,7 +694,9 @@ static function RefreshArmoryScreen(UIScreen Screen)
 }
 
 /// Geoscape: its places (map items) do not answer the mouse (measured: a click selected a place, the camera flew there,
-/// the client stayed stuck: the travel is the host's).
+/// the client stayed stuck: the travel is the host's). Its scan buttons stay to show the scan's progress (their meter:
+/// the scan's end, from the host's history, against the host's clock, UR_PostMission.ClientTimeTick) but no longer
+/// answer the mouse either (they fly the Avenger, scan; were hidden before). One walk for both (#85).
 function DisableMapItems(UIPanel Panel, int Depth)
 {
 	local UIPanel Child;
@@ -706,6 +707,12 @@ function DisableMapItems(UIPanel Panel, int Depth)
 	{
 		if (Child == none || Child.ParentPanel != Panel)
 			continue;
+		if (UIScanButton(Child) != none)
+		{
+			if (Child.bIsInited && !Child.bHitTestDisabled)
+				Child.DisableMouseHit();
+			continue;
+		}
 		// the places, and the mission icons of the geoscape's bar (playtest 4: a click on one started a flight here,
 		// blocked, the map stayed in flight mode)
 		if (UIStrategyMapItem(Child) != none || UIStrategyMap_MissionIcon(Child) != none)
@@ -718,7 +725,8 @@ function DisableMapItems(UIPanel Panel, int Depth)
 				UIStrategyMapItem(Child).MapItem3D.MapItem = none;
 			if (UIStrategyMap_MissionIcon(Child) != none && UIStrategyMap_MissionIcon(Child).OnClickedDelegate != none)
 				UIStrategyMap_MissionIcon(Child).OnClickedDelegate = none;
-			continue;
+			if (!Child.bIsInited)
+				continue; // (a place's scan button: under it)
 		}
 		DisableMapItems(Child, Depth + 1);
 	}
@@ -1095,29 +1103,6 @@ static function bool IsCloseButton(UIButton Button)
 	return (class'UIUtilities_Text'.default.m_strGenericCancel != "" && InStr(Text, Caps(class'UIUtilities_Text'.default.m_strGenericCancel)) != INDEX_NONE)
 		|| (class'UIUtilities_Text'.default.m_strGenericBack != "" && InStr(Text, Caps(class'UIUtilities_Text'.default.m_strGenericBack)) != INDEX_NONE)
 		|| (class'UIMission'.default.m_strIgnore != "" && InStr(Text, Caps(class'UIMission'.default.m_strIgnore)) != INDEX_NONE);
-}
-
-/// The geoscape: its map stays (to look at the missions), its scan buttons stay to show the scan's progress (their meter:
-/// the scan's end, from the host's history, against the host's clock, UR_PostMission.ClientTimeTick) but no longer
-/// answer the mouse (they fly the Avenger, scan; were hidden before).
-function HideScanButtons(UIPanel Panel, int Depth)
-{
-	local UIPanel Child;
-
-	if (Depth > MAX_DEPTH)
-		return;
-	foreach Panel.ChildPanels(Child)
-	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited)
-			continue;
-		if (UIScanButton(Child) != none)
-		{
-			if (!Child.bHitTestDisabled)
-				Child.DisableMouseHit();
-		}
-		else
-			HideScanButtons(Child, Depth + 1);
-	}
 }
 
 function OnDisabledButtonClick(UIButton Button)
