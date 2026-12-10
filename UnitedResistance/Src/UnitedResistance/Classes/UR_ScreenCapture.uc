@@ -12,7 +12,7 @@
 
 class UR_ScreenCapture extends Actor;
 
-const WIDTH = 960;
+const WIDTH = 1920;
 const TIMEOUT = 5.0;
 
 enum EURCaptureState
