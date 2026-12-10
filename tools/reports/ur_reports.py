@@ -14,7 +14,8 @@ game's history stay here.
     python3 ur_reports.py approve <id>     creates its issue (gh, logged in as the maintainer)
     python3 ur_reports.py reject <id>      keeps it aside, no issue
 
-Standard library only; `gh` (GitHub CLI, with `--attach`) for approve. Config: ~/.config/ur-reports/config.json (mode 600).
+Standard library only; `gh` (GitHub CLI, with `--attach`) for approve. The Discord bot (bot/) runs approve and reject from
+its buttons. Config: ~/.config/ur-reports/config.json (mode 600).
 Reports: ~/ur-reports/{pending,approved,rejected}/<id>/ (report.bin, summary.json, description.txt, log.txt, history.urh,
 picture.png).
 
