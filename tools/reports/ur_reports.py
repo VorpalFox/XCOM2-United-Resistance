@@ -3,7 +3,8 @@
 
 The game sends reports to the Cloudflare Worker (worker.js); this script, on the maintainer's machine (a Raspberry Pi),
 fetches them over HTTPS with the secret token, keeps them, and turns the ones the maintainer approves into GitHub
-issues. Only the description and a summary go into the public issue: the logs and the game's history stay here.
+issues. Only the description, a summary and the picture of the game's scene go into the public issue: the logs and the
+game's history stay here.
 
     python3 ur_reports.py setup            the Worker's address and the token (asked, never shown), the repository
     python3 ur_reports.py token            prints a new random token (to put in Cloudflare and in setup)
@@ -13,7 +14,7 @@ issues. Only the description and a summary go into the public issue: the logs an
     python3 ur_reports.py approve <id>     creates its issue (gh, logged in as the maintainer)
     python3 ur_reports.py reject <id>      keeps it aside, no issue
 
-Standard library only; `gh` (GitHub CLI) for approve. Config: ~/.config/ur-reports/config.json (mode 600).
+Standard library only; `gh` (GitHub CLI, with `--attach`) for approve. Config: ~/.config/ur-reports/config.json (mode 600).
 Reports: ~/ur-reports/{pending,approved,rejected}/<id>/ (report.bin, summary.json, description.txt, log.txt, history.urh,
 picture.png).
 
@@ -177,8 +178,11 @@ def approve(rid):
     body = (f"{description}\n\n**Session**\n\n```\n{json.dumps(details, indent=2, ensure_ascii=False)}\n```\n\n"
             f"Report `{rid}`{' (with the game history)' if (folder / 'history.urh').exists() else ''}: "
             f"the logs and the history are kept by the maintainer.")
-    subprocess.run(["gh", "issue", "create", "--repo", config["repo"], "--title", title, "--body", body,
-                    "--label", "bug"], check=True)
+    command = ["gh", "issue", "create", "--repo", config["repo"], "--title", title, "--body", body, "--label", "bug"]
+    picture = folder / "picture.png"
+    if picture.exists():  # (the game's scene, no interface: gh uploads it, 10 MB at most)
+        command += ["--attach", f"{picture}#Game scene when the report was opened"]
+    subprocess.run(command, check=True)
     move(folder, "approved")
 
 
