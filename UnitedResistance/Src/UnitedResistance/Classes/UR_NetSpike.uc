@@ -192,6 +192,8 @@ var int ClientPlaceSent;               // client: our place as sent to the host
 var int ClientActivitySent;            // client: our activity as sent to the host
 var bool bHudButtonsMoved;              // the geoscape's and back buttons moved to the middle (UR_PlayerPlaces.MoveHudButtons)
 var array<int> HaloRooms;               // the rooms' overlays lit in a player's colour (UR_PlayerPlaces, by RoomMapIndex)
+var int NumServerProbes;                // UR_ServerProbe spawned and not done (HostStrategyTick: no actor walk while 0, #86)
+var bool bHistorySenderBusy;            // UR_HistorySender has pieces to give (set by TakeOver, cleared once checked idle, #86)
 var array<name> StaleScreens;           // strategy screens changed by the other side while hidden: refreshed on their return (#75)
 var string PlacesDrawKey;               // what the players' list shows (UR_PlayerPlaces.Draw): drawn again when it changes (#71)
 var float LastHaloTime;                 // RealTimeSeconds of the halos' last breath (UR_PlayerPlaces.DrawHalos, HALO_INTERVAL)
@@ -1150,10 +1152,19 @@ function HostStrategyTick(float DeltaTime)
 	if (!bHostingServer || bServerSuspended || `TACTICALRULES != none || GetRole() != "host")
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
-	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_ServerProbe', Probe)
-		return; // the server may be restarted: wait for the check
-	if (GetOrSpawnHistorySender().IsSending())
-		return;
+	// (every frame: the actors walked only while a probe or a send may run, the counts set right by the walk, #86)
+	if (NumServerProbes > 0)
+	{
+		foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_ServerProbe', Probe)
+			return; // the server may be restarted: wait for the check
+		NumServerProbes = 0; // (one gone with its map)
+	}
+	if (bHistorySenderBusy)
+	{
+		if (GetOrSpawnHistorySender().IsSending())
+			return;
+		bHistorySenderBusy = false;
+	}
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) > 0)
 	{
 		// New campaign: the intro plays on the Avenger map before the HQ exists (2 frames, then Gatecrasher):

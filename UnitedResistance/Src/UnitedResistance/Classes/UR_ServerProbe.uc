@@ -12,11 +12,13 @@ const PROBE_DELAY = 4.0; // a bit more than UR_Players.ROLL_CALL_DELAY
 event PostBeginPlay()
 {
 	super.PostBeginPlay();
+	++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumServerProbes; // (HostStrategyTick, #86)
 	SetTimer(PROBE_DELAY, false, nameof(Done));
 }
 
 function Done()
 {
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumServerProbes = Max(0, class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumServerProbes - 1);
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().OnServerProbeDone();
 	Destroy();
 }
