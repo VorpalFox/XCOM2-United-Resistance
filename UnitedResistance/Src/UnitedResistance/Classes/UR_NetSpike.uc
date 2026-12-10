@@ -192,6 +192,8 @@ var int ClientPlaceSent;               // client: our place as sent to the host
 var int ClientActivitySent;            // client: our activity as sent to the host
 var bool bHudButtonsMoved;              // the geoscape's and back buttons moved to the middle (UR_PlayerPlaces.MoveHudButtons)
 var array<int> HaloRooms;               // the rooms' overlays lit in a player's colour (UR_PlayerPlaces, by RoomMapIndex)
+var string PlacesDrawKey;               // what the players' list shows (UR_PlayerPlaces.Draw): drawn again when it changes (#71)
+var float LastHaloTime;                 // RealTimeSeconds of the halos' last breath (UR_PlayerPlaces.DrawHalos, HALO_INTERVAL)
 var int NumPlacesReceived;             // client: place lists received (tests)
 var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
 var float ClientMapJoinTime;            // client: last time we joined it (forced)
@@ -500,7 +502,7 @@ function StartPreload()
 	++NumPreloads;
 	TransferKind = 0;
 	class'UR_Log'.static.Add("Preload: 'open " $ MapName $ "?game=" $ ClientGameClass $ "'");
-	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open" @ MapName $ "?game=" $ ClientGameClass);
+	OpenMap(MapName $ "?game=" $ ClientGameClass);
 }
 
 /// Host, a save read (UR_UILoadGame), its map about to load: the players open that map now, as the host does, instead of
@@ -585,13 +587,13 @@ function OnHostSaveMap(string MapName)
 	{
 		bAvengerPreload = true;
 		++NumAvengerPreloads;
-		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root?game=XComGame.XComHeadquartersGame");
+		OpenMap("Avenger_Root?game=XComGame.XComHeadquartersGame");
 		return;
 	}
 	PreloadMapName = MapName;
 	PreloadLoadedTime = 0;
 	++NumPreloads;
-	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open" @ MapName $ "?game=" $ ClientGameClass);
+	OpenMap(MapName $ "?game=" $ ClientGameClass);
 }
 
 /// Client: the map opened in advance is not used (another map comes, or back to the main menu).
@@ -631,7 +633,7 @@ function StartAvengerPreload()
 	TransferKind = 0;
 	// From a tactical map the "game=" option of the last map carries over, and the MP tactical game honours it: name the
 	// Avenger's class (UR_HQGame through its override).
-	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root?game=XComGame.XComHeadquartersGame");
+	OpenMap("Avenger_Root?game=XComGame.XComHeadquartersGame");
 }
 
 /// Client, the host left the shared mission (CMD_MISSION_END): it goes back to its Avenger if the mission came from it,
@@ -1263,7 +1265,7 @@ function TryLoadStrategy()
 	}
 	bAvengerPreload = false;
 	class'UR_Log'.static.Add("Strategy: opening the host's Avenger (" $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
-	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open Avenger_Root"); // UR_HQGame (forced class of this map)
+	OpenMap("Avenger_Root"); // UR_HQGame (forced class of this map)
 }
 
 /// Host: the game's SendHistory, paced. SendHistory cuts the history into pieces of 608 bytes and hands them all to the
@@ -1286,7 +1288,6 @@ function SendHistoryThrottled(XComGameStateHistory History)
 function OnHistorySent(bool bFull)
 {
 	local int Slot, NumStates;
-	local HistoryBaseSnapshot Snapshot;
 
 	NumStates = `XCOMHISTORY.GetNumGameStates();
 	for (Slot = 1; Slot < ClientHistoryBases.Length; ++Slot)
@@ -1295,11 +1296,12 @@ function OnHistorySent(bool bFull)
 			ClientHistoryBases[Slot] = (bFull && Slot < PlayerStates.Length && PlayerStates[Slot] == class'UR_Players'.const.STATE_EMPTY) ? -1 : NumStates;
 	}
 	HostHistoryBase = NumStates;
-	Snapshot.NumStates = NumStates;
-	Snapshot.Data = GetNetMgr().BaseHistoryData;
-	BaseSnapshots.AddItem(Snapshot);
-	if (BaseSnapshots.Length > MAX_BASE_SNAPSHOTS)
-		BaseSnapshots.Remove(0, BaseSnapshots.Length - MAX_BASE_SNAPSHOTS);
+	// one copy of the base, made in place (#76)
+	if (BaseSnapshots.Length >= MAX_BASE_SNAPSHOTS)
+		BaseSnapshots.Remove(0, BaseSnapshots.Length - MAX_BASE_SNAPSHOTS + 1);
+	BaseSnapshots.Add(1);
+	BaseSnapshots[BaseSnapshots.Length - 1].NumStates = NumStates;
+	BaseSnapshots[BaseSnapshots.Length - 1].Data = GetNetMgr().BaseHistoryData;
 }
 
 /// Host: the history for the players about to open a map (Targets). Only its changes since the last send (the game's
@@ -1445,8 +1447,15 @@ function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventMa
 /// Client: a history (full or partial) arrived: keep its base, the next delta's (2.0 #9).
 function KeepReceivedBase()
 {
+	// (copied here: the connection's end empties it before the map opens; measured, #76)
 	ReceivedBaseData = GetNetMgr().BaseHistoryData;
 	ReceivedBaseStates = `XCOMHISTORY.GetNumGameStates();
+}
+
+/// Client: open a map ("Map?options").
+function OpenMap(string MapCommand)
+{
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("open" @ MapCommand);
 }
 
 /// Client, welcomed on a map opened in advance: the size of the history we kept, its base given back to the network

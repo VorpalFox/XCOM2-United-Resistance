@@ -203,21 +203,18 @@ static function ResetIfNewTurn()
 static function int FindTurnBegin(int AfterIndex, bool bXCom)
 {
 	local XComGameStateHistory History;
-	local XComGameState GameState;
 	local XComGameStateContext_TacticalGameRule RuleContext;
 	local XComGameState_Player PlayerState;
-	local int Idx;
 
 	History = `XCOMHISTORY;
-	for (Idx = History.GetCurrentHistoryIndex(); Idx > AfterIndex; --Idx)
+	// (the native iterator, from the last frame back to AfterIndex + 1: #79)
+	foreach History.IterateContextsByClassType(class'XComGameStateContext_TacticalGameRule', RuleContext, , true, Max(0, AfterIndex + 1))
 	{
-		GameState = History.GetGameStateFromHistory(Idx);
-		RuleContext = GameState != none ? XComGameStateContext_TacticalGameRule(GameState.GetContext()) : none;
-		if (RuleContext == none || RuleContext.GameRuleType != eGameRule_PlayerTurnBegin)
+		if (RuleContext.GameRuleType != eGameRule_PlayerTurnBegin || RuleContext.AssociatedState == none)
 			continue;
 		PlayerState = XComGameState_Player(History.GetGameStateForObjectID(RuleContext.PlayerRef.ObjectID));
 		if (PlayerState != none && (PlayerState.TeamFlag == eTeam_XCom) == bXCom)
-			return Idx;
+			return RuleContext.AssociatedState.HistoryIndex;
 	}
 	return -1;
 }
