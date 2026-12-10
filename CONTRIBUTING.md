@@ -28,7 +28,12 @@ New to XCOM 2 modding? The r/xcom2mods guide [Making your first mod](https://www
 
 ## Testing
 
-`tools/autotest.ps1` plays a whole co-op session without anybody at the keyboard: the host and 1 to 3 clients on the same PC. It prints the results of every log at the end. Run it before a pull request. Without its config file, the test code in the mod does nothing.
+`tools/autotest.ps1` plays a whole co-op session without anybody at the keyboard: the host and 1 to 3 clients on the same PC. It prints the results of every log at the end. Without its config file, the test code in the mod does nothing.
+
+When to run what:
+
+- **Before a commit**: the scenarios of the area the change touches (a mission change: the default run; the way to or from a mission: `-MissionEnd` and its variants; the Avenger: `-FromAvenger`).
+- **Before a release**: every scenario, with `tools/autotest_all.ps1` (below).
 
 **Requirements**:
 
@@ -47,13 +52,25 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-Latecomer` | One more client joins during the mission. |
 | `-HostInMission` | The host loads the save first, then hosts from the mission (`URHost`) with a help window open: the players get the mission without waiting for its click, and see it once loaded. |
 | `-MissionEnd` | The host leaves the mission; the clients go back to the menu, still in the session; the host loads the save again, the clients open its map meanwhile. |
-| `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission; the clients open its map from theirs. |
+| `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission; the clients open its map from theirs. The host's loads of these scenarios go through the load screen, like a player. |
+| `-HostQuits` | The host quits the game from its pause menu during the mission; the clients go back to the main menu, out of the session, told why, and do not join again. |
+| `-TransferCancel` | Like `-MissionEnd`, but the client presses Cancel on its transfer screen on the way back: it leaves the session, the host still hosts it. |
 | `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission save (`-SaveFile`; `save_UR_Test` is a skirmish): the host wins it and goes back to the Avenger, and the clients follow. |
 | `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, the squad screen, a mission, the way back. |
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
 | `-ReportSpike` | Bug reports, the host's game alone. It needs the test server `tools/reports/test_server.py` started first; with `-ReportToWorker`, the real report server instead. Checks: the question after a crash, the history serialized and sent, the consent, the form, the report sent, and the game reopened from the history. |
 
 The script's header (`tools/autotest.ps1`) describes every option, and `UR_AutoTest.uc` the steps and their checks.
+
+**The pre-release series**, `tools/autotest_all.ps1`, runs one scenario after the other (about an hour and a half) and prints one report: each scenario's status, its counts, and its failures. It keeps, per scenario, the script's output and every game's whole `Launch.log` (`-OutDir`, a new folder in `%TEMP%` by default), and exits with 1 if anything failed. `-Only Standard,FromAvenger` runs some of them. It needs these saves in the host's `SaveData` folder (other names with `-Saves`):
+
+| Save | Scenarios |
+|---|---|
+| `save_UR_Test` | a skirmish at the start of turn 1: the default run, 4 players, latecomer, host in mission, every mission end but the campaign one, content difference |
+| `save_UR_Test_Piratage_1` | a mission with a hackable object near a soldier |
+| `save_UR_Test_CMissionSauvetage` | a campaign mission at the start of an XCOM turn: `-CampaignEnd` |
+| `save_UR_Test_CMission` | the same in the final mission (no end-of-mission or after-action screen): `-CampaignEnd` |
+| `save_UR_Test_Geoscape` | the Avenger: `-FromAvenger`, with 2 and 3 players |
 
 How it works:
 
@@ -67,6 +84,8 @@ Limits:
 - **Do not move the mouse** over a game window during a test: it moves the cursor and breaks the path preview steps.
 - **The clients run without Steam** in Sandboxie and cannot load the content of the "Day 0" DLC (Resistance Warrior Pack): they crash on it. During a test only, the client replaces DLC appearance parts with base game ones (`UR_DlcParts`).
 - **One save per scenario**: the same map and squad every time. Other cases need other saves.
+- **No Steam connection**: every game runs on one PC through the IP route. Steam's sockets need a second Steam account on a second PC: a manual test.
+- **No latency**: the shipped game ignores the engine's packet lag simulation (`net PktLag`, measured: transfers as fast with 150 ms). An Internet game is a manual test.
 
 ## Pitfalls
 

@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -21,7 +21,12 @@
 #   -MissionEnd      instead of the scenario: the host leaves the mission from the pause menu, the clients go back to the
 #                    main menu and stay in the session (the host's server restarted if needed), the host loads the save
 #                    again and the second mission is shared with every client.
-#   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it.
+#   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
+#                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
+#   -HostQuits       instead of the second mission: the host quits the game (pause menu, Quit game, Accept); the clients
+#                    go back to their main menu, out of the session, told why, and do not join again.
+#   -TransferCancel  instead of the second mission: the client presses Cancel on its transfer screen on the way back; it
+#                    leaves the session (out of it 10 s later), the host still hosts.
 #   -CampaignEnd     with -MissionEnd, on a campaign mission save: the host wins (EndBattle), confirms the mission summary
 #                    (checked on the client too: shown with the host's, no combat interface under it), passes the
 #                    Skyranger screen and the after-action report; the clients follow to the host's Avenger and must
@@ -52,6 +57,8 @@ param(
     [switch]$HostInMission,
     [switch]$MissionEnd,
     [switch]$LoadInMission,
+    [switch]$HostQuits,
+    [switch]$TransferCancel,
     [switch]$CampaignEnd,
     [switch]$FromAvenger,
     [switch]$ContentDiff,
@@ -116,7 +123,9 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
         "NumClients=$Clients",
         "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })",
         "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
-        "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
+        "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $HostQuits -or $TransferCancel -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
+        "HostQuits=$(if ($HostQuits) { 'True' } else { 'False' })",
+        "TransferCancel=$(if ($TransferCancel) { 'True' } else { 'False' })",
         "CampaignEnd=$(if ($CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "FromAvenger=$(if ($FromAvenger) { 'True' } else { 'False' })",
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",

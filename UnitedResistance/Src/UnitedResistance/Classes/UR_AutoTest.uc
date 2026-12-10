@@ -61,6 +61,8 @@ var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, 
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
 var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real report goes to the real report server
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
+var config bool HostQuits;       // with MissionEnd: the host quits the game from the pause menu; the players go back to their main menu, out of the session
+var config bool TransferCancel;  // with MissionEnd: the client cancels the transfer screen on its way back; it leaves the session
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
 const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2Camera_FrameAbility,X2Camera_FrameVisualizationActions,X2Camera_LookAtActor_AIReveal,X2Camera_LookAtActorTimed,X2Camera_LookAtActor,X2Camera_LookAtLocationTimed,X2Camera_LookAtLocation,X2Camera_LookAtEnemyHead,X2Camera_MidpointTimed,X2Camera_Midpoint,X2Camera_OTSTargeting,X2Camera_OTSReactionFireShooter,X2Camera_OTSReactionFireTarget,X2Camera_OverTheShoulder,X2Camera_MatineePodReveal,X2Camera_Matinee,X2Camera_Cinescript,X2Camera_ReflexActionReveal,X2Camera_TheLostReveal,X2Camera_RushCam,X2Camera_Fixed,X2Camera_FollowCursor";
@@ -142,6 +144,10 @@ var float AvClientTime;
 var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
 var float HostAvengerSince;    // host: Elapsed when a player was first on its Avenger (the launch waits for its checks)
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
+var int LoadScreenStep;   // host: a save loaded through the load screen (LoadThroughScreen)
+var float LoadScreenTime;
+var bool bTransferCancelled;
+var string SummarySkipReason; // -CampaignEnd, host: why the game shows no end-of-mission screen after this mission ("" if it does) // -TransferCancel, client: Cancel pressed on the transfer screen
 var float NoSoldierSince;
 var float NetLogTime;     // last LogNetTransfer line (Elapsed)
 var bool bNetQueuesBusy;  // the network manager had pending game data at the last check // client: Elapsed since when it waits for a soldier from the host
@@ -2509,7 +2515,6 @@ function CheckClientCoopScreen()
 /// then the host loads the save again and the second mission is shared with them.
 function HostMissionEndTick()
 {
-	local int SaveID;
 	local array<XComGameState_Unit> Units;
 
 	switch (MEStep)
@@ -2544,7 +2549,11 @@ function HostMissionEndTick()
 		if (CampaignEnd)
 		{
 			// Like winning the mission (the game's EndBattle cheat): the end-of-mission screen, then the Avenger.
-			Info("mission end: the host wins the campaign mission (EndBattle)");
+			Info("mission end: the host wins the campaign mission (EndBattle, " $ GetMissionSourceName() $ ")");
+			// the game shows no end-of-mission screen after some missions (X2TacticalGameRuleset.EndTacticalGame)
+			SummarySkipReason = GetMissionSourceName();
+			if (SummarySkipReason != "MissionSource_Final" && SummarySkipReason != "MissionSource_LostAndAbandoned")
+				SummarySkipReason = "";
 			class'UR_PauseMenuListener'.static.FindMenu().OnUCancel();
 			`TACTICALRULES.EndBattle(XGBattle_SP(`BATTLE).GetHumanPlayer());
 			MEStep = 20;
@@ -2553,11 +2562,24 @@ function HostMissionEndTick()
 		}
 		if (LoadInMission)
 		{
-			// Like Load in the pause menu: a save loaded from the mission (the same one: the test only has it).
-			Info("mission end: the host loads a save from the mission");
+			// Like Load in the pause menu: a save loaded from the mission (the same one: the test only has it), through
+			// the load screen and its "progress lost" question (UR_UILoadGame tells the players the save's map).
+			Info("mission end: the host loads a save from the mission (load screen)");
 			class'UR_PauseMenuListener'.static.FindMenu().OnUCancel();
-			`ONLINEEVENTMGR.LoadGame(`ONLINEEVENTMGR.SaveNameToID(SaveFile), OnHostSaveLoaded);
-			MEStep = 10;
+			MEStep = 11;
+			NextPhase();
+			return;
+		}
+		if (HostQuits)
+		{
+			// Like Quit game in the pause menu, then Accept: the players are told the session ends, then the game exits.
+			// Our result first: the game goes before Finish could write it.
+			Check(class'UR_PauseMenuListener'.static.FindMenu().m_optQuitGame >= 0, "host quits: the pause menu has Quit game");
+			WriteResult();
+			Info("host quits: Quit game in the pause menu");
+			class'UR_PauseMenuListener'.static.FindMenu().List.OnItemClicked(class'UR_PauseMenuListener'.static.FindMenu().List,
+				class'UR_PauseMenuListener'.static.FindMenu().m_optQuitGame);
+			MEStep = 30;
 			NextPhase();
 			return;
 		}
@@ -2567,6 +2589,14 @@ function HostMissionEndTick()
 		NextPhase();
 		return;
 	case 20: // -CampaignEnd: the end-of-mission screen, validated like the Enter key
+		if (MissionSummaryScreen() == none && XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres) != none)
+		{
+			// back on the Avenger without one
+			Check(SummarySkipReason != "", "mission end: the game showed no end-of-mission screen, as expected after this mission (" $ SummarySkipReason $ ")");
+			MEStep = 21;
+			NextPhase();
+			return;
+		}
 		if (MissionSummaryScreen() == none)
 		{
 			if (WaitTime > 180)
@@ -2688,6 +2718,37 @@ function HostMissionEndTick()
 		MEStep = 6;
 		NextPhase();
 		return;
+	case 11: // -LoadInMission: the load screen
+		if (!LoadThroughScreen())
+			return;
+		MEStep = 10;
+		NextPhase();
+		return;
+	case 30: // -HostQuits: the game's question, accepted; the game exits half a second later (the players told first)
+		if (WaitTime < 1)
+			return;
+		if (UIDialogueBox(`PRES.ScreenStack.GetScreen(class'UIDialogueBox')) == none || !UIDialogueBox(`PRES.ScreenStack.GetScreen(class'UIDialogueBox')).ShowingDialog())
+		{
+			class'UR_Log'.static.Add("AUTOTEST FAIL: host quits: no question after Quit game");
+			Quit(2);
+			MEStep = 32;
+			return;
+		}
+		class'UR_Log'.static.Add("AUTOTEST INFO: host quits: the question accepted, the game exits");
+		UIDialogueBox(`PRES.ScreenStack.GetScreen(class'UIDialogueBox')).OnAccept();
+		MEStep = 31;
+		NextPhase();
+		return;
+	case 31:
+		if (WaitTime > 10)
+		{
+			class'UR_Log'.static.Add("AUTOTEST FAIL: host quits: the game still runs 10 s after the question");
+			Quit(1);
+			MEStep = 32;
+		}
+		return;
+	case 32:
+		return;
 	case 10: // -LoadInMission: the new mission is there, the shared one is over
 		if (`TACTICALRULES == none || GetSpike().bOwnershipSet || class'UR_HostTacticalListener'.static.FindHUD() == none)
 		{
@@ -2717,6 +2778,17 @@ function HostMissionEndTick()
 		NextPhase();
 		return;
 	case 3:
+		if (TransferCancel)
+		{
+			// the player cancelled its transfer screen: it left the session, the host's box says so
+			if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_EMPTY) < NumClients && WaitTime < 120)
+				return;
+			Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_EMPTY) == NumClients && GetSpike().bHostingServer,
+				"transfer cancel: the player left the session, the host still hosts it (" $ class'UR_Players'.static.DescribeStates() $ ")");
+			MEStep = 6;
+			NextPhase();
+			return;
+		}
 		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) < NumClients)
 		{
 			if (WaitTime > 180)
@@ -2729,9 +2801,13 @@ function HostMissionEndTick()
 		Pass("mission end: every client is back on the main menu, still in the session, after " $ int(WaitTime) $ " s");
 		Check(ShowsEverySlot(class'UR_ShellListener'.static.GetShownRoster(), NumClients + 1), "mission end: the host's box still lists the players ("
 			$ class'UR_ShellListener'.static.GetShownRoster() $ ")");
-		SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
-		Info("mission end: the host loads the save again");
-		`ONLINEEVENTMGR.LoadGame(SaveID, OnHostSaveLoaded);
+		Info("mission end: the host loads the save again (load screen)");
+		MEStep = 12;
+		NextPhase();
+		return;
+	case 12: // the main menu's load screen
+		if (!LoadThroughScreen())
+			return;
 		MEStep = 4;
 		NextPhase();
 		return;
@@ -4465,6 +4541,26 @@ function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit
 }
 
 /// The game's end-of-mission screen, if shown.
+/// The first screen of that class in the stack, on any map (`PRES is the tactical presentation only).
+static function UIScreen FindScreen(class<UIScreen> ScreenClass)
+{
+	local XComPlayerController PC;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return (PC != none && PC.Pres != none) ? PC.Pres.ScreenStack.GetFirstInstanceOf(ScreenClass) : none;
+}
+
+/// The current mission's source (MissionSource_Final...), "" without one.
+static function string GetMissionSourceName()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_MissionSite MissionState;
+
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	MissionState = XComHQ != none ? XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.MissionRef.ObjectID)) : none;
+	return MissionState != none ? string(MissionState.Source) : "";
+}
+
 static function UIMissionSummary MissionSummaryScreen()
 {
 	local XComPlayerController PC;
@@ -4493,6 +4589,8 @@ function ClientMissionEndTick()
 		}
 		if (`TACTICALRULES != none)
 		{
+			if (CampaignEnd && SummarySkipReason == "")
+				SummarySkipReason = GetMissionSourceName(); // after the final mission, no after-action screen (case 8)
 			// the end's summary comes with the host's (UR_HostSync.CheckSummaryShown), not on a delay
 			if (!bCheckedClientSummary && UR_ClientRuleset(`TACTICALRULES) != none && UR_ClientRuleset(`TACTICALRULES).bMissionEndShown)
 			{
@@ -4513,10 +4611,66 @@ function ClientMissionEndTick()
 			return;
 		}
 		// 2.0 #8: back with the host to its Avenger opened in advance, without the main menu
-		MEStep = (CampaignEnd && !class'UR_Settings'.default.bNoMapPreload) ? 5 : 2;
+		MEStep = HostQuits ? 40 : ((CampaignEnd && !class'UR_Settings'.default.bNoMapPreload) ? 5 : 2);
 		NextPhase();
 		return;
+	case 40: // -HostQuits: back on the main menu, out of the session, told why
+		if (class'UR_ShellListener'.static.FindBox() == none || WaitTime < 3)
+		{
+			if (WaitTime > 120)
+			{
+				Fail("host quits: not on the main menu 120 s after the mission");
+				Finish();
+			}
+			return;
+		}
+		Check(Spike.LocalSlot <= 0 && !Spike.bJoining && !Spike.bRejoinPending && Spike.TransferKind == 0,
+			"host quits: back on the main menu, out of the session, not joining again (slot " $ Spike.LocalSlot $ ", joining " $ Spike.bJoining $ ")");
+		Check(InStr(class'UR_ShellListener'.static.GetShownStatus(), class'UR_ShellListener'.default.m_strClosed) >= 0,
+			"host quits: the main menu says the host ended the session (" $ class'UR_ShellListener'.static.GetShownStatus() $ ")");
+		Check(class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none && class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') == none,
+			"host quits: the box shows JOIN again, no LEAVE");
+		MEStep = 41;
+		NextPhase();
+		return;
+	case 41: // and stays so (no reconnection to a host that is gone)
+		if (WaitTime < 15)
+			return;
+		Check(Spike.LocalSlot <= 0 && !Spike.bJoining && FindScreen(class'UR_UITransfer') == none,
+			"host quits: 15 s later, still out of the session, no transfer screen");
+		Finish();
+		return;
 	case 2: // on the main menu, in the session again (the client joins the host's restarted server by itself)
+		if (TransferCancel && !bTransferCancelled)
+		{
+			// the transfer screen over the main menu (on the way back with the host): Cancel, like the player
+			if (FindScreen(class'UR_UITransfer') == none)
+			{
+				if (WaitTime > 60)
+				{
+					Fail("transfer cancel: no transfer screen within 60 s of the mission's end");
+					Finish();
+				}
+				return;
+			}
+			bTransferCancelled = true;
+			Info("transfer cancel: Cancel pressed on the transfer screen");
+			UR_UITransfer(FindScreen(class'UR_UITransfer')).OnCancelClicked(none);
+			Check(FindScreen(class'UR_UITransfer') == none, "transfer cancel: the transfer screen closed at once");
+			NextPhase();
+			return;
+		}
+		if (TransferCancel)
+		{
+			if (WaitTime < 10)
+				return;
+			Check(Spike.LocalSlot <= 0 && !Spike.bJoining && !Spike.bRejoinPending && Spike.TransferKind == 0 && !Spike.IsJoiningOrConnected(),
+				"transfer cancel: out of the session 10 s later, not joining again (slot " $ Spike.LocalSlot $ ", joining " $ Spike.bJoining $ ")");
+			Check(class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none && class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton') == none,
+				"transfer cancel: the box shows JOIN again, no LEAVE");
+			Finish();
+			return;
+		}
 		if (Spike.PreloadMapName != "" || Spike.bIsSharedMissionClient)
 		{
 			// the host loaded the next save at once: its map opened in advance, the main menu left before its checks
@@ -4576,12 +4730,19 @@ function ClientMissionEndTick()
 			Check(GetSpike().NumAvengerPreloadsUsed >= 1 && GetSpike().NumTransferScreens == 0, "mission end: on the way back, the host's Avenger opened in advance, no main menu ("
 				$ GetSpike().NumAvengerPreloadsUsed $ "/" $ GetSpike().NumAvengerPreloads $ " used, " $ GetSpike().NumTransferScreens $ " transfer screen(s) in all)");
 		if (!class'UR_Settings'.default.bNoMapPreload && !class'UR_Settings'.default.bNoHistoryDelta)
-			Check(GetSpike().NumDeltasUsed >= 2 && GetSpike().NumDeltaFallbacks == 0, "mission end: on the way back too, only the history's changes came ("
+			Check(GetSpike().NumDeltasUsed >= (FromAvenger ? 2 : 1) && GetSpike().NumDeltaFallbacks == 0, "mission end: on the way back" $ (FromAvenger ? " too" : "") $ ", only the history's changes came ("
 				$ GetSpike().NumDeltasUsed $ " used, " $ GetSpike().NumDeltaFallbacks $ " whole history asked)");
 		MEStep = 8;
 		NextPhase();
 		return;
 	case 8: // the host's after-action screen here too (UR_PostMission), its Continue the host's
+		if (SummarySkipReason == "MissionSource_Final")
+		{
+			Info("mission end: no after-action screen after the final mission (" $ SummarySkipReason $ ")");
+			MEStep = 7;
+			NextPhase();
+			return;
+		}
 		if (AfterActionScreen() == none)
 		{
 			if (WaitTime > 60)
@@ -4730,11 +4891,7 @@ function Abort(string Reason)
 
 function Finish()
 {
-	class'UR_Log'.static.Add("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
-		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns");
-	if (Role == "client")
-		Info("framing: cameras added on the source of abilities the MP rule did not frame: " $ GetSpike().NumFramingLookAts);
-	class'UR_Log'.static.Add("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s");
+	WriteResult();
 	if (Role != "host")
 		GetSpike().Leave();
 	Quit(3);
@@ -4743,6 +4900,83 @@ function Finish()
 //---------------------------------------------------------------------------------------
 // Checks and helpers
 //---------------------------------------------------------------------------------------
+
+/// The "AUTOTEST RESULT" line (tools/autotest.ps1 reads it), and the camera summary.
+function WriteResult()
+{
+	class'UR_Log'.static.Add("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
+		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns");
+	if (Role == "client")
+		Info("framing: cameras added on the source of abilities the MP rule did not frame: " $ GetSpike().NumFramingLookAts);
+	class'UR_Log'.static.Add("AUTOTEST RESULT (" $ Role $ "): " $ NumPassed $ " passed, " $ NumFailed $ " failed, " $ int(Elapsed) $ " s");
+}
+
+/// Host: SaveFile loaded through the load screen, like the player (opened, its list read, the save picked, Accept,
+/// the "progress lost" question accepted in a mission). True once the load started (a failure ends the test).
+function bool LoadThroughScreen()
+{
+	local XComPlayerController PC;
+	local UILoadGame Screen;
+	local UIDialogueBox Dialog;
+	local int Idx, SaveID;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	Screen = UILoadGame(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UILoadGame'));
+	Dialog = UIDialogueBox(PC.Pres.ScreenStack.GetScreen(class'UIDialogueBox'));
+	switch (LoadScreenStep)
+	{
+	case 0:
+		PC.Pres.UILoadScreen();
+		LoadScreenStep = 1;
+		LoadScreenTime = Elapsed;
+		return false;
+	case 1: // its list read
+		if (Screen == none || !Screen.bIsInited || Screen.GetNumSaves() == 0 || Elapsed - LoadScreenTime < 2)
+		{
+			if (Elapsed - LoadScreenTime < 60)
+				return false;
+			Fail("load screen: not open with its saves after 60 s");
+			LoadScreenStep = 0;
+			Finish();
+			return false;
+		}
+		Check(UR_UILoadGame(Screen) != none, "load screen: ours (UR_UILoadGame: the players are told the save's map)");
+		SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
+		for (Idx = 0; Idx < Screen.GetNumSaves() && Screen.GetSaveID(Idx) != SaveID; ++Idx) {}
+		if (!Check(Idx < Screen.GetNumSaves(), "load screen: '" $ SaveFile $ "' listed (" $ Screen.GetNumSaves() $ " saves)"))
+		{
+			LoadScreenStep = 0;
+			Finish();
+			return false;
+		}
+		Screen.SetSelection(Idx);
+		Screen.OnAccept();
+		LoadScreenStep = 2;
+		LoadScreenTime = Elapsed;
+		return false;
+	case 2: // a question (progress lost, in a mission): Accept; then the load runs
+		if (Dialog != none && Dialog.ShowingDialog() && Elapsed - LoadScreenTime > 1)
+		{
+			Info("load screen: the question accepted");
+			Dialog.OnAccept();
+			LoadScreenTime = Elapsed;
+			return false;
+		}
+		if (Screen != none && !Screen.m_bLoadInProgress)
+		{
+			if (Elapsed - LoadScreenTime < 30)
+				return false;
+			Fail("load screen: the load did not start");
+			LoadScreenStep = 0;
+			Finish();
+			return false;
+		}
+		Pass("load screen: '" $ SaveFile $ "' loading");
+		LoadScreenStep = 0;
+		return true;
+	}
+	return false;
+}
 
 function bool Check(bool bCondition, string What)
 {
