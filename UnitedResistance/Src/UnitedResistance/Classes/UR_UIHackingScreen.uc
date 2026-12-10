@@ -36,6 +36,7 @@ var EURHackMode CoopMode;
 var bool bChoiceSent;        // ClientOwn: choice sent, waiting for the host's result
 var bool bResultShown;
 var int StartHistoryIndex;   // history index when the screen opened: the result frame comes after it
+var int CheckedHistoryIndex; // PollHostResult: the frames up to this one already looked at (#79)
 
 simulated function InitScreen(XComPlayerController InitController, UIMovie InitMovie, optional name InitName)
 {
@@ -44,6 +45,7 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	super.InitScreen(InitController, InitMovie, InitName);
 
 	StartHistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
+	CheckedHistoryIndex = StartHistoryIndex;
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	CoopMode = eURHack_Normal;
 	if (class'UR_Session'.static.IsCoopClientActive())
@@ -255,8 +257,9 @@ function PollHostResult()
 	local int Idx;
 
 	History = `XCOMHISTORY;
-	for (Idx = StartHistoryIndex + 1; Idx <= History.GetCurrentHistoryIndex(); ++Idx)
+	for (Idx = CheckedHistoryIndex + 1; Idx <= History.GetCurrentHistoryIndex(); ++Idx)
 	{
+		CheckedHistoryIndex = Idx;
 		GameState = History.GetGameStateFromHistory(Idx);
 		AbilityContext = GameState != none ? XComGameStateContext_Ability(GameState.GetContext()) : none;
 		if (AbilityContext == none || AbilityContext.InputContext.SourceObject.ObjectID != UnitState.ObjectID)

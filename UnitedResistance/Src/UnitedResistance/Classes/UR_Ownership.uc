@@ -159,19 +159,14 @@ static function bool AssignNewUnits()
 static function int FindObtainingOwner(int UnitID)
 {
 	local XComGameStateHistory History;
-	local XComGameState GameState;
 	local XComGameStateContext_Ability AbilityContext;
 	local XComGameState_Unit SourceUnit;
-	local int Idx, LastIdx, SourceID;
+	local int SourceID;
 
 	History = `XCOMHISTORY;
-	LastIdx = History.GetCurrentHistoryIndex();
-	for (Idx = LastIdx; Idx >= 0 && Idx > LastIdx - 200; --Idx)
+	// (the native iterator, the last 200 frames: #79)
+	foreach History.IterateContextsByClassType(class'XComGameStateContext_Ability', AbilityContext, , true, Max(0, History.GetCurrentHistoryIndex() - 199))
 	{
-		GameState = History.GetGameStateFromHistory(Idx);
-		AbilityContext = GameState != none ? XComGameStateContext_Ability(GameState.GetContext()) : none;
-		if (AbilityContext == none)
-			continue;
 		if (AbilityContext.InputContext.PrimaryTarget.ObjectID != UnitID && AbilityContext.InputContext.MultiTargets.Find('ObjectID', UnitID) == INDEX_NONE)
 			continue;
 		SourceID = AbilityContext.InputContext.SourceObject.ObjectID;

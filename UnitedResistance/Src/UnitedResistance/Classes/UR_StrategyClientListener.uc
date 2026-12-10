@@ -33,6 +33,7 @@ var localized string m_strOtherPlayer; // a soldier of another player (greyed in
 // arrows at the bottom), the controls greyed for the previous one are given back (measured: they looked active, stayed blocked).
 var array<string> ArmoryScreenNames;
 var array<int> ArmoryUnitIDs;
+var float LastPollTime; // Poll: every screen has its timer, the work done once per POLL_INTERVAL (#74)
 var name FilledSquadScreen; // host: the squad screen whose slots were given to their players (FillSlotsWithOwners)
 
 
@@ -68,6 +69,8 @@ event OnInit(UIScreen Screen)
 
 event OnReceiveFocus(UIScreen Screen)
 {
+	if (IsStrategyClient() || IsCoopHost())
+		RefreshIfStale(Screen);
 	if (IsStrategyClient())
 		ApplyTo(Screen);
 }
@@ -76,11 +79,17 @@ event OnReceiveFocus(UIScreen Screen)
 function Poll()
 {
 	local XComPlayerController PC;
+	local float Now;
 	local int Idx;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none || PC.Pres == none)
 		return;
+	// (each screen's timer calls this: N screens, N walks of the N screens every POLL_INTERVAL before #74)
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (Now >= LastPollTime && Now - LastPollTime < POLL_INTERVAL * 0.8)
+		return;
+	LastPollTime = Now;
 	class'UR_Effect_Suppression'.static.SyncDescriptionValue(); // (audit S3: the description's suppression penalty)
 	if (IsCoopHost())
 	{
@@ -94,7 +103,16 @@ function Poll()
 	if (!IsStrategyClient())
 		return;
 	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		// (a hidden screen: done again when it gets the focus back, OnReceiveFocus; its line hidden: #74)
+		if (PC.Pres.ScreenStack.Screens[Idx] != none && !PC.Pres.ScreenStack.Screens[Idx].bIsVisible
+			&& PC.Pres.ScreenStack.Screens[Idx] != PC.Pres.ScreenStack.GetCurrentScreen())
+		{
+			HideOurLines(PC.Pres.ScreenStack.Screens[Idx]);
+			continue;
+		}
 		ApplyTo(PC.Pres.ScreenStack.Screens[Idx]);
+	}
 	UpdateDismissButton(XComHQPresentationLayer(PC.Pres));
 	UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
 	class'UR_BugReport'.static.MarkSharedGame("Avenger (client)");
@@ -125,7 +143,6 @@ function ApplyTo(UIScreen Screen)
 		return; // the map is still starting
 	if (UIStrategyMap(Screen) != none)
 	{
-		HideScanButtons(Screen, 0);
 		DisableMapItems(Screen, 0);
 		return;
 	}
@@ -334,7 +351,7 @@ function UpdateDismissButton(XComHQPresentationLayer Pres)
 		Holder = Pres.StrategyMap2D;
 	if (Holder == none || !Holder.bIsInited)
 		return;
-	Button = UIButton(Holder.GetChildByName('UR_DismissButton', false));
+	Button = UIButton(class'UR_PlayerPlaces'.static.DirectChild(Holder, 'UR_DismissButton')); // (direct child: the map's tree is big, #84)
 	if (Button == none)
 	{
 		if (!bShow)
@@ -363,7 +380,7 @@ function UpdateColourLegend(XComHQPresentationLayer Pres)
 	if (Pres == none || Pres.m_kAvengerHUD == none || !Pres.m_kAvengerHUD.bIsInited)
 		return;
 	bShow = UIPersonnel(Pres.ScreenStack.GetCurrentScreen()) != none && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession();
-	LegendBox = Pres.m_kAvengerHUD.GetChildByName('UR_LegendBox', false);
+	LegendBox = class'UR_PlayerPlaces'.static.DirectChild(Pres.m_kAvengerHUD, 'UR_LegendBox'); // (direct child, #84)
 	if (LegendBox == none)
 	{
 		if (!bShow)
@@ -385,7 +402,7 @@ function UpdateColourLegend(XComHQPresentationLayer Pres)
 	class'UR_Ownership'.static.GetAssignableSlots(Slots);
 	for (Idx = 0; Idx < Slots.Length; ++Idx)
 		Text $= (Idx == 0 ? "" : "   ") $ class'UR_Players'.static.ColoredSlotLabel(Slots[Idx]);
-	Legend = UIText(LegendBox.GetChildByName('UR_LegendText', false));
+	Legend = UIText(class'UR_PlayerPlaces'.static.DirectChild(LegendBox, 'UR_LegendText'));
 	if (Legend != none)
 		Legend.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(default.m_strLegend, eUIState_Header, 18) $ "<br/>" $ class'UIUtilities_Text'.static.GetSizedText(Text, 22));
 	if (!LegendBox.bIsVisible)
@@ -405,7 +422,7 @@ static function UIButton FindDismissButton()
 	Holder = Pres.m_kAvengerHUD;
 	if (Pres.StrategyMap2D != none)
 		Holder = Pres.StrategyMap2D;
-	Button = Holder != none ? UIButton(Holder.GetChildByName('UR_DismissButton', false)) : none;
+	Button = Holder != none ? UIButton(class'UR_PlayerPlaces'.static.DirectChild(Holder, 'UR_DismissButton')) : none;
 	return (Button != none && Button.bIsVisible) ? Button : none;
 }
 
@@ -677,7 +694,9 @@ static function RefreshArmoryScreen(UIScreen Screen)
 }
 
 /// Geoscape: its places (map items) do not answer the mouse (measured: a click selected a place, the camera flew there,
-/// the client stayed stuck: the travel is the host's).
+/// the client stayed stuck: the travel is the host's). Its scan buttons stay to show the scan's progress (their meter:
+/// the scan's end, from the host's history, against the host's clock, UR_PostMission.ClientTimeTick) but no longer
+/// answer the mouse either (they fly the Avenger, scan; were hidden before). One walk for both (#85).
 function DisableMapItems(UIPanel Panel, int Depth)
 {
 	local UIPanel Child;
@@ -688,6 +707,12 @@ function DisableMapItems(UIPanel Panel, int Depth)
 	{
 		if (Child == none || Child.ParentPanel != Panel)
 			continue;
+		if (UIScanButton(Child) != none)
+		{
+			if (Child.bIsInited && !Child.bHitTestDisabled)
+				Child.DisableMouseHit();
+			continue;
+		}
 		// the places, and the mission icons of the geoscape's bar (playtest 4: a click on one started a flight here,
 		// blocked, the map stayed in flight mode)
 		if (UIStrategyMapItem(Child) != none || UIStrategyMap_MissionIcon(Child) != none)
@@ -700,7 +725,8 @@ function DisableMapItems(UIPanel Panel, int Depth)
 				UIStrategyMapItem(Child).MapItem3D.MapItem = none;
 			if (UIStrategyMap_MissionIcon(Child) != none && UIStrategyMap_MissionIcon(Child).OnClickedDelegate != none)
 				UIStrategyMap_MissionIcon(Child).OnClickedDelegate = none;
-			continue;
+			if (!Child.bIsInited)
+				continue; // (a place's scan button: under it)
 		}
 		DisableMapItems(Child, Depth + 1);
 	}
@@ -731,79 +757,43 @@ static function RefreshArmoryScreens()
 /// Reactivity (playtest of 2026-12-04): the other side changed the campaign (client: a partial history of the host;
 /// host: a change of a client applied), the open screens of the strategy show it now, without leaving and coming back.
 /// Each screen rebuilt by its own function of the game, from the latest states (its copy of the Avenger HQ read again),
-/// its list keeping its selection. Not refreshed: the squad screens (done apart). Customization: see RefreshCustomization.
+/// its list keeping its selection. A hidden screen is only marked, refreshed as it gets the focus back (#75). Not
+/// refreshed: the squad screens (done apart). Customization: see RefreshCustomization.
 static function RefreshOpenScreens()
 {
 	local XComHQPresentationLayer Pres;
+	local UR_NetSpike Spike;
 	local UIScreen Screen;
-	local UIList List;
-	local int Idx, Selected, NumRefreshed;
+	local int Idx, NumRefreshed;
 
 	Pres = XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres);
 	if (Pres == none)
 		return;
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (RefreshCustomization(Pres))
 		++NumRefreshed;
 	NumRefreshed += RefreshArmoryPawns(Pres);
+	// (the marks of screens closed while hidden dropped)
+	for (Idx = Spike != none ? Spike.StaleScreens.Length - 1 : -1; Idx >= 0; --Idx)
+	{
+		if (!IsInStack(Pres, Spike.StaleScreens[Idx]))
+			Spike.StaleScreens.Remove(Idx, 1);
+	}
 	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
 	{
 		Screen = Pres.ScreenStack.Screens[Idx];
 		if (Screen == none || !Screen.bIsInited)
 			continue;
-		List = none;
-		if (UIArmory(Screen) != none)
+		// A hidden screen: marked, refreshed when it gets the focus back (OnReceiveFocus, #75). (Its name: no reference
+		// to the map's actors in UR_NetSpike.)
+		if (!Screen.bIsVisible && Screen != Pres.ScreenStack.GetCurrentScreen() && Spike != none && IsRefreshable(Screen))
 		{
-			RefreshArmoryScreen(Screen);
-		}
-		else if (UIAfterAction(Screen) != none)
-		{
-			// promotions made by the other side (B2); its pawns are kept (made only once)
-			UIAfterAction(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-			UIAfterAction(Screen).UpdateData();
-		}
-		else if (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
-			|| UIInventory_Storage(Screen) != none))
-		{
-			// research, proving ground, engineering, storage
-			List = UIInventory(Screen).List;
-			Selected = List != none ? List.SelectedIndex : -1;
-			UIInventory(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ(true);
-			if (UISimpleCommodityScreen(Screen) != none)
-				UISimpleCommodityScreen(Screen).GetItems();
-			UIInventory(Screen).PopulateData();
-		}
-		else if (UIRecruitSoldiers(Screen) != none)
-		{
-			List = UIRecruitSoldiers(Screen).List;
-			Selected = List != none ? List.SelectedIndex : -1;
-			UIRecruitSoldiers(Screen).UpdateData();
-		}
-		else if (UIPersonnel(Screen) != none)
-		{
-			List = UIPersonnel(Screen).m_kList;
-			Selected = List != none ? List.SelectedIndex : -1;
-			UIPersonnel(Screen).RefreshData();
-		}
-		else if (UIFacilityGrid(Screen) != none)
-		{
-			UIFacilityGrid(Screen).UpdateData(); // the rooms (a facility built by the other side: playtest 3)
-		}
-		else if (UIFacility_Powercore(Screen) != none)
-		{
-			UIFacility_Powercore(Screen).UpdateData(); // the labs: the research in progress (C4)
-			UIFacility(Screen).RealizeStaffSlots();
-		}
-		else if (UIFacility(Screen) != none)
-		{
-			UIFacility(Screen).RealizeStaffSlots();
-		}
-		else
-		{
+			if (Spike.StaleScreens.Find(Screen.Name) == INDEX_NONE)
+				Spike.StaleScreens.AddItem(Screen.Name);
 			continue;
 		}
-		if (List != none && Selected >= 0 && Selected < List.ItemCount)
-			List.SetSelectedIndex(Selected);
-		++NumRefreshed;
+		if (RefreshScreen(Screen))
+			++NumRefreshed;
 	}
 	if (Pres.m_kAvengerHUD != none && Pres.m_kAvengerHUD.bIsInited)
 	{
@@ -812,10 +802,108 @@ static function RefreshOpenScreens()
 		if (Pres.m_kAvengerHUD.Shortcuts != none && Pres.m_kAvengerHUD.Shortcuts.bIsInited)
 			Pres.m_kAvengerHUD.Shortcuts.UpdateCategories();
 	}
-	if (NumRefreshed > 0 && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() != none)
-		++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumScreenRefreshes;
+	if (NumRefreshed > 0 && Spike != none)
+		++Spike.NumScreenRefreshes;
 	if (NumRefreshed > 0)
 		class'UR_Log'.static.Add("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed");
+}
+
+/// A screen of that name in the stack.
+static function bool IsInStack(XComHQPresentationLayer Pres, name ScreenName)
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (Pres.ScreenStack.Screens[Idx] != none && Pres.ScreenStack.Screens[Idx].Name == ScreenName)
+			return true;
+	}
+	return false;
+}
+
+/// A screen RefreshScreen redraws.
+static function bool IsRefreshable(UIScreen Screen)
+{
+	return UIArmory(Screen) != none || UIAfterAction(Screen) != none || UIRecruitSoldiers(Screen) != none || UIPersonnel(Screen) != none
+		|| UIFacilityGrid(Screen) != none || UIFacility(Screen) != none
+		|| (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
+			|| UIInventory_Storage(Screen) != none));
+}
+
+/// One open screen redrawn from the latest history (the other side's change); false if it is not one we redraw.
+static function bool RefreshScreen(UIScreen Screen)
+{
+	local UIList List;
+	local int Selected;
+
+	if (UIArmory(Screen) != none)
+	{
+		RefreshArmoryScreen(Screen);
+	}
+	else if (UIAfterAction(Screen) != none)
+	{
+		// promotions made by the other side (B2); its pawns are kept (made only once)
+		UIAfterAction(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		UIAfterAction(Screen).UpdateData();
+	}
+	else if (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
+		|| UIInventory_Storage(Screen) != none))
+	{
+		// research, proving ground, engineering, storage
+		List = UIInventory(Screen).List;
+		Selected = List != none ? List.SelectedIndex : -1;
+		UIInventory(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ(true);
+		if (UISimpleCommodityScreen(Screen) != none)
+			UISimpleCommodityScreen(Screen).GetItems();
+		UIInventory(Screen).PopulateData();
+	}
+	else if (UIRecruitSoldiers(Screen) != none)
+	{
+		List = UIRecruitSoldiers(Screen).List;
+		Selected = List != none ? List.SelectedIndex : -1;
+		UIRecruitSoldiers(Screen).UpdateData();
+	}
+	else if (UIPersonnel(Screen) != none)
+	{
+		List = UIPersonnel(Screen).m_kList;
+		Selected = List != none ? List.SelectedIndex : -1;
+		UIPersonnel(Screen).RefreshData();
+	}
+	else if (UIFacilityGrid(Screen) != none)
+	{
+		UIFacilityGrid(Screen).UpdateData(); // the rooms (a facility built by the other side: playtest 3)
+	}
+	else if (UIFacility_Powercore(Screen) != none)
+	{
+		UIFacility_Powercore(Screen).UpdateData(); // the labs: the research in progress (C4)
+		UIFacility(Screen).RealizeStaffSlots();
+	}
+	else if (UIFacility(Screen) != none)
+	{
+		UIFacility(Screen).RealizeStaffSlots();
+	}
+	else
+	{
+		return false;
+	}
+	if (List != none && Selected >= 0 && Selected < List.ItemCount)
+		List.SetSelectedIndex(Selected);
+	return true;
+}
+
+/// A screen marked stale while hidden (RefreshOpenScreens) redrawn as it gets the focus back.
+static function RefreshIfStale(UIScreen Screen)
+{
+	local UR_NetSpike Spike;
+	local int Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Idx = Spike != none ? Spike.StaleScreens.Find(Screen.Name) : INDEX_NONE;
+	if (Idx == INDEX_NONE)
+		return;
+	Spike.StaleScreens.Remove(Idx, 1);
+	if (Screen.bIsInited && RefreshScreen(Screen))
+		class'UR_Log'.static.Add("Reactivity: " $ Screen.Class.Name $ " refreshed as it came back (changed while hidden)");
 }
 
 /// Reactivity (2.0 #10): a soldier of another player whose look that player changed. The armory screens showing it make
@@ -1017,29 +1105,6 @@ static function bool IsCloseButton(UIButton Button)
 		|| (class'UIMission'.default.m_strIgnore != "" && InStr(Text, Caps(class'UIMission'.default.m_strIgnore)) != INDEX_NONE);
 }
 
-/// The geoscape: its map stays (to look at the missions), its scan buttons stay to show the scan's progress (their meter:
-/// the scan's end, from the host's history, against the host's clock, UR_PostMission.ClientTimeTick) but no longer
-/// answer the mouse (they fly the Avenger, scan; were hidden before).
-function HideScanButtons(UIPanel Panel, int Depth)
-{
-	local UIPanel Child;
-
-	if (Depth > MAX_DEPTH)
-		return;
-	foreach Panel.ChildPanels(Child)
-	{
-		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited)
-			continue;
-		if (UIScanButton(Child) != none)
-		{
-			if (!Child.bHitTestDisabled)
-				Child.DisableMouseHit();
-		}
-		else
-			HideScanButtons(Child, Depth + 1);
-	}
-}
-
 function OnDisabledButtonClick(UIButton Button)
 {
 	ShowHostOnlyWarning();
@@ -1072,7 +1137,7 @@ function UpdateJoinButton(UIScreen Screen)
 	local string Text;
 	local bool bShow, bWaitLaunch;
 
-	Line = UIText(Screen.GetChildByName('UR_JoinGeoscape', false));
+	Line = UIText(class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_JoinGeoscape'));
 	bWaitLaunch = UIStrategyMap(Screen) != none && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadLaunched;
 	bShow = bWaitLaunch && Screen.Movie != none && Screen.Movie.Pres != none
 		&& Screen == Screen.Movie.Pres.ScreenStack.GetCurrentScreen();
@@ -1095,6 +1160,19 @@ function UpdateJoinButton(UIScreen Screen)
 		Line.Hide();
 }
 
+/// A hidden screen's lines hidden (only the top screen shows them).
+static function HideOurLines(UIScreen Screen)
+{
+	local UIPanel Line;
+
+	Line = class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_ReadOnlyLine');
+	if (Line != none && Line.bIsVisible)
+		Line.Hide();
+	Line = class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_JoinGeoscape');
+	if (Line != none && Line.bIsVisible)
+		Line.Hide();
+}
+
 /// The line at the top of the screen (created once per screen, its text updated).
 static function ShowLine(UIScreen Screen)
 {
@@ -1102,7 +1180,7 @@ static function ShowLine(UIScreen Screen)
 	local string NewText;
 	local bool bWarning;
 
-	Line = UIText(Screen.GetChildByName('UR_ReadOnlyLine', false));
+	Line = UIText(class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_ReadOnlyLine'));
 	// Only on the top screen: the screens below often stay visible (measured: two lines over each other in the armory).
 	if (Screen.Movie != none && Screen.Movie.Pres != none && Screen != Screen.Movie.Pres.ScreenStack.GetCurrentScreen())
 	{

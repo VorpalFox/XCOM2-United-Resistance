@@ -29,8 +29,9 @@ static function UpdatePanel(UISquadSelect Squad, bool bReady, string LineText, d
 	local UIText Line;
 	local UIBGBox Background;
 
-	Button = UIButton(Squad.GetChildByName('UR_ReadyButton', false));
-	Line = UIText(Squad.GetChildByName('UR_ReadyLine', false));
+	// (direct children: the squad screen's tree is big, #84)
+	Button = UIButton(class'UR_PlayerPlaces'.static.DirectChild(Squad, 'UR_ReadyButton'));
+	Line = UIText(class'UR_PlayerPlaces'.static.DirectChild(Squad, 'UR_ReadyLine'));
 	if (Button == none)
 	{
 		Button = Squad.Spawn(class'UIButton', Squad).InitButton('UR_ReadyButton', default.m_strReady, OnClicked);

@@ -26,20 +26,33 @@ const TIME_SEND_INTERVAL = 0.5;
 static function int HostStage()
 {
 	local XComHQPresentationLayer Pres;
+	local UIScreen Screen;
+	local UISquadSelect Squad;
+	local bool bLoot, bSkyranger;
+	local int Idx;
 
 	Pres = `HQPRES;
 	if (Pres == none || Pres.ScreenStack == none)
 		return STAGE_NONE;
-	if (Pres.ScreenStack.GetFirstInstanceOf(class'UIAfterAction') != none)
-		return STAGE_AFTER_ACTION;
-	if (Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_LootRecovered') != none)
+	// one walk of the stack (every frame: #79)
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Screen = Pres.ScreenStack.Screens[Idx];
+		if (UIAfterAction(Screen) != none)
+			return STAGE_AFTER_ACTION;
+		if (UIInventory_LootRecovered(Screen) != none)
+			bLoot = true;
+		else if (Squad == none && UISquadSelect(Screen) != none)
+			Squad = UISquadSelect(Screen);
+		else if (UISkyrangerArrives(Screen) != none)
+			bSkyranger = true;
+	}
+	if (bLoot)
 		return STAGE_LOOT;
 	// (not bIsVisible: it hides for a moment during the walk-up of the squad; bLaunched: hidden, the mission goes)
-	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none && !UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')).bLaunched)
-		return STAGE_SQUAD;
-	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none)
-		return STAGE_DEPARTURE; // (the departure's animation: the screen goes when it ends)
-	if (Pres.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives') != none)
+	if (Squad != none)
+		return Squad.bLaunched ? STAGE_DEPARTURE : STAGE_SQUAD; // (departure: its animation, the screen goes when it ends)
+	if (bSkyranger)
 		return STAGE_LAUNCH;
 	if (Pres.StrategyMap2D != none) // (set when the geoscape opens, none when it closes)
 		return STAGE_GEOSCAPE;
@@ -62,7 +75,9 @@ static function HostTick(bool bAlways)
 	class'UR_NarrativeSync'.static.HostTick(Spike);
 	class'UR_PlayerPlaces'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
-	LootKey = Stage == STAGE_LOOT ? HostLootKey() : "";
+	// (the loot screen's items do not change while it is open: looked up once, #79)
+	if (Stage == STAGE_LOOT)
+		LootKey = (Spike.HostPostMissionStage == STAGE_LOOT && Spike.HostLootKey != "") ? Spike.HostLootKey : HostLootKey();
 	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE && Stage != STAGE_LAUNCH)
 		Spike.bSquadLaunched = false; // (the flight to the mission is over: back on the Avenger, a new squad screen, the next mission)
 	if (Spike.HostPostMissionStage == STAGE_LAUNCH && Stage == STAGE_GEOSCAPE && Spike.bSquadLaunched)

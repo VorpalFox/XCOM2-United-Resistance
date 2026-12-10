@@ -117,6 +117,8 @@ function TakeOver(int QueuedBefore)
 		Budget = 0;
 	}
 	TotalPieces += Taken;
+	if (Taken > 0 && class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike() != none)
+		class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHistorySenderBusy = true; // (HostStrategyTick, #86)
 	class'UR_Log'.static.Add("HistorySender: " $ Taken $ " history pieces taken over in " $ Series $ " series (" $ NumWaiting() $ " waiting), "
 		$ (UseAcks() ? "acknowledged window of " $ GetWindow() $ " pieces" : "sending at " $ int(BYTES_PER_SECOND / 1000) $ " KB/s"));
 }

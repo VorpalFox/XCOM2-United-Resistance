@@ -45,6 +45,7 @@ const PLACE_LEADING = -5;  // the activity's line closer to its place's than the
 const PLACE_RAISE = 4;     // the place just above the row's middle, its activity below it (playtest)
 const HALO_DIM = 0.45;      // the players' halos breathe: their colour between full and this share of it (the alpha would
 const HALO_PERIOD = 2.0;    // fade the room's title too), in this many seconds
+const HALO_INTERVAL = 0.1;  // the halos' colour sent at most this often (#71)
 const NAV_BUTTON_WIDTH = 52; // the navigation help's icon buttons (back, geoscape), moved next to the shortcuts (if Flash gives no width)
 const NAV_BUTTON_Y = 18;
 const GEOSCAPE_NEARER = 3; // the geoscape: the back button this many times nearer the middle (than one button's width away),
@@ -287,21 +288,13 @@ static function Draw(UR_NetSpike Spike)
 	local UIText NameText;
 	local UIText PlaceText;
 	local array<int> Slots;
-	local string Label;
+	local string Label, Key;
 	local int Strip, Idx, Row, Height, RowY;
 	local bool bTwoLines;
 
 	if (`HQPRES == none || `HQPRES.ScreenStack == none)
 		return;
 	Screen = `HQPRES.ScreenStack.GetCurrentScreen();
-	// Only on the top screen. (No screen kept in UR_NetSpike: it outlives the map, and a reference to the map's actors
-	// stops the game from freeing the map when it changes: a crash.)
-	for (Idx = 0; Idx < `HQPRES.ScreenStack.Screens.Length; ++Idx)
-	{
-		if (`HQPRES.ScreenStack.Screens[Idx] != Screen && `HQPRES.ScreenStack.Screens[Idx] != none
-			&& `HQPRES.ScreenStack.Screens[Idx].GetChildByName('UR_PlayerPlaces', false) != none)
-			`HQPRES.ScreenStack.Screens[Idx].GetChildByName('UR_PlayerPlaces', false).Hide();
-	}
 	ListedSlots(Spike, Slots);
 	if (`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect') != none)
 		Slots.Length = 0; // (the squad screen: everybody is there, its own line says who is ready)
@@ -309,7 +302,20 @@ static function Draw(UR_NetSpike Spike)
 	MoveHudButtons(Spike);
 	if (Screen == none)
 		return;
-	Panel = Screen.GetChildByName('UR_PlayerPlaces', false);
+	// Drawn again only when what it shows changed (every frame: #71). (No screen kept in UR_NetSpike: it outlives the
+	// map, and a reference to the map's actors stops the game from freeing the map when it changes: a crash. Its name.)
+	Panel = DirectChild(Screen, 'UR_PlayerPlaces');
+	Key = DrawKey(Spike, Screen, Slots);
+	if (Panel != none && Key == Spike.PlacesDrawKey)
+		return;
+	Spike.PlacesDrawKey = Key;
+	// Only on the top screen.
+	for (Idx = 0; Idx < `HQPRES.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (`HQPRES.ScreenStack.Screens[Idx] != Screen && `HQPRES.ScreenStack.Screens[Idx] != none
+			&& DirectChild(`HQPRES.ScreenStack.Screens[Idx], 'UR_PlayerPlaces') != none)
+			DirectChild(`HQPRES.ScreenStack.Screens[Idx], 'UR_PlayerPlaces').Hide();
+	}
 	if (Panel == none)
 	{
 		if (Slots.Length == 0)
@@ -389,6 +395,35 @@ static function Draw(UR_NetSpike Spike)
 		Panel.Hide();
 	else
 		Panel.Show();
+}
+
+/// What the list shows on Screen: its rows (slot, which gives the colour; raw name; place; activity) and its corner. Cheap:
+/// made every frame.
+static function string DrawKey(UR_NetSpike Spike, UIScreen Screen, array<int> Slots)
+{
+	local string Key;
+	local int Idx;
+
+	Key = Screen.Name $ (Spike.bHudButtonsMoved ? "+" : "-");
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+	{
+		Key $= "|" $ Slots[Idx] $ ":" $ (Slots[Idx] < Spike.PlayerNames.Length ? Spike.PlayerNames[Slots[Idx]] : "")
+			$ ":" $ Spike.PlayerPlaces[Slots[Idx]] $ ":" $ (Slots[Idx] < Spike.PlayerActivities.Length ? Spike.PlayerActivities[Slots[Idx]] : 0);
+	}
+	return Key;
+}
+
+/// Parent's child of this name, among its direct children only (GetChildByName walks the whole tree: #71).
+static function UIPanel DirectChild(UIPanel Parent, name ChildName)
+{
+	local UIPanel Child;
+
+	foreach Parent.ChildPanels(Child)
+	{
+		if (Child != none && Child.MCName == ChildName)
+			return Child;
+	}
+	return none;
 }
 
 /// The Avenger's bottom bar gathered in its middle, the lower left corner left to the players' list (playtest 7):
@@ -488,6 +523,9 @@ static function DrawHalos(UR_NetSpike Spike, bool bShow)
 	Facility = `XCOMHQ.GetFacilityByName('CIC');
 	CicID = Facility != none ? Facility.ObjectID : -100;
 	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (bOnView && Spike.HaloRooms.Length > 0 && Now - Spike.LastHaloTime >= 0 && Now - Spike.LastHaloTime < HALO_INTERVAL)
+		return; // (the breathing at about 10 Hz: one colour sent per lit room each time, #71)
+	Spike.LastHaloTime = Now;
 	Glow = HALO_DIM + (1 - HALO_DIM) * (0.5 + 0.5 * Sin(Now * 2 * Pi / HALO_PERIOD));
 	foreach Grid.FacilityOverlays(Overlay)
 	{
