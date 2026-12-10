@@ -352,7 +352,7 @@ function UpdateDismissButton(XComHQPresentationLayer Pres)
 		Holder = Pres.StrategyMap2D;
 	if (Holder == none || !Holder.bIsInited)
 		return;
-	Button = UIButton(Holder.GetChildByName('UR_DismissButton', false));
+	Button = UIButton(class'UR_PlayerPlaces'.static.DirectChild(Holder, 'UR_DismissButton')); // (direct child: the map's tree is big, #84)
 	if (Button == none)
 	{
 		if (!bShow)
@@ -381,7 +381,7 @@ function UpdateColourLegend(XComHQPresentationLayer Pres)
 	if (Pres == none || Pres.m_kAvengerHUD == none || !Pres.m_kAvengerHUD.bIsInited)
 		return;
 	bShow = UIPersonnel(Pres.ScreenStack.GetCurrentScreen()) != none && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession();
-	LegendBox = Pres.m_kAvengerHUD.GetChildByName('UR_LegendBox', false);
+	LegendBox = class'UR_PlayerPlaces'.static.DirectChild(Pres.m_kAvengerHUD, 'UR_LegendBox'); // (direct child, #84)
 	if (LegendBox == none)
 	{
 		if (!bShow)
@@ -403,7 +403,7 @@ function UpdateColourLegend(XComHQPresentationLayer Pres)
 	class'UR_Ownership'.static.GetAssignableSlots(Slots);
 	for (Idx = 0; Idx < Slots.Length; ++Idx)
 		Text $= (Idx == 0 ? "" : "   ") $ class'UR_Players'.static.ColoredSlotLabel(Slots[Idx]);
-	Legend = UIText(LegendBox.GetChildByName('UR_LegendText', false));
+	Legend = UIText(class'UR_PlayerPlaces'.static.DirectChild(LegendBox, 'UR_LegendText'));
 	if (Legend != none)
 		Legend.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(default.m_strLegend, eUIState_Header, 18) $ "<br/>" $ class'UIUtilities_Text'.static.GetSizedText(Text, 22));
 	if (!LegendBox.bIsVisible)
@@ -423,7 +423,7 @@ static function UIButton FindDismissButton()
 	Holder = Pres.m_kAvengerHUD;
 	if (Pres.StrategyMap2D != none)
 		Holder = Pres.StrategyMap2D;
-	Button = Holder != none ? UIButton(Holder.GetChildByName('UR_DismissButton', false)) : none;
+	Button = Holder != none ? UIButton(class'UR_PlayerPlaces'.static.DirectChild(Holder, 'UR_DismissButton')) : none;
 	return (Button != none && Button.bIsVisible) ? Button : none;
 }
 
