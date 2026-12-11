@@ -207,6 +207,11 @@ var int ClientPostMissionTarget, ClientPostMissionShown, ClientPostMissionFrames
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
+var array<int> PlayerPings;           // each slot's latency in ms, UR_Latency.UNKNOWN if none (UR_Latency)
+var array<float> PlayerPingTimes;     // host: RealTimeSeconds of each slot's last answer
+var int LatencyId;                    // host: the last measure sent
+var float LatencySendTime;            // host: RealTimeSeconds of the last measure sent
+var float LatencySendTimes[16];       // host: the last measures' send times, by id % UR_Latency.KEPT_SENDS
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -682,6 +687,7 @@ function Leave()
 	if (IsOutOfMission() && PC != none)
 		PC.bIgnoreNetworkMessages = true;
 	bOwnLeave = true;
+	class'UR_Latency'.static.Reset();
 	GetNetMgr().Disconnect();
 	bOwnLeave = false;
 	StopListening();
@@ -1153,6 +1159,7 @@ function HostStrategyTick(float DeltaTime)
 	if (!bHostingServer || bServerSuspended || `TACTICALRULES != none || GetRole() != "host")
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
+	class'UR_Latency'.static.HostTick(); // the players' latency
 	// (every frame: the actors walked only while a probe or a send may run, the counts set right by the walk, #86)
 	if (NumServerProbes > 0)
 	{
@@ -2165,6 +2172,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_PRESENT)
 	{
 		class'UR_Players'.static.OnPresent(SenderSlot);
+	}
+	else if (Command == class'UR_Latency'.const.CMD_LATENCY)
+	{
+		class'UR_Latency'.static.OnMeasure(RawParams);
+	}
+	else if (Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER)
+	{
+		class'UR_Latency'.static.OnAnswer(SenderSlot, RawParams);
 	}
 	else if (Command == CMD_HISTORY_BASE)
 	{

@@ -261,6 +261,7 @@ static function string Summary(string InTitle, string InText, bool bWithHistory,
 		$ "," $ Pair("role", class'UR_NetSpike'.static.GetRole())
 		$ "," $ Pair("slot", string(Spike.LocalSlot))
 		$ "," $ Pair("players", Players)
+		$ "," $ Pair("ping", class'UR_Latency'.static.ReportText())
 		$ "," $ Pair("mode", class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP")
 		$ "," $ Pair("where", Where())
 		$ "," $ Pair("screen", Screen != none ? string(Screen.Class.Name) : "none")

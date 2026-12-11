@@ -10,7 +10,7 @@ function MakeStore(): string {
   mkdirSync(report, { recursive: true })
   writeFileSync(join(report, "summary.json"), JSON.stringify({
     title: "Soldier stuck", description: "The soldier does not move\nafter the reload", version: "2.2", build: "e8eea3e",
-    role: "client", slot: "1", where: "mission Plot_X", screen: "UITacticalHUD", players: "Host: ready", mode: "Steam",
+    role: "client", slot: "1", where: "mission Plot_X", screen: "UITacticalHUD", players: "Host: ready", ping: "45 ms", mode: "Steam",
     after_crash: "no", picture: "1920x1021", time: "2026-12-10 20:43:02",
   }))
   writeFileSync(join(report, "picture.png"), "png")
@@ -35,6 +35,7 @@ describe("reports", () => {
     const text = FormatReport(report)
     expect(text.startsWith("**Soldier stuck**\n> The soldier does not move\n> after the reload\n")).toBe(true)
     expect(text).toContain("**Picture**: 1920x1021")
+    expect(text).toContain("**Ping**: 45 ms")
     expect(text.length).toBeLessThanOrEqual(1850)
   })
 

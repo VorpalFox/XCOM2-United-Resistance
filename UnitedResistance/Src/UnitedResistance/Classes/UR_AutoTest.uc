@@ -695,7 +695,7 @@ function HostTick()
 		}
 		NumLobby = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
 		if (!bLoadRequested && (HostInMission ? (WaitTime > 5 && `ONLINEEVENTMGR.bHasProfileSettings)
-			: (bHosting && ((NumLobby >= NumClients && class'UR_Players'.static.GetStateAge(NumLobby) > 2) || WaitTime > 180))))
+			: (bHosting && ((NumLobby >= NumClients && class'UR_Players'.static.GetStateAge(NumLobby) > 2 && ShowsEveryPing(NumClients)) || WaitTime > 180))))
 		{
 			bLoadRequested = true;
 			if (!HostInMission)
@@ -704,6 +704,7 @@ function HostTick()
 					"host: the " $ NumClients $ " client(s) joined the session on the main menu, players 2 to " $ (NumClients + 1) $ " (" $ NumLobby $ " joined)");
 				Check(ShowsEverySlot(class'UR_ShellListener'.static.GetShownRoster(), NumClients + 1),
 					"host: the box lists the players, each in its colour (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+				Check(ShowsEveryPing(NumClients), "host: every client's latency measured and shown in the box (" $ class'UR_Latency'.static.ReportText() $ ")");
 			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			class'UR_Log'.static.Add("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")");
@@ -1354,6 +1355,27 @@ static function int CountSoldiersOf(int Slot)
 }
 
 /// The text names every player of slots 0 to NumSlots - 1, each in its colour.
+/// Host: every client's latency known, and as many in the main menu box (UR_Latency).
+static function bool ShowsEveryPing(int NumPinged)
+{
+	local string Roster, Unit;
+	local int Slot, NumShown;
+
+	for (Slot = 1; Slot <= NumPinged; ++Slot)
+	{
+		if (class'UR_Latency'.static.GetPing(Slot) == class'UR_Latency'.const.UNKNOWN)
+			return false;
+	}
+	Roster = class'UR_ShellListener'.static.GetShownRoster();
+	Unit = Repl(class'UR_Latency'.default.m_strMs, "%N", "");
+	while (InStr(Roster, Unit) >= 0)
+	{
+		Roster = Mid(Roster, InStr(Roster, Unit) + Len(Unit));
+		++NumShown;
+	}
+	return NumShown == NumPinged;
+}
+
 static function bool ShowsEverySlot(string Text, int NumSlots)
 {
 	local int Slot;

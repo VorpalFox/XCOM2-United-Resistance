@@ -198,7 +198,7 @@ function OnReportClicked(UIButton Button)
 function Poll()
 {
 	local UR_NetSpike Spike;
-	local string JoinState, Status, Roster, Signature;
+	local string JoinState, Status, Roster, RosterKey, Signature;
 	local EUIState StatusState;
 	local bool bInSession;
 	local int NumLines;
@@ -285,19 +285,39 @@ function Poll()
 	if (bInSession && JoinState != "connecting" && JoinState != "reconnecting")
 	{
 		Roster = m_strPlayers $ "<br/>" $ class'UR_Players'.static.RosterLines(Spike.LocalSlot);
+		RosterKey = class'UR_Players'.static.RosterLines(Spike.LocalSlot, true); // (the latencies change all the time)
 		if (!Spike.bHostingServer && Spike.MyPlannedSoldiers != "")
+		{
 			Roster $= "<br/>" $ m_strYourSoldiers $ "<br/>" $ Repl(Spike.MyPlannedSoldiers, ", ", "<br/>");
+			RosterKey $= "|" $ Spike.MyPlannedSoldiers;
+		}
 	}
 	UpdateMenuButtons(!Spike.bHostingServer && bInSession);
 	AlignReportButton(); // its width comes from Flash after the box is drawn
 
-	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ Roster $ "|" $ class'UR_Settings'.default.bUseSteamSockets $ "|" $ class'UR_Settings'.default.DisplayName;
+	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ RosterKey $ "|" $ class'UR_Settings'.default.bUseSteamSockets $ "|" $ class'UR_Settings'.default.DisplayName;
 	if (Signature == LastSignature)
+	{
+		UpdateRoster(Roster); // the latencies only
 		return;
+	}
 	LastSignature = Signature;
 	NumLines = CountLines(Roster);
 	ShowBox(bInSession, Status, StatusState, Roster, NumLines);
 	class'UR_Log'.static.Add("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (Roster != "" ? ", players: " $ Roster : ""));
+}
+
+/// The players' text set again if it changed (UR_Latency's values: same lines, no new layout nor log line).
+function UpdateRoster(string Roster)
+{
+	local UIText Text;
+
+	if (Roster == "" || FindBox() == none)
+		return;
+	Text = UIText(FindBox().GetChildByName('UR_RosterText', false));
+	Roster = class'UIUtilities_Text'.static.GetColoredText(Roster, eUIState_Normal, 20);
+	if (Text != none && Text.Text != Roster)
+		Text.SetText(Roster);
 }
 
 function ShowBox(bool bInSession, string Status, EUIState StatusState, string Roster, int NumLines)

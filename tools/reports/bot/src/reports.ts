@@ -68,6 +68,7 @@ export function FormatReport(report: ReportDto): string {
     ["Role", `${s.role ?? "?"}, slot ${s.slot ?? "?"}`],
     ["Where", `${s.where ?? "?"} (${s.screen ?? "?"})`],
     ["Players", s.players || "?"],
+    ["Ping", s.ping ?? "?"],
     ["Connection", s.mode ?? "?"],
     ["After a crash", s.after_crash ?? "no"],
     ["Game history", report.hasHistory ? "yes" : "no"],
