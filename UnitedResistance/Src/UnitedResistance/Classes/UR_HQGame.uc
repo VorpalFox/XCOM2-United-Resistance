@@ -49,6 +49,7 @@ function StartMatch()
 	// few seconds after the Avenger opened (see UR_DlcParts, same as UR_ClientRuleset for a mission).
 	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
 		class'UR_Log'.static.Add("HQGame: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced");
+	class'X2DownloadableContentInfo_UnitedResistance'.static.ClearMissionContent(); // (#91: the game's OnPostMission is the host's)
 	m_kGameCore = Spawn(class'XGStrategy', self);
 	m_kGameCore.OnLoadedGame();
 	ModStartMatch();

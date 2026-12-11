@@ -29,6 +29,19 @@ static event InstallNewCampaign(XComGameState StartState)
 static event OnPostMission()
 {
 	class'UR_Ownership'.static.FlushPendingPlans();
+	ClearMissionContent();
+}
+
+/// Back on the Avenger after a mission (host: OnPostMission; client: UR_HQGame.StartMatch, which never runs the game's
+/// return): the mission's perk effects cache is dropped, it piled up over a long campaign (#91). No forced garbage
+/// collection nor FlushArchetypeCache here: the mod this comes from saw intermittent crashes in the camera move back to
+/// the Avenger with them.
+static function ClearMissionContent()
+{
+	if (`CONTENT == none)
+		return;
+	`CONTENT.ClearPerkContentCache();
+	class'UR_Log'.static.Add("Content: the mission's perk effects cache cleared");
 }
 
 /// Called once all templates have been created, at game startup.
