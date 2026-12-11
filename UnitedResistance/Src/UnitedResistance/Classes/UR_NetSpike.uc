@@ -169,6 +169,7 @@ var array<string> HostMissionKeys;       // host: its mission windows' missions 
 var name SquadReadyScreen;               // both: the squad screen the READY state is about (a new one: nobody ready)
 var array<int> SquadReadySlots;          // host: the players ready on its squad screen (UR_SquadReady)
 var string SquadReadySent;               // host: the READY state last sent
+var bool bHostNavHidden;                 // host: its squad screen's navigation help hidden while it is ready (#64)
 var bool bSquadLaunched, HostSquadLaunchedSent; // host: the mission left from its squad screen with everyone ready (the players follow to the geoscape)
 var bool bClientReady, ClientSquadLaunched; // client: we are ready; the host launched (we follow it to the geoscape)
 var string ClientReadyLine;              // client: who is ready, from the host

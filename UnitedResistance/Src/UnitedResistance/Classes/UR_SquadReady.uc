@@ -93,7 +93,9 @@ static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listen
 		Spike.SquadReadyScreen = Squad.Name;
 		Spike.SquadReadySlots.Length = 0;
 		Spike.SquadReadySent = "";
+		Spike.bHostNavHidden = false;
 	}
+	HostLockNavigation(Squad, Spike);
 	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
 	{
 		if (Slot != class'UR_Players'.const.HOST_SLOT && class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER)
@@ -128,6 +130,38 @@ static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listen
 	class'UR_Log'.static.Add("SquadReady: everyone is ready, the mission leaves");
 	Spike.bSquadLaunched = true;
 	Squad.OnLaunchMission(Squad.LaunchButton);
+}
+
+/// Host: we are ready on this squad screen (#64: our slots locked, UR_StrategyClientListener.LockOtherSlots).
+static function bool IsHostReady(UISquadSelect Squad)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	return Spike != none && Spike.SquadReadyScreen == Squad.Name && Spike.SquadReadySlots.Find(class'UR_Players'.const.HOST_SLOT) != INDEX_NONE;
+}
+
+/// Host, ready: the squad screen's navigation help (back, strip the gear, build items...) hidden, the game's put back
+/// once not ready (#64: a ready player changes nothing but its READY).
+static function HostLockNavigation(UISquadSelect Squad, UR_NetSpike Spike)
+{
+	local UINavigationHelp NavHelp;
+
+	if (`HQPRES == none || `HQPRES.m_kAvengerHUD == none || `HQPRES.ScreenStack.GetCurrentScreen() != Squad)
+		return; // (a screen on top has its own help)
+	NavHelp = `HQPRES.m_kAvengerHUD.NavHelp;
+	if (IsHostReady(Squad))
+	{
+		// (the game adds it again on its own updates: checked at each poll)
+		if (NavHelp.bBackButton || NavHelp.m_arrButtonClickDelegates.Length > 0)
+			NavHelp.ClearButtonHelp();
+		Spike.bHostNavHidden = true;
+		return;
+	}
+	if (!Spike.bHostNavHidden)
+		return;
+	Spike.bHostNavHidden = false;
+	Squad.UpdateNavHelp();
 }
 
 /// Host: our READY button.
@@ -175,6 +209,8 @@ static function ClientUpdate(UR_UISquadSelect Squad, UR_StrategyClientListener L
 		Spike.bClientReady = false;
 	}
 	UpdatePanel(Squad, Spike.bClientReady, Spike.ClientReadyLine, Listener.OnClientReadyClicked);
+	if (Squad.bLockedReady != Spike.bClientReady)
+		Squad.LockForClient(); // (#64: ready, our slots locked too)
 }
 
 /// Client: our READY button: to the host.

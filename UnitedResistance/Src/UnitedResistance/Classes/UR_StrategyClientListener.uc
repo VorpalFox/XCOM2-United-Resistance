@@ -224,7 +224,7 @@ function HostApplyTo(UIScreen Screen)
 	}
 	if (UISquadSelect(Screen) != none)
 	{
-		LockOtherSlots(UISquadSelect(Screen));
+		LockOtherSlots(UISquadSelect(Screen), class'UR_SquadReady'.static.IsHostReady(UISquadSelect(Screen)));
 		FillSlotsWithOwners(UISquadSelect(Screen));
 		class'UR_SquadReady'.static.HostUpdate(UISquadSelect(Screen), self);
 		return;
@@ -475,8 +475,9 @@ function OnShortcutClicked(UIButton Button)
 	Shortcuts.OnReturnFromInterrupt(true);
 }
 
-/// Host's squad screen: the slots of the other players do not answer (each player fills its own, UR_UISquadSelect).
-static function LockOtherSlots(UISquadSelect Squad)
+/// Host's squad screen: the slots of the other players do not answer (each player fills its own, UR_UISquadSelect);
+/// once the host is ready, its own slots neither (#64: only its READY button takes it back).
+static function LockOtherSlots(UISquadSelect Squad, bool bReady)
 {
 	local UISquadSelect_ListItem Item;
 	local int Idx;
@@ -489,7 +490,7 @@ static function LockOtherSlots(UISquadSelect Squad)
 		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
 		if (Item == none)
 			continue;
-		bOurs = class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner();
+		bOurs = !bReady && class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner();
 		if (bOurs)
 		{
 			Item.EnableMouseHit();
