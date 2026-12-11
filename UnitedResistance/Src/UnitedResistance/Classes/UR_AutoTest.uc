@@ -148,6 +148,7 @@ var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
 var float AvClientTime;
 var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
+var bool bAvGeoscapeTwice;       // client on the Avenger: the geoscape entered a second time over itself (UR_StrategyClientListener.DropOlderGeoscape)
 var float HostAvengerSince;    // host: Elapsed when a player was first on its Avenger (the launch waits for its checks)
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
 var int LoadScreenStep;   // host: a save loaded through the load screen (LoadThroughScreen)
@@ -3346,6 +3347,19 @@ function ClientReadyLockTick(UR_UISquadSelect Squad)
 	ReadyLockStep = 3;
 }
 
+/// Screens of this class on the stack.
+static function int CountScreens(XComPlayerController PC, class<UIScreen> ScreenClass)
+{
+	local int Idx, Count;
+
+	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (ClassIsChildOf(PC.Pres.ScreenStack.Screens[Idx].Class, ScreenClass))
+			++Count;
+	}
+	return Count;
+}
+
 /// Our slots on this squad screen all have their mouse off (bLocked), or all on.
 static function bool OwnSlotsLocked(UISquadSelect Squad, bool bLocked)
 {
@@ -3485,10 +3499,21 @@ function AvengerClientTick(XComPlayerController PC)
 		if (AvScreenOpened == "UIStrategyMap")
 		{
 			// we may go and look alone (rule of 2026-12-05): open, its time paused, its places and scans deaf
-			Check(`HQPRES.StrategyMap2D != none && `GAME.GetGeoscape().m_fTimeScale == 0, "client avenger: the geoscape opened alone stays, its time paused");
-			CheckScreenInactive(PC, AvScreenOpened);
+			if (!bAvGeoscapeTwice)
+			{
+				Check(`HQPRES.StrategyMap2D != none && `GAME.GetGeoscape().m_fTimeScale == 0, "client avenger: the geoscape opened alone stays, its time paused");
+				CheckScreenInactive(PC, AvScreenOpened);
+				// playtest of 2026-12-11: entered again over itself, one geoscape screen must stay
+				bAvGeoscapeTwice = true;
+				`HQPRES.UIEnterStrategyMap();
+				AvClientTime = Elapsed;
+				return;
+			}
+			Check(CountScreens(PC, class'UIStrategyMap') == 1 && `HQPRES.StrategyMap2D != none,
+				"client avenger: the geoscape entered again over itself, one geoscape screen (" $ CountScreens(PC, class'UIStrategyMap') $ ")");
 			if (`HQPRES.StrategyMap2D != none)
 				`HQPRES.StrategyMap2D.CloseScreen();
+			Check(CountScreens(PC, class'UIStrategyMap') == 0, "client avenger: the geoscape left, no geoscape screen stays under the Avenger");
 		}
 		else
 			CheckScreenInactive(PC, AvScreenOpened);
