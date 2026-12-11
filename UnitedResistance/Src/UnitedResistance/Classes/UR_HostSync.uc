@@ -36,11 +36,26 @@ function CheckSummaryShown()
 	if (`PRES.ScreenStack.GetFirstInstanceOf(class'UIMissionSummary') == none && `PRES.ScreenStack.GetFirstInstanceOf(class'UIChosenMissionSummary') == none)
 		return;
 	bSummarySent = true;
+	SkipAutomaticPhoto();
 	Params.Length = 0; // no parameter
 	if (!`XCOMNETMANAGER.HasConnections())
 		return;
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, class'UR_Players'.const.CMD_SUMMARY_SHOWN, Params);
 	class'UR_Log'.static.Add("HostSync: our mission summary is shown, told the players");
+}
+
+/// The summary's automatic squad poster, taken at Continue, delayed the players' notice that we leave for the Avenger
+/// (#93: measured 0.6 s): skipped, as the game does once the player made one. The summary's own poster button stays
+/// (the host's photo by hand); UR_Settings.bAutoMissionPhoto brings the automatic one back.
+function SkipAutomaticPhoto()
+{
+	local UIMissionSummary Summary;
+
+	Summary = UIMissionSummary(`PRES.ScreenStack.GetFirstInstanceOf(class'UIMissionSummary'));
+	if (Summary == none || class'UR_Settings'.default.bAutoMissionPhoto)
+		return;
+	Summary.bUserPhotoTaken = true;
+	class'UR_Log'.static.Add("HostSync: the summary's automatic photo skipped (bAutoMissionPhoto off)");
 }
 
 /// Called when the full history has just been sent.

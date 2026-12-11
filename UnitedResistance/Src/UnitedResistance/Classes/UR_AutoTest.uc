@@ -2641,6 +2641,11 @@ function HostMissionEndTick()
 		if (WaitTime < 5)
 			return;
 		Pass("mission end: the end-of-mission screen is shown");
+		// #93: no automatic photo (unless bAutoMissionPhoto), the poster button left for a photo by hand
+		Check(MissionSummaryScreen().bUserPhotoTaken != class'UR_Settings'.default.bAutoMissionPhoto,
+			"mission end: the automatic photo " $ (class'UR_Settings'.default.bAutoMissionPhoto ? "kept (bAutoMissionPhoto)" : "skipped"));
+		if (!MissionSummaryScreen().bAllSoldiersDead)
+			Check(MissionSummaryScreen().m_PosterButton != none && MissionSummaryScreen().m_PosterButton.bIsVisible, "mission end: the host's summary has its poster button (photo by hand)");
 		MissionSummaryScreen().CloseScreenTakePhoto();
 		SummaryClosingTime = Elapsed;
 		MEStep = 21;
