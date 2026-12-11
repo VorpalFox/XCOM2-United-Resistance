@@ -53,16 +53,20 @@ simulated function ApplyHostSquad()
 }
 
 /// Client: the screen shows the host's squad (a history from the host brings its Avenger HQ again, with the squad of
-/// the history: the one before the screen). Checked by UR_PostMission.ClientTick.
+/// the history: the one before the screen). Checked by UR_PostMission.ClientTick. The history's HQ, which UpdateData
+/// shows: the screen's own XComHQ is soon none (#102, measured: a pending copy the game drops; the screen was rebuilt
+/// every second).
 simulated function bool ShowsHostSquad()
 {
+	local XComGameState_HeadquartersXCom HQ;
 	local string Key;
 	local int Idx;
 
-	if (XComHQ == none)
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (HQ == none)
 		return false;
-	for (Idx = 0; Idx < XComHQ.Squad.Length; ++Idx)
-		Key $= (Idx > 0 ? "," : "") $ XComHQ.Squad[Idx].ObjectID;
+	for (Idx = 0; Idx < HQ.Squad.Length; ++Idx)
+		Key $= (Idx > 0 ? "," : "") $ HQ.Squad[Idx].ObjectID;
 	return Key == class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey;
 }
 

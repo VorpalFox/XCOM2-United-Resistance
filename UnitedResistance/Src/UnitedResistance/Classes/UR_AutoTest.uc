@@ -3292,6 +3292,8 @@ function ClientReadyTick(XComPlayerController PC)
 	// UR_PostMission takes us there)
 	if (DepartureSeenTime == 0)
 	{
+		// #102: shown again only when the host's squad changed (it was every second while waiting: ~50 here)
+		Check(GetSpike().NumClientSquadRebuilds <= 10, "client avenger: the squad screen rebuilt for the host's squad " $ GetSpike().NumClientSquadRebuilds $ " time(s) (at most 10)");
 		if (ReadyLockStep < 3)
 			Info("client avenger: the mission left before the READY lock was checked (step " $ ReadyLockStep $ ")");
 		DepartureSeenTime = Elapsed;

@@ -307,6 +307,7 @@ static function ClientTick()
 		&& class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.ClientSquadShownTime > 1.0)
 	{
 		Spike.ClientSquadShownTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds; // (rebuilds the pawns: at most once a second)
+		++Spike.NumClientSquadRebuilds;
 		Squad.UpdateData(false);
 	}
 	Target = Spike.ClientPostMissionTarget;
