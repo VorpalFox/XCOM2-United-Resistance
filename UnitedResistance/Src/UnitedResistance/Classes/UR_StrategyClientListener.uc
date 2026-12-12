@@ -13,6 +13,8 @@
 //           soldier lists that only show a soldier (barracks, armory list), the armory's main screen (its menu
 //           greyed).
 //           Screens rebuild their controls (another soldier, refresh): re-applied every POLL_INTERVAL.
+//           3.0: the screens of the actions the host allows stay active (IsIntentScreen), their confirmation sent to
+//           the host as an intent (OnIntentConfirm, UR_Intents).
 //  NOTE:    no reference to a screen or a panel is kept (listeners live for the whole game, see UR_ShellListener).
 //---------------------------------------------------------------------------------------
 
@@ -35,6 +37,8 @@ var array<string> ArmoryScreenNames;
 var array<int> ArmoryUnitIDs;
 var float LastPollTime; // Poll: every screen has its timer, the work done once per POLL_INTERVAL (#74)
 var name FilledSquadScreen; // host: the squad screen whose slots were given to their players (FillSlotsWithOwners)
+var string PendingIntentCategory; // client: a project confirmed while another runs, waiting for the switch window (OnSwitchConfirmed)
+var int PendingIntentID;
 
 
 static function bool IsStrategyClient()
@@ -163,6 +167,14 @@ function ApplyTo(UIScreen Screen)
 		class'UR_SquadReady'.static.ClientUpdate(UR_UISquadSelect(Screen), self);
 	if (UIArmory_MainMenu(Screen) != none)
 		UpdateGiveButton(UIArmory_MainMenu(Screen));
+	// 3.0 (#12): the screens of the actions the host allows stay active; their confirmation becomes an intent (UR_Intents).
+	if (IsIntentScreen(Screen))
+	{
+		Commodity = UISimpleCommodityScreen(Screen);
+		if (Commodity.List != none && Commodity.List.OnItemDoubleClicked != OnIntentConfirm)
+			Commodity.List.OnItemDoubleClicked = OnIntentConfirm; // its entries' button and the keyboard use it
+		return;
+	}
 	if (IsFreeScreen(Screen))
 		return;
 	// Level 3, step 4: our own soldier's armory screens stay active (the changes go to the host, UR_StrategyChanges),
@@ -1021,6 +1033,9 @@ function DisableControls(UIPanel Panel, int Depth)
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
 			|| IsOurPanel(Child) || UIScrollbar(Child) != none)
 			continue;
+		// 3.0 (#13): the proving ground's "start a project" button opens its project screen (an intent screen).
+		if (UIRoomContainer(Child) != none && UIFacility_ProvingGround(Child.Screen) != none && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING))
+			continue;
 		if (UIButton(Child) != none)
 		{
 			if (IsCloseButton(UIButton(Child)))
@@ -1144,6 +1159,98 @@ function OnBlockedClick(UIList ContainerList, int ItemIndex)
 	ShowHostOnlyWarning();
 }
 
+/// 3.0: a screen whose confirmation goes to the host as an intent, if the host allows its category: research and the
+/// Shadow Chamber (UIChooseResearch), the proving ground (UIChooseProject). Not the archives (subclasses, to look only).
+static function bool IsIntentScreen(UIScreen Screen)
+{
+	if (UIChooseResearch(Screen) != none && UIResearchArchives(Screen) == none && UISchematicArchives(Screen) == none
+		&& UIShadowChamberArchives(Screen) == none)
+		return class'UR_Intents'.static.IsAllowed(UIChooseResearch(Screen).bShadowChamber ? class'UR_Intents'.const.CAT_SHADOW : class'UR_Intents'.const.CAT_RESEARCH);
+	if (UIChooseProject(Screen) != none)
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING);
+	return false;
+}
+
+/// 3.0 (#13): a project confirmed on an intent screen (in place of the screen's OnPurchaseClicked). The game's code does
+/// not run here: the host runs it (UR_Intents). Switching the current research first asks, with the game's own window
+/// (its progress paused, an inspiration or a breakthrough lost).
+function OnIntentConfirm(UIList ContainerList, int ItemIndex)
+{
+	local UISimpleCommodityScreen Screen;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Tech CurrentTech;
+	local TDialogueBoxData DialogData;
+	local XGParamTag LocTag;
+	local bool bShadow;
+
+	Screen = UISimpleCommodityScreen(ContainerList.Screen);
+	if (Screen == none || ItemIndex < 0 || ItemIndex >= Screen.m_arrRefs.Length || !Screen.CanAffordItem(ItemIndex))
+	{
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		return;
+	}
+	PendingIntentID = Screen.m_arrRefs[ItemIndex].ObjectID;
+	if (UIChooseProject(Screen) != none)
+	{
+		// (the game's screen stays open: more projects may be queued)
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("BuildItem");
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_PROVING, class'UR_Intents'.const.VERB_START, PendingIntentID);
+		return;
+	}
+	bShadow = UIChooseResearch(Screen).bShadowChamber;
+	PendingIntentCategory = bShadow ? class'UR_Intents'.const.CAT_SHADOW : class'UR_Intents'.const.CAT_RESEARCH;
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	CurrentTech = bShadow ? XComHQ.GetCurrentShadowTech() : XComHQ.GetCurrentResearchTech();
+	if (CurrentTech == none || CurrentTech.ObjectID == PendingIntentID || (bShadow ? !XComHQ.HasActiveShadowProject() : !XComHQ.HasResearchProject()))
+	{
+		SendPendingIntent();
+		return;
+	}
+	// UIChooseResearch.ConfirmSwitchResearchPopup / ConfirmSwitchShadowProjectPopup
+	LocTag = XGParamTag(`XEXPANDCONTEXT.FindTag("XGParam"));
+	LocTag.StrValue0 = CurrentTech.GetDisplayName();
+	DialogData.eType = (!bShadow && CurrentTech.bBreakthrough) ? eDialog_Alert : eDialog_Normal;
+	DialogData.strTitle = bShadow ? class'UIChooseResearch'.default.m_strSwitchShadowProjectTitle : class'UIChooseResearch'.default.m_strSwitchResearchTitle;
+	if (bShadow)
+		DialogData.strText = `XEXPAND.ExpandString(class'UIChooseResearch'.default.m_strSwitchShadowProjectText);
+	else if (CurrentTech.bBreakthrough)
+		DialogData.strText = `XEXPAND.ExpandString(class'UIChooseResearch'.default.m_strSwitchBreakthroughText);
+	else if (CurrentTech.bInspired)
+		DialogData.strText = `XEXPAND.ExpandString(class'UIChooseResearch'.default.m_strSwitchInspiredText);
+	else
+		DialogData.strText = `XEXPAND.ExpandString(class'UIChooseResearch'.default.m_strSwitchResearchText);
+	DialogData.strAccept = class'UIDialogueBox'.default.m_strDefaultAcceptLabel;
+	DialogData.strCancel = class'UIDialogueBox'.default.m_strDefaultCancelLabel;
+	DialogData.fnCallback = OnSwitchConfirmed;
+	`HQPRES.UIRaiseDialog(DialogData);
+}
+
+function OnSwitchConfirmed(name eAction)
+{
+	if (eAction == 'eUIAction_Accept')
+		SendPendingIntent();
+}
+
+/// The research goes to the host; the screen closes, as the game's does once a research is chosen.
+function SendPendingIntent()
+{
+	local UIScreen Screen;
+	local int Idx;
+
+	class'UR_Intents'.static.Send(PendingIntentCategory, class'UR_Intents'.const.VERB_START, PendingIntentID);
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("ResearchConfirm");
+	for (Idx = `HQPRES.ScreenStack.Screens.Length - 1; Idx >= 0; --Idx)
+	{
+		Screen = `HQPRES.ScreenStack.Screens[Idx];
+		if (UIChooseResearch(Screen) != none && IsIntentScreen(Screen))
+		{
+			`HQPRES.m_kAvengerHUD.NavHelp.ClearButtonHelp();
+			Screen.CloseScreen();
+			break;
+		}
+	}
+}
+
 /// The player tried an action reserved to the host: the line shows the warning for a while. (Only explicit clicks
 /// warn: the game also submits changes by itself, e.g. while loading, blocked silently by UR_StrategyClientRuleset.)
 static function ShowHostOnlyWarning()
@@ -1212,6 +1319,13 @@ static function ShowLine(UIScreen Screen)
 	Line = UIText(class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_ReadOnlyLine'));
 	// Only on the top screen: the screens below often stay visible (measured: two lines over each other in the armory).
 	if (Screen.Movie != none && Screen.Movie.Pres != none && Screen != Screen.Movie.Pres.ScreenStack.GetCurrentScreen())
+	{
+		if (Line != none)
+			Line.Hide();
+		return;
+	}
+	// (3.0: a screen whose actions the host allows is not view only; the host's refusals show in the game's banner)
+	if (IsIntentScreen(Screen))
 	{
 		if (Line != none)
 			Line.Hide();

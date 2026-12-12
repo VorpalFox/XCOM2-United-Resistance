@@ -74,7 +74,7 @@ const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hac
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
-const AV_CLIENT_DONE = 31;
+const AV_CLIENT_DONE = 60;
 const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
@@ -103,7 +103,7 @@ var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the player changed its soldier)
-var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20), dismissal (21, 22), giving a soldier (23, 24); AV_CLIENT_DONE: over
+var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, a research and a proving ground project by intents (32 to 35), then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20), dismissal (21, 22), giving a soldier (23, 24); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
 var int AvGiveID;              // AvengerClientTick: our soldier given to the next player
@@ -147,6 +147,8 @@ var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client 
 var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
 var float AvClientTime;
+var int HostIntentsSeen; // -FromAvenger host: the players' intents run here so far (their pop-ups closed)
+var int AvIntentTech, AvIntentSent, AvIntentNotices; // AvengerClientTick: the project started by an intent (32 to 36), the counters before it
 var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
 var bool bAvGeoscapeTwice;       // client on the Avenger: the geoscape entered a second time over itself (UR_StrategyClientListener.DropOlderGeoscape)
 var float HostAvengerSince;    // host: Elapsed when a player was first on its Avenger (the launch waits for its checks)
@@ -3402,6 +3404,7 @@ function AvengerClientTick(XComPlayerController PC)
 {
 	local XComHQPresentationLayer HQPres;
 	local UIChooseResearch Research;
+	local UIChooseProject Project;
 	local UIArmory_MainMenu Armory;
 	local XComGameState_HeadquartersXCom XComHQ;
 	local int Idx, NumEnabled, NumStates, NumBlocked;
@@ -3428,25 +3431,168 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 2)
 			return;
 		Research = UIChooseResearch(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseResearch'));
-		// (A finished campaign has nothing left to research: the confirmation is still checked.)
 		if (!Check(Research != none, "client avenger: the research screen opens (" $ (Research != none ? Research.List.ItemCount : -1) $ " entries)"))
 		{
 			AvClientStep = 2;
 			break;
 		}
-		for (Idx = 0; Idx < Research.List.ItemCount; ++Idx)
+		// 3.0 (#12, #13): research is allowed by default: the screen is active, its confirmation an intent (UR_Intents).
+		Check(class'UR_StrategyClientListener'.static.IsIntentScreen(Research) && !class'UR_StrategyClientListener'.static.LineShows(class'UR_StrategyClientListener'.default.m_strReadOnly),
+			"client avenger: the research screen is active (allowed by the host), without the view-only line");
+		if (GetSpike().LocalSlot > 1)
 		{
-			if (!UIListItemString(Research.List.GetItem(Idx)).bDisabled)
-				++NumEnabled;
+			Info("client avenger: starting a research is player 2's test (we are player " $ (GetSpike().LocalSlot + 1) $ ")");
+			Research.CloseScreen();
+			AvClientStep = 2;
+			AvClientTime = Elapsed;
+			break;
 		}
-		Check(NumEnabled == 0, "client avenger: every research entry is greyed (" $ NumEnabled $ " not)");
+		Idx = AffordableProject(Research, true);
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		Info("client avenger: research screen: " $ Research.m_arrRefs.Length $ " project(s), " $ XComHQ.GetAvailableTechsForResearch().Length
+			$ " available, current " $ (XComHQ.GetCurrentResearchTech() != none ? class'UR_Intents'.static.DescribeObject(XComHQ.GetCurrentResearchTech().ObjectID) : "none")
+			$ ", Shadow Chamber project " $ XComHQ.HasActiveShadowProject());
+		if (Idx < 0)
+		{
+			Research.CloseScreen();
+			AvClientTime = Elapsed;
+			if (XComHQ.GetCurrentResearchTech() == none)
+			{
+				Info("client avenger: nothing to research that we can afford, research intent not tested");
+				AvClientStep = 36;
+				break;
+			}
+			// Still the host's checks: the research in progress asked again is refused (33).
+			Info("client avenger: nothing to research that we can afford, only the refusal tested");
+			AvNumRefused = GetSpike().NumIntentsRefused;
+			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_RESEARCH, class'UR_Intents'.const.VERB_START, XComHQ.GetCurrentResearchTech().ObjectID);
+			AvClientStep = 33;
+			break;
+		}
+		AvIntentTech = Research.m_arrRefs[Idx].ObjectID;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		AvIntentNotices = GetSpike().NumIntentNotices;
+		AvNumAccepted = GetSpike().NumIntentsAccepted;
 		NumStates = `XCOMHISTORY.GetNumGameStates();
-		NumBlocked = GetSpike().NumStrategyBlocked;
-		Research.List.OnItemDoubleClicked(Research.List, 0); // the entry's confirmation (button, double click, Enter)
-		Check(`XCOMHISTORY.GetNumGameStates() == NumStates && GetSpike().NumStrategyBlocked == NumBlocked
-			&& class'UR_StrategyClientListener'.static.LineShows(class'UR_StrategyClientListener'.default.m_strHostOnly),
-			"client avenger: confirming a research only says it is reserved to the host (nothing submitted)");
-		Research.CloseScreen();
+		Research.List.OnItemDoubleClicked(Research.List, Idx); // the entry's confirmation (button, double click, Enter)
+		// another research in progress: the game's switch window first, accepted like its button
+		if (PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox') && UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).ShowingDialog())
+		{
+			Info("client avenger: another research runs, the switch window asks first (accepted)");
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+		}
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: confirming the research " $ class'UR_Intents'.static.DescribeObject(AvIntentTech) $ " sends an intent to the host, nothing changed here");
+		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseResearch') == none, "client avenger: the research screen closes once the research is chosen");
+		AvClientStep = 32;
+		AvClientTime = Elapsed;
+		break;
+	case 32:
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		if (XComHQ.GetCurrentResearchTech() == none || XComHQ.GetCurrentResearchTech().ObjectID != AvIntentTech
+			|| GetSpike().NumIntentsAccepted == AvNumAccepted || GetSpike().NumIntentNotices == AvIntentNotices)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				AvClientTime = Elapsed;
+				Fail("client avenger: the research we chose did not become the host's within 20 s (current "
+					$ (XComHQ.GetCurrentResearchTech() != none ? class'UR_Intents'.static.DescribeObject(XComHQ.GetCurrentResearchTech().ObjectID) : "none")
+					$ ", " $ (GetSpike().NumIntentsAccepted - AvNumAccepted) $ " accepted, " $ GetSpike().NumIntentsRefused $ " refused ("
+					$ GetSpike().LastIntentRefusal $ "), " $ (GetSpike().NumIntentNotices - AvIntentNotices) $ " notice(s))");
+				AvClientStep = 36;
+			}
+			return;
+		}
+		Pass("client avenger: the host started our research, back with its history and its notice after " $ int(Elapsed - AvClientTime) $ " s");
+		// The same again: refused, the reason said.
+		AvNumRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_RESEARCH, class'UR_Intents'.const.VERB_START, AvIntentTech);
+		AvClientStep = 33;
+		AvClientTime = Elapsed;
+		break;
+	case 33:
+		if (GetSpike().NumIntentsRefused == AvNumRefused)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: the host did not answer the research already in progress within 15 s");
+				AvClientStep = 2;
+			}
+			return;
+		}
+		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_ALREADY_CURRENT,
+			"client avenger: the research already in progress is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+		AvClientStep = 36;
+		AvClientTime = Elapsed;
+		break;
+	case 36:
+		if (Elapsed - AvClientTime < 1)
+			return;
+		if (!class'UIUtilities_Strategy'.static.GetXComHQ().HasFacilityByName('ProvingGround'))
+		{
+			Info("client avenger: no proving ground on this Avenger, its projects not tested");
+			AvClientStep = 2;
+			AvClientTime = Elapsed;
+			break;
+		}
+		HQPres.UIChooseProject();
+		AvClientStep = 34;
+		AvClientTime = Elapsed;
+		break;
+	case 34:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Project = UIChooseProject(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseProject'));
+		if (!Check(Project != none && class'UR_StrategyClientListener'.static.IsIntentScreen(Project), "client avenger: the proving ground's screen opens, active"))
+		{
+			AvClientStep = 2;
+			break;
+		}
+		Idx = AffordableProject(Project, false);
+		if (Idx < 0)
+		{
+			Info("client avenger: no proving ground project we can afford, not tested");
+			Project.CloseScreen();
+			AvClientStep = 2;
+			AvClientTime = Elapsed;
+			break;
+		}
+		AvIntentTech = Project.m_arrRefs[Idx].ObjectID;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		AvIntentNotices = GetSpike().NumIntentNotices;
+		AvNumAccepted = GetSpike().NumIntentsAccepted;
+		Project.List.OnItemDoubleClicked(Project.List, Idx);
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1, "client avenger: confirming the proving ground project " $ class'UR_Intents'.static.DescribeObject(AvIntentTech) $ " sends an intent");
+		AvClientStep = 35;
+		AvClientTime = Elapsed;
+		break;
+	case 35:
+		if (GetSpike().NumIntentsAccepted == AvNumAccepted || GetSpike().NumIntentNotices == AvIntentNotices)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the proving ground project was not started by the host within 20 s (" $ GetSpike().NumIntentsRefused $ " refused ("
+					$ GetSpike().LastIntentRefusal $ "))");
+				AvClientStep = 2;
+			}
+			return;
+		}
+		Pass("client avenger: the host started our proving ground project, the notice here after " $ int(Elapsed - AvClientTime) $ " s ("
+			$ class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('ProvingGround').BuildQueue.Length $ " project(s) in its queue)");
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseProject') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseProject').CloseScreen();
+		AvClientStep = 37;
+		AvClientTime = Elapsed;
+		break;
+	case 37:
+		// The host's pop-up of the project (an instant one: the item received) comes here too: closed like a player would.
+		if (Elapsed - AvClientTime < 2)
+			return;
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
+		{
+			Info("client avenger: the host's pop-up of our project closed here (" $ UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName $ ")");
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		}
 		AvClientStep = 2;
 		AvClientTime = Elapsed;
 		break;
@@ -3903,6 +4049,21 @@ function AvengerClientTick(XComPlayerController PC)
 	}
 }
 
+/// Client, intent test: an entry of the research (or proving ground) screen we can afford, not the current research; -1 if none.
+static function int AffordableProject(UISimpleCommodityScreen Screen, bool bResearch)
+{
+	local XComGameState_Tech CurrentTech;
+	local int Idx;
+
+	CurrentTech = bResearch ? class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentResearchTech() : none;
+	for (Idx = 0; Idx < Screen.m_arrRefs.Length; ++Idx)
+	{
+		if (Screen.CanAffordItem(Idx) && (CurrentTech == none || CurrentTech.ObjectID != Screen.m_arrRefs[Idx].ObjectID))
+			return Idx;
+	}
+	return -1;
+}
+
 /// Client, bond test: two soldiers without a bond, able to bond now: one of ours and one of the host's (bMixed), or
 /// two of ours.
 function bool PickBondPair(bool bMixed)
@@ -4270,6 +4431,14 @@ function AvengerLaunchTick()
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	HostBondTick(PC);
+	// A player's project may raise its pop-up here (an instant proving ground project: the item received): closed like
+	// the host would, so that it does not cover the screens this test opens.
+	if (GetSpike().NumIntentsApplied > HostIntentsSeen && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none)
+	{
+		Info("avenger: the pop-up of a player's project shown here (" $ UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName $ "), closed");
+		PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		HostIntentsSeen = GetSpike().NumIntentsApplied;
+	}
 	switch (AvStep)
 	{
 	case 0:
@@ -4324,6 +4493,10 @@ function AvengerLaunchTick()
 				"avenger: the player's change of its soldier was applied (" $ GetSpike().NumStrategyApplied $ "), the one of our soldier refused ("
 				$ GetSpike().NumStrategyRefused $ ")");
 			class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(0).ObjectID, class'UR_Players'.const.HOST_SLOT); // back to the squad screen's split
+			Info("avenger: the players' intents run here: " $ GetSpike().NumIntentsApplied $ ", refused: " $ GetSpike().NumIntentsRefused
+				$ " (current research " $ (class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentResearchTech() != none
+				? class'UR_Intents'.static.DescribeObject(class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentResearchTech().ObjectID) : "none") $ ", "
+				$ class'UIUtilities_Strategy'.static.GetXComHQ().GetAvailableTechsForResearch().Length $ " research(es) available)");
 			bAvChangesChecked = true;
 		}
 		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)

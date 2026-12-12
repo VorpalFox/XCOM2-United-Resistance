@@ -78,7 +78,7 @@
 - **Everybody needs the same version of the mod** (shown in the box).
 - **Everybody needs the same gameplay DLCs**: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack. Cosmetic DLCs may differ.
 - **Other mods**: use the same ones on every side. A window lists the differences when someone joins.
-- **The campaign belongs to the host.** The host saves it and decides on research, building, the geoscape and missions.
+- **The campaign belongs to the host.** The host saves it and decides on building, the geoscape and missions. Every player may start research and proving ground projects; the others are told.
 - **A player who leaves mid-mission**: the host plays their soldiers until they come back.
 - **No pause** during a co-op session.
 

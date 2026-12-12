@@ -17,6 +17,8 @@ var config bool bNoMapPreload;         // client: never open a mission's map in 
 var config bool bNoHistoryDelta;       // host: always send the whole history to a player opening a map (2.0 #9, UR_NetSpike.SendHistoryTo)
 var config bool bAutoMissionPhoto;     // host: the mission summary's automatic squad poster (off: skipped, #93; UR_HostSync.SkipAutomaticPhoto)
 var config bool bReportConsent;       // the player accepted what a bug report sends (UR_BugReport)
+var config string DeniedIntents;       // host: the intent categories the players may not use on its Avenger, comma separated
+                                       // (UR_Intents: research, shadow, provingground); empty: everything allowed
 var config string SharedGameRunning;   // "" or where a co-op game was going on (mission, avenger): set during it, cleared on a
                                        // normal way out; still set at launch = the game stopped in it (UR_BugReport)
 

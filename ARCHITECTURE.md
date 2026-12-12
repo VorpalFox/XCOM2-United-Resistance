@@ -133,14 +133,26 @@ When the host is on its Avenger, the players of the session get its campaign:
 ### What a client may do
 
 - **Its own soldiers**: armory, loadout, promotions, customization, dismissal, giving a soldier to another player (`UR_UIGiveSoldier`).
-- **Everything else is the host's**: research, building, staff, geoscape, missions.
+- **The campaign, by intents** (3.0): research, Shadow Chamber projects, proving ground projects. The client sends what it wants ("start research X"), not a game state; the host checks it and runs it.
+- **Everything else is the host's**: building, staff, facilities, resistance orders, covert actions, geoscape, missions.
+
+### Intents
+
+A game state built on the client works for its own soldiers, which nobody else touches. The campaign goes through the Avenger HQ object, which the host and the geoscape's time change all the time: such a state would almost always be stale. So for the campaign the client sends an intent (`UR_Intents`): a category, a verb, an object.
+
+1. **Client**: on a screen of an allowed category, the confirmation (the list's `OnItemDoubleClicked`: the entry's button, a double click, Enter) sends the intent instead of running the screen's code (`UR_StrategyClientListener.OnIntentConfirm`). Nothing of the game runs on the client. Switching the current research first asks with the game's own window.
+2. **Host**: checks it (the player on the Avenger, the category allowed, the project available, its requirements and cost) and runs it with the game's functions, the ones its screens call: `XComHQ.SetNewResearchProject` after pausing the current project (the last choice wins), `UIChooseProject.StartNewProvingGroundProject` on a screen never shown (`UR_UIChooseProject`). The game's events, narration and pop-ups happen on the host as usual.
+3. **Answer**: the sender gets accepted or refused with a reason key, shown in its own language in the game's banner. Every player gets a notice in the same banner ("Player 2 started the research: …", and what it replaced). The change itself comes with the next partial history.
+
+**Rights**: per category (`research`, `shadow`, `provingground`), a host setting (`UR_Settings.DeniedIntents`, every category allowed by default). The host sends them with the roster; the screens of a denied category stay greyed on the clients, and the host refuses it anyway.
 - **Who owns a soldier is stored on the soldier**: the player's id, in four unit values of the base game (`UR_Ownership`). A player gets their soldiers back from one session to the next, even in another slot.
 
 | Class | Role |
 |---|---|
 | `UR_StrategyClientRuleset` | The client's strategy ruleset. Every strategy screen changes the campaign through `SubmitGameState`. Here, a change that only touches the player's own soldiers goes to the host; any other change is blocked. |
+| `UR_Intents` | The campaign's actions of a client (3.0): the intent sent, checked and run by the host with the game's functions, the answer and the notice to everyone, the rights per category. `UR_UIChooseProject`: the proving ground's screen, never shown, where the host builds a player's project. |
 | `UR_StrategyChanges` | The host receives a client's changed game state and checks it: only that player's soldiers and their items, and nothing the host changed since the client's history frame. If it passes, the host copies it into a game state of its own and submits it. Actions that are not game states go as commands: dismissal, giving a soldier, a squad slot. |
-| `UR_StrategyClientListener` | On every strategy screen (every 0.25 s, because screens rebuild their controls): the "host's Avenger: view only" line, and the action controls greyed, except on the player's own soldiers. It also rebuilds the open screens when a change arrives (`RefreshOpenScreens`), including another player's soldier's look: its customization and its armory pawn. On the host, it greys the other players' soldiers. |
+| `UR_StrategyClientListener` | On every strategy screen (every 0.25 s, because screens rebuild their controls): the "host's Avenger: view only" line, and the action controls greyed, except on the player's own soldiers. The screens of the allowed intent categories stay active. It also rebuilds the open screens when a change arrives (`RefreshOpenScreens`), including another player's soldier's look: its customization and its armory pawn. On the host, it greys the other players' soldiers. |
 | `UR_PostMission` | The host's stage after a mission (after-action report, loot, squad screen, geoscape, departure) goes to the clients. A client opens the same screens: it loads the Avenger like a save, and the game skips these screens on a load. |
 | `UR_UISquadSelect`, `UR_SquadReady` | The host's squad screen on the clients, with the slots split between the players: each player fills their own slots with their own soldiers. Every player has a READY button; the mission leaves when everybody is ready. A ready player's slots and buttons are locked until they take READY back. |
 | `UR_GeoscapeSync` | The time is the host's. A client may look at the geoscape at any time, read only: its own time is paused, it shows the host's clock and flying aircraft, and the map items ignore its clicks. |

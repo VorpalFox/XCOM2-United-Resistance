@@ -1,0 +1,423 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_Intents.uc
+//  PURPOSE: 3.0 (#12): a client on the host's Avenger acts on the campaign by intents, not by game states.
+//
+//           Its own soldiers go as game states (UR_StrategyChanges): nobody else touches them. The campaign does not
+//           work this way: everything goes through the Avenger HQ object, which the host and the geoscape's time change
+//           all the time, so a state built on the client would almost always be refused as stale. Instead the client
+//           sends what it wants ("start research X"); the host checks that it is possible now and runs it with the
+//           game's own functions (the ones the game's screens call), so the game's rules, costs, events and narration
+//           apply as they are. Everybody gets the result with the next partial history.
+//
+//           An intent: a category (a family of actions, the unit of the host's rights), a verb, an object (ObjectID)
+//           and a free string (for later categories). The host answers the sender (CMD_INTENT_RESULT: accepted, or a
+//           reason key shown in the player's language) and tells every player what happened (CMD_INTENT_NOTICE, the
+//           game's own banner, UIEventNotices).
+//
+//           Rights: a host setting (UR_Settings.DeniedIntents), every category allowed by default. The host sends them
+//           with the roster (CMD_INTENT_RIGHTS); only the screens of the allowed categories become active on a client
+//           (UR_StrategyClientListener.IsIntentScreen), and the host refuses a denied category anyway.
+//
+//           Where the client's intent is caught: at the screen's confirmation, the list's OnItemDoubleClicked (its
+//           entries' button, double click and Enter; where the level 3 blocking already caught it), not in the
+//           client's ruleset. The ruleset only sees the game states the confirmation builds, after the game's code ran
+//           on the client: a research started there also completes an instant project and plays its narration
+//           locally (XComGameState_HeadquartersXCom.SetNewResearchProject), and its switch submits three states
+//           that would have to be guessed back into one action. At the confirmation, nothing of the game ran yet.
+//
+//           #13: research, the Shadow Chamber (the same screen, UIChooseResearch) and the proving ground
+//           (UIChooseProject). One research at a time: the last choice wins (the game pauses the current one), with a
+//           notice naming the project it replaced.
+//---------------------------------------------------------------------------------------
+
+class UR_Intents extends Object;
+
+const CMD_INTENT = "UR_Intent";              // C -> H (slot): string category, string verb, int object, string data
+const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail
+const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object
+const CMD_INTENT_RIGHTS = "UR_IntentRights"; // H -> C (all): string denied categories (comma separated)
+
+const CAT_RESEARCH = "research";      // the laboratory's research (UIChooseResearch)
+const CAT_SHADOW = "shadow";          // the Shadow Chamber's projects (UIChooseResearch, bShadowChamber)
+const CAT_PROVING = "provingground";  // the proving ground's projects (UIChooseProject)
+const VERB_START = "start";
+
+// Reason keys (CMD_INTENT_RESULT): each player reads them in its own language (ReasonText).
+const REASON_DENIED = "Denied";
+const REASON_NOT_ON_AVENGER = "NotOnAvenger";
+const REASON_HOST_BUSY = "HostBusy";
+const REASON_UNKNOWN = "Unknown";
+const REASON_NOT_AVAILABLE = "NotAvailable";
+const REASON_CANNOT_AFFORD = "CannotAfford";
+const REASON_ALREADY_CURRENT = "AlreadyCurrent";
+const REASON_SHADOW_IN_PROGRESS = "ShadowInProgress";
+const REASON_NO_FACILITY = "NoFacility";
+
+var localized string m_strRefused;          // banner title of a refusal
+var localized string m_strResearchStarted;  // %PLAYER, %NAME
+var localized string m_strShadowStarted;    // %PLAYER, %NAME
+var localized string m_strProvingStarted;   // %PLAYER, %NAME
+var localized string m_strReplaces;         // %NAME: the project the new one replaced
+var localized string m_strReasonDenied;
+var localized string m_strReasonNotOnAvenger;
+var localized string m_strReasonHostBusy;
+var localized string m_strReasonUnknown;
+var localized string m_strReasonNotAvailable;
+var localized string m_strReasonCannotAfford;
+var localized string m_strReasonAlreadyCurrent;
+var localized string m_strReasonShadowInProgress;
+var localized string m_strReasonNoFacility;
+
+//---------------------------------------------------------------------------------------
+// Rights (both sides)
+//---------------------------------------------------------------------------------------
+
+/// True if this category is allowed: the host reads its setting, a client the host's rights (CMD_INTENT_RIGHTS).
+static function bool IsAllowed(string Category)
+{
+	local array<string> Denied;
+
+	ParseStringIntoArray(class'UR_NetSpike'.static.GetRole() == "host" ? class'UR_Settings'.default.DeniedIntents : GetSpike().HostDeniedIntents,
+		Denied, ",", true);
+	return Denied.Find(Category) == INDEX_NONE;
+}
+
+/// Host: its rights to every player (with the roster: on every arrival and change of the players).
+static function SendRights()
+{
+	local array<byte> Params;
+
+	class'UR_Players'.static.AddString(class'UR_Settings'.default.DeniedIntents, Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_INTENT_RIGHTS, Params);
+}
+
+static function ReceiveRights(array<byte> Params)
+{
+	local string Denied;
+
+	Denied = class'UR_Players'.static.GetString(Params);
+	if (Denied != GetSpike().HostDeniedIntents)
+		class'UR_Log'.static.Add("Intents: the host denies '" $ Denied $ "'");
+	GetSpike().HostDeniedIntents = Denied;
+}
+
+//---------------------------------------------------------------------------------------
+// Client
+//---------------------------------------------------------------------------------------
+
+static function Send(string Category, string Verb, int ObjectID, optional string Data)
+{
+	local array<byte> Params;
+
+	class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ (Data != "" ? " (" $ Data $ ")" : "") $ ", sent to the host");
+	class'UR_Players'.static.AddString(Category, Params);
+	class'UR_Players'.static.AddString(Verb, Params);
+	class'UR_Players'.static.AddInt(ObjectID, Params);
+	class'UR_Players'.static.AddString(Data, Params);
+	class'UR_Players'.static.SendToHost(CMD_INTENT, Params);
+	++GetSpike().NumIntentsSent;
+}
+
+/// Client: the host's answer. A refusal shows why, in the game's banner.
+static function ReceiveResult(array<byte> Params)
+{
+	local int Accepted;
+	local string Category, ReasonKey, Detail;
+
+	Accepted = class'UR_Players'.static.GetInt(Params);
+	Category = class'UR_Players'.static.GetString(Params);
+	ReasonKey = class'UR_Players'.static.GetString(Params);
+	Detail = class'UR_Players'.static.GetString(Params);
+	if (Accepted != 0)
+	{
+		++GetSpike().NumIntentsAccepted;
+		class'UR_Log'.static.Add("Intents: the host ran our " $ Category $ " intent");
+		return;
+	}
+	++GetSpike().NumIntentsRefused;
+	GetSpike().LastIntentRefusal = ReasonKey;
+	class'UR_Log'.static.Add("Intents: the host refused our " $ Category $ " intent: " $ ReasonKey $ (Detail != "" ? " (" $ Detail $ ")" : ""));
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+	Banner(default.m_strRefused, ReasonText(ReasonKey, Detail), eUIState_Bad);
+}
+
+/// Every player: what another player did (the host too, for the clients' intents).
+static function ReceiveNotice(array<byte> Params)
+{
+	local int Slot, ObjectID, ReplacedID;
+	local string Category, Verb;
+
+	Slot = class'UR_Players'.static.GetInt(Params);
+	Category = class'UR_Players'.static.GetString(Params);
+	Verb = class'UR_Players'.static.GetString(Params);
+	ObjectID = class'UR_Players'.static.GetInt(Params);
+	ReplacedID = class'UR_Players'.static.GetInt(Params);
+	++GetSpike().NumIntentNotices;
+	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID);
+}
+
+//---------------------------------------------------------------------------------------
+// Host
+//---------------------------------------------------------------------------------------
+
+/// Host: a player's intent. Checked, run with the game's functions, answered; the notice goes to everybody.
+static function OnIntent(int Slot, array<byte> Params)
+{
+	local string Category, Verb, Data, Reason, Detail;
+	local int ObjectID, ReplacedID;
+
+	Category = class'UR_Players'.static.GetString(Params);
+	Verb = class'UR_Players'.static.GetString(Params);
+	ObjectID = class'UR_Players'.static.GetInt(Params);
+	Data = class'UR_Players'.static.GetString(Params);
+	if (!IsAllowed(Category))
+		Reason = REASON_DENIED;
+	else if (class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER)
+		Reason = REASON_NOT_ON_AVENGER;
+	else if (`TACTICALRULES != none || `XCOMGAME.GameRuleset == none || `HQPRES == none)
+		Reason = REASON_HOST_BUSY;
+	else
+		Reason = Run(Category, Verb, ObjectID, Data, ReplacedID, Detail);
+	if (Reason != "")
+	{
+		++GetSpike().NumIntentsRefused;
+		class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ " by the " $ class'UR_Players'.static.SlotName(Slot)
+			$ " refused: " $ Reason $ (Detail != "" ? " (" $ Detail $ ")" : ""));
+		SendResult(Slot, false, Category, Reason, Detail);
+		return;
+	}
+	++GetSpike().NumIntentsApplied;
+	class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ " by the " $ class'UR_Players'.static.SlotName(Slot)
+		$ " done" $ (ReplacedID > 0 ? ", replaces " $ DescribeObject(ReplacedID) : ""));
+	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
+	SendResult(Slot, true, Category, "", "");
+	SendNotice(Slot, Category, Verb, ObjectID, ReplacedID);
+}
+
+/// Host: runs the intent; "" if done, else the reason key (Detail: what the player should know, e.g. the project).
+static function string Run(string Category, string Verb, int ObjectID, string Data, out int ReplacedID, out string Detail)
+{
+	if (Verb != VERB_START)
+		return REASON_UNKNOWN;
+	switch (Category)
+	{
+	case CAT_RESEARCH:
+		return StartResearch(false, ObjectID, ReplacedID, Detail);
+	case CAT_SHADOW:
+		return StartResearch(true, ObjectID, ReplacedID, Detail);
+	case CAT_PROVING:
+		return StartProvingGround(ObjectID, Detail);
+	}
+	return REASON_UNKNOWN;
+}
+
+/// Host: a research (or Shadow Chamber project) started as the research screen does it (UIChooseResearch.OnTechTableOption
+/// and its confirmation callbacks, without their dialog: the player confirmed on its own screen). The current project,
+/// if any, is paused: the last choice wins.
+static function string StartResearch(bool bShadow, int TechID, out int ReplacedID, out string Detail)
+{
+	local XComGameStateHistory History;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Tech TechState, CurrentTech;
+	local X2TechTemplate Template;
+	local XComGameState NewGameState;
+	local array<StateObjectReference> Available;
+
+	History = `XCOMHISTORY;
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	TechState = XComGameState_Tech(History.GetGameStateForObjectID(TechID));
+	if (TechState == none)
+		return REASON_UNKNOWN;
+	Template = TechState.GetMyTemplate();
+	Detail = TechState.GetDisplayName();
+	if (Template.bShadowProject != bShadow || Template.bProvingGround)
+		return REASON_NOT_AVAILABLE;
+	if (bShadow && !XComHQ.HasFacilityByName('ShadowChamber'))
+		return REASON_NO_FACILITY;
+	// (the game opens no research screen while a Shadow Chamber project runs: XComHQPresentationLayer.UIChooseResearch)
+	if (!bShadow && XComHQ.HasActiveShadowProject())
+		return REASON_SHADOW_IN_PROGRESS;
+	CurrentTech = bShadow ? XComHQ.GetCurrentShadowTech() : XComHQ.GetCurrentResearchTech();
+	if (CurrentTech != none && CurrentTech.ObjectID == TechID)
+		return REASON_ALREADY_CURRENT;
+	if (!XComHQ.HasPausedProject(TechState.GetReference()))
+	{
+		Available = XComHQ.GetAvailableTechsForResearch(bShadow); // (no Find on a function's result)
+		if (Available.Find('ObjectID', TechID) == INDEX_NONE)
+			return REASON_NOT_AVAILABLE;
+		if (!XComHQ.MeetsRequirmentsAndCanAffordCost(Template.Requirements, Template.Cost, XComHQ.ResearchCostScalars, 0.0, Template.AlternateRequirements))
+			return REASON_CANNOT_AFFORD;
+	}
+	ReplacedID = CurrentTech != none ? CurrentTech.ObjectID : 0;
+	if (bShadow)
+	{
+		// UIChooseResearch.ConfirmSwitchShadowProjectPopupCallback
+		if (XComHQ.HasActiveShadowProject())
+		{
+			NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Pause Shadow Project");
+			XComHQ.PauseShadowProject(NewGameState);
+			`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+			XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+			XComHQ.HandlePowerOrStaffingChange();
+		}
+	}
+	else if (XComHQ.HasResearchProject())
+	{
+		// UIChooseResearch.ConfirmSwitchResearchPopup, then its callback
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Trigger Switch Research Event");
+		`XEVENTMGR.TriggerEvent('SwitchFirstResearch', , , NewGameState);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Pause Research Project");
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		XComHQ.PauseResearchProject(NewGameState);
+		`XEVENTMGR.TriggerEvent('SwitchResearch', , , NewGameState);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		XComHQ.HandlePowerOrStaffingChange();
+	}
+	else if ((!TechState.IsInstant() && !Template.bAutopsy) || XComHQ.GetObjectiveStatus('T0_M6_WelcomeToLabsPt2') == eObjectiveState_InProgress)
+	{
+		// UIChooseResearch.OnTechTableOption, no current research
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Choose Research Event");
+		`XEVENTMGR.TriggerEvent('ChooseResearch', TechState, TechState, NewGameState);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	}
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	XComHQ.SetNewResearchProject(TechState.GetReference());
+	return "";
+}
+
+/// Host: a proving ground project, added to its queue. The game builds it in the screen itself
+/// (UIChooseProject.StartNewProvingGroundProject): it runs on a screen of ours that is never shown (UR_UIChooseProject).
+static function string StartProvingGround(int TechID, out string Detail)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Tech TechState;
+	local X2TechTemplate Template;
+	local UR_UIChooseProject Screen;
+	local array<StateObjectReference> Available;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	TechState = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(TechID));
+	if (TechState == none)
+		return REASON_UNKNOWN;
+	Template = TechState.GetMyTemplate();
+	Detail = TechState.GetDisplayName();
+	if (!XComHQ.HasFacilityByName('ProvingGround'))
+		return REASON_NO_FACILITY;
+	Available = XComHQ.GetAvailableProvingGroundProjects();
+	if (!Template.bProvingGround || Available.Find('ObjectID', TechID) == INDEX_NONE)
+		return REASON_NOT_AVAILABLE;
+	// (UIChooseProject.OnTechTableOption)
+	if (!XComHQ.HasPausedProject(TechState.GetReference())
+		&& !XComHQ.MeetsRequirmentsAndCanAffordCost(Template.Requirements, Template.Cost, XComHQ.ProvingGroundCostScalars, XComHQ.ProvingGroundPercentDiscount, Template.AlternateRequirements))
+		return REASON_CANNOT_AFFORD;
+	Screen = `HQPRES.Spawn(class'UR_UIChooseProject', `HQPRES);
+	Screen.StartHidden(TechState.GetReference());
+	Screen.Destroy();
+	return "";
+}
+
+static function SendResult(int Slot, bool bAccepted, string Category, string Reason, string Detail)
+{
+	local array<byte> Params;
+
+	if (Slot <= 0)
+		return;
+	class'UR_Players'.static.AddInt(bAccepted ? 1 : 0, Params);
+	class'UR_Players'.static.AddString(Category, Params);
+	class'UR_Players'.static.AddString(Reason, Params);
+	class'UR_Players'.static.AddString(Detail, Params);
+	class'UR_Players'.static.SendToSlot(Slot, CMD_INTENT_RESULT, Params);
+}
+
+/// Host: tells every player (and itself) what a player did.
+static function SendNotice(int Slot, string Category, string Verb, int ObjectID, int ReplacedID)
+{
+	local array<byte> Params;
+
+	class'UR_Players'.static.AddInt(Slot, Params);
+	class'UR_Players'.static.AddString(Category, Params);
+	class'UR_Players'.static.AddString(Verb, Params);
+	class'UR_Players'.static.AddInt(ObjectID, Params);
+	class'UR_Players'.static.AddInt(ReplacedID, Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_INTENT_NOTICE, Params);
+	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID);
+}
+
+//---------------------------------------------------------------------------------------
+// Display
+//---------------------------------------------------------------------------------------
+
+/// "<player> started the research <name>" (and what it replaced), in this game's language and names.
+static function ShowNotice(int Slot, string Category, string Verb, int ObjectID, int ReplacedID)
+{
+	local string Text, Subtitle;
+
+	switch (Category)
+	{
+	case CAT_RESEARCH: Text = default.m_strResearchStarted; break;
+	case CAT_SHADOW: Text = default.m_strShadowStarted; break;
+	case CAT_PROVING: Text = default.m_strProvingStarted; break;
+	default: Text = "%PLAYER: " $ Category $ " " $ Verb $ " %NAME";
+	}
+	Text = Repl(Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot)), "%NAME", ObjectName(ObjectID));
+	if (ReplacedID > 0)
+		Subtitle = Repl(default.m_strReplaces, "%NAME", ObjectName(ReplacedID));
+	class'UR_Log'.static.Add("Intents: notice '" $ Text $ "'" $ (Subtitle != "" ? " (" $ Subtitle $ ")" : ""));
+	Banner(Text, Subtitle, eUIState_Normal);
+}
+
+static function string ReasonText(string ReasonKey, string Detail)
+{
+	local string Text;
+
+	switch (ReasonKey)
+	{
+	case REASON_DENIED: Text = default.m_strReasonDenied; break;
+	case REASON_NOT_ON_AVENGER: Text = default.m_strReasonNotOnAvenger; break;
+	case REASON_HOST_BUSY: Text = default.m_strReasonHostBusy; break;
+	case REASON_UNKNOWN: Text = default.m_strReasonUnknown; break;
+	case REASON_NOT_AVAILABLE: Text = default.m_strReasonNotAvailable; break;
+	case REASON_CANNOT_AFFORD: Text = default.m_strReasonCannotAfford; break;
+	case REASON_ALREADY_CURRENT: Text = default.m_strReasonAlreadyCurrent; break;
+	case REASON_SHADOW_IN_PROGRESS: Text = default.m_strReasonShadowInProgress; break;
+	case REASON_NO_FACILITY: Text = default.m_strReasonNoFacility; break;
+	default: Text = ReasonKey;
+	}
+	return Repl(Text, "%NAME", Detail);
+}
+
+/// The game's strategy banner (top of the screen, a few seconds).
+static function Banner(string Text, string Subtitle, EUIState State)
+{
+	local XComPresentationLayerBase Pres;
+
+	Pres = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()) != none
+		? XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres : none;
+	if (Pres == none || Pres.m_kEventNotices == none)
+		return;
+	Pres.NotifyBanner(Text, "", Subtitle, "", State);
+}
+
+/// A project's name in this game's language.
+static function string ObjectName(int ObjectID)
+{
+	local XComGameState_Tech TechState;
+
+	TechState = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+	return TechState != none ? TechState.GetDisplayName() : string(ObjectID);
+}
+
+static function string DescribeObject(int ObjectID)
+{
+	local XComGameState_Tech TechState;
+
+	TechState = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+	return TechState != none ? string(TechState.GetMyTemplateName()) $ " (" $ ObjectID $ ")" : string(ObjectID);
+}
+
+static function UR_NetSpike GetSpike()
+{
+	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+}

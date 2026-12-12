@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-HostQuits` | The host quits the game from its pause menu during the mission; the clients go back to the main menu, out of the session, told why, and do not join again. |
 | `-TransferCancel` | Like `-MissionEnd`, but the client presses Cancel on its transfer screen on the way back: it leaves the session, the host still hosts it. |
 | `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission save (`-SaveFile`; `save_UR_Test` is a skirmish): the host wins it and goes back to the Avenger, and the clients follow. |
-| `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, the squad screen, a mission, the way back. |
+| `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, research and proving ground intents, the squad screen, a mission, the way back. |
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
 | `-ReportSpike` | Bug reports, the host's game alone. It needs the test server `tools/reports/test_server.py` started first; with `-ReportToWorker`, the real report server instead. Checks: the question after a crash, the history serialized and sent, the consent, the form, the report sent, and the game reopened from the history. |
 

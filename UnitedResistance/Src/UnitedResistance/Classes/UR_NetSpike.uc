@@ -118,6 +118,10 @@ var int NumBondsFormed;               // host: bonds formed through UR_SoldierBo
 var int NumBondNotices;               // client: bond notices received from the host
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
+var string HostDeniedIntents;         // client: the intent categories the host denies (UR_Intents.ReceiveRights)
+var int NumIntentsSent, NumIntentsAccepted, NumIntentNotices; // client: intents sent, run by the host; notices received (UR_Intents)
+var int NumIntentsRefused, NumIntentsApplied; // client: our intents the host refused; host: intents of clients refused, run
+var string LastIntentRefusal;         // client: the reason key of the host's last refusal (automated test)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -2295,6 +2299,23 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		if (GetRole() == "host")
 			class'UR_StrategyChanges'.static.OnSquadSlot(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT)
+	{
+		if (GetRole() == "host")
+			class'UR_Intents'.static.OnIntent(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT_RESULT)
+	{
+		class'UR_Intents'.static.ReceiveResult(RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT_NOTICE)
+	{
+		class'UR_Intents'.static.ReceiveNotice(RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT_RIGHTS)
+	{
+		class'UR_Intents'.static.ReceiveRights(RawParams);
 	}
 	else if (Command == class'UR_HistorySender'.const.CMD_XFER_ACK)
 	{
