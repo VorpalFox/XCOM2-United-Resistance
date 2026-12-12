@@ -4,6 +4,7 @@
 //           - Out of a session: "United Resistance <version>", HOST and JOIN buttons (JOIN asks for the host's
 //             address: direct IP, the last one is remembered), and why the last session ended, if it did.
 //           - In a session: host or connected (or connecting, loading), the players, a LEAVE button.
+//           - Hosting: a RIGHTS button, what the players may do on the Avenger (UR_UIIntentRights).
 //           The session is not tied to a mission: once in it, the host starts a skirmish or loads a save the
 //           normal way, and the mission is shared with the players by itself (UR_NetSpike.HostAutoShare).
 //           The join itself (retries, timeout) is in UR_NetSpike (StartJoin / PollJoin).
@@ -47,6 +48,7 @@ var localized string m_strNameButton; // the small button that changes our name 
 var localized string m_strNameTitle;
 var localized string m_strNoName;     // our name's line, when we have none (no Steam, none chosen)
 var localized string m_strNameLine;   // "%NAME": our name for the other players, under MODE
+var localized string m_strRights;     // hosting: the button of the players' rights (UR_UIIntentRights)
 
 var string LastSignature; // what the box shows (a plain string: no screen reference)
 var string LastMessage;   // out of a session: why the last one ended ("" if none)
@@ -170,6 +172,8 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_NameButton', m_strNameButton, OnNameClicked).SetFontSize(14);
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_NameText');
 	Text.SetWidth(BOX_WIDTH - 32);
+	// Hosting: what the players may do on the Avenger (3.0, UR_Intents)
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_RightsButton', m_strRights, OnRightsClicked);
 	// Bug reports: not one of the session's buttons, so smaller, in the warning colour, on the right (AlignReportButton).
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked)
 		.SetFontSize(16).SetWarning(true);
@@ -406,8 +410,9 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 			? class'UR_NetSpike'.static.GetLocalPlayerName() : m_strNoName), eUIState_Normal, 16)); // (the report button's size)
 		Text.Show();
 	}
+	Y = ShowRights(CoopBox, bInSession && GetSpike().bHostingServer, Y + 48);
 	// bug reports, always there, apart from the others
-	Y += bInSession ? 54 : 28; // (out of a session: right under our name's line, with its button)
+	Y += bInSession ? 6 : -20; // (out of a session: right under our name's line, with its button)
 	CoopBox.GetChildByName('UR_ReportButton', false).SetY(Y);
 	if (!bInSession)
 	{
@@ -417,6 +422,28 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	AlignReportButton();
 	Y += 40;
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
+}
+
+/// Hosting: the RIGHTS button under LEAVE, at Y; returns the Y after it (Y itself when hidden).
+function int ShowRights(UIPanel CoopBox, bool bShow, int Y)
+{
+	local UIPanel Button;
+
+	Button = CoopBox.GetChildByName('UR_RightsButton', false);
+	if (!bShow)
+	{
+		Button.Hide();
+		return Y;
+	}
+	Button.SetPosition(16, Y);
+	Button.Show();
+	return Y + 44;
+}
+
+/// Hosting: what the players may do on the Avenger, a window over the main menu.
+function OnRightsClicked(UIButton Button)
+{
+	Button.Movie.Pres.ScreenStack.Push(Button.Movie.Pres.Spawn(class'UR_UIIntentRights', Button.Movie.Pres), Button.Movie.Pres.Get2DMovie());
 }
 
 static function int CountLines(string Text)

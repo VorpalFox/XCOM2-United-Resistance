@@ -1206,6 +1206,14 @@ function OnIntentConfirm(UIList ContainerList, int ItemIndex)
 		SendPendingIntent();
 		return;
 	}
+	// The host lets the players start a project, not replace the one in progress (UR_Intents.RIGHT_START): said here.
+	if (class'UR_Intents'.static.RightOf(PendingIntentCategory) < class'UR_Intents'.const.RIGHT_FULL)
+	{
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		class'UR_Intents'.static.Banner(class'UR_Intents'.default.m_strRefused,
+			class'UR_Intents'.static.ReasonText(class'UR_Intents'.const.REASON_NO_REPLACE, CurrentTech.GetDisplayName()), eUIState_Bad);
+		return;
+	}
 	// UIChooseResearch.ConfirmSwitchResearchPopup / ConfirmSwitchShadowProjectPopup
 	LocTag = XGParamTag(`XEXPANDCONTEXT.FindTag("XGParam"));
 	LocTag.StrValue0 = CurrentTech.GetDisplayName();

@@ -118,7 +118,7 @@ var int NumBondsFormed;               // host: bonds formed through UR_SoldierBo
 var int NumBondNotices;               // client: bond notices received from the host
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
-var string HostDeniedIntents;         // client: the intent categories the host denies (UR_Intents.ReceiveRights)
+var string HostIntentRights;          // client: the host's rights per intent category (UR_Intents.ReceiveRights)
 var int NumIntentsSent, NumIntentsAccepted, NumIntentNotices; // client: intents sent, run by the host; notices received (UR_Intents)
 var int NumIntentsRefused, NumIntentsApplied; // client: our intents the host refused; host: intents of clients refused, run
 var string LastIntentRefusal;         // client: the reason key of the host's last refusal (automated test)

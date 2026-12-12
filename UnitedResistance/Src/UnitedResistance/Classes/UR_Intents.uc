@@ -14,9 +14,12 @@
 //           reason key shown in the player's language) and tells every player what happened (CMD_INTENT_NOTICE, the
 //           game's own banner, UIEventNotices).
 //
-//           Rights: a host setting (UR_Settings.DeniedIntents), every category allowed by default. The host sends them
-//           with the roster (CMD_INTENT_RIGHTS); only the screens of the allowed categories become active on a client
-//           (UR_StrategyClientListener.IsIntentScreen), and the host refuses a denied category anyway.
+//           Rights: a host setting per category (UR_UIIntentRights, from the RIGHTS button of the main menu's co-op box
+//           while hosting), kept in UR_Settings.IntentRights; everything allowed by default. Where the game replaces
+//           the current project with other calls (research, Shadow Chamber), three levels: start and replace, start
+//           only (nothing in progress), nothing; elsewhere two. The host sends them with the roster and on every
+//           change (CMD_INTENT_RIGHTS); only the screens of the allowed categories become active on a client
+//           (UR_StrategyClientListener.IsIntentScreen), and the host refuses anyway what the rights do not allow.
 //
 //           Where the client's intent is caught: at the screen's confirmation, the list's OnItemDoubleClicked (its
 //           entries' button, double click and Enter; where the level 3 blocking already caught it), not in the
@@ -35,12 +38,16 @@ class UR_Intents extends Object;
 const CMD_INTENT = "UR_Intent";              // C -> H (slot): string category, string verb, int object, string data
 const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail
 const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object
-const CMD_INTENT_RIGHTS = "UR_IntentRights"; // H -> C (all): string denied categories (comma separated)
+const CMD_INTENT_RIGHTS = "UR_IntentRights"; // H -> C (all): string rights (category:right, comma separated; absent: RIGHT_FULL)
 
 const CAT_RESEARCH = "research";      // the laboratory's research (UIChooseResearch)
 const CAT_SHADOW = "shadow";          // the Shadow Chamber's projects (UIChooseResearch, bShadowChamber)
 const CAT_PROVING = "provingground";  // the proving ground's projects (UIChooseProject)
 const VERB_START = "start";
+const ALL_CATEGORIES = "research,shadow,provingground"; // every category, in the order of the rights window
+const RIGHT_NONE = 0;   // the players may not
+const RIGHT_START = 1;  // start, when nothing is in progress (not replace it)
+const RIGHT_FULL = 2;   // start and replace (the default)
 
 // Reason keys (CMD_INTENT_RESULT): each player reads them in its own language (ReasonText).
 const REASON_DENIED = "Denied";
@@ -52,8 +59,17 @@ const REASON_CANNOT_AFFORD = "CannotAfford";
 const REASON_ALREADY_CURRENT = "AlreadyCurrent";
 const REASON_SHADOW_IN_PROGRESS = "ShadowInProgress";
 const REASON_NO_FACILITY = "NoFacility";
+const REASON_NO_REPLACE = "NoReplace";
 
 var localized string m_strRefused;          // banner title of a refusal
+var localized string m_strCatResearch;      // the rights window's labels, by category
+var localized string m_strCatShadow;
+var localized string m_strCatProving;
+var localized string m_strRightFull;        // the rights' levels (UR_UIIntentRights)
+var localized string m_strRightStart;
+var localized string m_strRightNone;
+var localized string m_strRightAllowed;     // a category with two levels
+var localized string m_strReasonNoReplace;
 var localized string m_strResearchStarted;  // %PLAYER, %NAME
 var localized string m_strShadowStarted;    // %PLAYER, %NAME
 var localized string m_strProvingStarted;   // %PLAYER, %NAME
@@ -72,33 +88,105 @@ var localized string m_strReasonNoFacility;
 // Rights (both sides)
 //---------------------------------------------------------------------------------------
 
-/// True if this category is allowed: the host reads its setting, a client the host's rights (CMD_INTENT_RIGHTS).
-static function bool IsAllowed(string Category)
+/// The players' right on this category (RIGHT_NONE, RIGHT_START, RIGHT_FULL): the host reads its setting, a client
+/// the host's rights (CMD_INTENT_RIGHTS). A category not listed is RIGHT_FULL (everything allowed by default).
+static function int RightOf(string Category)
 {
-	local array<string> Denied;
+	local array<string> Entries;
+	local string Entry;
 
-	ParseStringIntoArray(class'UR_NetSpike'.static.GetRole() == "host" ? class'UR_Settings'.default.DeniedIntents : GetSpike().HostDeniedIntents,
-		Denied, ",", true);
-	return Denied.Find(Category) == INDEX_NONE;
+	ParseStringIntoArray(class'UR_NetSpike'.static.GetRole() == "host" ? class'UR_Settings'.default.IntentRights : GetSpike().HostIntentRights,
+		Entries, ",", true);
+	foreach Entries(Entry)
+	{
+		if (Left(Entry, Len(Category) + 1) == (Category $ ":"))
+			return Clamp(int(Mid(Entry, Len(Category) + 1)), RIGHT_NONE, RIGHT_FULL);
+	}
+	return RIGHT_FULL;
 }
 
-/// Host: its rights to every player (with the roster: on every arrival and change of the players).
+static function bool IsAllowed(string Category)
+{
+	return RightOf(Category) >= RIGHT_START;
+}
+
+/// A category whose new action may replace the one in progress, with other calls of the game (research and the
+/// Shadow Chamber pause the current project): its right has three levels. The proving ground's projects queue up: two.
+static function bool HasReplace(string Category)
+{
+	return Category == CAT_RESEARCH || Category == CAT_SHADOW;
+}
+
+static function array<string> AllCategories()
+{
+	local array<string> Categories;
+
+	ParseStringIntoArray(ALL_CATEGORIES, Categories, ",", true);
+	return Categories;
+}
+
+static function string CategoryLabel(string Category)
+{
+	switch (Category)
+	{
+	case CAT_RESEARCH: return default.m_strCatResearch;
+	case CAT_SHADOW: return default.m_strCatShadow;
+	case CAT_PROVING: return default.m_strCatProving;
+	}
+	return Category;
+}
+
+static function string RightLabel(string Category, int Right)
+{
+	if (Right <= RIGHT_NONE)
+		return default.m_strRightNone;
+	if (!HasReplace(Category))
+		return default.m_strRightAllowed;
+	return Right == RIGHT_START ? default.m_strRightStart : default.m_strRightFull;
+}
+
+/// Host: the right of a category (UR_UIIntentRights): kept in the settings, and the players told at once.
+static function SetRight(string Category, int Right)
+{
+	local array<string> Entries, Kept;
+	local string Entry, Text;
+	local int Idx;
+
+	if (RightOf(Category) == Right)
+		return;
+	ParseStringIntoArray(class'UR_Settings'.default.IntentRights, Entries, ",", true);
+	foreach Entries(Entry)
+	{
+		if (Left(Entry, Len(Category) + 1) != (Category $ ":"))
+			Kept.AddItem(Entry);
+	}
+	if (Right != RIGHT_FULL)
+		Kept.AddItem(Category $ ":" $ Right);
+	for (Idx = 0; Idx < Kept.Length; ++Idx)
+		Text $= (Idx == 0 ? "" : ",") $ Kept[Idx];
+	class'UR_Settings'.static.SetIntentRights(Text);
+	class'UR_Log'.static.Add("Intents: the players' right on " $ Category $ " now " $ Right $ " ('" $ Text $ "')");
+	if (class'UR_NetSpike'.static.GetRole() == "host")
+		SendRights();
+}
+
+/// Host: its rights to every player (with the roster: on every arrival and change of the players; and at each change).
 static function SendRights()
 {
 	local array<byte> Params;
 
-	class'UR_Players'.static.AddString(class'UR_Settings'.default.DeniedIntents, Params);
+	class'UR_Players'.static.AddString(class'UR_Settings'.default.IntentRights, Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_INTENT_RIGHTS, Params);
 }
 
 static function ReceiveRights(array<byte> Params)
 {
-	local string Denied;
+	local string Rights;
 
-	Denied = class'UR_Players'.static.GetString(Params);
-	if (Denied != GetSpike().HostDeniedIntents)
-		class'UR_Log'.static.Add("Intents: the host denies '" $ Denied $ "'");
-	GetSpike().HostDeniedIntents = Denied;
+	Rights = class'UR_Players'.static.GetString(Params);
+	if (Rights != GetSpike().HostIntentRights)
+		class'UR_Log'.static.Add("Intents: the host's rights now '" $ Rights $ "'");
+	GetSpike().HostIntentRights = Rights;
 }
 
 //---------------------------------------------------------------------------------------
@@ -248,7 +336,9 @@ static function string StartResearch(bool bShadow, int TechID, out int ReplacedI
 		if (!XComHQ.MeetsRequirmentsAndCanAffordCost(Template.Requirements, Template.Cost, XComHQ.ResearchCostScalars, 0.0, Template.AlternateRequirements))
 			return REASON_CANNOT_AFFORD;
 	}
-	ReplacedID = CurrentTech != none ? CurrentTech.ObjectID : 0;
+	ReplacedID = (CurrentTech != none && (bShadow ? XComHQ.HasActiveShadowProject() : XComHQ.HasResearchProject())) ? CurrentTech.ObjectID : 0;
+	if (ReplacedID > 0 && RightOf(bShadow ? CAT_SHADOW : CAT_RESEARCH) < RIGHT_FULL)
+		return REASON_NO_REPLACE;
 	if (bShadow)
 	{
 		// UIChooseResearch.ConfirmSwitchShadowProjectPopupCallback
@@ -383,6 +473,7 @@ static function string ReasonText(string ReasonKey, string Detail)
 	case REASON_ALREADY_CURRENT: Text = default.m_strReasonAlreadyCurrent; break;
 	case REASON_SHADOW_IN_PROGRESS: Text = default.m_strReasonShadowInProgress; break;
 	case REASON_NO_FACILITY: Text = default.m_strReasonNoFacility; break;
+	case REASON_NO_REPLACE: Text = default.m_strReasonNoReplace; break;
 	default: Text = ReasonKey;
 	}
 	return Repl(Text, "%NAME", Detail);

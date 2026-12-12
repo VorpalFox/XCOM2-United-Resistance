@@ -715,6 +715,7 @@ function HostTick()
 				Check(ShowsEverySlot(class'UR_ShellListener'.static.GetShownRoster(), NumClients + 1),
 					"host: the box lists the players, each in its colour (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
 				Check(ShowsEveryPing(NumClients), "host: every client's latency measured and shown in the box (" $ class'UR_Latency'.static.ReportText() $ ")");
+				CheckRightsWindow();
 			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			class'UR_Log'.static.Add("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")");
@@ -4047,6 +4048,55 @@ function AvengerClientTick(XComPlayerController PC)
 		AvClientTime = Elapsed;
 		break;
 	}
+}
+
+/// Host, on the main menu in a session: the RIGHTS button opens the players' rights, a button per category, everything
+/// allowed; a click goes to the next right (kept in the settings, the players told), back to everything at the end.
+function CheckRightsWindow()
+{
+	local UIButton Button;
+	local UR_UIIntentRights Window;
+	local string Seen;
+	local int Idx, Research, Proving;
+
+	Button = class'UR_ShellListener'.static.FindBoxButton('UR_RightsButton');
+	if (!Check(Button != none, "host: the box has a RIGHTS button once hosting"))
+		return;
+	Button.OnClickedDelegate(Button);
+	Window = UR_UIIntentRights(`PRESBASE.ScreenStack.GetFirstInstanceOf(class'UR_UIIntentRights'));
+	if (!Check(Window != none && Window.Categories.Length > 0, "host: RIGHTS opens the players' rights window"))
+		return;
+	for (Idx = 0; Idx < Window.Categories.Length; ++Idx)
+	{
+		Seen $= (Idx == 0 ? "" : ", ") $ Window.Categories[Idx] $ "=" $ UIButton(Window.GetChildByName(name("UR_Right" $ Idx), false)).Text;
+		if (class'UR_Intents'.static.RightOf(Window.Categories[Idx]) != class'UR_Intents'.const.RIGHT_FULL)
+			Seen $= " (not allowed by default!)";
+	}
+	Check(InStr(Seen, "!") == INDEX_NONE, "host: a line per category, everything allowed (" $ Seen $ ")");
+	Research = Window.Categories.Find(class'UR_Intents'.const.CAT_RESEARCH);
+	Proving = Window.Categories.Find(class'UR_Intents'.const.CAT_PROVING);
+	if (Research != INDEX_NONE)
+	{
+		Button = UIButton(Window.GetChildByName(name("UR_Right" $ Research), false));
+		Button.OnClickedDelegate(Button);
+		Check(class'UR_Intents'.static.RightOf(class'UR_Intents'.const.CAT_RESEARCH) == class'UR_Intents'.const.RIGHT_START
+			&& InStr(class'UR_Settings'.default.IntentRights, "research:1") != INDEX_NONE,
+			"host: research: one click, start only (kept: '" $ class'UR_Settings'.default.IntentRights $ "', shown '" $ Button.Text $ "')");
+		Button.OnClickedDelegate(Button);
+		Check(!class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_RESEARCH), "host: research: two clicks, not allowed (" $ Button.Text $ ")");
+		Button.OnClickedDelegate(Button);
+		Check(class'UR_Intents'.static.RightOf(class'UR_Intents'.const.CAT_RESEARCH) == class'UR_Intents'.const.RIGHT_FULL, "host: research: three clicks, everything again");
+	}
+	if (Proving != INDEX_NONE)
+	{
+		Button = UIButton(Window.GetChildByName(name("UR_Right" $ Proving), false));
+		Button.OnClickedDelegate(Button);
+		Check(!class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING), "host: proving ground (no replacement): one click, not allowed");
+		Button.OnClickedDelegate(Button);
+		Check(class'UR_Intents'.static.RightOf(class'UR_Intents'.const.CAT_PROVING) == class'UR_Intents'.const.RIGHT_FULL, "host: proving ground: two clicks, allowed again");
+	}
+	Check(class'UR_Settings'.default.IntentRights == "", "host: everything allowed again, nothing kept ('" $ class'UR_Settings'.default.IntentRights $ "')");
+	Window.CloseScreen();
 }
 
 /// Client, intent test: an entry of the research (or proving ground) screen we can afford, not the current research; -1 if none.
