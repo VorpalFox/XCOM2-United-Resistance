@@ -32,24 +32,31 @@
 //           (UIChooseProject). One research at a time: the last choice wins (the game pauses the current one), with a
 //           notice naming the project it replaced. The proving ground's queue (UIFacility_ProvingGround): moving a
 //           project up or down goes with starting one (the same right), cancelling one (refunded) is a right of its own.
+//
+//           #14: engineering (UIInventory_BuildItems: an item built, the data its template's name) and the black market
+//           (UIBlackMarket_Buy: a reward bought; UIBlackMarket_Sell: items sold, the data "item:quantity,..."), the
+//           Avenger landed at the open market (its geoscape button opens it on a client).
 //---------------------------------------------------------------------------------------
 
 class UR_Intents extends Object;
 
 const CMD_INTENT = "UR_Intent";              // C -> H (slot): string category, string verb, int object, string data
 const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail
-const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object
+const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object, string detail
 const CMD_INTENT_RIGHTS = "UR_IntentRights"; // H -> C (all): string rights (category:right, comma separated; absent: RIGHT_FULL)
 
 const CAT_RESEARCH = "research";      // the laboratory's research (UIChooseResearch)
 const CAT_SHADOW = "shadow";          // the Shadow Chamber's projects (UIChooseResearch, bShadowChamber)
 const CAT_PROVING = "provingground";  // the proving ground's projects (UIChooseProject) and their order in its queue
 const CAT_PROVING_CANCEL = "provingcancel"; // a proving ground project cancelled (its queue's cancel button, refunded)
+const CAT_BUILD = "build";            // engineering: an item built (UIInventory_BuildItems; data: its template)
+const CAT_MARKET_BUY = "marketbuy";   // the black market: a reward bought (UIBlackMarket_Buy; object: the reward)
+const CAT_MARKET_SELL = "marketsell"; // the black market: items sold (UIBlackMarket_Sell; data: item:quantity,...)
 const VERB_START = "start";
 const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
 const VERB_MOVE_DOWN = "down";
 const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
-const ALL_CATEGORIES = "research,shadow,provingground,provingcancel"; // every category, in the order of the rights window
+const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,build,marketbuy,marketsell"; // every category, in the order of the rights window
 const RIGHT_NONE = 0;   // the players may not
 const RIGHT_START = 1;  // start, when nothing is in progress (not replace it)
 const RIGHT_FULL = 2;   // start and replace (the default)
@@ -65,12 +72,20 @@ const REASON_ALREADY_CURRENT = "AlreadyCurrent";
 const REASON_SHADOW_IN_PROGRESS = "ShadowInProgress";
 const REASON_NO_FACILITY = "NoFacility";
 const REASON_NO_REPLACE = "NoReplace";
+const REASON_NOT_AT_MARKET = "NotAtMarket";
 
 var localized string m_strRefused;          // banner title of a refusal
 var localized string m_strCatResearch;      // the rights window's labels, by category
 var localized string m_strCatShadow;
 var localized string m_strCatProving;
 var localized string m_strCatProvingCancel;
+var localized string m_strCatBuild;
+var localized string m_strCatMarketBuy;
+var localized string m_strCatMarketSell;
+var localized string m_strBuilt;            // %PLAYER, %NAME
+var localized string m_strBought;           // %PLAYER, %NAME
+var localized string m_strSold;             // %PLAYER, %NAME: the supplies received
+var localized string m_strReasonNotAtMarket;
 var localized string m_strRightFull;        // the rights' levels (UR_UIIntentRights)
 var localized string m_strRightStart;
 var localized string m_strRightNone;
@@ -141,6 +156,9 @@ static function string CategoryLabel(string Category)
 	case CAT_SHADOW: return default.m_strCatShadow;
 	case CAT_PROVING: return default.m_strCatProving;
 	case CAT_PROVING_CANCEL: return default.m_strCatProvingCancel;
+	case CAT_BUILD: return default.m_strCatBuild;
+	case CAT_MARKET_BUY: return default.m_strCatMarketBuy;
+	case CAT_MARKET_SELL: return default.m_strCatMarketSell;
 	}
 	return Category;
 }
@@ -242,15 +260,16 @@ static function ReceiveResult(array<byte> Params)
 static function ReceiveNotice(array<byte> Params)
 {
 	local int Slot, ObjectID, ReplacedID;
-	local string Category, Verb;
+	local string Category, Verb, Detail;
 
 	Slot = class'UR_Players'.static.GetInt(Params);
 	Category = class'UR_Players'.static.GetString(Params);
 	Verb = class'UR_Players'.static.GetString(Params);
 	ObjectID = class'UR_Players'.static.GetInt(Params);
 	ReplacedID = class'UR_Players'.static.GetInt(Params);
+	Detail = class'UR_Players'.static.GetString(Params);
 	++GetSpike().NumIntentNotices;
-	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID);
+	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
 }
 
 //---------------------------------------------------------------------------------------
@@ -288,7 +307,7 @@ static function OnIntent(int Slot, array<byte> Params)
 		$ " done" $ (ReplacedID > 0 ? ", replaces " $ DescribeObject(ReplacedID) : ""));
 	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
 	SendResult(Slot, true, Category, "", "");
-	SendNotice(Slot, Category, Verb, ObjectID, ReplacedID);
+	SendNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
 }
 
 /// Host: runs the intent; "" if done, else the reason key (Detail: what the player should know, e.g. the project).
@@ -303,6 +322,13 @@ static function string Run(string Category, string Verb, out int ObjectID, strin
 		return REASON_UNKNOWN;
 	switch (Category)
 	{
+	case CAT_BUILD:
+		return BuildItem(Data, ObjectID, Detail);
+	case CAT_MARKET_BUY:
+		return BuyFromMarket(ObjectID, Detail);
+	case CAT_MARKET_SELL:
+		ObjectID = 0;
+		return SellToMarket(Data, Detail);
 	case CAT_RESEARCH:
 		return StartResearch(false, ObjectID, ReplacedID, Detail);
 	case CAT_SHADOW:
@@ -484,6 +510,157 @@ static function int FindQueuedProject(out int ObjectID, out XComGameState_Facili
 	return Idx;
 }
 
+/// Host: an item built, as engineering does it (UIInventory_BuildItems.ManufactureItem: its cost paid, a project if it
+/// takes time, else in the inventory at once). Detail, once built: its template's name (the notice's).
+static function string BuildItem(string TemplateName, out int ObjectID, out string Detail)
+{
+	local X2ItemTemplateManager ItemManager;
+	local X2ItemTemplate ItemTemplate;
+	local array<X2ItemTemplate> Buildable;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_Item ItemState;
+	local XComGameState_HeadquartersProjectBuildItem ItemProject;
+	local XComGameState NewGameState;
+	local float EngBonus;
+
+	ItemManager = class'X2ItemTemplateManager'.static.GetItemTemplateManager();
+	ItemTemplate = ItemManager.FindItemTemplate(name(TemplateName));
+	if (ItemTemplate == none)
+		return REASON_UNKNOWN;
+	Detail = ItemTemplate.GetItemFriendlyName();
+	Buildable = ItemManager.GetBuildableItemTemplates();
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Facility = XComHQ.GetFacilityByName('Storage');
+	if (Facility == none)
+		return REASON_NO_FACILITY;
+	// (UIInventory_BuildItems.CanBuildItem: during the engineering tutorial, its item only)
+	if (Buildable.Find(ItemTemplate) == INDEX_NONE || (!class'XComGameState_HeadquartersXCom'.static.IsObjectiveCompleted(class'UIInventory_BuildItems'.default.WelcomeEngineeringObjective)
+		&& ItemTemplate.DataName != class'UIInventory_BuildItems'.default.TutorialBuildItem))
+		return REASON_NOT_AVAILABLE;
+	EngBonus = class'UIUtilities_Strategy'.static.GetEngineeringDiscount(ItemTemplate.Requirements.RequiredEngineeringScore);
+	if (!XComHQ.MeetsRequirmentsAndCanAffordCost(ItemTemplate.Requirements, ItemTemplate.Cost, XComHQ.ItemBuildCostScalars, EngBonus, ItemTemplate.AlternateRequirements))
+		return REASON_CANNOT_AFFORD;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Adding Item Project");
+	ItemState = ItemTemplate.CreateInstanceFromTemplate(NewGameState);
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+	XComHQ.PayStrategyCost(NewGameState, ItemTemplate.Cost, XComHQ.ItemBuildCostScalars, EngBonus);
+	if (ItemTemplate.GetPointsToComplete() > 0)
+	{
+		Facility = XComGameState_FacilityXCom(NewGameState.ModifyStateObject(class'XComGameState_FacilityXCom', Facility.ObjectID));
+		ItemProject = XComGameState_HeadquartersProjectBuildItem(NewGameState.CreateNewStateObject(class'XComGameState_HeadquartersProjectBuildItem'));
+		ItemProject.SetProjectFocus(ItemState.GetReference(), NewGameState, Facility.GetReference());
+		ItemProject.SavedDiscountPercent = EngBonus;
+		XComHQ.Projects.AddItem(ItemProject.GetReference());
+		Facility.BuildQueue.AddItem(ItemProject.GetReference());
+	}
+	else
+	{
+		ItemState.OnItemBuilt(NewGameState);
+		XComHQ.PutItemInInventory(NewGameState, ItemState);
+		`XEVENTMGR.TriggerEvent('ItemConstructionCompleted', ItemState, ItemState, NewGameState);
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	class'X2StrategyGameRulesetDataStructures'.static.ForceUpdateObjectivesUI();
+	// (the notice names the template: the item reaches the players with the next history, after the notice)
+	ObjectID = 0;
+	Detail = string(ItemTemplate.DataName);
+	return "";
+}
+
+/// Host: the open black market, where the Avenger is (the game opens its screen only there).
+static function XComGameState_BlackMarket OpenMarketHere()
+{
+	local XComGameState_BlackMarket Market;
+	local XComGameState_ScanningSite Site;
+
+	Market = class'UIUtilities_Strategy'.static.GetBlackMarket();
+	Site = class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentScanningSite();
+	return (Market != none && Market.bIsOpen && Site != none && Site.ObjectID == Market.ObjectID) ? Market : none;
+}
+
+/// Host: a reward of the black market bought (UIBlackMarket_Buy.OnPurchaseClicked: XComGameState_BlackMarket.BuyBlackMarketItem).
+static function string BuyFromMarket(int RewardID, out string Detail)
+{
+	local XComGameState_BlackMarket Market;
+	local array<Commodity> ForSale;
+	local StateObjectReference RewardRef;
+	local int Idx;
+
+	Detail = ObjectName(RewardID);
+	Market = OpenMarketHere();
+	if (Market == none)
+		return REASON_NOT_AT_MARKET;
+	ForSale = Market.GetForSaleList();
+	RewardRef.ObjectID = RewardID;
+	Idx = ForSale.Find('RewardRef', RewardRef);
+	if (Idx == INDEX_NONE)
+		return REASON_NOT_AVAILABLE;
+	if (!class'UIUtilities_Strategy'.static.GetXComHQ().CanAffordCommodity(ForSale[Idx]))
+		return REASON_CANNOT_AFFORD;
+	Market.BuyBlackMarketItem(RewardRef);
+	return "";
+}
+
+/// Host: items sold to the black market at its prices (UIBlackMarket_Sell.OnConfirmButtonClicked). Detail: the supplies received.
+static function string SellToMarket(string Data, out string Detail)
+{
+	local XComGameState_BlackMarket Market;
+	local XComGameState_Item ItemState;
+	local XComGameState NewGameState;
+	local array<string> Entries;
+	local string Entry;
+	local int ItemID, Quantity, PriceIdx, Supplies, Total;
+
+	Market = OpenMarketHere();
+	if (Market == none)
+		return REASON_NOT_AT_MARKET;
+	ParseStringIntoArray(Data, Entries, ",", true);
+	// (all checked before anything is sold)
+	foreach Entries(Entry)
+	{
+		ItemID = int(Left(Entry, InStr(Entry, ":")));
+		Quantity = int(Mid(Entry, InStr(Entry, ":") + 1));
+		ItemState = XComGameState_Item(`XCOMHISTORY.GetGameStateForObjectID(ItemID));
+		PriceIdx = FindMarketPrice(Market, ItemID);
+		if (ItemState == none || PriceIdx == INDEX_NONE || Quantity <= 0 || Quantity > ItemState.Quantity)
+		{
+			Detail = ItemState != none ? ItemState.GetMyTemplate().GetItemFriendlyName() : string(ItemID);
+			return REASON_NOT_AVAILABLE;
+		}
+	}
+	if (Entries.Length == 0)
+		return REASON_NOT_AVAILABLE;
+	Supplies = class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies();
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Trading Post Exchange");
+	Market = XComGameState_BlackMarket(NewGameState.ModifyStateObject(class'XComGameState_BlackMarket', Market.ObjectID));
+	foreach Entries(Entry)
+	{
+		ItemID = int(Left(Entry, InStr(Entry, ":")));
+		Quantity = int(Mid(Entry, InStr(Entry, ":") + 1));
+		ItemState = XComGameState_Item(`XCOMHISTORY.GetGameStateForObjectID(ItemID));
+		class'X2StrategyGameRulesetDataStructures'.static.TradingPostTransaction(NewGameState, Market, ItemState, Market.BuyPrices[FindMarketPrice(Market, ItemID)].Price, Quantity);
+	}
+	`XEVENTMGR.TriggerEvent('BlackMarketGoodsSold', , , NewGameState);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	Total = class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies() - Supplies;
+	Detail = string(Total);
+	return "";
+}
+
+static function int FindMarketPrice(XComGameState_BlackMarket Market, int ItemID)
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < Market.BuyPrices.Length; ++Idx)
+	{
+		if (Market.BuyPrices[Idx].ItemRef.ObjectID == ItemID)
+			return Idx;
+	}
+	return INDEX_NONE;
+}
+
 static function SendResult(int Slot, bool bAccepted, string Category, string Reason, string Detail)
 {
 	local array<byte> Params;
@@ -498,7 +675,7 @@ static function SendResult(int Slot, bool bAccepted, string Category, string Rea
 }
 
 /// Host: tells every player (and itself) what a player did.
-static function SendNotice(int Slot, string Category, string Verb, int ObjectID, int ReplacedID)
+static function SendNotice(int Slot, string Category, string Verb, int ObjectID, int ReplacedID, string Detail)
 {
 	local array<byte> Params;
 
@@ -507,8 +684,9 @@ static function SendNotice(int Slot, string Category, string Verb, int ObjectID,
 	class'UR_Players'.static.AddString(Verb, Params);
 	class'UR_Players'.static.AddInt(ObjectID, Params);
 	class'UR_Players'.static.AddInt(ReplacedID, Params);
+	class'UR_Players'.static.AddString(Detail, Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_INTENT_NOTICE, Params);
-	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID);
+	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
 }
 
 //---------------------------------------------------------------------------------------
@@ -516,7 +694,7 @@ static function SendNotice(int Slot, string Category, string Verb, int ObjectID,
 //---------------------------------------------------------------------------------------
 
 /// "<player> started the research <name>" (and what it replaced), in this game's language and names.
-static function ShowNotice(int Slot, string Category, string Verb, int ObjectID, int ReplacedID)
+static function ShowNotice(int Slot, string Category, string Verb, int ObjectID, int ReplacedID, string Detail)
 {
 	local string Text, Subtitle;
 
@@ -526,9 +704,14 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	case CAT_SHADOW: Text = default.m_strShadowStarted; break;
 	case CAT_PROVING: Text = Verb == VERB_START ? default.m_strProvingStarted : default.m_strProvingMoved; break;
 	case CAT_PROVING_CANCEL: Text = default.m_strProvingCancelled; break;
+	case CAT_BUILD: Text = default.m_strBuilt; break;
+	case CAT_MARKET_BUY: Text = default.m_strBought; break;
+	case CAT_MARKET_SELL: Text = default.m_strSold; break;
 	default: Text = "%PLAYER: " $ Category $ " " $ Verb $ " %NAME";
 	}
-	Text = Repl(Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot)), "%NAME", ObjectName(ObjectID));
+	if (Category == CAT_BUILD && class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)) != none)
+		Detail = class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)).GetItemFriendlyName();
+	Text = Repl(Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot)), "%NAME", ObjectID > 0 ? ObjectName(ObjectID) : Detail);
 	if (ReplacedID > 0)
 		Subtitle = Repl(default.m_strReplaces, "%NAME", ObjectName(ReplacedID));
 	class'UR_Log'.static.Add("Intents: notice '" $ Text $ "'" $ (Subtitle != "" ? " (" $ Subtitle $ ")" : ""));
@@ -551,6 +734,7 @@ static function string ReasonText(string ReasonKey, string Detail)
 	case REASON_SHADOW_IN_PROGRESS: Text = default.m_strReasonShadowInProgress; break;
 	case REASON_NO_FACILITY: Text = default.m_strReasonNoFacility; break;
 	case REASON_NO_REPLACE: Text = default.m_strReasonNoReplace; break;
+	case REASON_NOT_AT_MARKET: Text = default.m_strReasonNotAtMarket; break;
 	default: Text = ReasonKey;
 	}
 	return Repl(Text, "%NAME", Detail);
@@ -571,10 +755,24 @@ static function Banner(string Text, string Subtitle, EUIState State)
 /// A project's name in this game's language.
 static function string ObjectName(int ObjectID)
 {
-	local XComGameState_Tech TechState;
+	local XComGameState_BaseObject Object;
+	local XComGameState_Reward Reward;
 
-	TechState = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
-	return TechState != none ? TechState.GetDisplayName() : string(ObjectID);
+	Object = `XCOMHISTORY.GetGameStateForObjectID(ObjectID);
+	if (XComGameState_Tech(Object) != none)
+		return XComGameState_Tech(Object).GetDisplayName();
+	if (XComGameState_Item(Object) != none)
+		return XComGameState_Item(Object).GetMyTemplate().GetItemFriendlyName();
+	if (XComGameState_Unit(Object) != none)
+		return XComGameState_Unit(Object).GetFullName();
+	Reward = XComGameState_Reward(Object);
+	if (Reward != none)
+	{
+		if (Reward.RewardObjectReference.ObjectID > 0 && Reward.RewardObjectReference.ObjectID != ObjectID)
+			return ObjectName(Reward.RewardObjectReference.ObjectID);
+		return Reward.GetRewardString();
+	}
+	return string(ObjectID);
 }
 
 static function string DescribeObject(int ObjectID)

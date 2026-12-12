@@ -170,9 +170,7 @@ function ApplyTo(UIScreen Screen)
 	// 3.0 (#12): the screens of the actions the host allows stay active; their confirmation becomes an intent (UR_Intents).
 	if (IsIntentScreen(Screen))
 	{
-		Commodity = UISimpleCommodityScreen(Screen);
-		if (Commodity.List != none && Commodity.List.OnItemDoubleClicked != OnIntentConfirm)
-			Commodity.List.OnItemDoubleClicked = OnIntentConfirm; // its entries' button and the keyboard use it
+		HookIntentScreen(Screen);
 		return;
 	}
 	if (IsFreeScreen(Screen))
@@ -750,6 +748,15 @@ function DisableMapItems(UIPanel Panel, int Depth)
 	{
 		if (Child == none || Child.ParentPanel != Panel)
 			continue;
+		// #14: the black market's button, the Avenger landed at the open market: opens its screen.
+		if (UIScanButton(Child) != none && UIStrategyMapItem_BlackMarket(Panel) != none && IsMarketOpenHere(UIStrategyMapItem_BlackMarket(Panel)))
+		{
+			UIScanButton(Child).onClickDefaultDelegate = OnMarketClicked; // (never the scan: time is the host's)
+			UIScanButton(Child).onClickFactionDelegate = OnMarketClicked;
+			if (Child.bIsInited && Child.bHitTestDisabled)
+				Child.EnableMouseHit();
+			continue;
+		}
 		if (UIScanButton(Child) != none)
 		{
 			if (Child.bIsInited && !Child.bHitTestDisabled)
@@ -868,6 +875,7 @@ static function bool IsInStack(XComHQPresentationLayer Pres, name ScreenName)
 static function bool IsRefreshable(UIScreen Screen)
 {
 	return UIArmory(Screen) != none || UIAfterAction(Screen) != none || UIRecruitSoldiers(Screen) != none || UIPersonnel(Screen) != none
+		|| UIBlackMarket_Sell(Screen) != none
 		|| UIFacilityGrid(Screen) != none || UIFacility(Screen) != none
 		|| (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
 			|| UIInventory_Storage(Screen) != none));
@@ -899,6 +907,13 @@ static function bool RefreshScreen(UIScreen Screen)
 		if (UISimpleCommodityScreen(Screen) != none)
 			UISimpleCommodityScreen(Screen).GetItems();
 		UIInventory(Screen).PopulateData();
+	}
+	else if (UIBlackMarket_Sell(Screen) != none)
+	{
+		UIBlackMarket_Sell(Screen).XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ(true);
+		UIBlackMarket_Sell(Screen).SaleAmount = 0;
+		UIBlackMarket_Sell(Screen).PopulateData(); // what is left to sell
+		UIBlackMarket_Sell(Screen).UpdateTotalValue();
 	}
 	else if (UIRecruitSoldiers(Screen) != none)
 	{
@@ -1093,6 +1108,16 @@ function DisableControls(UIPanel Panel, int Depth)
 	}
 }
 
+/// #14: the black market open, the host's Avenger landed there, and the players allowed to buy or sell.
+static function bool IsMarketOpenHere(UIStrategyMapItem_BlackMarket Item)
+{
+	local XComGameState_BlackMarket Market;
+
+	Market = class'UIUtilities_Strategy'.static.GetBlackMarket();
+	return Market != none && Market.bIsOpen && Item.IsAvengerLandedHere()
+		&& (class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY) || class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL));
+}
+
 /// (automated test) Controls of the panel's tree still active (what DisableControls handles, not done), with their
 /// classes in Found.
 static function int CountActiveControls(UIPanel Panel, out string Found, optional int Depth, optional bool bScanButtonsOnly)
@@ -1176,7 +1201,41 @@ static function bool IsIntentScreen(UIScreen Screen)
 		return class'UR_Intents'.static.IsAllowed(UIChooseResearch(Screen).bShadowChamber ? class'UR_Intents'.const.CAT_SHADOW : class'UR_Intents'.const.CAT_RESEARCH);
 	if (UIChooseProject(Screen) != none)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING);
+	if (UIInventory_BuildItems(Screen) != none)
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_BUILD);
+	if (UIBlackMarket_Buy(Screen) != none)
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY);
+	if (UIBlackMarket_Sell(Screen) != none)
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL);
+	if (UIBlackMarket(Screen) != none) // its two buttons: buy, sell (HookIntentScreen)
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY) || class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL);
 	return false;
+}
+
+/// An intent screen's confirmation taken (OnIntentConfirm, OnSellConfirm); the black market's denied button greyed.
+function HookIntentScreen(UIScreen Screen)
+{
+	local UIList List;
+	local UIBlackMarket Market;
+
+	if (UIBlackMarket_Sell(Screen) != none)
+	{
+		if (UIBlackMarket_Sell(Screen).ConfirmButton != none && UIBlackMarket_Sell(Screen).ConfirmButton.OnClickedDelegate != OnSellConfirm)
+			UIBlackMarket_Sell(Screen).ConfirmButton.OnClickedDelegate = OnSellConfirm;
+		return;
+	}
+	Market = UIBlackMarket(Screen);
+	if (Market != none)
+	{
+		if (Market.Button1 != none && !Market.Button1.IsDisabled && !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY))
+			Market.Button1.SetDisabled(true, m_strHostOnly);
+		if (Market.Button2 != none && !Market.Button2.IsDisabled && !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL))
+			Market.Button2.SetDisabled(true, m_strHostOnly);
+		return;
+	}
+	List = UIInventory(Screen) != none ? UIInventory(Screen).List : none;
+	if (List != none && List.OnItemDoubleClicked != OnIntentConfirm)
+		List.OnItemDoubleClicked = OnIntentConfirm; // its entries' button and the keyboard use it
 }
 
 /// 3.0 (#13): a project confirmed on an intent screen (in place of the screen's OnPurchaseClicked). The game's code does
@@ -1191,6 +1250,17 @@ function OnIntentConfirm(UIList ContainerList, int ItemIndex)
 	local XGParamTag LocTag;
 	local bool bShadow;
 
+	// #14: engineering, the black market
+	if (UIInventory_BuildItems(ContainerList.Screen) != none)
+	{
+		ConfirmBuild(UIInventory_BuildItems(ContainerList.Screen), ItemIndex);
+		return;
+	}
+	if (UIBlackMarket_Buy(ContainerList.Screen) != none)
+	{
+		ConfirmBuy(UIBlackMarket_Buy(ContainerList.Screen), ItemIndex);
+		return;
+	}
 	Screen = UISimpleCommodityScreen(ContainerList.Screen);
 	if (Screen == none || ItemIndex < 0 || ItemIndex >= Screen.m_arrRefs.Length || !Screen.CanAffordItem(ItemIndex))
 	{
@@ -1239,6 +1309,83 @@ function OnIntentConfirm(UIList ContainerList, int ItemIndex)
 	DialogData.strCancel = class'UIDialogueBox'.default.m_strDefaultCancelLabel;
 	DialogData.fnCallback = OnSwitchConfirmed;
 	`HQPRES.UIRaiseDialog(DialogData);
+}
+
+/// #14: an item to build, its template's name to the host (the game's screen stays open: more may be built).
+function ConfirmBuild(UIInventory_BuildItems Screen, int ItemIndex)
+{
+	local UIInventory_ListItem Entry;
+
+	Entry = UIInventory_ListItem(Screen.List.GetItem(ItemIndex));
+	if (Entry == none || Entry.ItemTemplate == none || !Screen.CanBuildItem(Entry.ItemTemplate))
+	{
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		return;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("BuildItem");
+	class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_BUILD, class'UR_Intents'.const.VERB_START, 0, string(Entry.ItemTemplate.DataName));
+}
+
+/// #14: a reward of the black market, asked first with the game's window (UIBlackMarket_Buy.DisplayConfirmBuyDialog).
+function ConfirmBuy(UIBlackMarket_Buy Screen, int ItemIndex)
+{
+	local TDialogueBoxData DialogData;
+
+	if (ItemIndex < 0 || ItemIndex >= Screen.arrItems.Length || !Screen.CanAffordItem(ItemIndex))
+	{
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		return;
+	}
+	PendingIntentID = Screen.arrItems[ItemIndex].RewardRef.ObjectID;
+	DialogData.eType = eDialog_Warning;
+	DialogData.strTitle = class'UIBlackMarket_Buy'.default.m_strBuyConfirmTitle;
+	DialogData.strText = Repl(class'UIBlackMarket_Buy'.default.m_strBuyConfirmText, "<amount>", Caps(class'UIUtilities_Strategy'.static.GetStrategyCostString(
+		Screen.arrItems[ItemIndex].Cost, Screen.arrItems[ItemIndex].CostScalars, Screen.arrItems[ItemIndex].DiscountPercent)));
+	DialogData.strAccept = class'UIUtilities_Text'.default.m_strGenericConfirm;
+	DialogData.strCancel = class'UIUtilities_Text'.default.m_strGenericCancel;
+	DialogData.fnCallback = OnBuyConfirmed;
+	`HQPRES.UIRaiseDialog(DialogData);
+}
+
+function OnBuyConfirmed(name eAction)
+{
+	if (eAction != 'eUIAction_Accept')
+		return;
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Purchase_Item");
+	class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_MARKET_BUY, class'UR_Intents'.const.VERB_START, PendingIntentID);
+}
+
+/// #14: the black market's sale (its confirm button): every item with a quantity chosen, to the host.
+function OnSellConfirm(UIButton Button)
+{
+	local UIBlackMarket_Sell Screen;
+	local UIBlackMarket_SellItem Entry;
+	local string Data;
+	local int Idx;
+
+	Screen = UIBlackMarket_Sell(Button.Screen);
+	if (Screen == none || Button.IsDisabled)
+	{
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		return;
+	}
+	for (Idx = 0; Idx < Screen.List.ItemCount; ++Idx)
+	{
+		Entry = UIBlackMarket_SellItem(Screen.List.GetItem(Idx));
+		if (Entry != none && Entry.NumSelling > 0)
+			Data $= (Data == "" ? "" : ",") $ Entry.ItemPrice.ItemRef.ObjectID $ ":" $ Entry.NumSelling;
+	}
+	if (Data == "")
+		return;
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Sell_Item");
+	class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_MARKET_SELL, class'UR_Intents'.const.VERB_START, 0, Data);
+}
+
+/// #14: the black market's button on the geoscape, the Avenger landed there: its screen (the client cannot fly there).
+function OnMarketClicked()
+{
+	if (`HQPRES.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') == none)
+		`HQPRES.UIBlackMarket();
 }
 
 function OnSwitchConfirmed(name eAction)

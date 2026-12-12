@@ -149,6 +149,8 @@ var int AvNumAccepted, AvNumRefused;
 var float AvClientTime;
 var int HostIntentsSeen; // -FromAvenger host: the players' intents run here so far (their pop-ups closed)
 var float HostIntentTime; // AvengerLaunchTick: when the last player's intent was applied
+var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
+var int AvBuiltCount;
 var int AvQueueMoved, AvQueueCancelled, AvQueueSupplies; // AvengerClientTick: the proving ground's queue (38 to 42)
 var int AvIntentTech, AvIntentSent, AvIntentNotices; // AvengerClientTick: the project started by an intent (32 to 36), the counters before it
 var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
@@ -3411,6 +3413,7 @@ function AvengerClientTick(XComPlayerController PC)
 	local UIArmory_MainMenu Armory;
 	local XComGameState_FacilityXCom Facility;
 	local UIFacility_ProvingGround Proving;
+	local UIInventory_BuildItems Build;
 	local UIEventQueue_ListItem QueueItem;
 	local XComGameState_Tech Tech;
 	local array<StateObjectReference> Available;
@@ -3612,7 +3615,7 @@ function AvengerClientTick(XComPlayerController PC)
 		Facility = XComHQ.GetFacilityByName('ProvingGround');
 		if (Facility == none || GetSpike().LocalSlot > 1)
 		{
-			AvClientStep = 2;
+			AvClientStep = 43;
 			break;
 		}
 		AvNumAccepted = GetSpike().NumIntentsAccepted;
@@ -3640,7 +3643,7 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Facility.BuildQueue.Length == 0)
 		{
 			Info("client avenger: the proving ground's queue is empty, moving and cancelling not tested");
-			AvClientStep = 2;
+			AvClientStep = 43;
 			break;
 		}
 		HQPres.UIFacility(class'UIFacility_ProvingGround', Facility.GetReference(), true);
@@ -3655,7 +3658,7 @@ function AvengerClientTick(XComPlayerController PC)
 		if (!Check(Proving != none && Proving.m_NewBuildQueue.List.ItemCount == Facility.BuildQueue.Length,
 			"client avenger: the proving ground opens, its queue shown (" $ (Proving != none ? Proving.m_NewBuildQueue.List.ItemCount : -1) $ " of " $ Facility.BuildQueue.Length $ ")"))
 		{
-			AvClientStep = 2;
+			AvClientStep = 43;
 			break;
 		}
 		AvIntentSent = GetSpike().NumIntentsSent;
@@ -3691,7 +3694,7 @@ function AvengerClientTick(XComPlayerController PC)
 		Proving = UIFacility_ProvingGround(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility_ProvingGround'));
 		if (Proving == none || Proving.m_NewBuildQueue.List.ItemCount == 0)
 		{
-			AvClientStep = 2;
+			AvClientStep = 43;
 			break;
 		}
 		Check(Proving.m_NewBuildQueue.List.ItemCount == Facility.BuildQueue.Length, "client avenger: the queue shown follows the host's (" $ Proving.m_NewBuildQueue.List.ItemCount $ ")");
@@ -3716,7 +3719,7 @@ function AvengerClientTick(XComPlayerController PC)
 			if (Elapsed - AvClientTime > 15)
 			{
 				Fail("client avenger: the host did not cancel the project within 15 s (" $ GetSpike().LastIntentRefusal $ ")");
-				AvClientStep = 2;
+				AvClientStep = 43;
 			}
 			return;
 		}
@@ -3724,6 +3727,100 @@ function AvengerClientTick(XComPlayerController PC)
 			$ class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies() $ ", " $ Facility.BuildQueue.Length $ " project(s) left)");
 		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility_ProvingGround') != none)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility_ProvingGround').CloseScreen();
+		AvClientStep = 43;
+		AvClientTime = Elapsed;
+		break;
+	case 43:
+		// #14: engineering (an item built by an intent), the black market (refused: the Avenger is not there).
+		if (GetSpike().LocalSlot > 1)
+		{
+			AvClientStep = 2;
+			break;
+		}
+		HQPres.UIBuildItem();
+		AvClientStep = 44;
+		AvClientTime = Elapsed;
+		break;
+	case 44:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Build = UIInventory_BuildItems(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_BuildItems'));
+		if (!Check(Build != none && class'UR_StrategyClientListener'.static.IsIntentScreen(Build), "client avenger: engineering opens, active"))
+		{
+			AvClientStep = 2;
+			break;
+		}
+		AvBuiltItem = '';
+		for (Idx = 0; Idx < Build.List.ItemCount; ++Idx)
+		{
+			if (UIInventory_ListItem(Build.List.GetItem(Idx)) != none && Build.CanBuildItem(UIInventory_ListItem(Build.List.GetItem(Idx)).ItemTemplate))
+				break;
+		}
+		if (Idx >= Build.List.ItemCount)
+		{
+			Info("client avenger: nothing we can build on this tab, engineering not tested");
+			Build.CloseScreen();
+			AvClientStep = 46;
+			break;
+		}
+		AvBuiltItem = UIInventory_ListItem(Build.List.GetItem(Idx)).ItemTemplate.DataName;
+		AvBuiltCount = class'UIUtilities_Strategy'.static.GetXComHQ().GetNumItemInInventory(AvBuiltItem);
+		AvIntentSent = GetSpike().NumIntentsSent;
+		AvIntentNotices = GetSpike().NumIntentNotices;
+		AvNumAccepted = GetSpike().NumIntentsAccepted;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		Build.List.OnItemDoubleClicked(Build.List, Idx); // the entry's build button
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: building " $ AvBuiltItem $ " sends an intent, nothing changed here");
+		AvClientStep = 45;
+		AvClientTime = Elapsed;
+		break;
+	case 45:
+		// (its history too: arriving later, it would redraw the next screens under the next checks)
+		if (GetSpike().NumIntentsAccepted == AvNumAccepted || GetSpike().NumIntentNotices == AvIntentNotices
+			|| class'UIUtilities_Strategy'.static.GetXComHQ().GetNumItemInInventory(AvBuiltItem) <= AvBuiltCount)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not build our item within 20 s (" $ GetSpike().LastIntentRefusal $ ", inventory "
+					$ class'UIUtilities_Strategy'.static.GetXComHQ().GetNumItemInInventory(AvBuiltItem) $ ")");
+				AvClientStep = 46;
+			}
+			return;
+		}
+		Pass("client avenger: the host built our " $ AvBuiltItem $ " after " $ int(Elapsed - AvClientTime) $ " s (inventory " $ AvBuiltCount $ " -> "
+			$ class'UIUtilities_Strategy'.static.GetXComHQ().GetNumItemInInventory(AvBuiltItem) $ ")");
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_BuildItems') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_BuildItems').CloseScreen();
+		AvClientStep = 46;
+		AvClientTime = Elapsed;
+		break;
+	case 46:
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		if (class'UR_Intents'.static.OpenMarketHere() != none)
+		{
+			Info("client avenger: the Avenger is at the open black market, its refusal not tested");
+			AvClientStep = 2;
+			break;
+		}
+		AvNumRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_MARKET_BUY, class'UR_Intents'.const.VERB_START, 1);
+		AvClientStep = 47;
+		AvClientTime = Elapsed;
+		break;
+	case 47:
+		if (GetSpike().NumIntentsRefused == AvNumRefused)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: the host did not answer the black market purchase within 15 s");
+				AvClientStep = 2;
+			}
+			return;
+		}
+		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_NOT_AT_MARKET,
+			"client avenger: buying at the black market away from it is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
 		AvClientStep = 2;
 		AvClientTime = Elapsed;
 		break;
@@ -4553,6 +4650,13 @@ function CheckScreenInactive(XComPlayerController PC, string ClassName)
 	{
 		Info("client avenger: " $ PC.Pres.ScreenStack.GetCurrentScreen().Class.Name $ " over " $ ClassName $ ", closed first");
 		PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
+	}
+	// 3.0: a screen of an action the host allows stays active (its confirmation an intent, tested above).
+	if (class'UR_StrategyClientListener'.static.IsIntentScreen(Screen))
+	{
+		Check(class'UR_StrategyClientListener'.static.CountActiveControls(Screen, Found) > 0, "client avenger: " $ ClassName $ " stays active (the host allows it)");
+		Screen.CloseScreen();
+		return;
 	}
 	// The geoscape's map and its info buttons stay usable; its scan buttons (fly the Avenger, scan) shown but deaf.
 	Count = class'UR_StrategyClientListener'.static.CountActiveControls(Screen, Found,, UIStrategyMap(Screen) != none);
