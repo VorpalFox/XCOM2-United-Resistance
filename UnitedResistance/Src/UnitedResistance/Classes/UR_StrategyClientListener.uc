@@ -173,6 +173,8 @@ function ApplyTo(UIScreen Screen)
 		HookIntentScreen(Screen);
 		return;
 	}
+	if (UIFacilityGrid(Screen) != none)
+		HookFacilityOverlays(UIFacilityGrid(Screen));
 	if (IsFreeScreen(Screen))
 		return;
 	// Level 3, step 4: our own soldier's armory screens stay active (the changes go to the host, UR_StrategyChanges),
@@ -190,6 +192,9 @@ function ApplyTo(UIScreen Screen)
 		return;
 	if (UIFacility_ProvingGround(Screen) != none)
 		HookProvingQueue(UIFacility_ProvingGround(Screen));
+	if (UIRoom(Screen) != none && UIRoom(Screen).ExcavateButton != none && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD)
+		&& UIRoom(Screen).ExcavateButton.OnClickedDelegate != OnExcavateClicked)
+		UIRoom(Screen).ExcavateButton.OnClickedDelegate = OnExcavateClicked;
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
@@ -1056,6 +1061,9 @@ function DisableControls(UIPanel Panel, int Depth)
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
 			|| IsOurPanel(Child) || UIScrollbar(Child) != none)
 			continue;
+		// #15: a room's EXCAVATE (OnExcavateClicked)
+		if (UIRoom(Child.Screen) != none && Child == UIRoom(Child.Screen).ExcavateButton && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD))
+			continue;
 		// 3.0 (#13): the proving ground's "start a project" button opens its project screen (an intent screen).
 		if (UIRoomContainer(Child) != none && UIFacility_ProvingGround(Child.Screen) != none && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING))
 			continue;
@@ -1207,6 +1215,10 @@ static function bool IsIntentScreen(UIScreen Screen)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY);
 	if (UIBlackMarket_Sell(Screen) != none)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL);
+	if (UIChooseFacility(Screen) != none)
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD);
+	if (UIChooseUpgrade(Screen) != none)
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_UPGRADE);
 	if (UIBlackMarket(Screen) != none) // its two buttons: buy, sell (HookIntentScreen)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY) || class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL);
 	return false;
@@ -1234,6 +1246,10 @@ function HookIntentScreen(UIScreen Screen)
 		return;
 	}
 	List = UIInventory(Screen) != none ? UIInventory(Screen).List : none;
+	if (UIChooseFacility(Screen) != none)
+		List = UIChooseFacility(Screen).m_List;
+	if (UIChooseUpgrade(Screen) != none)
+		List = UIChooseUpgrade(Screen).m_List;
 	if (List != none && List.OnItemDoubleClicked != OnIntentConfirm)
 		List.OnItemDoubleClicked = OnIntentConfirm; // its entries' button and the keyboard use it
 }
@@ -1259,6 +1275,12 @@ function OnIntentConfirm(UIList ContainerList, int ItemIndex)
 	if (UIBlackMarket_Buy(ContainerList.Screen) != none)
 	{
 		ConfirmBuy(UIBlackMarket_Buy(ContainerList.Screen), ItemIndex);
+		return;
+	}
+	// #15: a facility, an upgrade (the game's screen closes, as its own OnAccept does)
+	if (UIChooseFacility(ContainerList.Screen) != none || UIChooseUpgrade(ContainerList.Screen) != none)
+	{
+		ConfirmFacility(ContainerList.Screen, ItemIndex);
 		return;
 	}
 	Screen = UISimpleCommodityScreen(ContainerList.Screen);
@@ -1324,6 +1346,167 @@ function ConfirmBuild(UIInventory_BuildItems Screen, int ItemIndex)
 	}
 	`XSTRATEGYSOUNDMGR.PlaySoundEvent("BuildItem");
 	class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_BUILD, class'UR_Intents'.const.VERB_START, 0, string(Entry.ItemTemplate.DataName));
+}
+
+/// #15: a facility for the room (UIChooseFacility) or an upgrade of the facility (UIChooseUpgrade), if the screen
+/// allows it (its own checks: the entry greyed otherwise).
+function ConfirmFacility(UIScreen Screen, int ItemIndex)
+{
+	local UIChooseFacility Facility;
+	local UIChooseUpgrade Upgrade;
+	local UIListItemString Entry;
+
+	Facility = UIChooseFacility(Screen);
+	Upgrade = UIChooseUpgrade(Screen);
+	Entry = UIListItemString(Facility != none ? Facility.m_List.GetItem(ItemIndex) : Upgrade.m_List.GetItem(ItemIndex));
+	if (Entry == none || Entry.bDisabled || (Facility != none && (ItemIndex >= Facility.m_arrFacilities.Length || !Facility.CanBuildInRoom(Facility.m_RoomRef)))
+		|| (Upgrade != none && ItemIndex >= Upgrade.m_arrUpgrades.Length))
+	{
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		return;
+	}
+	if (Facility != none)
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_START, Facility.m_RoomRef.ObjectID,
+			string(Facility.m_arrFacilities[ItemIndex].DataName));
+	else
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_UPGRADE, class'UR_Intents'.const.VERB_START, Upgrade.m_FacilityRef.ObjectID,
+			string(Upgrade.m_arrUpgrades[ItemIndex].DataName));
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Facility_Upgrade");
+	Screen.CloseScreen();
+}
+
+/// #15: the Avenger's grid on a client: a room's CANCEL (its construction or clearing) and a facility's REMOVE as
+/// intents if allowed, greyed otherwise. The rest of the grid is the game's (look, enter).
+function HookFacilityOverlays(UIFacilityGrid Grid)
+{
+	local UIFacilityGrid_FacilityOverlay Overlay;
+	local XComGameState_HeadquartersRoom Room;
+	local bool bCancel, bRemove;
+
+	bCancel = class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_CANCEL);
+	bRemove = class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_REMOVE);
+	foreach Grid.FacilityOverlays(Overlay)
+	{
+		if (Overlay == none || !Overlay.bIsInited)
+			continue;
+		if (Overlay.RemoveButton != none && bRemove)
+		{
+			if (Overlay.RemoveButton.IsDisabled)
+				Overlay.RemoveButton.SetDisabled(false);
+			if (Overlay.RemoveButton.OnClickedDelegate != OnRemoveFacility)
+				Overlay.RemoveButton.OnClickedDelegate = OnRemoveFacility;
+		}
+		else if (Overlay.RemoveButton != none && !Overlay.RemoveButton.IsDisabled)
+		{
+			Overlay.RemoveButton.SetDisabled(true, m_strHostOnly);
+			Overlay.RemoveButton.OnDisabledClickedDelegate = OnDisabledButtonClick;
+		}
+		if (Overlay.CancelConstructionButton == none)
+			continue;
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Overlay.RoomRef.ObjectID));
+		if (bCancel && Room != none)
+		{
+			if (Overlay.CancelConstructionButton.IsDisabled)
+				Overlay.CancelConstructionButton.SetDisabled(false);
+			if (Overlay.CancelConstructionButton.OnClickedDelegate != OnCancelConstruction)
+				Overlay.CancelConstructionButton.OnClickedDelegate = OnCancelConstruction;
+		}
+		else if (!Overlay.CancelConstructionButton.IsDisabled)
+		{
+			Overlay.CancelConstructionButton.SetDisabled(true, m_strHostOnly);
+			Overlay.CancelConstructionButton.OnDisabledClickedDelegate = OnDisabledButtonClick;
+		}
+	}
+}
+
+/// #15: a room's construction cancelled: the game's window first (UIFacilityGrid_FacilityOverlay.OnCancelConstruction).
+function OnCancelConstruction(UIButton Button)
+{
+	local UIFacilityGrid_FacilityOverlay Overlay;
+	local XComGameState_HeadquartersRoom Room;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_HeadquartersProjectBuildFacility Project;
+	local TDialogueBoxData DialogData;
+	local XGParamTag LocTag;
+
+	Overlay = UIFacilityGrid_FacilityOverlay(Button.ParentPanel);
+	Room = Overlay != none ? XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Overlay.RoomRef.ObjectID)) : none;
+	Project = (Room != none && Room.UnderConstruction) ? class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityProject(Room.GetReference()) : none;
+	if (Project == none && (Room == none || !Room.ClearingRoom))
+	{
+		ShowHostOnlyWarning();
+		return;
+	}
+	Facility = Project != none ? XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Project.ProjectFocus.ObjectID)) : none;
+	PendingIntentID = Room.ObjectID;
+	LocTag = XGParamTag(`XEXPANDCONTEXT.FindTag("XGParam"));
+	LocTag.StrValue0 = Facility != none ? Facility.GetMyTemplate().DisplayName : (Room.HasSpecialFeature() ? Room.GetSpecialFeature().ClearingInProgressText : "");
+	DialogData.eType = eDialog_Warning;
+	DialogData.strTitle = class'UIFacilityGrid_FacilityOverlay'.default.m_strCancelConstructionTitle;
+	DialogData.strText = `XEXPAND.ExpandString(Room.ClearingRoom ? class'UIFacilityGrid_FacilityOverlay'.default.m_strCancelClearRoomDescription
+		: class'UIFacilityGrid_FacilityOverlay'.default.m_strCancelConstructionDescription);
+	DialogData.strAccept = class'UIFacilityGrid_FacilityOverlay'.default.m_strCancelConstructionConfirm;
+	DialogData.strCancel = class'UIFacilityGrid_FacilityOverlay'.default.m_strCancelConstructionCancel;
+	DialogData.fnCallback = OnCancelConstructionConfirmed;
+	`HQPRES.UIRaiseDialog(DialogData);
+}
+
+/// #15: a facility removed: the game's window first (UIFacilityGrid_FacilityOverlay.OnRemoveClicked), or its "cannot".
+function OnRemoveFacility(UIButton Button)
+{
+	local UIFacilityGrid_FacilityOverlay Overlay;
+	local XComGameState_FacilityXCom Facility;
+	local TDialogueBoxData DialogData;
+	local XGParamTag LocTag;
+
+	Overlay = UIFacilityGrid_FacilityOverlay(Button.ParentPanel);
+	Facility = Overlay != none ? Overlay.GetFacility() : none;
+	if (Facility == none)
+		return;
+	LocTag = XGParamTag(`XEXPANDCONTEXT.FindTag("XGParam"));
+	LocTag.StrValue0 = Facility.GetMyTemplate().DisplayName;
+	DialogData.eType = eDialog_Alert;
+	if (!Facility.CanRemove())
+	{
+		DialogData.strTitle = class'UIFacilityGrid_FacilityOverlay'.default.m_strCantRemoveFacilityTitle;
+		DialogData.strText = Facility.GetMyTemplate().CantBeRemovedText;
+		DialogData.strAccept = class'UIUtilities_Text'.default.m_strGenericOK;
+		`HQPRES.UIRaiseDialog(DialogData);
+		return;
+	}
+	PendingIntentID = Facility.ObjectID;
+	DialogData.strTitle = class'UIFacilityGrid_FacilityOverlay'.default.m_strRemoveFacilityTitle;
+	DialogData.strText = `XEXPAND.ExpandString(class'UIFacilityGrid_FacilityOverlay'.default.m_strRemoveFacilityDescription);
+	DialogData.strAccept = class'UIUtilities_Text'.default.m_strGenericConfirm;
+	DialogData.strCancel = class'UIUtilities_Text'.default.m_strGenericCancel;
+	DialogData.fnCallback = OnRemoveFacilityConfirmed;
+	`HQPRES.UIRaiseDialog(DialogData);
+}
+
+function OnRemoveFacilityConfirmed(name eAction)
+{
+	if (eAction == 'eUIAction_Accept')
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_REMOVE, class'UR_Intents'.const.VERB_REMOVE, PendingIntentID);
+}
+
+/// #15: a room's EXCAVATE (UIRoom.StartExcavation), as an intent; the screen closes as the game's does.
+function OnExcavateClicked(UIButton Button)
+{
+	local UIRoom Screen;
+
+	Screen = UIRoom(Button.Screen);
+	if (Screen == none)
+		return;
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuSelect");
+	if (Screen.GetRoom().GetClearRoomProject() == none)
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_CLEAR, Screen.RoomRef.ObjectID);
+	Screen.CloseScreen();
+}
+
+function OnCancelConstructionConfirmed(name eAction)
+{
+	if (eAction == 'eUIAction_Accept')
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_CANCEL, class'UR_Intents'.const.VERB_CANCEL, PendingIntentID);
 }
 
 /// #14: a reward of the black market, asked first with the game's window (UIBlackMarket_Buy.DisplayConfirmBuyDialog).

@@ -36,6 +36,12 @@
 //           #14: engineering (UIInventory_BuildItems: an item built, the data its template's name) and the black market
 //           (UIBlackMarket_Buy: a reward bought; UIBlackMarket_Sell: items sold, the data "item:quantity,..."), the
 //           Avenger landed at the open market (its geoscape button opens it on a client).
+//
+//           #15: facilities: one built in an empty room (UIChooseFacility; object: the room, data: its template), an
+//           upgrade (UIChooseUpgrade, instant; object: the facility, data: its template), a construction cancelled (the
+//           room's CANCEL on the Avenger's grid, refunded; object: the room). A room's clearing goes with building
+//           (UIRoom's EXCAVATE; verb clear), its cancel with a construction's; removing a facility is a right of its own
+//           (the grid's REMOVE).
 //---------------------------------------------------------------------------------------
 
 class UR_Intents extends Object;
@@ -52,11 +58,17 @@ const CAT_PROVING_CANCEL = "provingcancel"; // a proving ground project cancelle
 const CAT_BUILD = "build";            // engineering: an item built (UIInventory_BuildItems; data: its template)
 const CAT_MARKET_BUY = "marketbuy";   // the black market: a reward bought (UIBlackMarket_Buy; object: the reward)
 const CAT_MARKET_SELL = "marketsell"; // the black market: items sold (UIBlackMarket_Sell; data: item:quantity,...)
+const CAT_FACILITY_BUILD = "facilitybuild";     // a facility built in a room (UIChooseFacility)
+const CAT_FACILITY_UPGRADE = "facilityupgrade"; // a facility's upgrade (UIChooseUpgrade)
+const CAT_FACILITY_CANCEL = "facilitycancel";   // a facility's construction or a room's clearing cancelled (the grid's CANCEL)
+const CAT_FACILITY_REMOVE = "facilityremove";   // a facility removed (the grid's REMOVE; object: the facility)
+const VERB_CLEAR = "clear";           // a room cleared (CAT_FACILITY_BUILD; object: the room)
+const VERB_REMOVE = "remove";
 const VERB_START = "start";
 const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
 const VERB_MOVE_DOWN = "down";
 const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
-const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,build,marketbuy,marketsell"; // every category, in the order of the rights window
+const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,build,marketbuy,marketsell,facilitybuild,facilityupgrade,facilitycancel,facilityremove"; // every category, in the order of the rights window
 const RIGHT_NONE = 0;   // the players may not
 const RIGHT_START = 1;  // start, when nothing is in progress (not replace it)
 const RIGHT_FULL = 2;   // start and replace (the default)
@@ -73,6 +85,8 @@ const REASON_SHADOW_IN_PROGRESS = "ShadowInProgress";
 const REASON_NO_FACILITY = "NoFacility";
 const REASON_NO_REPLACE = "NoReplace";
 const REASON_NOT_AT_MARKET = "NotAtMarket";
+const REASON_NO_POWER = "NoPower";
+const REASON_ROOM_TAKEN = "RoomTaken";
 
 var localized string m_strRefused;          // banner title of a refusal
 var localized string m_strCatResearch;      // the rights window's labels, by category
@@ -86,6 +100,17 @@ var localized string m_strBuilt;            // %PLAYER, %NAME
 var localized string m_strBought;           // %PLAYER, %NAME
 var localized string m_strSold;             // %PLAYER, %NAME: the supplies received
 var localized string m_strReasonNotAtMarket;
+var localized string m_strReasonNoPower;
+var localized string m_strReasonRoomTaken;
+var localized string m_strCatFacilityBuild;
+var localized string m_strCatFacilityUpgrade;
+var localized string m_strCatFacilityCancel;
+var localized string m_strCatFacilityRemove;
+var localized string m_strFacilityRemoved;    // %PLAYER, %NAME
+var localized string m_strRoomClearing;       // %PLAYER, %NAME: the room's feature
+var localized string m_strFacilityBuilt;      // %PLAYER, %NAME
+var localized string m_strFacilityUpgraded;   // %PLAYER, %NAME
+var localized string m_strFacilityCancelled;  // %PLAYER, %NAME
 var localized string m_strRightFull;        // the rights' levels (UR_UIIntentRights)
 var localized string m_strRightStart;
 var localized string m_strRightNone;
@@ -159,6 +184,10 @@ static function string CategoryLabel(string Category)
 	case CAT_BUILD: return default.m_strCatBuild;
 	case CAT_MARKET_BUY: return default.m_strCatMarketBuy;
 	case CAT_MARKET_SELL: return default.m_strCatMarketSell;
+	case CAT_FACILITY_BUILD: return default.m_strCatFacilityBuild;
+	case CAT_FACILITY_UPGRADE: return default.m_strCatFacilityUpgrade;
+	case CAT_FACILITY_CANCEL: return default.m_strCatFacilityCancel;
+	case CAT_FACILITY_REMOVE: return default.m_strCatFacilityRemove;
 	}
 	return Category;
 }
@@ -318,6 +347,12 @@ static function string Run(string Category, string Verb, out int ObjectID, strin
 		return MoveProvingGround(ObjectID, Verb == VERB_MOVE_UP, Detail);
 	if (Category == CAT_PROVING_CANCEL && Verb == VERB_CANCEL)
 		return CancelProvingGround(ObjectID, Detail);
+	if (Category == CAT_FACILITY_CANCEL && Verb == VERB_CANCEL)
+		return CancelFacility(ObjectID, Detail);
+	if (Category == CAT_FACILITY_BUILD && Verb == VERB_CLEAR)
+		return ClearRoom(ObjectID, Detail);
+	if (Category == CAT_FACILITY_REMOVE && Verb == VERB_REMOVE)
+		return RemoveFacility(ObjectID, Detail);
 	if (Verb != VERB_START)
 		return REASON_UNKNOWN;
 	switch (Category)
@@ -329,6 +364,10 @@ static function string Run(string Category, string Verb, out int ObjectID, strin
 	case CAT_MARKET_SELL:
 		ObjectID = 0;
 		return SellToMarket(Data, Detail);
+	case CAT_FACILITY_BUILD:
+		return BuildFacility(ObjectID, Data, Detail);
+	case CAT_FACILITY_UPGRADE:
+		return UpgradeFacility(ObjectID, Data, Detail);
 	case CAT_RESEARCH:
 		return StartResearch(false, ObjectID, ReplacedID, Detail);
 	case CAT_SHADOW:
@@ -649,6 +688,178 @@ static function string SellToMarket(string Data, out string Detail)
 	return "";
 }
 
+/// Host: a facility in an empty room (UIChooseFacility.OnAccept: CanBuildFacility, CanBuildInRoom, then
+/// XComHQ.AddFacilityProject). The notice: the template (Detail), not the room.
+static function string BuildFacility(out int RoomID, string TemplateName, out string Detail)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersRoom Room;
+	local X2FacilityTemplate Template;
+	local array<X2FacilityTemplate> Buildable;
+	local int ScienceReq, EngineeringReq;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(RoomID));
+	Template = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(TemplateName)));
+	if (Room == none || Template == none)
+		return REASON_UNKNOWN;
+	Detail = Template.DisplayName;
+	// (UIFacilityGrid_FacilityOverlay.IsAvailableForConstruction, UIChooseFacility.CanBuildInRoom)
+	if (Room.HasFacility() || Room.UnderConstruction || Room.ConstructionBlocked || Room.Locked)
+		return REASON_ROOM_TAKEN;
+	Buildable = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().GetBuildableFacilityTemplates();
+	if (Buildable.Find(Template) == INDEX_NONE)
+		return REASON_NOT_AVAILABLE;
+	// (UIChooseFacility.CanBuildFacility: cost, power, staffing)
+	if (!XComHQ.MeetsRequirmentsAndCanAffordCost(Template.Requirements, Template.Cost, XComHQ.FacilityBuildCostScalars, XComHQ.GetPendingFacilityDiscountPercent(Template.DataName)))
+		return REASON_CANNOT_AFFORD;
+	if (Template.iPower < 0 && XComHQ.GetPowerConsumed() + Abs(Template.iPower) > XComHQ.GetPowerProduced() && !Room.HasShieldedPowerCoil())
+		return REASON_NO_POWER;
+	if (Template.CalculateStaffingRequirementFn != none)
+	{
+		Template.CalculateStaffingRequirementFn(Template, ScienceReq, EngineeringReq);
+		if (XComHQ.GetEngineeringScore(true) < EngineeringReq || XComHQ.GetScienceScore(true) < ScienceReq)
+			return REASON_NOT_AVAILABLE;
+	}
+	XComHQ.AddFacilityProject(Room.GetReference(), Template);
+	RoomID = 0;
+	Detail = string(Template.DataName);
+	return "";
+}
+
+/// Host: a facility's upgrade, instant, as UIChooseUpgrade.StartUpgradeFacility does it (after its OnAccept's checks).
+static function string UpgradeFacility(out int FacilityID, string TemplateName, out string Detail)
+{
+	local XComGameStateHistory History;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_FacilityXCom FacilityState;
+	local XComGameState_FacilityUpgrade UpgradeState;
+	local X2FacilityUpgradeTemplate Template;
+	local array<X2FacilityUpgradeTemplate> Buildable;
+	local XComGameState NewGameState;
+	local XComNarrativeMoment UpgradeNarrative;
+	local int Discount;
+
+	History = `XCOMHISTORY;
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	FacilityState = XComGameState_FacilityXCom(History.GetGameStateForObjectID(FacilityID));
+	Template = X2FacilityUpgradeTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(TemplateName)));
+	if (FacilityState == none || Template == none)
+		return REASON_UNKNOWN;
+	Detail = Template.DisplayName;
+	Buildable = FacilityState.GetBuildableUpgrades(); // (not those done)
+	if (Buildable.Find(Template) == INDEX_NONE)
+		return REASON_NOT_AVAILABLE;
+	Discount = XComHQ.GetPendingFacilityDiscountPercent(Template.DataName);
+	if (!XComHQ.MeetsRequirmentsAndCanAffordCost(Template.Requirements, Template.Cost, XComHQ.FacilityUpgradeCostScalars, Discount))
+		return REASON_CANNOT_AFFORD;
+	if (Template.iPower < 0 && !FacilityState.GetRoom().HasShieldedPowerCoil() && XComHQ.GetPowerConsumed() - Template.iPower > XComHQ.GetPowerProduced())
+		return REASON_NO_POWER;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Start Facility Upgrade");
+	UpgradeState = Template.CreateInstanceFromTemplate(NewGameState);
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+	XComHQ.RemovePendingFacilityDiscountPercent(Template.DataName);
+	XComHQ.PayStrategyCost(NewGameState, Template.Cost, XComHQ.FacilityUpgradeCostScalars, Discount);
+	FacilityState = XComGameState_FacilityXCom(NewGameState.ModifyStateObject(class'XComGameState_FacilityXCom', FacilityState.ObjectID));
+	FacilityState.Upgrades.AddItem(UpgradeState.GetReference());
+	UpgradeState.Facility = FacilityState.GetReference();
+	UpgradeState.OnUpgradeAdded(NewGameState, FacilityState);
+	`XEVENTMGR.TriggerEvent('UpgradeCompleted', UpgradeState, FacilityState, NewGameState);
+	if (FacilityState.GetMyTemplate().FacilityUpgradedNarrative != "")
+	{
+		UpgradeNarrative = XComNarrativeMoment(`CONTENT.RequestGameArchetype(FacilityState.GetMyTemplate().FacilityUpgradedNarrative));
+		if (UpgradeNarrative != none)
+			`HQPRES.UINarrative(UpgradeNarrative);
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'X2StrategyGameRulesetDataStructures'.static.CheckForPowerStateChange();
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (XComHQ.PowerState == ePowerState_Red && FacilityState.GetPowerOutput() < 0)
+	{
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Trigger Event: Warning No Power");
+		`XEVENTMGR.TriggerEvent('WarningNoPower', , , NewGameState);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	}
+	`GAME.GetGeoscape().m_kBase.SetAvengerVisibility(true); // (the rooms redrawn)
+	FacilityID = 0;
+	Detail = string(Template.DataName);
+	return "";
+}
+
+/// Host: a facility's construction cancelled, refunded (UIFacilityGrid_FacilityOverlay.CancelConstructionDialogueCallback).
+/// Not a room's clearing (staff).
+static function string CancelFacility(out int RoomID, out string Detail)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersRoom Room;
+	local XComGameState_HeadquartersProjectBuildFacility Project;
+	local XComGameState_FacilityXCom Facility;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(RoomID));
+	if (Room == none)
+		return REASON_UNKNOWN;
+	// a room's clearing (UIFacilityGrid_FacilityOverlay.CancelClearRoomDialogueCallback)
+	if (Room.ClearingRoom && XComHQ.GetClearRoomProject(Room.GetReference()) != none)
+	{
+		Detail = Room.HasSpecialFeature() ? string(Room.GetSpecialFeature().DataName) : "";
+		XComHQ.CancelClearRoomProject(XComHQ.GetClearRoomProject(Room.GetReference()));
+		class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+		RoomID = 0;
+		return "";
+	}
+	Project = Room.UnderConstruction ? XComHQ.GetFacilityProject(Room.GetReference()) : none;
+	if (Project == none)
+		return REASON_NOT_AVAILABLE;
+	Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Project.ProjectFocus.ObjectID));
+	Detail = Facility != none ? string(Facility.GetMyTemplateName()) : "";
+	XComHQ.CancelFacilityProject(Project);
+	class'X2StrategyGameRulesetDataStructures'.static.CheckForPowerStateChange();
+	class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	RoomID = 0;
+	return "";
+}
+
+/// Host: a room's clearing started (UIRoom.StartExcavation: XComGameState_HeadquartersRoom.StartClearRoom), if the grid
+/// offers it (UIFacilityGrid_FacilityOverlay.IsAvailableForClearing). Its engineers: the staff's rights (#16).
+static function string ClearRoom(out int RoomID, out string Detail)
+{
+	local XComGameState_HeadquartersRoom Room;
+
+	Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(RoomID));
+	if (Room == none)
+		return REASON_UNKNOWN;
+	Detail = Room.HasSpecialFeature() ? Room.GetSpecialFeature().UnclearedDisplayName : "";
+	if (!Room.HasSpecialFeature() || !Room.ConstructionBlocked || Room.ClearingRoom || Room.Locked || Room.GetClearRoomProject() != none)
+		return REASON_NOT_AVAILABLE;
+	Room.StartClearRoom();
+	RoomID = 0;
+	Detail = string(Room.GetSpecialFeature().DataName);
+	return "";
+}
+
+/// Host: a facility removed, as the grid's REMOVE does it (UIFacilityGrid_FacilityOverlay.RemoveFacilityDialogueCallback):
+/// its staff out first.
+static function string RemoveFacility(out int FacilityID, out string Detail)
+{
+	local XComGameState_FacilityXCom Facility;
+
+	Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(FacilityID));
+	if (Facility == none)
+		return REASON_UNKNOWN;
+	Detail = Facility.GetMyTemplate().DisplayName;
+	if (!Facility.CanRemove())
+		return REASON_NOT_AVAILABLE;
+	Detail = string(Facility.GetMyTemplateName());
+	`GAME.GetGeoscape().m_kBase.m_kCrewMgr.VacateAllCrew(Facility.GetRoom().MapIndex);
+	Facility.RemoveEntity();
+	class'X2StrategyGameRulesetDataStructures'.static.CheckForPowerStateChange();
+	class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	`GAME.GetGeoscape().m_kBase.SetAvengerVisibility(true);
+	FacilityID = 0;
+	return "";
+}
+
 static function int FindMarketPrice(XComGameState_BlackMarket Market, int ItemID)
 {
 	local int Idx;
@@ -707,8 +918,20 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	case CAT_BUILD: Text = default.m_strBuilt; break;
 	case CAT_MARKET_BUY: Text = default.m_strBought; break;
 	case CAT_MARKET_SELL: Text = default.m_strSold; break;
+	case CAT_FACILITY_BUILD: Text = Verb == VERB_CLEAR ? default.m_strRoomClearing : default.m_strFacilityBuilt; break;
+	case CAT_FACILITY_UPGRADE: Text = default.m_strFacilityUpgraded; break;
+	case CAT_FACILITY_CANCEL: Text = default.m_strFacilityCancelled; break;
+	case CAT_FACILITY_REMOVE: Text = default.m_strFacilityRemoved; break;
 	default: Text = "%PLAYER: " $ Category $ " " $ Verb $ " %NAME";
 	}
+	if (X2SpecialRoomFeatureTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))) != none)
+		Detail = X2SpecialRoomFeatureTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))).UnclearedDisplayName;
+	else if ((Category == CAT_FACILITY_BUILD || Category == CAT_FACILITY_UPGRADE || Category == CAT_FACILITY_CANCEL || Category == CAT_FACILITY_REMOVE)
+		&& X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))) != none)
+		Detail = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))).DisplayName;
+	else if ((Category == CAT_FACILITY_UPGRADE)
+		&& X2FacilityUpgradeTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))) != none)
+		Detail = X2FacilityUpgradeTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))).DisplayName;
 	if (Category == CAT_BUILD && class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)) != none)
 		Detail = class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)).GetItemFriendlyName();
 	Text = Repl(Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot)), "%NAME", ObjectID > 0 ? ObjectName(ObjectID) : Detail);
@@ -735,6 +958,8 @@ static function string ReasonText(string ReasonKey, string Detail)
 	case REASON_NO_FACILITY: Text = default.m_strReasonNoFacility; break;
 	case REASON_NO_REPLACE: Text = default.m_strReasonNoReplace; break;
 	case REASON_NOT_AT_MARKET: Text = default.m_strReasonNotAtMarket; break;
+	case REASON_NO_POWER: Text = default.m_strReasonNoPower; break;
+	case REASON_ROOM_TAKEN: Text = default.m_strReasonRoomTaken; break;
 	default: Text = ReasonKey;
 	}
 	return Repl(Text, "%NAME", Detail);

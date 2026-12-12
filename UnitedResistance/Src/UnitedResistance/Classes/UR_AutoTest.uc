@@ -74,7 +74,7 @@ const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hac
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
-const AV_CLIENT_DONE = 60;
+const AV_CLIENT_DONE = 99;
 const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
@@ -149,6 +149,7 @@ var int AvNumAccepted, AvNumRefused;
 var float AvClientTime;
 var int HostIntentsSeen; // -FromAvenger host: the players' intents run here so far (their pop-ups closed)
 var float HostIntentTime; // AvengerLaunchTick: when the last player's intent was applied
+var int AvRoomID, AvRoomCancelSent, AvFacilityID, AvRoomNext; // AvengerClientTick: #15 (48 to 53)
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
 var int AvQueueMoved, AvQueueCancelled, AvQueueSupplies; // AvengerClientTick: the proving ground's queue (38 to 42)
@@ -163,6 +164,7 @@ var bool bTransferCancelled;
 var string SummarySkipReason; // -CampaignEnd, host: why the game shows no end-of-mission screen after this mission ("" if it does) // -TransferCancel, client: Cancel pressed on the transfer screen
 var float NoSoldierSince;
 var float NetLogTime;     // last LogNetTransfer line (Elapsed)
+var float NetQuietTime;     // Elapsed when the network manager's queues emptied last (a history just applied)
 var bool bNetQueuesBusy;  // the network manager had pending game data at the last check // client: Elapsed since when it waits for a soldier from the host
 
 // Client
@@ -2911,7 +2913,10 @@ function LogNetTransfer()
 	if (NetMgr.InGameData.Length == 0 && NetMgr.OutGameData.Length == 0)
 	{
 		if (bNetQueuesBusy)
+		{
 			Info("net: queues empty again");
+			NetQuietTime = Elapsed;
+		}
 		bNetQueuesBusy = false;
 		return;
 	}
@@ -3414,6 +3419,11 @@ function AvengerClientTick(XComPlayerController PC)
 	local XComGameState_FacilityXCom Facility;
 	local UIFacility_ProvingGround Proving;
 	local UIInventory_BuildItems Build;
+	local XComGameState_HeadquartersRoom Room;
+	local UIChooseFacility ChooseFacility;
+	local UIChooseUpgrade ChooseUpgrade;
+	local UIFacilityGrid Grid;
+	local UIRoom RoomScreen;
 	local UIEventQueue_ListItem QueueItem;
 	local XComGameState_Tech Tech;
 	local array<StateObjectReference> Available;
@@ -3821,6 +3831,269 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_NOT_AT_MARKET,
 			"client avenger: buying at the black market away from it is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+		AvClientStep = 48;
+		AvClientTime = Elapsed;
+		break;
+	case 48:
+		// #15: a facility built in a free room (its screen), its construction cancelled (the grid's CANCEL), an upgrade.
+		if (Elapsed - AvClientTime < 1)
+			return;
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		AvRoomID = 0;
+		foreach XComHQ.Rooms(Ref)
+		{
+			Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+			if (Room != none && !Room.HasFacility() && !Room.UnderConstruction && !Room.ConstructionBlocked && !Room.Locked && !Room.ClearingRoom)
+			{
+				AvRoomID = Room.ObjectID;
+				break;
+			}
+		}
+		if (AvRoomID == 0)
+		{
+			Info("client avenger: no free room, building a facility not tested");
+			AvClientStep = 54;
+			break;
+		}
+		HQPres.UIChooseFacility(Room.GetReference());
+		AvRoomNext = 54;
+		AvRoomCancelSent = 0;
+		AvClientStep = 49;
+		AvClientTime = Elapsed;
+		break;
+	case 49:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		ChooseFacility = UIChooseFacility(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseFacility'));
+		if (!Check(ChooseFacility != none && class'UR_StrategyClientListener'.static.IsIntentScreen(ChooseFacility), "client avenger: a free room's facility screen opens, active"))
+		{
+			AvClientStep = 54;
+			break;
+		}
+		for (Idx = 0; Idx < ChooseFacility.m_List.ItemCount && UIListItemString(ChooseFacility.m_List.GetItem(Idx)).bDisabled; ++Idx);
+		if (Idx >= ChooseFacility.m_List.ItemCount)
+		{
+			Info("client avenger: no facility we can build, not tested");
+			ChooseFacility.CloseScreen();
+			AvClientStep = 54;
+			break;
+		}
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		Found = string(ChooseFacility.m_arrFacilities[Idx].DataName);
+		ChooseFacility.m_List.OnItemDoubleClicked(ChooseFacility.m_List, Idx); // the entry's build button
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates
+			&& PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseFacility') == none,
+			"client avenger: building " $ Found $ " sends an intent, nothing changed here, the screen closes");
+		AvClientStep = 50;
+		AvClientTime = Elapsed;
+		break;
+	case 50:
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(AvRoomID));
+		if (AvRoomCancelSent == 0)
+		{
+			if (!Room.UnderConstruction && !Room.ClearingRoom)
+			{
+				if (Elapsed - AvClientTime > 20)
+				{
+					Fail("client avenger: the host did not start our construction or clearing within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+					AvClientStep = AvRoomNext;
+				}
+				return;
+			}
+			Pass("client avenger: the host started our " $ (Room.ClearingRoom ? "room's clearing" : "facility's construction") $ " after " $ int(Elapsed - AvClientTime) $ " s");
+			Grid = UIFacilityGrid(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacilityGrid'));
+			for (Idx = 0; Grid != none && Idx < Grid.FacilityOverlays.Length && Grid.FacilityOverlays[Idx].RoomRef.ObjectID != AvRoomID; ++Idx);
+			if (Grid == none || Idx >= Grid.FacilityOverlays.Length)
+			{
+				Info("client avenger: the room's overlay not found on the grid, cancelling not tested");
+				AvClientStep = AvRoomNext;
+				break;
+			}
+			AvQueueSupplies = class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies();
+			AvIntentSent = GetSpike().NumIntentsSent;
+			Grid.FacilityOverlays[Idx].CancelConstructionButton.OnClickedDelegate(Grid.FacilityOverlays[Idx].CancelConstructionButton);
+			if (PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox') && UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).ShowingDialog())
+				UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+			Check(GetSpike().NumIntentsSent == AvIntentSent + 1, "client avenger: the room's CANCEL asks with the game's window, then sends an intent");
+			AvRoomCancelSent = 1;
+			AvClientTime = Elapsed;
+			return;
+		}
+		if (Room.UnderConstruction || Room.ClearingRoom)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not cancel the construction within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = AvRoomNext;
+			}
+			return;
+		}
+		Pass("client avenger: the host cancelled it after " $ int(Elapsed - AvClientTime) $ " s (supplies " $ AvQueueSupplies $ " -> "
+			$ class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies() $ ")");
+		AvClientStep = AvRoomNext;
+		AvClientTime = Elapsed;
+		break;
+	case 54:
+		// #15: building in a room taken is refused; a room's clearing (UIRoom's EXCAVATE) then cancelled; removing a
+		// facility that cannot be is refused.
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		AvRoomID = 0;
+		foreach XComHQ.Rooms(Ref)
+		{
+			Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+			if (Room != none && Room.HasFacility() && !Room.UnderConstruction)
+			{
+				AvRoomID = Room.ObjectID;
+				break;
+			}
+		}
+		AvNumRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_START, AvRoomID, "Laboratory");
+		AvClientStep = 55;
+		AvClientTime = Elapsed;
+		break;
+	case 55:
+		if (GetSpike().NumIntentsRefused == AvNumRefused && Elapsed - AvClientTime < 15)
+			return;
+		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_ROOM_TAKEN,
+			"client avenger: building in a room already taken is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		AvRoomID = 0;
+		foreach XComHQ.Rooms(Ref)
+		{
+			Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+			if (Room != none && Room.HasSpecialFeature() && Room.ConstructionBlocked && !Room.ClearingRoom && !Room.Locked)
+			{
+				AvRoomID = Room.ObjectID;
+				break;
+			}
+		}
+		if (AvRoomID == 0)
+		{
+			Info("client avenger: no room to clear, clearing not tested");
+			AvClientStep = 59;
+			break;
+		}
+		class'UIUtilities_Strategy'.static.SelectRoom(Room.GetReference());
+		AvClientStep = 56;
+		AvClientTime = Elapsed;
+		break;
+	case 56:
+		if (Elapsed - AvClientTime < 3)
+			return;
+		RoomScreen = UIRoom(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRoom'));
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		if (RoomScreen != none && RoomScreen.ExcavateButton != none)
+		{
+			RoomScreen.ExcavateButton.OnClickedDelegate(RoomScreen.ExcavateButton);
+			Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+				"client avenger: the room's EXCAVATE sends an intent, nothing changed here");
+		}
+		else
+		{
+			Info("client avenger: the room's screen has no EXCAVATE (" $ (RoomScreen != none ? "open" : "not open") $ "), the intent sent directly");
+			if (RoomScreen != none)
+				RoomScreen.CloseScreen();
+			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_CLEAR, AvRoomID);
+		}
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'); ++Idx)
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnCancel();
+		AvRoomNext = 59;
+		AvRoomCancelSent = 0;
+		AvClientStep = 50;
+		AvClientTime = Elapsed;
+		break;
+	case 59:
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		AvFacilityID = 0;
+		foreach XComHQ.Facilities(Ref)
+		{
+			Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+			if (Facility != none && !Facility.CanRemove())
+			{
+				AvFacilityID = Facility.ObjectID;
+				break;
+			}
+		}
+		AvNumRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_REMOVE, class'UR_Intents'.const.VERB_REMOVE, AvFacilityID);
+		AvClientStep = 60;
+		AvClientTime = Elapsed;
+		break;
+	case 60:
+		if (GetSpike().NumIntentsRefused == AvNumRefused && Elapsed - AvClientTime < 15)
+			return;
+		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_NOT_AVAILABLE,
+			"client avenger: removing a facility that cannot be removed is refused (" $ GetSpike().LastIntentRefusal $ ")");
+		AvClientStep = 51;
+		AvClientTime = Elapsed;
+		break;
+	case 51:
+		if (Elapsed - AvClientTime < 1)
+			return;
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		AvFacilityID = 0;
+		foreach XComHQ.Facilities(Ref)
+		{
+			Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+			if (Facility != none && Facility.GetBuildableUpgrades().Length > 0 && Facility.CanUpgrade())
+			{
+				AvFacilityID = Facility.ObjectID;
+				break;
+			}
+		}
+		if (AvFacilityID == 0)
+		{
+			Info("client avenger: no facility to upgrade, not tested");
+			AvClientStep = 2;
+			break;
+		}
+		HQPres.UIFacilityUpgrade(Facility.GetReference());
+		AvClientStep = 52;
+		AvClientTime = Elapsed;
+		break;
+	case 52:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		ChooseUpgrade = UIChooseUpgrade(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseUpgrade'));
+		if (!Check(ChooseUpgrade != none && class'UR_StrategyClientListener'.static.IsIntentScreen(ChooseUpgrade), "client avenger: a facility's upgrades open, active"))
+		{
+			AvClientStep = 2;
+			break;
+		}
+		for (Idx = 0; Idx < ChooseUpgrade.m_List.ItemCount && UIListItemString(ChooseUpgrade.m_List.GetItem(Idx)).bDisabled; ++Idx);
+		if (Idx >= ChooseUpgrade.m_List.ItemCount)
+		{
+			Info("client avenger: no upgrade we can afford, not tested");
+			ChooseUpgrade.CloseScreen();
+			AvClientStep = 2;
+			break;
+		}
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(AvFacilityID));
+		AvBuiltCount = Facility.Upgrades.Length;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		Found = string(ChooseUpgrade.m_arrUpgrades[Idx].DataName);
+		ChooseUpgrade.m_List.OnItemDoubleClicked(ChooseUpgrade.m_List, Idx);
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1, "client avenger: the upgrade " $ Found $ " sends an intent");
+		AvClientStep = 53;
+		AvClientTime = Elapsed;
+		break;
+	case 53:
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(AvFacilityID));
+		if (Facility.Upgrades.Length <= AvBuiltCount)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not upgrade the facility within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 2;
+			}
+			return;
+		}
+		Pass("client avenger: the host upgraded the facility after " $ int(Elapsed - AvClientTime) $ " s");
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
 		AvClientStep = 2;
 		AvClientTime = Elapsed;
 		break;
@@ -3834,7 +4107,8 @@ function AvengerClientTick(XComPlayerController PC)
 		AvClientTime = Elapsed;
 		break;
 	case 3:
-		if (Elapsed - AvClientTime < 2)
+		// a history arriving redraws the armory: checked once it is applied and the listener greyed it again
+		if (Elapsed - AvClientTime < 2 || bNetQueuesBusy || Elapsed - NetQuietTime < 1)
 			return;
 		Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
 		if (Check(Armory != none && Armory.List.ItemCount > 0, "client avenger: the armory opens (" $ (Armory != none ? Armory.List.ItemCount : -1) $ " actions)"))
