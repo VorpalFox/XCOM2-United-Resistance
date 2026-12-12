@@ -9,7 +9,8 @@
 class UR_UIIntentRights extends UIScreen;
 
 const LINE_HEIGHT = 50;
-const FRAME_WIDTH = 640;
+const FRAME_WIDTH = 800;
+const BUTTON_WIDTH = 280;
 
 var localized string m_strTitle;
 var localized string m_strClose;
@@ -37,11 +38,11 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	{
 		Text = Spawn(class'UIText', self).InitText(name("UR_RightName" $ Idx));
 		Text.SetPosition(Left + 30, Top + 70 + LINE_HEIGHT * Idx);
-		Text.SetWidth(FRAME_WIDTH / 2 - 40);
+		Text.SetWidth(FRAME_WIDTH - BUTTON_WIDTH - 70);
 		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(class'UR_Intents'.static.CategoryLabel(Categories[Idx]), eUIState_Normal, 20));
 		Button = Spawn(class'UIButton', self).InitButton(name("UR_Right" $ Idx), "", OnRightClicked);
-		Button.SetPosition(Left + FRAME_WIDTH / 2, Top + 65 + LINE_HEIGHT * Idx);
-		Button.SetWidth(FRAME_WIDTH / 2 - 30);
+		Button.SetPosition(Left + FRAME_WIDTH - BUTTON_WIDTH - 30, Top + 65 + LINE_HEIGHT * Idx);
+		Button.SetWidth(BUTTON_WIDTH);
 	}
 	Button = Spawn(class'UIButton', self).InitButton('UR_RightsClose', m_strClose, OnCloseClicked);
 	Button.SetPosition(Movie.UI_RES_X / 2 - 120, Top + 75 + LINE_HEIGHT * Categories.Length);

@@ -148,6 +148,8 @@ var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
 var float AvClientTime;
 var int HostIntentsSeen; // -FromAvenger host: the players' intents run here so far (their pop-ups closed)
+var float HostIntentTime; // AvengerLaunchTick: when the last player's intent was applied
+var int AvQueueMoved, AvQueueCancelled, AvQueueSupplies; // AvengerClientTick: the proving ground's queue (38 to 42)
 var int AvIntentTech, AvIntentSent, AvIntentNotices; // AvengerClientTick: the project started by an intent (32 to 36), the counters before it
 var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
 var bool bAvGeoscapeTwice;       // client on the Avenger: the geoscape entered a second time over itself (UR_StrategyClientListener.DropOlderGeoscape)
@@ -3407,6 +3409,12 @@ function AvengerClientTick(XComPlayerController PC)
 	local UIChooseResearch Research;
 	local UIChooseProject Project;
 	local UIArmory_MainMenu Armory;
+	local XComGameState_FacilityXCom Facility;
+	local UIFacility_ProvingGround Proving;
+	local UIEventQueue_ListItem QueueItem;
+	local XComGameState_Tech Tech;
+	local array<StateObjectReference> Available;
+	local StateObjectReference Ref;
 	local XComGameState_HeadquartersXCom XComHQ;
 	local int Idx, NumEnabled, NumStates, NumBlocked;
 	local UIArmory_Loadout Loadout;
@@ -3554,7 +3562,7 @@ function AvengerClientTick(XComPlayerController PC)
 		{
 			Info("client avenger: no proving ground project we can afford, not tested");
 			Project.CloseScreen();
-			AvClientStep = 2;
+			AvClientStep = 38;
 			AvClientTime = Elapsed;
 			break;
 		}
@@ -3594,6 +3602,128 @@ function AvengerClientTick(XComPlayerController PC)
 			Info("client avenger: the host's pop-up of our project closed here (" $ UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName $ ")");
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
 		}
+		AvClientStep = 38;
+		AvClientTime = Elapsed;
+		break;
+	case 38:
+		// The proving ground's queue (start + reorder: one right, cancel: another): two projects that take time, asked
+		// directly (their confirmation tested above), then moved and cancelled from the facility's queue.
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		Facility = XComHQ.GetFacilityByName('ProvingGround');
+		if (Facility == none || GetSpike().LocalSlot > 1)
+		{
+			AvClientStep = 2;
+			break;
+		}
+		AvNumAccepted = GetSpike().NumIntentsAccepted;
+		NumEnabled = 0;
+		Available = XComHQ.GetAvailableProvingGroundProjects();
+		foreach Available(Ref)
+		{
+			Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+			if (Facility.BuildQueue.Length + NumEnabled >= 2 || Tech == none || Tech.IsInstant()
+				|| !XComHQ.MeetsRequirmentsAndCanAffordCost(Tech.GetMyTemplate().Requirements, Tech.GetMyTemplate().Cost, XComHQ.ProvingGroundCostScalars, XComHQ.ProvingGroundPercentDiscount))
+				continue;
+			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_PROVING, class'UR_Intents'.const.VERB_START, Ref.ObjectID);
+			++NumEnabled;
+		}
+		Info("client avenger: proving ground queue: " $ Facility.BuildQueue.Length $ " project(s), " $ NumEnabled $ " more asked");
+		AvClientStep = 39;
+		AvClientTime = Elapsed;
+		break;
+	case 39:
+		Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('ProvingGround');
+		if (Facility.BuildQueue.Length < 2 && Elapsed - AvClientTime < 15)
+			return;
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		if (Facility.BuildQueue.Length == 0)
+		{
+			Info("client avenger: the proving ground's queue is empty, moving and cancelling not tested");
+			AvClientStep = 2;
+			break;
+		}
+		HQPres.UIFacility(class'UIFacility_ProvingGround', Facility.GetReference(), true);
+		AvClientStep = 40;
+		AvClientTime = Elapsed;
+		break;
+	case 40:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Proving = UIFacility_ProvingGround(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility_ProvingGround'));
+		Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('ProvingGround');
+		if (!Check(Proving != none && Proving.m_NewBuildQueue.List.ItemCount == Facility.BuildQueue.Length,
+			"client avenger: the proving ground opens, its queue shown (" $ (Proving != none ? Proving.m_NewBuildQueue.List.ItemCount : -1) $ " of " $ Facility.BuildQueue.Length $ ")"))
+		{
+			AvClientStep = 2;
+			break;
+		}
+		AvIntentSent = GetSpike().NumIntentsSent;
+		AvNumAccepted = GetSpike().NumIntentsAccepted;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		AvQueueMoved = 0;
+		if (Facility.BuildQueue.Length >= 2)
+		{
+			AvQueueMoved = Facility.BuildQueue[0].ObjectID;
+			QueueItem = UIEventQueue_ListItem(Proving.m_NewBuildQueue.List.GetItem(0));
+			QueueItem.OnDownButtonClicked(0); // the item's down button
+			Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+				"client avenger: the queue's down button sends an intent, nothing changed here");
+		}
+		else
+			Info("client avenger: one project in the proving ground's queue, moving not tested");
+		AvClientStep = 41;
+		AvClientTime = Elapsed;
+		break;
+	case 41:
+		Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('ProvingGround');
+		if (AvQueueMoved > 0 && Facility.BuildQueue.Find('ObjectID', AvQueueMoved) != 1)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: the host did not move the project down within 15 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvQueueMoved = 0;
+			}
+			return;
+		}
+		if (AvQueueMoved > 0)
+			Pass("client avenger: the host moved our project down the proving ground's queue after " $ int(Elapsed - AvClientTime) $ " s");
+		Proving = UIFacility_ProvingGround(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility_ProvingGround'));
+		if (Proving == none || Proving.m_NewBuildQueue.List.ItemCount == 0)
+		{
+			AvClientStep = 2;
+			break;
+		}
+		Check(Proving.m_NewBuildQueue.List.ItemCount == Facility.BuildQueue.Length, "client avenger: the queue shown follows the host's (" $ Proving.m_NewBuildQueue.List.ItemCount $ ")");
+		Idx = Proving.m_NewBuildQueue.List.ItemCount - 1;
+		AvQueueCancelled = Facility.BuildQueue[Idx].ObjectID;
+		AvQueueSupplies = class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies();
+		AvIntentSent = GetSpike().NumIntentsSent;
+		UIEventQueue_ListItem(Proving.m_NewBuildQueue.List.GetItem(Idx)).OnCancelButtonClicked(Idx); // the item's cancel button
+		if (PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox') && UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).ShowingDialog())
+		{
+			Pass("client avenger: cancelling asks first, with the game's window (accepted)");
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+		}
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1, "client avenger: the queue's cancel button sends an intent");
+		AvClientStep = 42;
+		AvClientTime = Elapsed;
+		break;
+	case 42:
+		Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('ProvingGround');
+		if (Facility.BuildQueue.Find('ObjectID', AvQueueCancelled) != INDEX_NONE)
+		{
+			if (Elapsed - AvClientTime > 15)
+			{
+				Fail("client avenger: the host did not cancel the project within 15 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 2;
+			}
+			return;
+		}
+		Pass("client avenger: the host cancelled our project after " $ int(Elapsed - AvClientTime) $ " s (supplies " $ AvQueueSupplies $ " -> "
+			$ class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies() $ ", " $ Facility.BuildQueue.Length $ " project(s) left)");
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility_ProvingGround') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility_ProvingGround').CloseScreen();
 		AvClientStep = 2;
 		AvClientTime = Elapsed;
 		break;
@@ -4483,11 +4613,16 @@ function AvengerLaunchTick()
 	HostBondTick(PC);
 	// A player's project may raise its pop-up here (an instant proving ground project: the item received): closed like
 	// the host would, so that it does not cover the screens this test opens.
-	if (GetSpike().NumIntentsApplied > HostIntentsSeen && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none)
+	// (within a few seconds of the intent: an intent without pop-up must not close the alerts that come later)
+	if (GetSpike().NumIntentsApplied > HostIntentsSeen)
+	{
+		HostIntentsSeen = GetSpike().NumIntentsApplied;
+		HostIntentTime = PC.WorldInfo.RealTimeSeconds;
+	}
+	if (HostIntentTime > 0 && PC.WorldInfo.RealTimeSeconds - HostIntentTime < 4 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none)
 	{
 		Info("avenger: the pop-up of a player's project shown here (" $ UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName $ "), closed");
 		PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
-		HostIntentsSeen = GetSpike().NumIntentsApplied;
 	}
 	switch (AvStep)
 	{

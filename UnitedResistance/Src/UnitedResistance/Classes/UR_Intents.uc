@@ -30,7 +30,8 @@
 //
 //           #13: research, the Shadow Chamber (the same screen, UIChooseResearch) and the proving ground
 //           (UIChooseProject). One research at a time: the last choice wins (the game pauses the current one), with a
-//           notice naming the project it replaced.
+//           notice naming the project it replaced. The proving ground's queue (UIFacility_ProvingGround): moving a
+//           project up or down goes with starting one (the same right), cancelling one (refunded) is a right of its own.
 //---------------------------------------------------------------------------------------
 
 class UR_Intents extends Object;
@@ -42,9 +43,13 @@ const CMD_INTENT_RIGHTS = "UR_IntentRights"; // H -> C (all): string rights (cat
 
 const CAT_RESEARCH = "research";      // the laboratory's research (UIChooseResearch)
 const CAT_SHADOW = "shadow";          // the Shadow Chamber's projects (UIChooseResearch, bShadowChamber)
-const CAT_PROVING = "provingground";  // the proving ground's projects (UIChooseProject)
+const CAT_PROVING = "provingground";  // the proving ground's projects (UIChooseProject) and their order in its queue
+const CAT_PROVING_CANCEL = "provingcancel"; // a proving ground project cancelled (its queue's cancel button, refunded)
 const VERB_START = "start";
-const ALL_CATEGORIES = "research,shadow,provingground"; // every category, in the order of the rights window
+const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
+const VERB_MOVE_DOWN = "down";
+const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
+const ALL_CATEGORIES = "research,shadow,provingground,provingcancel"; // every category, in the order of the rights window
 const RIGHT_NONE = 0;   // the players may not
 const RIGHT_START = 1;  // start, when nothing is in progress (not replace it)
 const RIGHT_FULL = 2;   // start and replace (the default)
@@ -65,6 +70,7 @@ var localized string m_strRefused;          // banner title of a refusal
 var localized string m_strCatResearch;      // the rights window's labels, by category
 var localized string m_strCatShadow;
 var localized string m_strCatProving;
+var localized string m_strCatProvingCancel;
 var localized string m_strRightFull;        // the rights' levels (UR_UIIntentRights)
 var localized string m_strRightStart;
 var localized string m_strRightNone;
@@ -73,6 +79,8 @@ var localized string m_strReasonNoReplace;
 var localized string m_strResearchStarted;  // %PLAYER, %NAME
 var localized string m_strShadowStarted;    // %PLAYER, %NAME
 var localized string m_strProvingStarted;   // %PLAYER, %NAME
+var localized string m_strProvingMoved;     // %PLAYER, %NAME: the project moved in the queue
+var localized string m_strProvingCancelled; // %PLAYER, %NAME
 var localized string m_strReplaces;         // %NAME: the project the new one replaced
 var localized string m_strReasonDenied;
 var localized string m_strReasonNotOnAvenger;
@@ -132,6 +140,7 @@ static function string CategoryLabel(string Category)
 	case CAT_RESEARCH: return default.m_strCatResearch;
 	case CAT_SHADOW: return default.m_strCatShadow;
 	case CAT_PROVING: return default.m_strCatProving;
+	case CAT_PROVING_CANCEL: return default.m_strCatProvingCancel;
 	}
 	return Category;
 }
@@ -283,8 +292,13 @@ static function OnIntent(int Slot, array<byte> Params)
 }
 
 /// Host: runs the intent; "" if done, else the reason key (Detail: what the player should know, e.g. the project).
-static function string Run(string Category, string Verb, int ObjectID, string Data, out int ReplacedID, out string Detail)
+/// ObjectID: what the notice names (a queue's project: its tech, the project may be gone).
+static function string Run(string Category, string Verb, out int ObjectID, string Data, out int ReplacedID, out string Detail)
 {
+	if (Category == CAT_PROVING && (Verb == VERB_MOVE_UP || Verb == VERB_MOVE_DOWN))
+		return MoveProvingGround(ObjectID, Verb == VERB_MOVE_UP, Detail);
+	if (Category == CAT_PROVING_CANCEL && Verb == VERB_CANCEL)
+		return CancelProvingGround(ObjectID, Detail);
 	if (Verb != VERB_START)
 		return REASON_UNKNOWN;
 	switch (Category)
@@ -408,6 +422,68 @@ static function string StartProvingGround(int TechID, out string Detail)
 	return "";
 }
 
+/// Host: a project of the proving ground's queue one place up or down, as its screen does it
+/// (UIFacility_ProvingGround.OnUpButtonClicked / OnDownButtonClicked). ObjectID: the project, then its tech.
+static function string MoveProvingGround(out int ObjectID, bool bUp, out string Detail)
+{
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState NewGameState;
+	local StateObjectReference Moved;
+	local int Idx, Other;
+
+	Idx = FindQueuedProject(ObjectID, Facility, Detail);
+	if (Facility == none)
+		return REASON_NO_FACILITY;
+	if (Idx == INDEX_NONE)
+		return REASON_NOT_AVAILABLE;
+	Other = bUp ? Idx - 1 : Idx + 1;
+	if (Other < 0 || Other >= Facility.BuildQueue.Length)
+		return REASON_NOT_AVAILABLE;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(bUp ? "Edit Build Queue: Move Item Up" : "Edit Build Queue: Move Item Top");
+	Facility = XComGameState_FacilityXCom(NewGameState.ModifyStateObject(class'XComGameState_FacilityXCom', Facility.ObjectID));
+	Moved = Facility.BuildQueue[Idx];
+	Facility.BuildQueue[Idx] = Facility.BuildQueue[Other];
+	Facility.BuildQueue[Other] = Moved;
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	return "";
+}
+
+/// Host: a project of the proving ground's queue cancelled, its cost refunded, as its screen does it
+/// (UIFacility_ProvingGround.OnCancelProjectPopupCallback). ObjectID: the project, then its tech.
+static function string CancelProvingGround(out int ObjectID, out string Detail)
+{
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState NewGameState;
+	local StateObjectReference ProjectRef;
+
+	ProjectRef.ObjectID = ObjectID;
+	if (FindQueuedProject(ObjectID, Facility, Detail) == INDEX_NONE)
+		return Facility == none ? REASON_NO_FACILITY : REASON_NOT_AVAILABLE;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Edit Build Queue: Remove Proving Ground Project");
+	class'XComGameStateContext_HeadquartersOrder'.static.CancelProvingGroundProject(NewGameState, ProjectRef);
+	class'X2StrategyGameRulesetDataStructures'.static.ForceUpdateObjectivesUI();
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	return "";
+}
+
+/// Host: a project's place in the proving ground's queue (INDEX_NONE if not there); ObjectID becomes its tech.
+static function int FindQueuedProject(out int ObjectID, out XComGameState_FacilityXCom Facility, out string Detail)
+{
+	local XComGameState_HeadquartersProjectProvingGround Project;
+	local int Idx;
+
+	Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('ProvingGround');
+	Project = XComGameState_HeadquartersProjectProvingGround(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+	if (Facility == none || Project == none)
+		return INDEX_NONE;
+	Idx = Facility.BuildQueue.Find('ObjectID', ObjectID);
+	ObjectID = Project.ProjectFocus.ObjectID;
+	Detail = ObjectName(ObjectID);
+	return Idx;
+}
+
 static function SendResult(int Slot, bool bAccepted, string Category, string Reason, string Detail)
 {
 	local array<byte> Params;
@@ -448,7 +524,8 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	{
 	case CAT_RESEARCH: Text = default.m_strResearchStarted; break;
 	case CAT_SHADOW: Text = default.m_strShadowStarted; break;
-	case CAT_PROVING: Text = default.m_strProvingStarted; break;
+	case CAT_PROVING: Text = Verb == VERB_START ? default.m_strProvingStarted : default.m_strProvingMoved; break;
+	case CAT_PROVING_CANCEL: Text = default.m_strProvingCancelled; break;
 	default: Text = "%PLAYER: " $ Category $ " " $ Verb $ " %NAME";
 	}
 	Text = Repl(Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot)), "%NAME", ObjectName(ObjectID));

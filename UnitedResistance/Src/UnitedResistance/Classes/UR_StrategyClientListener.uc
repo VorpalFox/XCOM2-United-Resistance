@@ -190,6 +190,8 @@ function ApplyTo(UIScreen Screen)
 	// Customize") and its weapon ("Weapon Customize"), which go to the host like the armory's changes.
 	if (UICustomize(Screen) != none && IsOwnSoldier(UICustomize(Screen).UnitRef.ObjectID))
 		return;
+	if (UIFacility_ProvingGround(Screen) != none)
+		HookProvingQueue(UIFacility_ProvingGround(Screen));
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
@@ -914,6 +916,12 @@ static function bool RefreshScreen(UIScreen Screen)
 	{
 		UIFacilityGrid(Screen).UpdateData(); // the rooms (a facility built by the other side: playtest 3)
 	}
+	else if (UIFacility_ProvingGround(Screen) != none)
+	{
+		UIFacility_ProvingGround(Screen).UpdateBuildQueue(); // its queue (a project started, moved, cancelled by another player)
+		UIFacility_ProvingGround(Screen).UpdateBuildProgress();
+		UIFacility(Screen).RealizeStaffSlots();
+	}
 	else if (UIFacility_Powercore(Screen) != none)
 	{
 		UIFacility_Powercore(Screen).UpdateData(); // the labs: the research in progress (C4)
@@ -1257,6 +1265,102 @@ function SendPendingIntent()
 			break;
 		}
 	}
+}
+
+/// 3.0 (#13): the proving ground's queue on a client: its buttons (up, down, cancel) as the host's rights allow, their
+/// clicks sent as intents. (The game sets them again at each redraw of the queue: done at every poll. Its items take the
+/// queue's handlers only when they are made: both set.)
+function HookProvingQueue(UIFacility_ProvingGround Screen)
+{
+	local UIEventQueue Queue;
+	local UIEventQueue_ListItem Item;
+	local bool bMove, bCancel;
+	local int Idx;
+
+	Queue = Screen.m_NewBuildQueue;
+	if (Queue == none || Queue.List == none)
+		return;
+	bMove = class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING);
+	bCancel = class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING_CANCEL);
+	Queue.OnUpButtonClicked = OnQueueUp;
+	Queue.OnDownButtonClicked = OnQueueDown;
+	Queue.OnCancelButtonClicked = OnQueueCancel;
+	for (Idx = 0; Idx < Queue.List.ItemCount; ++Idx)
+	{
+		Item = UIEventQueue_ListItem(Queue.List.GetItem(Idx));
+		if (Item == none)
+			continue;
+		Item.OnUpButtonClicked = OnQueueUp;
+		Item.OnDownButtonClicked = OnQueueDown;
+		Item.OnCancelButtonClicked = OnQueueCancel;
+		Item.AS_SetButtonsEnabled(bMove && Idx > 0, bMove && Idx < Queue.List.ItemCount - 1, bCancel);
+	}
+}
+
+function OnQueueUp(int ItemIndex)
+{
+	SendQueueIntent(class'UR_Intents'.const.CAT_PROVING, class'UR_Intents'.const.VERB_MOVE_UP, ItemIndex);
+}
+
+function OnQueueDown(int ItemIndex)
+{
+	SendQueueIntent(class'UR_Intents'.const.CAT_PROVING, class'UR_Intents'.const.VERB_MOVE_DOWN, ItemIndex);
+}
+
+/// Cancelling first asks, with the game's own window (UIFacility_ProvingGround.CancelProjectPopup).
+function OnQueueCancel(int ItemIndex)
+{
+	local XComGameState_HeadquartersProjectProvingGround Project;
+	local TDialogueBoxData DialogData;
+	local XGParamTag LocTag;
+
+	PendingIntentID = QueuedProjectID(ItemIndex);
+	Project = XComGameState_HeadquartersProjectProvingGround(`XCOMHISTORY.GetGameStateForObjectID(PendingIntentID));
+	if (Project == none || !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING_CANCEL))
+	{
+		ShowHostOnlyWarning();
+		return;
+	}
+	LocTag = XGParamTag(`XEXPANDCONTEXT.FindTag("XGParam"));
+	LocTag.StrValue0 = class'UR_Intents'.static.ObjectName(Project.ProjectFocus.ObjectID);
+	DialogData.eType = eDialog_Alert;
+	DialogData.strTitle = class'UIFacility_ProvingGround'.default.m_strCancelProvingGroundProjectTitle;
+	DialogData.strText = `XEXPAND.ExpandString(class'UIFacility_ProvingGround'.default.m_strCancelProvingGroundProjectBody);
+	DialogData.strAccept = class'UIDialogueBox'.default.m_strDefaultAcceptLabel;
+	DialogData.strCancel = class'UIDialogueBox'.default.m_strDefaultCancelLabel;
+	DialogData.fnCallback = OnQueueCancelConfirmed;
+	`HQPRES.UIRaiseDialog(DialogData);
+}
+
+function OnQueueCancelConfirmed(name eAction)
+{
+	if (eAction == 'eUIAction_Accept')
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_PROVING_CANCEL, class'UR_Intents'.const.VERB_CANCEL, PendingIntentID);
+}
+
+function SendQueueIntent(string Category, string Verb, int ItemIndex)
+{
+	local int ProjectID;
+
+	ProjectID = QueuedProjectID(ItemIndex);
+	if (ProjectID <= 0 || !class'UR_Intents'.static.IsAllowed(Category))
+	{
+		ShowHostOnlyWarning();
+		return;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuSelect");
+	class'UR_Intents'.static.Send(Category, Verb, ProjectID);
+}
+
+/// The project at this place of the proving ground's queue (the queue's items are its projects, in order).
+static function int QueuedProjectID(int ItemIndex)
+{
+	local XComGameState_FacilityXCom Facility;
+
+	Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('ProvingGround');
+	if (Facility == none || ItemIndex < 0 || ItemIndex >= Facility.BuildQueue.Length)
+		return 0;
+	return Facility.BuildQueue[ItemIndex].ObjectID;
 }
 
 /// The player tried an action reserved to the host: the line shows the warning for a while. (Only explicit clicks
