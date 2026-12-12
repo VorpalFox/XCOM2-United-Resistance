@@ -11,6 +11,7 @@
 class UR_UISquadSelect extends UISquadSelect;
 
 var bool bClosedByHost; // UR_PostMission: the host left its squad screen (the only way out here)
+var bool bLockedReady;  // LockForClient: our slots locked as we were ready (#64)
 
 simulated function UpdateData(optional bool bFillSquad)
 {
@@ -52,21 +53,26 @@ simulated function ApplyHostSquad()
 }
 
 /// Client: the screen shows the host's squad (a history from the host brings its Avenger HQ again, with the squad of
-/// the history: the one before the screen). Checked by UR_PostMission.ClientTick.
+/// the history: the one before the screen). Checked by UR_PostMission.ClientTick. The history's HQ, which UpdateData
+/// shows: the screen's own XComHQ is soon none (#102, measured: a pending copy the game drops; the screen was rebuilt
+/// every second).
 simulated function bool ShowsHostSquad()
 {
+	local XComGameState_HeadquartersXCom HQ;
 	local string Key;
 	local int Idx;
 
-	if (XComHQ == none)
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (HQ == none)
 		return false;
-	for (Idx = 0; Idx < XComHQ.Squad.Length; ++Idx)
-		Key $= (Idx > 0 ? "," : "") $ XComHQ.Squad[Idx].ObjectID;
+	for (Idx = 0; Idx < HQ.Squad.Length; ++Idx)
+		Key $= (Idx > 0 ? "," : "") $ HQ.Squad[Idx].ObjectID;
 	return Key == class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey;
 }
 
 /// Client: the squad's slots are shared out between the players (UR_Ownership.SquadSlotOwner): in ours, the soldier
-/// can be removed or changed (for one of ours: the picker shows ours only) and edited; the other slots are locked.
+/// can be removed or changed (for one of ours: the picker shows ours only) and edited; the other slots are locked. Once
+/// we are ready, ours too (#64: only our READY button takes it back, UR_SquadReady.ClientUpdate locks again).
 simulated function LockForClient()
 {
 	local UISquadSelect_ListItem Item;
@@ -75,12 +81,13 @@ simulated function LockForClient()
 
 	if (m_kSlotList == none)
 		return;
+	bLockedReady = IsReady();
 	for (Idx = 0; Idx < m_kSlotList.ItemCount; ++Idx)
 	{
 		Item = UISquadSelect_ListItem(m_kSlotList.GetItem(Idx));
 		if (Item == none)
 			continue;
-		bOurs = IsOurSlot(Item.SlotIndex);
+		bOurs = !bLockedReady && IsOurSlot(Item.SlotIndex);
 		Item.UpdateData(Item.SlotIndex, !bOurs, !bOurs, !bOurs, Item.CannotEditSlots);
 		if (bOurs)
 		{
@@ -93,6 +100,12 @@ simulated function LockForClient()
 			Item.SetAlpha(60);
 		}
 	}
+}
+
+/// We are ready on the host's squad screen (UR_SquadReady).
+simulated function bool IsReady()
+{
+	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bClientReady;
 }
 
 simulated function bool IsOurSlot(int SlotIndex)
@@ -109,7 +122,7 @@ simulated function ChangeSlot(optional StateObjectReference UnitRef)
 		super.ChangeSlot(UnitRef);
 		return;
 	}
-	if (!IsOurSlot(m_iSelectedSlot) || (UnitRef.ObjectID > 0 && !class'UR_StrategyClientListener'.static.IsOwnSoldier(UnitRef.ObjectID)))
+	if (IsReady() || !IsOurSlot(m_iSelectedSlot) || (UnitRef.ObjectID > 0 && !class'UR_StrategyClientListener'.static.IsOwnSoldier(UnitRef.ObjectID)))
 	{
 		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
 		return;

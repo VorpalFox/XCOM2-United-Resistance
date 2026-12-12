@@ -281,6 +281,18 @@ static function ListedSlots(UR_NetSpike Spike, out array<int> Slots)
 
 /// The list in the lower left corner of the current screen (one per screen, hidden on the others), on a shadow: a row
 /// per player, the name in a box of its colour, then the place. The rooms' halos.
+/// A part of the list, shown at once: a panel fades in after a delay of 0.05 s per panel before it on its parent
+/// (UIPanel.AnimateIn), and the geoscape's screen holds hundreds (its map's items): the list came about 12 s after the
+/// geoscape (#68).
+static function UIPanel NewPart(UIScreen Screen, UIPanel Parent, class<UIPanel> PartClass)
+{
+	local UIPanel Part;
+
+	Part = Screen.Spawn(PartClass, Parent);
+	Part.bAnimateOnInit = false;
+	return Part;
+}
+
 static function Draw(UR_NetSpike Spike)
 {
 	local UIScreen Screen;
@@ -320,16 +332,16 @@ static function Draw(UR_NetSpike Spike)
 	{
 		if (Slots.Length == 0)
 			return;
-		Panel = Screen.Spawn(class'UIPanel', Screen).InitPanel('UR_PlayerPlaces');
+		Panel = NewPart(Screen, Screen, class'UIPanel').InitPanel('UR_PlayerPlaces');
 		Panel.AnchorBottomLeft(); // its own corner (MoveHudButtons; the top is taken by some rooms' own lines: playtest 7)
 		// The shadow of the clock (lower right corner), mirrored: dark against the screen's edge, then fading out.
-		Shadow = Screen.Spawn(class'UIPanel', Panel).InitPanel('UR_PlacesShadow', class'UIUtilities_Controls'.const.MC_GenericPixel);
+		Shadow = NewPart(Screen, Panel, class'UIPanel').InitPanel('UR_PlacesShadow', class'UIUtilities_Controls'.const.MC_GenericPixel);
 		Shadow.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
 		Shadow.SetAlpha(SHADOW_ALPHA);
 		Shadow.DisableMouseHit();
 		for (Strip = 0; Strip < SHADOW_STRIPS; ++Strip)
 		{
-			Shadow = Screen.Spawn(class'UIPanel', Panel).InitPanel(name("UR_PlacesFade" $ Strip), class'UIUtilities_Controls'.const.MC_GenericPixel);
+			Shadow = NewPart(Screen, Panel, class'UIPanel').InitPanel(name("UR_PlacesFade" $ Strip), class'UIUtilities_Controls'.const.MC_GenericPixel);
 			Shadow.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
 			Shadow.SetAlpha(SHADOW_ALPHA * (SHADOW_STRIPS - Strip - 0.5) / SHADOW_STRIPS);
 			Shadow.SetX(SHADOW_SOLID + Strip * SHADOW_FADE / SHADOW_STRIPS);
@@ -338,14 +350,14 @@ static function Draw(UR_NetSpike Spike)
 		// a row per player: the name in a box of its colour (all the same width: the places are aligned), the place
 		for (Row = 0; Row < MAX_ROWS; ++Row)
 		{
-			NameBox = Screen.Spawn(class'UIPanel', Panel).InitPanel(name("UR_PlaceBox" $ Row), class'UIUtilities_Controls'.const.MC_GenericPixel);
+			NameBox = NewPart(Screen, Panel, class'UIPanel').InitPanel(name("UR_PlaceBox" $ Row), class'UIUtilities_Controls'.const.MC_GenericPixel);
 			NameBox.SetSize(NAME_WIDTH, ROW_HEIGHT);
 			NameBox.SetX(ROW_X);
 			NameBox.DisableMouseHit();
-			NameText = Screen.Spawn(class'UIText', Panel).InitText(name("UR_PlaceName" $ Row));
+			NameText = UIText(NewPart(Screen, Panel, class'UIText')).InitText(name("UR_PlaceName" $ Row));
 			NameText.SetWidth(NAME_WIDTH - 8);
 			NameText.SetX(ROW_X + 4);
-			PlaceText = Screen.Spawn(class'UIText', Panel).InitText(name("UR_PlacePlace" $ Row));
+			PlaceText = UIText(NewPart(Screen, Panel, class'UIText')).InitText(name("UR_PlacePlace" $ Row));
 			PlaceText.SetWidth(SHADOW_SOLID + SHADOW_FADE - ROW_X - NAME_WIDTH - 12);
 			PlaceText.SetX(ROW_X + NAME_WIDTH + 12);
 		}

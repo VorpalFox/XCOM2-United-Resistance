@@ -15,7 +15,8 @@ var config string DisplayName;        // the name shown to the other players (''
 var config bool bUseSteamSockets;      // host: listen through Steam instead of the direct IP (UR_NetSpike.AddSteamSockets; one or the other)
 var config bool bNoMapPreload;         // client: never open a mission's map in advance (2.0 #7, UR_MPTacticalGRI): as version 1, the main menu
 var config bool bNoHistoryDelta;       // host: always send the whole history to a player opening a map (2.0 #9, UR_NetSpike.SendHistoryTo)
-var config bool bReportConsent;        // the player accepted what a bug report sends (UR_BugReport)
+var config bool bAutoMissionPhoto;     // host: the mission summary's automatic squad poster (off: skipped, #93; UR_HostSync.SkipAutomaticPhoto)
+var config bool bReportConsent;       // the player accepted what a bug report sends (UR_BugReport)
 var config string SharedGameRunning;   // "" or where a co-op game was going on (mission, avenger): set during it, cleared on a
                                        // normal way out; still set at launch = the game stopped in it (UR_BugReport)
 

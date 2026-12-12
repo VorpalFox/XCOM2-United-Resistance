@@ -80,6 +80,10 @@ const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop
 var bool bChecked;
 var bool bActive;
 var float Elapsed;      // seconds since the test started (across maps)
+var float LastRealTime; // RecordHitch: the previous frame's real time (it starts again from 0 on each map)
+var string HitchList;   // RecordHitch: "elapsed:ms" of the long frames (#90: the engine's purge every 15 s)
+var int NumHitches;
+var float SummaryClosingTime; // host, mission end: Elapsed when Continue was pressed on the summary (#93: its photo)
 var float WaitTime;     // seconds in the current phase / step
 var bool bQuitting;
 var float QuitDelay;
@@ -116,6 +120,8 @@ var float AfterActionSince;     // -CampaignEnd, host: when the clients could se
 var float PickedSiteTime;      // client: a place picked on the host's geoscape (its flight must not start here)
 var bool bCheckedReadyFollow, bClickedReady, bHostClickedReady; // READY on the squad screen (UR_SquadReady)
 var float ReadyClickedTime;
+var int ReadyLockStep; // client: READY locks our slots, taken back unlocks them, READY again (#64)
+var bool bHostCheckedReadyLock; // host: READY locked our slots and the navigation help (#64)
 var float DepartureSeenTime;    // client: when the mission left (0: not yet); the squad screen must not come back after it
 var bool bSquadCameBack;
 var float NextStageTime;        // client: when the host's stage after the departure arrived
@@ -142,6 +148,7 @@ var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
 var float AvClientTime;
 var string AvScreenOpened;       // client on the Avenger: the screen opened for the check
+var bool bAvGeoscapeTwice;       // client on the Avenger: the geoscape entered a second time over itself (UR_StrategyClientListener.DropOlderGeoscape)
 var float HostAvengerSince;    // host: Elapsed when a player was first on its Avenger (the launch waits for its checks)
 var int MEStep;           // -MissionEnd sequence (HostMissionEndTick, ClientMissionEndTick)
 var int LoadScreenStep;   // host: a save loaded through the load screen (LoadThroughScreen)
@@ -244,6 +251,7 @@ function Tick(float DeltaTime, Actor Runner)
 {
 	Elapsed += DeltaTime;
 	WaitTime += DeltaTime;
+	RecordHitch(Runner.WorldInfo.RealTimeSeconds);
 
 	if (bQuitting)
 	{
@@ -368,6 +376,7 @@ function ReportSpikeTick(Actor Runner)
 		}
 		class'UR_Settings'.static.SetReportConsent(false);
 		Spike.LastReportResult = "";
+		Spike.LastReportPicture = "";
 		class'UR_BugReport'.static.Open();
 		Step = 10;
 		NextPhase();
@@ -422,6 +431,8 @@ function ReportSpikeTick(Actor Runner)
 		}
 		Check(InStr(Spike.LastReportResult, "sent OK") == 0, "report: sent with the game's history, the server answered (" $ Spike.LastReportResult
 			$ ", " $ int(WaitTime) $ " s; " $ Spike.RecentLog.Length $ " log lines kept)");
+		Check(InStr(Spike.LastReportPicture, "x") > 0 && InStr(Spike.LastReportPicture, "failed") < 0,
+			"report: a picture of the game goes with it (" $ Spike.LastReportPicture $ ")");
 		Step = 13;
 		NextPhase();
 		return;
@@ -692,7 +703,7 @@ function HostTick()
 		}
 		NumLobby = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY);
 		if (!bLoadRequested && (HostInMission ? (WaitTime > 5 && `ONLINEEVENTMGR.bHasProfileSettings)
-			: (bHosting && ((NumLobby >= NumClients && class'UR_Players'.static.GetStateAge(NumLobby) > 2) || WaitTime > 180))))
+			: (bHosting && ((NumLobby >= NumClients && class'UR_Players'.static.GetStateAge(NumLobby) > 2 && ShowsEveryPing(NumClients)) || WaitTime > 180))))
 		{
 			bLoadRequested = true;
 			if (!HostInMission)
@@ -701,6 +712,7 @@ function HostTick()
 					"host: the " $ NumClients $ " client(s) joined the session on the main menu, players 2 to " $ (NumClients + 1) $ " (" $ NumLobby $ " joined)");
 				Check(ShowsEverySlot(class'UR_ShellListener'.static.GetShownRoster(), NumClients + 1),
 					"host: the box lists the players, each in its colour (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
+				Check(ShowsEveryPing(NumClients), "host: every client's latency measured and shown in the box (" $ class'UR_Latency'.static.ReportText() $ ")");
 			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			class'UR_Log'.static.Add("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")");
@@ -1351,6 +1363,27 @@ static function int CountSoldiersOf(int Slot)
 }
 
 /// The text names every player of slots 0 to NumSlots - 1, each in its colour.
+/// Host: every client's latency known, and as many in the main menu box (UR_Latency).
+static function bool ShowsEveryPing(int NumPinged)
+{
+	local string Roster, Unit;
+	local int Slot, NumShown;
+
+	for (Slot = 1; Slot <= NumPinged; ++Slot)
+	{
+		if (class'UR_Latency'.static.GetPing(Slot) == class'UR_Latency'.const.UNKNOWN)
+			return false;
+	}
+	Roster = class'UR_ShellListener'.static.GetShownRoster();
+	Unit = Repl(class'UR_Latency'.default.m_strMs, "%N", "");
+	while (InStr(Roster, Unit) >= 0)
+	{
+		Roster = Mid(Roster, InStr(Roster, Unit) + Len(Unit));
+		++NumShown;
+	}
+	return NumShown == NumPinged;
+}
+
 static function bool ShowsEverySlot(string Text, int NumSlots)
 {
 	local int Slot;
@@ -2609,13 +2642,26 @@ function HostMissionEndTick()
 		if (WaitTime < 5)
 			return;
 		Pass("mission end: the end-of-mission screen is shown");
+		// #93: no automatic photo (unless bAutoMissionPhoto), the poster button left for a photo by hand
+		Check(MissionSummaryScreen().bUserPhotoTaken != class'UR_Settings'.default.bAutoMissionPhoto,
+			"mission end: the automatic photo " $ (class'UR_Settings'.default.bAutoMissionPhoto ? "kept (bAutoMissionPhoto)" : "skipped"));
+		if (!MissionSummaryScreen().bAllSoldiersDead)
+			Check(MissionSummaryScreen().m_PosterButton != none && MissionSummaryScreen().m_PosterButton.bIsVisible, "mission end: the host's summary has its poster button (photo by hand)");
 		MissionSummaryScreen().CloseScreenTakePhoto();
+		SummaryClosingTime = Elapsed;
 		MEStep = 21;
 		NextPhase();
 		return;
 	case 21: // back on the Avenger
 		if (XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres) == none)
 		{
+			// #93: the summary's automatic photo, between Continue and the summary's close (the return to the Avenger,
+			// and with it the players' notice, waits for that close)
+			if (SummaryClosingTime > 0 && MissionSummaryScreen() == none)
+			{
+				Info("mission end: the summary's photo took " $ int((Elapsed - SummaryClosingTime) * 1000) $ " ms (Continue to the summary closed)");
+				SummaryClosingTime = 0;
+			}
 			if (MissionSummaryScreen() != none && WaitTime > 20)
 			{
 				MissionSummaryScreen().CloseScreenTakePhoto(); // the photo may have kept it open
@@ -3235,6 +3281,7 @@ function ClientReadyTick(XComPlayerController PC)
 	}
 	if (!GetSpike().ClientSquadLaunched && DepartureSeenTime == 0) // (false again at the host's next stage)
 	{
+		ClientReadyLockTick(UR_UISquadSelect(Squad));
 		if (Elapsed - ReadyClickedTime > 120)
 		{
 			Fail("client avenger: the mission did not leave 120 s after our READY");
@@ -3246,6 +3293,10 @@ function ClientReadyTick(XComPlayerController PC)
 	// UR_PostMission takes us there)
 	if (DepartureSeenTime == 0)
 	{
+		// #102: shown again only when the host's squad changed (it was every second while waiting: ~50 here)
+		Check(GetSpike().NumClientSquadRebuilds <= 10, "client avenger: the squad screen rebuilt for the host's squad " $ GetSpike().NumClientSquadRebuilds $ " time(s) (at most 10)");
+		if (ReadyLockStep < 3)
+			Info("client avenger: the mission left before the READY lock was checked (step " $ ReadyLockStep $ ")");
 		DepartureSeenTime = Elapsed;
 		Pass("client avenger: everyone ready, the mission left (" $ int(Elapsed - ReadyClickedTime) $ " s; host on the geoscape: "
 		$ (GetSpike().ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_GEOSCAPE) $ ", us: " $ (`HQPRES.StrategyMap2D != none) $ ")");
@@ -3266,6 +3317,80 @@ function ClientReadyTick(XComPlayerController PC)
 	bCheckedReadyFollow = true;
 	if (!bSquadCameBack)
 		Pass("client avenger: after the departure, our squad screen stayed closed (" $ int(Elapsed - DepartureSeenTime) $ " s)");
+}
+
+/// Client, READY pressed (#64): our slots lock like the other players'; READY taken back unlocks them; READY again.
+/// (The mission may leave first, the host being ready already: then not checked, an INFO line.)
+function ClientReadyLockTick(UR_UISquadSelect Squad)
+{
+	local UIButton Ready;
+
+	if (Squad == none || ReadyLockStep >= 3 || Elapsed - ReadyClickedTime < 1.5)
+		return;
+	Ready = UIButton(Squad.GetChildByName('UR_ReadyButton', false));
+	if (ReadyLockStep == 0)
+	{
+		Check(Squad.bLockedReady && OwnSlotsLocked(Squad, true), "client avenger: READY locks our slots too");
+		ReadyLockStep = 1;
+		Ready.OnClickedDelegate(Ready); // taken back
+		ReadyClickedTime = Elapsed;
+		return;
+	}
+	if (ReadyLockStep == 1)
+	{
+		Check(!Squad.bLockedReady && OwnSlotsLocked(Squad, false), "client avenger: READY taken back unlocks our slots");
+		ReadyLockStep = 2;
+		Ready.OnClickedDelegate(Ready); // ready again: the mission can leave
+		ReadyClickedTime = Elapsed;
+		return;
+	}
+	ReadyLockStep = 3;
+}
+
+/// Screens of this class on the stack.
+static function int CountScreens(XComPlayerController PC, class<UIScreen> ScreenClass)
+{
+	local int Idx, Count;
+
+	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (ClassIsChildOf(PC.Pres.ScreenStack.Screens[Idx].Class, ScreenClass))
+			++Count;
+	}
+	return Count;
+}
+
+/// Our slots on this squad screen all have their mouse off (bLocked), or all on.
+static function bool OwnSlotsLocked(UISquadSelect Squad, bool bLocked)
+{
+	local UISquadSelect_ListItem Item;
+	local int Idx, NumOurs;
+
+	for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
+		if (Item == none || class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) != class'UR_Ownership'.static.GetLocalOwner())
+			continue;
+		++NumOurs;
+		if (Item.bHitTestDisabled != bLocked)
+			return false;
+	}
+	return NumOurs > 0;
+}
+
+/// Host, READY pressed (#64), once its squad screen applied it: our slots locked, the navigation help gone.
+function HostCheckReadyLock(UISquadSelect Squad)
+{
+	local UINavigationHelp NavHelp;
+
+	if (bHostCheckedReadyLock || !GetSpike().bHostNavHidden)
+		return;
+	bHostCheckedReadyLock = true;
+	Check(OwnSlotsLocked(Squad, true), "avenger: READY locks our own slots");
+	if (GetSpike().bSquadLaunched)
+		return; // (the launch changes the help)
+	NavHelp = `HQPRES.m_kAvengerHUD.NavHelp;
+	Check(!NavHelp.bBackButton && NavHelp.m_arrButtonClickDelegates.Length == 0, "avenger: READY hides the squad screen's navigation help (back, strip, build)");
 }
 
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
@@ -3374,10 +3499,21 @@ function AvengerClientTick(XComPlayerController PC)
 		if (AvScreenOpened == "UIStrategyMap")
 		{
 			// we may go and look alone (rule of 2026-12-05): open, its time paused, its places and scans deaf
-			Check(`HQPRES.StrategyMap2D != none && `GAME.GetGeoscape().m_fTimeScale == 0, "client avenger: the geoscape opened alone stays, its time paused");
-			CheckScreenInactive(PC, AvScreenOpened);
+			if (!bAvGeoscapeTwice)
+			{
+				Check(`HQPRES.StrategyMap2D != none && `GAME.GetGeoscape().m_fTimeScale == 0, "client avenger: the geoscape opened alone stays, its time paused");
+				CheckScreenInactive(PC, AvScreenOpened);
+				// playtest of 2026-12-11: entered again over itself, one geoscape screen must stay
+				bAvGeoscapeTwice = true;
+				`HQPRES.UIEnterStrategyMap();
+				AvClientTime = Elapsed;
+				return;
+			}
+			Check(CountScreens(PC, class'UIStrategyMap') == 1 && `HQPRES.StrategyMap2D != none,
+				"client avenger: the geoscape entered again over itself, one geoscape screen (" $ CountScreens(PC, class'UIStrategyMap') $ ")");
 			if (`HQPRES.StrategyMap2D != none)
 				`HQPRES.StrategyMap2D.CloseScreen();
+			Check(CountScreens(PC, class'UIStrategyMap') == 0, "client avenger: the geoscape left, no geoscape screen stays under the Avenger");
 		}
 		else
 			CheckScreenInactive(PC, AvScreenOpened);
@@ -4366,6 +4502,7 @@ function AvengerLaunchTick()
 				"avenger: the squad screen has a READY button instead of the launch");
 			class'UR_SquadReady'.static.ToggleHostReady();
 		}
+		HostCheckReadyLock(SquadScreen);
 		if (!GetSpike().bSquadLaunched)
 		{
 			if (WaitTime > 170)
@@ -4901,9 +5038,25 @@ function Finish()
 // Checks and helpers
 //---------------------------------------------------------------------------------------
 
+/// A frame longer than 80 ms (load screens excluded: over 1.5 s) kept with its time (#90: do the long frames come every
+/// 15 s, the engine's purge of the destroyed objects?).
+function RecordHitch(float RealTime)
+{
+	local float Frame;
+
+	Frame = RealTime - LastRealTime;
+	LastRealTime = RealTime;
+	if (Frame < 0.08 || Frame > 1.5)
+		return;
+	++NumHitches;
+	if (NumHitches <= 400)
+		HitchList $= int(Elapsed * 10) / 10.0 $ ":" $ int(Frame * 1000) $ " ";
+}
+
 /// The "AUTOTEST RESULT" line (tools/autotest.ps1 reads it), and the camera summary.
 function WriteResult()
 {
+	Info("hitches: " $ NumHitches $ " frames over 80 ms (purge interval " $ class'Engine'.static.GetEngine().TimeBetweenPurgingPendingKillObjects $ " s): " $ HitchList);
 	class'UR_Log'.static.Add("AUTOTEST CAMERA SUMMARY (" $ Role $ "): " $ CamLogLines $ " camera changes logged, "
 		$ CamEnemyTurnEnemyFocus $ " focus moves onto non-XCOM units during non-XCOM turns");
 	if (Role == "client")

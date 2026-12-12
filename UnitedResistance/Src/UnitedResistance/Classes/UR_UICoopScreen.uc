@@ -66,6 +66,22 @@ function Poll()
 	}
 	if (ComputeSignature() != LastSignature)
 		Rebuild();
+	else
+		UpdatePlayers(); // (the latencies only)
+}
+
+/// The players' lines, set again if their text changed (UR_Latency's values: no rebuild, which would lose the focus).
+function UpdatePlayers()
+{
+	local UIText Text;
+	local string Players;
+
+	Text = UIText(GetChildByName('UR_CoopPlayers', false));
+	if (Text == none)
+		return;
+	Players = class'UIUtilities_Text'.static.GetColoredText(class'UR_Players'.static.RosterLines(class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().LocalSlot), eUIState_Normal, 22);
+	if (Players != Text.Text)
+		Text.SetText(Players);
 }
 
 /// The soldiers, their owners and the players.

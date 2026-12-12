@@ -10,9 +10,10 @@
 //           co-op game stopped in the middle (crash, or the game closed: the engine does not tell a mod when it quits;
 //           UR_Settings.SharedGameRunning is set during a co-op mission or Avenger and cleared on a normal way out).
 //
-//           Report ("URR1", what tools/reports/ur_reports.py reads): "URR1", then three sections, each a 4-byte
+//           Report ("URR1", what tools/reports/ur_reports.py reads): "URR1", then four sections, each a 4-byte
 //           little-endian length and its bytes: the summary (JSON, UTF-8: description and the session's state), the
-//           mod's last log lines (UR_Log), the game's history ("URH1", or empty).
+//           mod's last log lines (UR_Log), the game's history ("URH1", or empty), a picture of the game ("URI1", or
+//           empty: UR_ScreenCapture, taken when REPORT A BUG is clicked, sent with the history only).
 //---------------------------------------------------------------------------------------
 
 class UR_BugReport extends Object config(Game);
@@ -34,6 +35,7 @@ var localized string m_strFailedText;     // "%REASON"
 var localized string m_strButton;         // the menus' button
 
 var bool bAfterCrash;                     // this report: about the last game, stopped in the middle
+var UR_ScreenCapture Picture;             // the game as the player saw it when REPORT A BUG was clicked (in a game)
 var string Title, Text;
 
 //---------------------------------------------------------------------------------------
@@ -47,8 +49,16 @@ static function Open(optional bool bCrash)
 	local UR_NetSpike Spike;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike.ReportFlow != none)
+		Spike.ReportFlow.DropPicture(); // (a report left without sending)
 	Flow = new class'UR_BugReport';
 	Flow.bAfterCrash = bCrash;
+	// the picture first, before any window of the report (the capture sees the 3D scene only, anyway)
+	if (!bCrash && IsInGame())
+	{
+		Flow.Picture = GetPres().Spawn(class'UR_ScreenCapture');
+		Flow.Picture.Start();
+	}
 	Spike.ReportFlow = Flow; // (kept while its dialogs are open: they only hold delegates to it)
 	if (class'UR_Settings'.default.bReportConsent)
 		Flow.ShowForm();
@@ -72,7 +82,10 @@ function ShowConsent()
 function OnConsent(Name Action)
 {
 	if (Action != 'eUIAction_Accept')
+	{
+		DropPicture();
 		return;
+	}
 	class'UR_Settings'.static.SetReportConsent(true);
 	ShowForm();
 }
@@ -115,8 +128,18 @@ function Send(string InTitle, string InText, bool bWithHistory, bool bCrash, str
 {
 	local UR_ReportSender Sender;
 
+	if (!bWithHistory)
+		DropPicture(); // (the picture goes with the game's history only: the box)
 	Sender = GetPres().Spawn(class'UR_ReportSender');
-	Sender.Start(self, Summary(InTitle, InText, bWithHistory, bCrash), bWithHistory, Host, Port, ReportPath);
+	Sender.Start(self, InTitle, InText, bWithHistory, bCrash, Host, Port, ReportPath);
+}
+
+/// The picture is not sent (the report is not, or without the game).
+function DropPicture()
+{
+	if (Picture != none)
+		Picture.Destroy();
+	Picture = none;
 }
 
 /// UR_ReportSender: the server's answer ("OK <id>"), or why it failed.
@@ -219,7 +242,7 @@ function OnCrashAnswer(Name Action)
 //---------------------------------------------------------------------------------------
 
 /// The session's state, as JSON.
-static function string Summary(string InTitle, string InText, bool bWithHistory, bool bCrash)
+static function string Summary(string InTitle, string InText, bool bWithHistory, bool bCrash, optional UR_ScreenCapture InPicture)
 {
 	local UR_NetSpike Spike;
 	local UIScreen Screen;
@@ -238,11 +261,13 @@ static function string Summary(string InTitle, string InText, bool bWithHistory,
 		$ "," $ Pair("role", class'UR_NetSpike'.static.GetRole())
 		$ "," $ Pair("slot", string(Spike.LocalSlot))
 		$ "," $ Pair("players", Players)
+		$ "," $ Pair("ping", class'UR_Latency'.static.ReportText())
 		$ "," $ Pair("mode", class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP")
 		$ "," $ Pair("where", Where())
 		$ "," $ Pair("screen", Screen != none ? string(Screen.Class.Name) : "none")
 		$ "," $ Pair("frames", string(`XCOMHISTORY.GetNumGameStates()))
 		$ "," $ Pair("with_history", bWithHistory ? "yes" : "no")
+		$ "," $ Pair("picture", InPicture != none ? InPicture.Describe() : "no")
 		$ "," $ Pair("gameplay_dlcs", class'UR_Players'.static.GameplayDlcs())
 		$ "," $ Pair("dlcs", class'UR_ContentCheck'.static.LocalDlcs())
 		$ "," $ Pair("mods", class'UR_ContentCheck'.static.LocalMods())

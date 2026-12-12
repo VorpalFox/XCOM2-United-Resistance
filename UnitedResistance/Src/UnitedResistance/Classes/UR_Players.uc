@@ -89,6 +89,7 @@ static function ResetRoster()
 	Spike.bOwnershipSet = false;
 	Spike.PendingPlanUnitIDs.Length = 0; // the plan itself stays in the campaign (UR_Ownership.GetStoredPlayerId)
 	Spike.PendingPlanPlayerIds.Length = 0;
+	class'UR_Latency'.static.Reset();
 	SetPlayer(HOST_SLOT, class'UR_Settings'.static.GetPlayerId(), class'UR_NetSpike'.static.GetLocalPlayerName(), STATE_SYNCED);
 }
 
@@ -370,6 +371,7 @@ static function UpdatePresence()
 	Spike = GetSpike();
 	if (Spike == none || class'UR_NetSpike'.static.GetRole() != "host")
 		return;
+	class'UR_Latency'.static.HostTick(); // the players' latency, measured again now and then
 	for (Slot = HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
 	{
 		PlayerState = Spike.PlayerStates[Slot];
@@ -642,7 +644,8 @@ static function bool IsClientCommand(string Command)
 		|| Command == class'UR_Actions'.const.CMD_HACK_CHOICE || Command == class'UR_Actions'.const.CMD_HACK_CANCEL
 		|| Command == class'UR_NetSpike'.const.CMD_CLIENT_READY || Command == class'UR_NetSpike'.const.CMD_MOVE_REQUEST
 		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER || Command == class'UR_SquadReady'.const.CMD_READY || Command == class'UR_SoldierBonds'.const.CMD_BOND || Command == class'UR_PlayerPlaces'.const.CMD_PLACE
-		|| Command == class'UR_HistorySender'.const.CMD_XFER_ACK || Command == class'UR_NetSpike'.const.CMD_HISTORY_BASE;
+		|| Command == class'UR_HistorySender'.const.CMD_XFER_ACK || Command == class'UR_NetSpike'.const.CMD_HISTORY_BASE
+		|| Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER;
 }
 
 /// Commands sent by the host (prefixed with the slot they are for).
@@ -654,7 +657,7 @@ static function bool IsHostCommand(string Command)
 		|| Command == CMD_ROSTER || Command == CMD_ROLL_CALL || Command == CMD_MISSION_END || Command == CMD_SUMMARY_SHOWN || Command == class'UR_Ownership'.const.CMD_PLAN
 		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY || Command == class'UR_NetSpike'.const.CMD_SAVE_MAP
 		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN || Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE || Command == class'UR_SquadReady'.const.CMD_READY_STATE || Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT || Command == CMD_HOST_PLACE || Command == class'UR_SoldierBonds'.const.CMD_BOND_NOTICE || Command == class'UR_IntroSync'.const.CMD_INTRO || Command == class'UR_PlayerPlaces'.const.CMD_PLACES
-		|| Command == class'UR_HistorySender'.const.CMD_XFER_START;
+		|| Command == class'UR_HistorySender'.const.CMD_XFER_START || Command == class'UR_Latency'.const.CMD_LATENCY;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then orange yellow, green, violet.
@@ -729,8 +732,9 @@ static function string RosterText(int LocalSlot)
 	return Text;
 }
 
-/// The players of the session, one per line (main menu box, Co-op screen): "Host (you)", "Player 2 (loading)"...
-static function string RosterLines(int LocalSlot)
+/// The players of the session, one per line (main menu box, Co-op screen): "Host (you)", "Player 2 (loading) 45 ms"...
+/// bNoPing: without the latencies (what changes the list, not only its values).
+static function string RosterLines(int LocalSlot, optional bool bNoPing)
 {
 	local UR_NetSpike Spike;
 	local string Text, Line;
@@ -748,6 +752,8 @@ static function string RosterLines(int LocalSlot)
 			Line @= default.m_strAway;
 		else if (Spike.PlayerStates[Slot] == STATE_LOADING || Spike.PlayerStates[Slot] == STATE_RETURNING)
 			Line @= default.m_strLoadingTag;
+		if (!bNoPing && class'UR_Latency'.static.PingText(Slot) != "")
+			Line @= class'UR_Latency'.static.PingText(Slot);
 		Text $= (Text == "" ? "" : "<br/>") $ Line; // HTML text fields
 	}
 	return Text;

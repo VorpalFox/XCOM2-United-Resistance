@@ -1,0 +1,23 @@
+{
+  "name": "ur-reports-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord bot: triage of the United Resistance bug reports fetched on the Raspberry Pi",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "deploy-commands": "node dist/deployCommands.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

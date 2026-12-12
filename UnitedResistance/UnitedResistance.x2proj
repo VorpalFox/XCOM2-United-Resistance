@@ -87,6 +87,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_ReportHistory.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ReportSender.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_BugReport.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_Latency.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Log.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UIWaitLaunch.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_IntroSync.uc" />

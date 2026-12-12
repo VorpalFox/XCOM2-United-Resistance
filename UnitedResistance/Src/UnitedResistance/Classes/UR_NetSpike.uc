@@ -112,6 +112,7 @@ var bool bLastGameChecked;            // the first main menu checked whether the
 var string LastGameStopped;           // where it stopped, "" if it did not (UR_BugReport.CheckLastGame)
 var float QuitClickTime;              // the pause menu's quit was clicked (UR_BugReport.QuitClicked)
 var string LastReportResult;          // (automated test) the last report's outcome
+var string LastReportPicture;         // (automated test) the last report's picture ("960x540", "failed: ...", "no")
 var array<string> BondConfirms;      // host: first-bond confirmations, "soldier|soldier|player slot" (UR_SoldierBonds)
 var int NumBondsFormed;               // host: bonds formed through UR_SoldierBonds
 var int NumBondNotices;               // client: bond notices received from the host
@@ -168,6 +169,7 @@ var array<string> HostMissionKeys;       // host: its mission windows' missions 
 var name SquadReadyScreen;               // both: the squad screen the READY state is about (a new one: nobody ready)
 var array<int> SquadReadySlots;          // host: the players ready on its squad screen (UR_SquadReady)
 var string SquadReadySent;               // host: the READY state last sent
+var bool bHostNavHidden;                 // host: its squad screen's navigation help hidden while it is ready (#64)
 var bool bSquadLaunched, HostSquadLaunchedSent; // host: the mission left from its squad screen with everyone ready (the players follow to the geoscape)
 var bool bClientReady, ClientSquadLaunched; // client: we are ready; the host launched (we follow it to the geoscape)
 var string ClientReadyLine;              // client: who is ready, from the host
@@ -201,11 +203,17 @@ var int NumPlacesReceived;             // client: place lists received (tests)
 var int ClientGeoscapeSent;             // client: our geoscape presence as sent to the host (-1: not yet)
 var float ClientMapJoinTime;            // client: last time we joined it (forced)
 var float ClientMapExitTime;              // client: last time our geoscape was closed (the host not on it)
+var int NumClientSquadRebuilds;           // client: squad screen shown again for the host's squad (UR_PostMission; automated test, #102)
 var float ClientSquadShownTime;        // client: RealTimeSeconds of the last time the host's squad was shown again (UR_PostMission)
 var int ClientPostMissionTarget, ClientPostMissionShown, ClientPostMissionFrames; // client: the host's stage, the one shown here (UR_PostMission)
 var array<string> PlayerNames;
 var array<int> PlayerStates;          // UR_Players.STATE_*
 var array<float> PlayerStateTimes;    // host: RealTimeSeconds of the last state change
+var array<int> PlayerPings;           // each slot's latency in ms, UR_Latency.UNKNOWN if none (UR_Latency)
+var array<float> PlayerPingTimes;     // host: RealTimeSeconds of each slot's last answer
+var int LatencyId;                    // host: the last measure sent
+var float LatencySendTime;            // host: RealTimeSeconds of the last measure sent
+var float LatencySendTimes[16];       // host: the last measures' send times, by id % UR_Latency.KEPT_SENDS
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -681,6 +689,7 @@ function Leave()
 	if (IsOutOfMission() && PC != none)
 		PC.bIgnoreNetworkMessages = true;
 	bOwnLeave = true;
+	class'UR_Latency'.static.Reset();
 	GetNetMgr().Disconnect();
 	bOwnLeave = false;
 	StopListening();
@@ -1152,6 +1161,7 @@ function HostStrategyTick(float DeltaTime)
 	if (!bHostingServer || bServerSuspended || `TACTICALRULES != none || GetRole() != "host")
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
+	class'UR_Latency'.static.HostTick(); // the players' latency
 	// (every frame: the actors walked only while a probe or a send may run, the counts set right by the walk, #86)
 	if (NumServerProbes > 0)
 	{
@@ -2164,6 +2174,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Players'.const.CMD_PRESENT)
 	{
 		class'UR_Players'.static.OnPresent(SenderSlot);
+	}
+	else if (Command == class'UR_Latency'.const.CMD_LATENCY)
+	{
+		class'UR_Latency'.static.OnMeasure(RawParams);
+	}
+	else if (Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER)
+	{
+		class'UR_Latency'.static.OnAnswer(SenderSlot, RawParams);
 	}
 	else if (Command == CMD_HISTORY_BASE)
 	{

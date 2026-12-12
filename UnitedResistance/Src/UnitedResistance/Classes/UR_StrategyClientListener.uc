@@ -55,6 +55,8 @@ event OnInit(UIScreen Screen)
 	if (UIAvengerHUD(Screen) != none && (IsCoopHost() || IsStrategyClient()))
 		class'UR_Log'.static.Add("Audit: Avenger, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
 			$ ", single player game " $ `XENGINE.IsSinglePlayerGame());
+	if (UIStrategyMap(Screen) != none && (IsCoopHost() || IsStrategyClient()))
+		DropOlderGeoscape(UIStrategyMap(Screen));
 	if (IsCoopHost())
 	{
 		HostApplyTo(Screen);
@@ -115,6 +117,7 @@ function Poll()
 	}
 	UpdateDismissButton(XComHQPresentationLayer(PC.Pres));
 	UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
+	RestoreFactionContinue(XComHQPresentationLayer(PC.Pres)); // (the host's two popups come here too: playtest of 2026-12-11)
 	class'UR_BugReport'.static.MarkSharedGame("Avenger (client)");
 }
 
@@ -181,7 +184,32 @@ function ApplyTo(UIScreen Screen)
 	DisableControls(Screen, 0);
 }
 
-/// Host: a faction popup on top without its Continue button. Playtest 6, the faction reveal: two popups of the same faction
+/// A second geoscape screen opened over the first (playtest of 2026-12-11, the faction reveal: each entry makes a new
+/// UIStrategyMap; leaving closed the newest only, the older one stayed under the Avenger's view, drawn over it, and
+/// nothing answered any more). The older one goes; the new one is the geoscape. Its removal pauses the time and plays
+/// the Avenger's music (UIStrategyMap.OnRemoved): the geoscape's put back.
+static function DropOlderGeoscape(UIStrategyMap NewMap)
+{
+	local UIScreen Screen;
+	local string Stack;
+	local int Idx;
+
+	for (Idx = 0; Idx < NewMap.Movie.Pres.ScreenStack.Screens.Length; ++Idx)
+		Stack $= (Idx > 0 ? " < " : "") $ NewMap.Movie.Pres.ScreenStack.Screens[Idx].Class.Name;
+	for (Idx = 0; Idx < NewMap.Movie.Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Screen = NewMap.Movie.Pres.ScreenStack.Screens[Idx];
+		if (UIStrategyMap(Screen) == none || Screen == NewMap)
+			continue;
+		class'UR_Log'.static.Add("StrategyClient: a second geoscape screen opened, the older one removed (stack, top first: " $ Stack $ ")");
+		NewMap.Movie.Pres.ScreenStack.Pop(Screen, false);
+		`HQPRES.StrategyMap2D = NewMap;
+		`XSTRATEGYSOUNDMGR.PlayGeoscapeMusic();
+		return;
+	}
+}
+
+/// Host and client: a faction popup on top without its Continue button. Playtest 6, the faction reveal: two popups of the same faction
 /// opened over each other (one before the faction hero's class movie, one at its end); they share the HUD's Continue
 /// button, so closing the top one removed the button of the one under it, and the host was stuck (only Enter or Escape
 /// closed it). The button goes back on the popup on top.
@@ -224,7 +252,7 @@ function HostApplyTo(UIScreen Screen)
 	}
 	if (UISquadSelect(Screen) != none)
 	{
-		LockOtherSlots(UISquadSelect(Screen));
+		LockOtherSlots(UISquadSelect(Screen), class'UR_SquadReady'.static.IsHostReady(UISquadSelect(Screen)));
 		FillSlotsWithOwners(UISquadSelect(Screen));
 		class'UR_SquadReady'.static.HostUpdate(UISquadSelect(Screen), self);
 		return;
@@ -475,8 +503,9 @@ function OnShortcutClicked(UIButton Button)
 	Shortcuts.OnReturnFromInterrupt(true);
 }
 
-/// Host's squad screen: the slots of the other players do not answer (each player fills its own, UR_UISquadSelect).
-static function LockOtherSlots(UISquadSelect Squad)
+/// Host's squad screen: the slots of the other players do not answer (each player fills its own, UR_UISquadSelect);
+/// once the host is ready, its own slots neither (#64: only its READY button takes it back).
+static function LockOtherSlots(UISquadSelect Squad, bool bReady)
 {
 	local UISquadSelect_ListItem Item;
 	local int Idx;
@@ -489,7 +518,7 @@ static function LockOtherSlots(UISquadSelect Squad)
 		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
 		if (Item == none)
 			continue;
-		bOurs = class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner();
+		bOurs = !bReady && class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner();
 		if (bOurs)
 		{
 			Item.EnableMouseHit();

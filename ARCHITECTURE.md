@@ -43,6 +43,7 @@ The co-op session is not tied to a mission. The players join it on the main menu
 - **Content check**: DLCs and mods of both sides are compared (`UR_ContentCheck`); a window lists the differences.
 - **Player id**: drawn once and kept in the player's config (`UR_Settings`). The game has no reliable id of its own: a game without Steam is called `SteamworksNotInitialized#…`.
 - **Players** (`UR_Players`): the list of players and their states, indexed by slot.
+- **Latency** (`UR_Latency`): every 2 s the host sends a numbered measure to everyone, each client answers it at once; the time in between is that player's latency. The measure carries the latest values, so every player sees everyone's in the players' lists. Measured on the game's frames, so it is what the players feel rather than the network's raw ping.
 - **Addressing**: every command goes to every connection. A client command starts with the sender's slot; a host command starts with the target slot (`-1`: everyone).
 
 ### Sharing a mission
@@ -141,7 +142,7 @@ When the host is on its Avenger, the players of the session get its campaign:
 | `UR_StrategyChanges` | The host receives a client's changed game state and checks it: only that player's soldiers and their items, and nothing the host changed since the client's history frame. If it passes, the host copies it into a game state of its own and submits it. Actions that are not game states go as commands: dismissal, giving a soldier, a squad slot. |
 | `UR_StrategyClientListener` | On every strategy screen (every 0.25 s, because screens rebuild their controls): the "host's Avenger: view only" line, and the action controls greyed, except on the player's own soldiers. It also rebuilds the open screens when a change arrives (`RefreshOpenScreens`), including another player's soldier's look: its customization and its armory pawn. On the host, it greys the other players' soldiers. |
 | `UR_PostMission` | The host's stage after a mission (after-action report, loot, squad screen, geoscape, departure) goes to the clients. A client opens the same screens: it loads the Avenger like a save, and the game skips these screens on a load. |
-| `UR_UISquadSelect`, `UR_SquadReady` | The host's squad screen on the clients, with the slots split between the players: each player fills their own slots with their own soldiers. Every player has a READY button; the mission leaves when everybody is ready. |
+| `UR_UISquadSelect`, `UR_SquadReady` | The host's squad screen on the clients, with the slots split between the players: each player fills their own slots with their own soldiers. Every player has a READY button; the mission leaves when everybody is ready. A ready player's slots and buttons are locked until they take READY back. |
 | `UR_GeoscapeSync` | The time is the host's. A client may look at the geoscape at any time, read only: its own time is paused, it shows the host's clock and flying aircraft, and the map items ignore its clicks. |
 | `UR_AlertSync` | The host's alerts, mission windows and other pop-ups open on the clients. Closing is never shared: each player closes their own copy. A window whose buttons are the host's gets a CLOSE button on the client. Promotion windows are not shared. |
 | `UR_NarrativeSync` | The host's narrative moments (first visit of a room, advisors' lines, movies) play on the clients too. They come from the campaign's objectives, which only run on the host. |
@@ -171,11 +172,12 @@ Kept as in multiplayer, by choice: no pause during a session; free camera scroll
 
 The players send reports from the game in one step (`UR_BugReport`): the game's own report form (`UIInputDialogue`, report type: a title, a text, a check box). Its box becomes "I'm still in the game of the bug". The first time, the player is told what is sent and agrees.
 
-- **What a report holds** (format `URR1`): a summary in JSON (description, version, role, players, connection mode, DLCs and mods, where in the game), the mod's last 400 log lines, and the game's history when the box is ticked.
+- **What a report holds** (format `URR1`): a summary in JSON (description, version, role, players, latency, connection mode, DLCs and mods, where in the game), the mod's last 400 log lines, and the game's history and a picture of the game when the box is ticked.
   - **Log lines**: the mod cannot read `Launch.log`, so every log line of the mod goes through `UR_Log`, which writes it and keeps it in memory.
+  - **Picture**: the engine gives the script no way to read the screen, and the console's `shot` writes a file the mod cannot read. `UR_ScreenCapture` does what the photobooth does: a scene capture renders the player's view into a texture when REPORT A BUG is clicked, and `X2Photobooth.StartReadingPixels` copies its pixels where the script reads them. Nothing is written on the player's disk. The capture sees the 3D scene only, without any interface.
   - **History**: the mod cannot read a save either, but a save is mostly the history, and the game serializes it for the network. `UR_ReportHistory` takes its pieces out of the network queue (`SendHistory`, the base of the next partial histories kept as it was).
 - **The way out**: the engine has no TLS, only raw TCP (`TcpLink`). `UR_ReportLink` sends an HTTP POST, built a slice per frame by `UR_ReportSender`, because a campaign's history is about 7 MB and UnrealScript stops a loop after a million iterations. It goes to a Cloudflare Worker that accepts plain HTTP (`tools/reports/worker.js`, address in `Config/XComGame.ini`).
-- **The maintainer's side**: a script (`tools/reports/ur_reports.py`) fetches the reports over HTTPS with a secret token. A report becomes a GitHub issue only once approved, with the description and the summary. The logs and the history stay on the maintainer's machine.
+- **The maintainer's side**: a script (`tools/reports/ur_reports.py`) fetches the reports over HTTPS with a secret token. A report becomes a GitHub issue only once approved, with the description, the summary and the picture (`picture.png`). The logs and the history stay on the maintainer's machine. A Discord bot (`tools/reports/bot`) posts each new report with Publish and Reject buttons, which run the script's `approve` and `reject`.
 - **Reopening a reported game**: the history's pieces, given back to the network manager as received (`UR_ReportHistory.Inject`), open the game the way a client joins one.
 - **After a crash**: the engine does not tell a mod when the game quits. `UR_Settings.SharedGameRunning` is set during a co-op mission or Avenger, and cleared on a normal way out (main menu, the pause menu's quit). Still set at the next launch, it means the game stopped in the middle, and the mod offers a report.
 
@@ -185,7 +187,7 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 |---|---|
 | `X2DownloadableContentInfo_UnitedResistance` | Entry point: console commands, template patches, holds `UR_NetSpike`. |
 | `UR_NetSpike` | Lives for the whole game (it survives map changes): connection, the dispatch of every remote command (`OnRemoteCommand`), sharing missions and the campaign. |
-| `UR_Players`, `UR_Settings`, `UR_ContentCheck` | Players and slots, command addressing, roll call. The player's own config. The DLC and mod comparison. |
+| `UR_Players`, `UR_Latency`, `UR_Settings`, `UR_ContentCheck` | Players and slots, command addressing, roll call. Each player's latency. The player's own config. The DLC and mod comparison. |
 | `UR_HostSync`, `UR_HistorySender`, `UR_HistoryReceiver` | Host: broadcasting the history, sending it at the pace of the clients' acknowledgements. Client: counting and acknowledging the pieces. |
 | `UR_ClientRuleset`, `UR_MPTacticalController`, `UR_ClientTacticalListener` | Client in a mission: catches its actions, unlocks the interface during the replay, starts the replay. |
 | `UR_MPTacticalGRI`, `UR_PreloadWaiter`, `UR_UILoadGame` | Client: the mission's map (or the Avenger, `UR_HQGame`) opened in advance, waiting for the host's history; the host's load screen, which tells the save's map. |
@@ -196,5 +198,5 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | Host back on the Avenger: the end of the shared mission, and the server check. |
 | `UR_HQGame` and section 4 | The shared Avenger. |
 | `UR_Session`, `UR_HostRuleset`, section 5 | Solo rules kept in a session. |
-| `UR_BugReport`, `UR_ReportSender`, `UR_ReportLink`, `UR_ReportHistory`, `UR_Log` | Bug reports (section 6). |
+| `UR_BugReport`, `UR_ReportSender`, `UR_ReportLink`, `UR_ReportHistory`, `UR_ScreenCapture`, `UR_Log` | Bug reports (section 6). |
 | `UR_AutoTest*`, `UR_DlcParts` | The automated test: inactive without its config file ([CONTRIBUTING.md](CONTRIBUTING.md#testing)). |
