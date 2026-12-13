@@ -222,6 +222,23 @@ exec function URClientGame(string GameClass)
 	GetNetSpike().SetClientGameClass(GameClass);
 }
 
+/// (dev) Host on its Avenger: a late campaign made ready to test the players' actions by hand, as the autotest does
+/// (UR_AutoTest.PrepareIntentTargets): resources, a free room and one to clear, an upgrade, researches and a Shadow
+/// Chamber project to do again, the Avenger at the open black market. Only the game in progress changes.
+exec function URTestSetup()
+{
+	local string Done;
+
+	if (`HQPRES == none || class'UIUtilities_Strategy'.static.GetXComHQ() == none || `TACTICALRULES != none)
+	{
+		class'UR_Log'.static.Add("URTestSetup: on the Avenger only");
+		return;
+	}
+	Done = class'UR_AutoTest'.static.PrepareIntentTargets(4);
+	class'UR_Log'.static.Add("URTestSetup: " $ Done);
+	`HQPRES.NotifyBanner("URTestSetup", "", Done, "", eUIState_Good);
+}
+
 /// Client, in the shared mission: (re)start the replay mode by hand.
 exec function URReplay()
 {

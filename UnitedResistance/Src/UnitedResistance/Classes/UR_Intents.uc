@@ -59,8 +59,9 @@
 
 class UR_Intents extends Object;
 
-const NOTICE_NAME_SIZE = 22;     // the notice banner's second line: what the player started (the game's: about 18)
-const NOTICE_REPLACED_SIZE = 16; // its third line: what it replaced
+const NOTICE_TITLE_SIZE = 18;    // the notice banner's sentence (the game fits a long one down to about this)
+const NOTICE_NAME_SIZE = 26;     // its second line: what the player started
+const NOTICE_REPLACED_SIZE = 18; // after it: what it replaced (the line takes no break)
 const CMD_INTENT = "UR_Intent";              // C -> H (slot): string category, string verb, int object, string data
 const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail
 const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object, string detail
@@ -94,10 +95,12 @@ const VERB_START = "start";
 const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
 const VERB_MOVE_DOWN = "down";
 const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
-const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,marketsell,facilitybuild,facilitycancel,facilityremove,staffassign,staffmove,spendsupplies,spendmaterials,spendintel"; // every category, in the order of the rights window
+const ALL_CATEGORIES = "research,shadow,provingground,facilitybuild,facilityremove,staffassign,spendsupplies,spendmaterials,spendintel,marketsell"; // every category with its own right, in the order of the rights window
+const RIGHTS_GROUPS = "0,0,0,1,1,1,2,2,2,2"; // the rights window's group of each one: research and development, construction and staff, spending
 const RIGHT_NONE = 0;   // the players may not
-const RIGHT_START = 1;  // start, when nothing is in progress (not replace it)
-const RIGHT_FULL = 2;   // start and replace (the default)
+const RIGHT_START = 1;  // the first level: start (research: when nothing is in progress; proving ground: and reorder;
+                        // facilities: build and clear; staff: put a free one in an empty slot)
+const RIGHT_FULL = 2;   // everything (the default): replace the research, cancel a project or a construction, move staff
 
 // Reason keys (CMD_INTENT_RESULT): each player reads them in its own language (ReasonText).
 const REASON_DENIED = "Denied";
@@ -122,7 +125,6 @@ var localized string m_strRefused;          // banner title of a refusal
 var localized string m_strCatResearch;      // the rights window's labels, by category
 var localized string m_strCatShadow;
 var localized string m_strCatProving;
-var localized string m_strCatProvingCancel;
 var localized string m_strCatBuild;
 var localized string m_strCatMarketBuy;
 var localized string m_strCatMarketSell;
@@ -135,10 +137,8 @@ var localized string m_strReasonNoPower;
 var localized string m_strReasonRoomTaken;
 var localized string m_strCatFacilityBuild;
 var localized string m_strCatFacilityUpgrade;
-var localized string m_strCatFacilityCancel;
 var localized string m_strCatFacilityRemove;
 var localized string m_strCatStaffAssign;
-var localized string m_strCatStaffMove;
 var localized string m_strCatSpendSupplies;
 var localized string m_strCatSpendIntel;
 var localized string m_strCatSpendMaterials;
@@ -159,6 +159,10 @@ var localized string m_strRightFull;        // the rights' levels (UR_UIIntentRi
 var localized string m_strRightStart;
 var localized string m_strRightNone;
 var localized string m_strRightAllowed;     // a category with two levels
+var localized string m_strRightAll;         // the last level of the proving ground, facilities, staff: everything
+var localized string m_strRightStartProving;  // their first level
+var localized string m_strRightStartFacility;
+var localized string m_strRightStartStaff;
 var localized string m_strReasonNoReplace;
 var localized string m_strResearchStarted;  // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strShadowStarted;    // %PLAYER (the notice's sentence; what it is about goes under it)
@@ -209,15 +213,40 @@ static function bool IsAllowed(string Category)
 	case CAT_FACILITY_UPGRADE:
 		// what it costs decides (CheckSpending)
 		return IsAllowed(CAT_SPEND_SUPPLIES) || IsAllowed(CAT_SPEND_MATERIALS);
+	// the second level of a category's right
+	case CAT_PROVING_CANCEL:
+		return RightOf(CAT_PROVING) >= RIGHT_FULL;
+	case CAT_FACILITY_CANCEL:
+		return RightOf(CAT_FACILITY_BUILD) >= RIGHT_FULL;
+	case CAT_STAFF_MOVE:
+		return RightOf(CAT_STAFF_ASSIGN) >= RIGHT_FULL;
 	}
 	return RightOf(Category) >= RIGHT_START;
 }
 
 /// A category whose new action may replace the one in progress, with other calls of the game (research and the
-/// Shadow Chamber pause the current project): its right has three levels. The proving ground's projects queue up: two.
+/// Shadow Chamber pause the current project).
 static function bool HasReplace(string Category)
 {
 	return Category == CAT_RESEARCH || Category == CAT_SHADOW;
+}
+
+/// A category whose right has three levels (nothing, start, everything); the others: allowed or not.
+static function bool HasLevels(string Category)
+{
+	return HasReplace(Category) || Category == CAT_PROVING || Category == CAT_FACILITY_BUILD || Category == CAT_STAFF_ASSIGN;
+}
+
+/// The rights window's group of a category (RIGHTS_GROUPS).
+static function int GroupOf(string Category)
+{
+	local array<string> Groups, Categories;
+	local int Idx;
+
+	ParseStringIntoArray(RIGHTS_GROUPS, Groups, ",", true);
+	Categories = AllCategories();
+	Idx = Categories.Find(Category);
+	return (Idx != INDEX_NONE && Idx < Groups.Length) ? int(Groups[Idx]) : 0;
 }
 
 static function array<string> AllCategories()
@@ -235,16 +264,13 @@ static function string CategoryLabel(string Category)
 	case CAT_RESEARCH: return default.m_strCatResearch;
 	case CAT_SHADOW: return default.m_strCatShadow;
 	case CAT_PROVING: return default.m_strCatProving;
-	case CAT_PROVING_CANCEL: return default.m_strCatProvingCancel;
 	case CAT_BUILD: return default.m_strCatBuild;
 	case CAT_MARKET_BUY: return default.m_strCatMarketBuy;
 	case CAT_MARKET_SELL: return default.m_strCatMarketSell;
 	case CAT_FACILITY_BUILD: return default.m_strCatFacilityBuild;
 	case CAT_FACILITY_UPGRADE: return default.m_strCatFacilityUpgrade;
-	case CAT_FACILITY_CANCEL: return default.m_strCatFacilityCancel;
 	case CAT_FACILITY_REMOVE: return default.m_strCatFacilityRemove;
 	case CAT_STAFF_ASSIGN: return default.m_strCatStaffAssign;
-	case CAT_STAFF_MOVE: return default.m_strCatStaffMove;
 	case CAT_SPEND_SUPPLIES: return default.m_strCatSpendSupplies;
 	case CAT_SPEND_INTEL: return default.m_strCatSpendIntel;
 	case CAT_SPEND_MATERIALS: return default.m_strCatSpendMaterials;
@@ -256,9 +282,17 @@ static function string RightLabel(string Category, int Right)
 {
 	if (Right <= RIGHT_NONE)
 		return default.m_strRightNone;
-	if (!HasReplace(Category))
+	if (!HasLevels(Category))
 		return default.m_strRightAllowed;
-	return Right == RIGHT_START ? default.m_strRightStart : default.m_strRightFull;
+	if (Right >= RIGHT_FULL)
+		return HasReplace(Category) ? default.m_strRightFull : default.m_strRightAll;
+	switch (Category)
+	{
+	case CAT_PROVING: return default.m_strRightStartProving;
+	case CAT_FACILITY_BUILD: return default.m_strRightStartFacility;
+	case CAT_STAFF_ASSIGN: return default.m_strRightStartStaff;
+	}
+	return default.m_strRightStart;
 }
 
 /// Host: the right of a category (UR_UIIntentRights): kept in the settings, and the players told at once.
@@ -358,6 +392,8 @@ static function ReceiveNotice(array<byte> Params)
 	ReplacedID = class'UR_Players'.static.GetInt(Params);
 	Detail = class'UR_Players'.static.GetString(Params);
 	++GetSpike().NumIntentNotices;
+	if (Slot == class'UR_Players'.const.HOST_SLOT)
+		++GetSpike().NumHostNotices;
 	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
 }
 
@@ -375,6 +411,8 @@ static function OnIntent(int Slot, array<byte> Params)
 	Verb = class'UR_Players'.static.GetString(Params);
 	ObjectID = class'UR_Players'.static.GetInt(Params);
 	Data = class'UR_Players'.static.GetString(Params);
+	// (what the host did itself since its last frame: told before this intent's changes)
+	GetSpike().GetHostNotices().Flush();
 	if (!IsAllowed(Category))
 		Reason = REASON_DENIED;
 	else if (class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER)
@@ -393,6 +431,7 @@ static function OnIntent(int Slot, array<byte> Params)
 		class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ " by the " $ class'UR_Players'.static.SlotName(Slot)
 			$ " refused: " $ Reason $ (Detail != "" ? " (" $ Detail $ ")" : ""));
 		SendResult(Slot, false, Category, Reason, Detail);
+		GetSpike().GetHostNotices().Refresh();
 		return;
 	}
 	++GetSpike().NumIntentsApplied;
@@ -402,6 +441,22 @@ static function OnIntent(int Slot, array<byte> Params)
 	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
 	SendResult(Slot, true, Category, "", "");
 	SendNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
+	GetSpike().GetHostNotices().Refresh();
+}
+
+/// Host: what it did itself, to the players only (UR_HostNotices).
+static function SendHostNotice(string Category, string Verb, int ObjectID, int ReplacedID, string Detail)
+{
+	local array<byte> Params;
+
+	class'UR_Log'.static.Add("Intents: the host's own " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ (Detail != "" ? " (" $ Detail $ ")" : "") $ ", told to the players");
+	class'UR_Players'.static.AddInt(class'UR_Players'.const.HOST_SLOT, Params);
+	class'UR_Players'.static.AddString(Category, Params);
+	class'UR_Players'.static.AddString(Verb, Params);
+	class'UR_Players'.static.AddInt(ObjectID, Params);
+	class'UR_Players'.static.AddInt(ReplacedID, Params);
+	class'UR_Players'.static.AddString(Detail, Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_INTENT_NOTICE, Params);
 }
 
 /// Host: runs the intent; "" if done, else the reason key (Detail: what the player should know, e.g. the project).
@@ -1186,15 +1241,15 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 		Detail = X2FacilityUpgradeTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))).DisplayName;
 	if (Category == CAT_BUILD && class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)) != none)
 		Detail = class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)).GetItemFriendlyName();
-	// the sentence on top; under it what it is about, larger; what it replaced on a third line, smaller
+	// the sentence on top; under it what it is about, larger, then what it replaced, smaller
 	Text = Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot));
 	Subtitle = ObjectID > 0 ? ObjectName(ObjectID) : Detail;
 	if (Category == CAT_MARKET_SELL)
 		Subtitle = Repl(default.m_strSoldAmount, "%NAME", Subtitle);
 	Replaced = ReplacedID > 0 ? Repl(default.m_strReplaces, "%NAME", ObjectName(ReplacedID)) : "";
 	class'UR_Log'.static.Add("Intents: notice '" $ Text $ "': '" $ Subtitle $ "'" $ (Replaced != "" ? " " $ Replaced : ""));
-	Banner(Text, (Subtitle != "" ? "<font size='" $ NOTICE_NAME_SIZE $ "'>" $ Subtitle $ "</font>" : "")
-		$ (Replaced != "" ? (Subtitle != "" ? "<br/>" : "") $ "<font size='" $ NOTICE_REPLACED_SIZE $ "'>" $ Replaced $ "</font>" : ""), eUIState_Normal);
+	Banner("<font size='" $ NOTICE_TITLE_SIZE $ "'>" $ Text $ "</font>", (Subtitle != "" ? "<font size='" $ NOTICE_NAME_SIZE $ "'>" $ Subtitle $ "</font>" : "")
+		$ (Replaced != "" ? (Subtitle != "" ? "  " : "") $ "<font size='" $ NOTICE_REPLACED_SIZE $ "'>" $ Replaced $ "</font>" : ""), eUIState_Normal);
 }
 
 static function string ReasonText(string ReasonKey, string Detail)

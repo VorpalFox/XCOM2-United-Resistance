@@ -173,6 +173,7 @@ var int AvConcRound, AvConcPhase; // client: the concurrency round, its phase (C
 var float AvConcTime;
 var int AvConcAnswers, AvConcRefused, AvConcNotices;
 var bool bAvConcSent;
+var int AvConcHostNotices;
 var int AvMarketCount, AvSaleItemID, AvSupplies; // AvengerClientTick: the black market (70 to 73)
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
@@ -5022,6 +5023,8 @@ function CheckRightsWindow()
 			Seen $= " (not allowed by default!)";
 	}
 	Check(InStr(Seen, "!") == INDEX_NONE, "host: a line per category, everything allowed (" $ Seen $ ")");
+	Check(Window.GetChildByName('UR_RightsGroup0', false) != none && Window.GetChildByName('UR_RightsGroup1', false) != none
+		&& Window.GetChildByName('UR_RightsGroup2', false) != none, "host: the lines in three groups, each under its title");
 	Research = Window.Categories.Find(class'UR_Intents'.const.CAT_RESEARCH);
 	Proving = Window.Categories.Find(class'UR_Intents'.const.CAT_PROVING);
 	if (Research != INDEX_NONE)
@@ -5038,11 +5041,16 @@ function CheckRightsWindow()
 	}
 	if (Proving != INDEX_NONE)
 	{
+		// its levels: start and reorder, then cancel too
 		Button = UIButton(Window.GetChildByName(name("UR_Right" $ Proving), false));
 		Button.OnClickedDelegate(Button);
-		Check(!class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING), "host: proving ground (no replacement): one click, not allowed");
+		Check(class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING) && !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING_CANCEL),
+			"host: proving ground: one click, start and reorder, not cancel (" $ Button.Text $ ")");
 		Button.OnClickedDelegate(Button);
-		Check(class'UR_Intents'.static.RightOf(class'UR_Intents'.const.CAT_PROVING) == class'UR_Intents'.const.RIGHT_FULL, "host: proving ground: two clicks, allowed again");
+		Check(!class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING), "host: proving ground: two clicks, not allowed (" $ Button.Text $ ")");
+		Button.OnClickedDelegate(Button);
+		Check(class'UR_Intents'.static.RightOf(class'UR_Intents'.const.CAT_PROVING) == class'UR_Intents'.const.RIGHT_FULL
+			&& class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING_CANCEL), "host: proving ground: three clicks, everything again");
 	}
 	// spending rights: recruiting is spending supplies, the black market's purchases intel
 	class'UR_Intents'.static.SetRight(class'UR_Intents'.const.CAT_SPEND_SUPPLIES, class'UR_Intents'.const.RIGHT_NONE);
@@ -5450,6 +5458,16 @@ static function int CountCloseButtons(UIPanel Panel, optional int Depth)
 /// the open black market.
 function HostSetupIntentTargets()
 {
+	HostRecruitsAtSetup = class'UIUtilities_Strategy'.static.GetResistanceHQ().Recruits.Length;
+	ClearConcMarkers();
+	Info("avenger: set up for the players' intents: " $ PrepareIntentTargets(NumClients >= 2 ? 4 : 0));
+}
+
+/// Host on its Avenger: what the players' intents need on a late campaign (the autotest's save, URTestSetup): resources,
+/// two facilities removed (a free room, a room to clear), a facility's upgrade and a Shadow Chamber project to do
+/// again, NumResearches researches to do again, the Avenger at the open black market. Returns what was done.
+static function string PrepareIntentTargets(int NumResearches)
+{
 	local XComGameState NewGameState;
 	local XComGameState_HeadquartersXCom XComHQ;
 	local XComGameState_BlackMarket Market;
@@ -5466,8 +5484,6 @@ function HostSetupIntentTargets()
 	local int Idx, FreeRoomID, NumUndone;
 
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-	HostRecruitsAtSetup = class'UIUtilities_Strategy'.static.GetResistanceHQ().Recruits.Length;
-	ClearConcMarkers();
 	// 1) two facilities removed (the game's way, staff out first), not those that give power
 	foreach XComHQ.Facilities(Ref)
 	{
@@ -5515,8 +5531,8 @@ function HostSetupIntentTargets()
 			break;
 		}
 	}
-	// 3c) with 2 clients, researches done, not done any more: the concurrency rounds pick from them
-	for (Idx = XComHQ.TechsResearched.Length - 1; Idx >= 0 && NumClients >= 2 && NumUndone < 4; --Idx)
+	// 3c) researches done, not done any more (the concurrency rounds pick from them)
+	for (Idx = XComHQ.TechsResearched.Length - 1; Idx >= 0 && NumUndone < NumResearches; --Idx)
 	{
 		Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.TechsResearched[Idx].ObjectID));
 		if (Tech != none && !Tech.GetMyTemplate().bShadowProject && !Tech.GetMyTemplate().bProvingGround && !Tech.GetMyTemplate().bRepeatable
@@ -5565,12 +5581,12 @@ function HostSetupIntentTargets()
 		XComHQ.CurrentLocation = Market.GetReference();
 	}
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
-	Info("avenger: set up for the players' intents: " $ Removable.Length $ " facility(ies) removed, room to clear " $ FreeRoomID
+	return Removable.Length $ " facility(ies) removed, room to clear " $ FreeRoomID
 		$ ", Shadow Chamber project again " $ (ShadowName != "" ? ShadowName : "none")
 		$ ", upgrade taken back " $ (UpgradeName != "" ? UpgradeName : "none") $ " (buildable: "
 		$ (UpgradeFacilityID != 0 && XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(UpgradeFacilityID)).CanUpgrade()) $ ")"
 		$ ", black market open here " $ (class'UR_Intents'.static.OpenMarketHere() != none) $ ", research(es) available "
-		$ class'UIUtilities_Strategy'.static.GetXComHQ().GetAvailableTechsForResearch().Length);
+		$ class'UIUtilities_Strategy'.static.GetXComHQ().GetAvailableTechsForResearch().Length $ " (" $ NumUndone $ " done again)";
 }
 
 //---------------------------------------------------------------------------------------
@@ -6270,6 +6286,7 @@ function bool ClientConcurrencyTick(XComPlayerController PC)
 		AvConcPhase = 0;
 		AvConcTime = Elapsed;
 		AvConcNotices = GetSpike().NumIntentNotices;
+		AvConcHostNotices = GetSpike().NumHostNotices;
 	}
 	switch (AvConcPhase)
 	{
@@ -6329,6 +6346,9 @@ function bool ClientConcurrencyTick(XComPlayerController PC)
 			return true;
 		}
 		Pass("client concurrency, round " $ AvConcRound $ ": our history gives the host's result (" $ Value $ ")");
+		if (AvConcRound == 2)
+			Check(GetSpike().NumHostNotices > AvConcHostNotices, "client concurrency, round 2: the host's own research told here ("
+				$ (GetSpike().NumHostNotices - AvConcHostNotices) $ " notice(s) of the host)");
 		if (AvConcRound == 1)
 			Check(GetSpike().NumIntentNotices - AvConcNotices >= 2, "client concurrency, round 1: both players' notices received here ("
 				$ (GetSpike().NumIntentNotices - AvConcNotices) $ ")");
@@ -6342,6 +6362,7 @@ function bool ClientConcurrencyTick(XComPlayerController PC)
 		AvConcPhase = 0;
 		AvConcTime = Elapsed;
 		AvConcNotices = GetSpike().NumIntentNotices;
+		AvConcHostNotices = GetSpike().NumHostNotices;
 		if (AvConcRound > CONC_ROUNDS)
 		{
 			AvClientTime = Elapsed;

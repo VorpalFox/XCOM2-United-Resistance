@@ -123,6 +123,8 @@ var int NumIntentsSent, NumIntentsAccepted, NumIntentNotices; // client: intents
 var int NumIntentsRefused, NumIntentsApplied; // client: our intents the host refused; host: intents of clients refused, run
 var string LastIntentRefusal;         // client: the reason key of the host's last refusal (automated test)
 var int LastIntentObjectID;           // host: the object of the last intent run (automated test: the last one wins)
+var int NumHostNotices;               // client: notices of the host's own actions received (automated test)
+var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -1158,6 +1160,14 @@ const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged b
 
 /// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
 /// then UR_LoadStrategy); later changes go to the players on it as partial histories.
+/// Host: the notices of its own actions (created once).
+function UR_HostNotices GetHostNotices()
+{
+	if (HostNotices == none)
+		HostNotices = new class'UR_HostNotices';
+	return HostNotices;
+}
+
 function HostStrategyTick(float DeltaTime)
 {
 	local UR_ServerProbe Probe;
@@ -1167,6 +1177,7 @@ function HostStrategyTick(float DeltaTime)
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
 	class'UR_Latency'.static.HostTick(); // the players' latency
+	GetHostNotices().Tick(); // what the host does itself, told to the players
 	// (every frame: the actors walked only while a probe or a send may run, the counts set right by the walk, #86)
 	if (NumServerProbes > 0)
 	{

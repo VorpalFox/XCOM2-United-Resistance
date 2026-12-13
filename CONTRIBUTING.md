@@ -22,7 +22,8 @@ New to XCOM 2 modding? The r/xcom2mods guide [Making your first mod](https://www
 - **Console commands** (with `-allowconsole`):
   - `URHost [port]`, `URJoin "address" [port]`, `URLeave`;
   - `URStatus`: the connection state;
-  - `URUnits`: soldiers, owners, control.
+  - `URUnits`: soldiers, owners, control;
+  - `URTestSetup` (host, on the Avenger): makes a late campaign ready to test the players' actions by hand, like the autotest does. It gives resources, frees one room and puts rubble in another, takes back an upgrade, makes four researches and a Shadow Chamber project available again, and moves the Avenger to the open black market. It changes only the game in progress; save to keep it. `save_UR_Test_Geoscape`, the `-FromAvenger` save, suits it.
 
   The address takes quotes: the console cuts an IP address without quotes at the first dot.
 

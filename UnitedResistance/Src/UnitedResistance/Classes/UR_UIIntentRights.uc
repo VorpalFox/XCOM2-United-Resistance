@@ -1,19 +1,25 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_UIIntentRights.uc
 //  PURPOSE: 3.0, host: what the players may do on its Avenger (UR_Intents), opened by the RIGHTS button of the main
-//           menu's co-op box once hosting. A line per action category: its name, and a button with its right; a click
-//           goes to the next one (start and replace, start only, nothing; allowed, nothing where the game has no
-//           replacement). Each change is kept in the settings and sent to the players at once (UR_Intents.SetRight).
+//           menu's co-op box once hosting. The categories in groups under their title (UR_Intents.RIGHTS_GROUPS); a line
+//           per category: its name, and a button with its right; a click goes to the next one (everything, the first
+//           level, nothing for a category with levels; allowed, nothing for the others). Each change is kept in the
+//           settings and sent to the players at once (UR_Intents.SetRight).
 //---------------------------------------------------------------------------------------
 
 class UR_UIIntentRights extends UIScreen;
 
-const LINE_HEIGHT = 50;
-const FRAME_WIDTH = 800;
-const BUTTON_WIDTH = 280;
+const LINE_HEIGHT = 46;
+const GROUP_HEIGHT = 44; // a group's title
+const NUM_GROUPS = 3;
+const FRAME_WIDTH = 860;
+const BUTTON_WIDTH = 330;
 
 var localized string m_strTitle;
 var localized string m_strClose;
+var localized string m_strGroupResearch;  // the groups' titles (UR_Intents.RIGHTS_GROUPS)
+var localized string m_strGroupBuild;
+var localized string m_strGroupSpend;
 
 var array<string> Categories; // in the lines' order
 
@@ -22,32 +28,57 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	local UIBGBox Frame;
 	local UIText Text;
 	local UIButton Button;
-	local int Idx, Left, Top;
+	local int Idx, Left, Top, FrameHeight, LineY, Group, LastGroup;
 
 	super.InitScreen(InitController, InitMovie, InitName);
 	Categories = class'UR_Intents'.static.AllCategories();
+	FrameHeight = 130 + LINE_HEIGHT * Categories.Length + GROUP_HEIGHT * NUM_GROUPS;
 	Left = Movie.UI_RES_X / 2 - FRAME_WIDTH / 2;
-	Top = Movie.UI_RES_Y / 2 - (130 + LINE_HEIGHT * Categories.Length) / 2;
-	Frame = Spawn(class'UIBGBox', self).InitBG('UR_RightsBG', Left, Top, FRAME_WIDTH, 130 + LINE_HEIGHT * Categories.Length);
+	Top = Movie.UI_RES_Y / 2 - FrameHeight / 2;
+	Frame = Spawn(class'UIBGBox', self).InitBG('UR_RightsBG', Left, Top, FRAME_WIDTH, FrameHeight);
 	Frame.SetAlpha(95);
 	Text = Spawn(class'UIText', self).InitText('UR_RightsTitle');
 	Text.SetPosition(Left + 20, Top + 15);
 	Text.SetWidth(FRAME_WIDTH - 40);
 	Text.SetCenteredText(class'UIUtilities_Text'.static.GetColoredText(m_strTitle, eUIState_Header, 24));
+	LineY = Top + 65;
+	LastGroup = -1;
 	for (Idx = 0; Idx < Categories.Length; ++Idx)
 	{
+		// a group's title before its first line
+		Group = class'UR_Intents'.static.GroupOf(Categories[Idx]);
+		if (Group != LastGroup)
+		{
+			LastGroup = Group;
+			Text = Spawn(class'UIText', self).InitText(name("UR_RightsGroup" $ Group));
+			Text.SetPosition(Left + 20, LineY + 6);
+			Text.SetWidth(FRAME_WIDTH - 40);
+			Text.SetText(class'UIUtilities_Text'.static.GetColoredText(GroupTitle(Group), eUIState_Highlight, 22));
+			LineY += GROUP_HEIGHT;
+		}
 		Text = Spawn(class'UIText', self).InitText(name("UR_RightName" $ Idx));
-		Text.SetPosition(Left + 30, Top + 70 + LINE_HEIGHT * Idx);
-		Text.SetWidth(FRAME_WIDTH - BUTTON_WIDTH - 70);
+		Text.SetPosition(Left + 45, LineY + 5);
+		Text.SetWidth(FRAME_WIDTH - BUTTON_WIDTH - 85);
 		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(class'UR_Intents'.static.CategoryLabel(Categories[Idx]), eUIState_Normal, 20));
 		Button = Spawn(class'UIButton', self).InitButton(name("UR_Right" $ Idx), "", OnRightClicked);
-		Button.SetPosition(Left + FRAME_WIDTH - BUTTON_WIDTH - 30, Top + 65 + LINE_HEIGHT * Idx);
+		Button.SetPosition(Left + FRAME_WIDTH - BUTTON_WIDTH - 30, LineY);
 		Button.SetWidth(BUTTON_WIDTH);
+		LineY += LINE_HEIGHT;
 	}
 	Button = Spawn(class'UIButton', self).InitButton('UR_RightsClose', m_strClose, OnCloseClicked);
-	Button.SetPosition(Movie.UI_RES_X / 2 - 120, Top + 75 + LINE_HEIGHT * Categories.Length);
+	Button.SetPosition(Movie.UI_RES_X / 2 - 120, LineY + 15);
 	Button.SetWidth(240);
 	UpdateButtons();
+}
+
+function string GroupTitle(int Group)
+{
+	switch (Group)
+	{
+	case 0: return m_strGroupResearch;
+	case 1: return m_strGroupBuild;
+	}
+	return m_strGroupSpend;
 }
 
 function UpdateButtons()
@@ -64,7 +95,7 @@ function UpdateButtons()
 	}
 }
 
-/// The next right: start and replace -> start only -> nothing -> start and replace (allowed <-> nothing without replacement).
+/// The next right: everything -> the first level -> nothing -> everything (allowed <-> nothing without levels).
 function OnRightClicked(UIButton Button)
 {
 	local int Idx;
@@ -80,7 +111,7 @@ static function int NextRight(string Category, int Right)
 {
 	if (Right == class'UR_Intents'.const.RIGHT_NONE)
 		return class'UR_Intents'.const.RIGHT_FULL;
-	if (Right == class'UR_Intents'.const.RIGHT_FULL && class'UR_Intents'.static.HasReplace(Category))
+	if (Right == class'UR_Intents'.const.RIGHT_FULL && class'UR_Intents'.static.HasLevels(Category))
 		return class'UR_Intents'.const.RIGHT_START;
 	return class'UR_Intents'.const.RIGHT_NONE;
 }
