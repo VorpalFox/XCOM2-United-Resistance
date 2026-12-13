@@ -3064,11 +3064,12 @@ function ClientAlertTick(XComPlayerController PC)
 		return;
 	if (!bCheckedAlertShown)
 	{
-		if (GetSpike().ClientAlertHostIds.Length == 0)
+		// the host test's own (AvengerLaunchTick 31): the pop-ups of our intents come and go before it (the host closes them)
+		Alert = UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert'));
+		if (GetSpike().ClientAlertHostIds.Length == 0 || Alert == none || Alert.eAlertName != 'eAlert_ForceUnderstrength')
 			return;
 		bCheckedAlertShown = true;
-		Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) != none,
-			"client avenger: the host's alert is shown here (" $ (UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) != none ? string(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName) : "none") $ ")");
+		Pass("client avenger: the host's alert is shown here (" $ Alert.eAlertName $ ")");
 		return;
 	}
 	if (UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none || !HostClosedOurCopy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')))
@@ -4260,7 +4261,7 @@ function AvengerClientTick(XComPlayerController PC)
 		foreach XComHQ.Facilities(Ref)
 		{
 			Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
-			if (Facility != none && Facility.GetBuildableUpgrades().Length > 0 && Facility.CanUpgrade())
+			if (Facility != none && Facility.CanUpgrade()) // (not .Length on a returned array: 0 there)
 			{
 				AvFacilityID = Facility.ObjectID;
 				break;
@@ -4273,9 +4274,9 @@ function AvengerClientTick(XComPlayerController PC)
 			{
 				Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
 				if (Facility != none && Facility.GetMyTemplate().Upgrades.Length > 0)
-					Found $= Facility.GetMyTemplateName() $ ":" $ Facility.Upgrades.Length $ "/" $ Facility.GetBuildableUpgrades().Length $ "/" $ Facility.CanUpgrade() $ " ";
+					Found $= Facility.GetMyTemplateName() $ ":" $ Facility.Upgrades.Length $ "/" $ Facility.CanUpgrade() $ " ";
 			}
-			Info("client avenger: no facility to upgrade, not tested (built/buildable/can: " $ Found $ ")");
+			Info("client avenger: no facility to upgrade, not tested (built/can: " $ Found $ ")");
 			AvClientStep = 61;
 			break;
 		}
@@ -4688,6 +4689,9 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 3)
 			return;
 		Customize = UICustomize(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize'));
+		// a host's pop-up over it (the listener does hidden screens once they get the focus back): once it is gone
+		if (Customize != none && PopupOver(PC, Customize, AvClientTime))
+			return;
 		if (Check(Customize != none, "client avenger: our soldier's customization opens"))
 		{
 			Check(class'UR_StrategyClientListener'.static.CountActiveControls(Customize, Found) > 0,
@@ -4749,6 +4753,9 @@ function AvengerClientTick(XComPlayerController PC)
 			}
 			return;
 		}
+		// a host's pop-up over the barracks: once it is gone, the list redrawn as it gets the focus back
+		if (BarracksFirstItem(PC) != none && PopupOver(PC, BarracksFirstItem(PC).Screen, AvClientTime))
+			return;
 		Pass("client avenger: the promotion of our soldier applied by the host (" $ AvNumAbilities $ " -> " $ Unit.m_SoldierProgressionAbilties.Length
 			$ " abilities), back after " $ int(Elapsed - AvClientTime) $ " s");
 		Check(GetSpike().NumScreenRefreshes > AvNumRefreshes && AvBarracksItem != none && BarracksFirstItem(PC) != none && BarracksFirstItem(PC) != AvBarracksItem,
@@ -5262,6 +5269,15 @@ static function bool SubmitPromotion(XComGameState_Unit Unit)
 }
 
 /// A pop-up the test may close (an alert, an overlay, a dialog).
+/// A screen of the host over this one (its alert, its mission window: their tests close them): true while it covers
+/// it, up to 20 s since Since.
+function bool PopupOver(XComPlayerController PC, UIScreen Screen, float Since)
+{
+	if (PC.Pres.ScreenStack.GetCurrentScreen() == Screen)
+		return false;
+	return Elapsed - Since < 20;
+}
+
 static function bool IsPopup(UIScreen Screen)
 {
 	return Screen != none && (class'UR_StrategyClientListener'.static.IsOverlayScreen(Screen) || UIDialogueBox(Screen) != none);
@@ -5532,7 +5548,8 @@ function AvengerLaunchTick()
 			Check(PC.Pres.UINarrative(XComNarrativeMoment(DynamicLoadObject(TEST_NARRATIVE, class'XComNarrativeMoment'))),
 				"avenger: we play a narrative moment (" $ TEST_NARRATIVE $ ")");
 		}
-		if (WaitTime < 190 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 140))
+		// (the player's 3.0 intents take about a minute more: research, market, rooms, staff before its soldiers)
+		if (WaitTime < 250 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 200))
 			return;
 		if (HostAvengerSince > 0 && !bAvChangesChecked)
 		{
