@@ -42,6 +42,11 @@
 //           room's CANCEL on the Avenger's grid, refunded; object: the room). A room's clearing goes with building
 //           (UIRoom's EXCAVATE; verb clear), its cancel with a construction's; removing a facility is a right of its own
 //           (the grid's REMOVE).
+//
+//           #16: engineers and scientists in the staff slots of facilities and rooms (the slot's drop-down list; object:
+//           the slot, data: the unit, "unit:ghost:ghost's slot:paired unit"). Picking a free one assigns it; picking one
+//           busy elsewhere moves it (the game empties its old slot), as does replacing a slot's unit, and emptying a
+//           slot unassigns: those are the other right. Soldiers' slots (training, psionics...) stay the host's (3.1).
 //---------------------------------------------------------------------------------------
 
 class UR_Intents extends Object;
@@ -62,13 +67,17 @@ const CAT_FACILITY_BUILD = "facilitybuild";     // a facility built in a room (U
 const CAT_FACILITY_UPGRADE = "facilityupgrade"; // a facility's upgrade (UIChooseUpgrade)
 const CAT_FACILITY_CANCEL = "facilitycancel";   // a facility's construction or a room's clearing cancelled (the grid's CANCEL)
 const CAT_FACILITY_REMOVE = "facilityremove";   // a facility removed (the grid's REMOVE; object: the facility)
+const CAT_STAFF_ASSIGN = "staffassign"; // a free engineer or scientist put in an empty slot
+const CAT_STAFF_MOVE = "staffmove";     // one taken out of a slot: emptied, replaced, or moved from another slot
+const VERB_ASSIGN = "assign";
+const VERB_UNASSIGN = "unassign";
 const VERB_CLEAR = "clear";           // a room cleared (CAT_FACILITY_BUILD; object: the room)
 const VERB_REMOVE = "remove";
 const VERB_START = "start";
 const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
 const VERB_MOVE_DOWN = "down";
 const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
-const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,build,marketbuy,marketsell,facilitybuild,facilityupgrade,facilitycancel,facilityremove"; // every category, in the order of the rights window
+const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,build,marketbuy,marketsell,facilitybuild,facilityupgrade,facilitycancel,facilityremove,staffassign,staffmove"; // every category, in the order of the rights window
 const RIGHT_NONE = 0;   // the players may not
 const RIGHT_START = 1;  // start, when nothing is in progress (not replace it)
 const RIGHT_FULL = 2;   // start and replace (the default)
@@ -87,6 +96,7 @@ const REASON_NO_REPLACE = "NoReplace";
 const REASON_NOT_AT_MARKET = "NotAtMarket";
 const REASON_NO_POWER = "NoPower";
 const REASON_ROOM_TAKEN = "RoomTaken";
+const REASON_CANNOT_MOVE = "CannotMove";
 
 var localized string m_strRefused;          // banner title of a refusal
 var localized string m_strCatResearch;      // the rights window's labels, by category
@@ -106,6 +116,12 @@ var localized string m_strCatFacilityBuild;
 var localized string m_strCatFacilityUpgrade;
 var localized string m_strCatFacilityCancel;
 var localized string m_strCatFacilityRemove;
+var localized string m_strCatStaffAssign;
+var localized string m_strCatStaffMove;
+var localized string m_strStaffAssigned;      // %PLAYER, %NAME
+var localized string m_strStaffMoved;         // %PLAYER, %NAME
+var localized string m_strStaffUnassigned;    // %PLAYER, %NAME
+var localized string m_strReasonCannotMove;
 var localized string m_strFacilityRemoved;    // %PLAYER, %NAME
 var localized string m_strRoomClearing;       // %PLAYER, %NAME: the room's feature
 var localized string m_strFacilityBuilt;      // %PLAYER, %NAME
@@ -188,6 +204,8 @@ static function string CategoryLabel(string Category)
 	case CAT_FACILITY_UPGRADE: return default.m_strCatFacilityUpgrade;
 	case CAT_FACILITY_CANCEL: return default.m_strCatFacilityCancel;
 	case CAT_FACILITY_REMOVE: return default.m_strCatFacilityRemove;
+	case CAT_STAFF_ASSIGN: return default.m_strCatStaffAssign;
+	case CAT_STAFF_MOVE: return default.m_strCatStaffMove;
 	}
 	return Category;
 }
@@ -353,6 +371,8 @@ static function string Run(string Category, string Verb, out int ObjectID, strin
 		return ClearRoom(ObjectID, Detail);
 	if (Category == CAT_FACILITY_REMOVE && Verb == VERB_REMOVE)
 		return RemoveFacility(ObjectID, Detail);
+	if ((Category == CAT_STAFF_ASSIGN || Category == CAT_STAFF_MOVE) && (Verb == VERB_ASSIGN || Verb == VERB_UNASSIGN))
+		return Staff(Verb, ObjectID, Data, Detail);
 	if (Verb != VERB_START)
 		return REASON_UNKNOWN;
 	switch (Category)
@@ -860,6 +880,64 @@ static function string RemoveFacility(out int FacilityID, out string Detail)
 	return "";
 }
 
+/// Host: an engineer or scientist in a slot, or a slot emptied, as the slot's list does it (UIStaffSlot.OnPersonnelSelected:
+/// XComGameState_StaffSlot.AssignStaffToSlot, EmptySlot). The right it needs is decided here, from the host's state: a
+/// unit taken out of a slot (emptied, replaced, moved) is CAT_STAFF_MOVE. ObjectID: the slot, then the unit (notice).
+static function string Staff(string Verb, out int SlotID, string Data, out string Detail)
+{
+	local XComGameState_StaffSlot Slot;
+	local XComGameState_Unit Unit;
+	local StaffUnitInfo UnitInfo;
+	local array<string> Parts;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotID));
+	if (Slot == none)
+		return REASON_UNKNOWN;
+	if (Slot.IsSoldierSlot() || Slot.IsLocked())
+		return REASON_NOT_AVAILABLE;
+	if (Verb == VERB_UNASSIGN)
+	{
+		Unit = Slot.GetAssignedStaff();
+		if (Unit == none)
+			return REASON_NOT_AVAILABLE;
+		Detail = Unit.GetFullName();
+		if (!IsAllowed(CAT_STAFF_MOVE))
+			return REASON_DENIED;
+		if (!Slot.CanBeEmptied())
+			return REASON_CANNOT_MOVE;
+		Slot.EmptySlot();
+		class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+		SlotID = Unit.ObjectID;
+		return "";
+	}
+	ParseStringIntoArray(Data, Parts, ":", false);
+	UnitInfo.UnitRef.ObjectID = Parts.Length > 0 ? int(Parts[0]) : 0;
+	UnitInfo.bGhostUnit = Parts.Length > 1 && Parts[1] == "1";
+	UnitInfo.GhostLocation.ObjectID = Parts.Length > 2 ? int(Parts[2]) : 0;
+	UnitInfo.PairUnitRef.ObjectID = Parts.Length > 3 ? int(Parts[3]) : 0;
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitInfo.UnitRef.ObjectID));
+	if (Unit == none)
+		return REASON_UNKNOWN;
+	Detail = Unit.GetFullName();
+	if (Slot.GetAssignedStaffRef().ObjectID == UnitInfo.UnitRef.ObjectID && !UnitInfo.bGhostUnit)
+		return REASON_ALREADY_CURRENT;
+	if (!Slot.ValidUnitForSlot(UnitInfo))
+		return REASON_NOT_AVAILABLE;
+	if (!IsAllowed(IsStaffMove(Slot, Unit, UnitInfo) ? CAT_STAFF_MOVE : CAT_STAFF_ASSIGN))
+		return REASON_DENIED;
+	if (!Slot.AssignStaffToSlot(UnitInfo))
+		return REASON_CANNOT_MOVE;
+	class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	SlotID = Unit.ObjectID;
+	return "";
+}
+
+/// A unit put in this slot takes someone out of a slot: itself from another one (or a ghost from its slot), or the slot's.
+static function bool IsStaffMove(XComGameState_StaffSlot Slot, XComGameState_Unit Unit, StaffUnitInfo UnitInfo)
+{
+	return Slot.IsSlotFilled() || UnitInfo.bGhostUnit || (Unit != none && Unit.StaffingSlot.ObjectID != 0);
+}
+
 static function int FindMarketPrice(XComGameState_BlackMarket Market, int ItemID)
 {
 	local int Idx;
@@ -922,6 +1000,8 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	case CAT_FACILITY_UPGRADE: Text = default.m_strFacilityUpgraded; break;
 	case CAT_FACILITY_CANCEL: Text = default.m_strFacilityCancelled; break;
 	case CAT_FACILITY_REMOVE: Text = default.m_strFacilityRemoved; break;
+	case CAT_STAFF_ASSIGN: Text = default.m_strStaffAssigned; break;
+	case CAT_STAFF_MOVE: Text = Verb == VERB_UNASSIGN ? default.m_strStaffUnassigned : default.m_strStaffMoved; break;
 	default: Text = "%PLAYER: " $ Category $ " " $ Verb $ " %NAME";
 	}
 	if (X2SpecialRoomFeatureTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))) != none)
@@ -960,6 +1040,7 @@ static function string ReasonText(string ReasonKey, string Detail)
 	case REASON_NOT_AT_MARKET: Text = default.m_strReasonNotAtMarket; break;
 	case REASON_NO_POWER: Text = default.m_strReasonNoPower; break;
 	case REASON_ROOM_TAKEN: Text = default.m_strReasonRoomTaken; break;
+	case REASON_CANNOT_MOVE: Text = default.m_strReasonCannotMove; break;
 	default: Text = ReasonKey;
 	}
 	return Repl(Text, "%NAME", Detail);

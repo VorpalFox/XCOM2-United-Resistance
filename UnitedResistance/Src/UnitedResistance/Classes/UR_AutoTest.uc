@@ -150,6 +150,10 @@ var float AvClientTime;
 var int HostIntentsSeen; // -FromAvenger host: the players' intents run here so far (their pop-ups closed)
 var float HostIntentTime; // AvengerLaunchTick: when the last player's intent was applied
 var int AvRoomID, AvRoomCancelSent, AvFacilityID, AvRoomNext; // AvengerClientTick: #15 (48 to 53)
+var int AvStaffSlotID; // AvengerClientTick: #16 (61 to 66), the slot staffed
+var StaffUnitInfo AvStaffUnit;
+var int AvStaffDone;
+var bool bAvStaffWantFilled;
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
 var int AvQueueMoved, AvQueueCancelled, AvQueueSupplies; // AvengerClientTick: the proving ground's queue (38 to 42)
@@ -3405,6 +3409,84 @@ function HostCheckReadyLock(UISquadSelect Squad)
 	Check(!NavHelp.bBackButton && NavHelp.m_arrButtonClickDelegates.Length == 0, "avenger: READY hides the squad screen's navigation help (back, strip, build)");
 }
 
+/// #16: a slot of engineers or scientists to test: empty, with a free unit for it (returned), else filled with a unit that
+/// can leave it (returned). 0 if none.
+function int FindStaffTestSlot(XComGameState_HeadquartersXCom XComHQ, out StaffUnitInfo UnitInfo, out int FacilityID)
+{
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_StaffSlot Slot;
+	local XComGameState_Unit Unit;
+	local array<StaffUnitInfo> Units;
+	local StaffUnitInfo Candidate;
+	local StateObjectReference Ref;
+	local int Idx, FilledID, FilledFacilityID;
+	local StaffUnitInfo FilledUnit;
+
+	foreach XComHQ.Facilities(Ref)
+	{
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		for (Idx = 0; Facility != none && Idx < Facility.StaffSlots.Length; ++Idx)
+		{
+			Slot = Facility.GetStaffSlot(Idx);
+			if (Slot == none || Slot.IsSoldierSlot() || Slot.IsLocked())
+				continue;
+			if (Slot.IsSlotFilled())
+			{
+				if (FilledID == 0 && !Slot.IsSlotFilledWithGhost() && Slot.CanBeEmptied() && Slot.GetAssignedStaff() != none)
+				{
+					FilledID = Slot.ObjectID;
+					FilledUnit.UnitRef = Slot.GetAssignedStaffRef();
+					FilledFacilityID = Facility.ObjectID;
+				}
+				continue;
+			}
+			Units = Slot.GetValidUnitsForSlot();
+			foreach Units(Candidate)
+			{
+				Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Candidate.UnitRef.ObjectID));
+				if (!Candidate.bGhostUnit && Unit != none && Unit.StaffingSlot.ObjectID == 0)
+				{
+					UnitInfo = Candidate;
+					FacilityID = Facility.ObjectID;
+					return Slot.ObjectID;
+				}
+			}
+		}
+	}
+	UnitInfo = FilledUnit;
+	FacilityID = FilledFacilityID;
+	return FilledID;
+}
+
+/// #16: the staff slots of the facility screen open (its container).
+function UIStaffContainer FindStaffContainer(XComPlayerController PC)
+{
+	local UIFacility Screen;
+
+	Screen = UIFacility(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility'));
+	return Screen != none ? Screen.m_kStaffSlotContainer : none;
+}
+
+/// #16: the list of a slot opened, as a click on it does (UIStaffSlot.HandleClick).
+function bool OpenStaffList(XComPlayerController PC, int SlotID)
+{
+	local UIStaffContainer Container;
+	local UIStaffSlot Slot;
+
+	Container = FindStaffContainer(PC);
+	if (Container == none)
+		return false;
+	foreach Container.StaffSlots(Slot)
+	{
+		if (Slot != none && Slot.StaffSlotRef.ObjectID == SlotID)
+		{
+			Container.ShowDropDown(Slot);
+			return Container.m_kPersonnelDropDown != none;
+		}
+	}
+	return false;
+}
+
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
 /// (XComGameState_MissionSite.SelectSquad, as a click on it), the squad screen's Launch button, then the Skyranger
 /// arrival screen's Confirm. The mission loads, then the usual flow (shared by itself, -CampaignEnd).
@@ -3424,6 +3506,8 @@ function AvengerClientTick(XComPlayerController PC)
 	local UIChooseUpgrade ChooseUpgrade;
 	local UIFacilityGrid Grid;
 	local UIRoom RoomScreen;
+	local XComGameState_StaffSlot StaffSlot;
+	local StaffUnitInfo EmptyStaff;
 	local UIEventQueue_ListItem QueueItem;
 	local XComGameState_Tech Tech;
 	local array<StateObjectReference> Available;
@@ -4047,7 +4131,7 @@ function AvengerClientTick(XComPlayerController PC)
 		if (AvFacilityID == 0)
 		{
 			Info("client avenger: no facility to upgrade, not tested");
-			AvClientStep = 2;
+			AvClientStep = 61;
 			break;
 		}
 		HQPres.UIFacilityUpgrade(Facility.GetReference());
@@ -4060,7 +4144,7 @@ function AvengerClientTick(XComPlayerController PC)
 		ChooseUpgrade = UIChooseUpgrade(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseUpgrade'));
 		if (!Check(ChooseUpgrade != none && class'UR_StrategyClientListener'.static.IsIntentScreen(ChooseUpgrade), "client avenger: a facility's upgrades open, active"))
 		{
-			AvClientStep = 2;
+			AvClientStep = 61;
 			break;
 		}
 		for (Idx = 0; Idx < ChooseUpgrade.m_List.ItemCount && UIListItemString(ChooseUpgrade.m_List.GetItem(Idx)).bDisabled; ++Idx);
@@ -4068,7 +4152,7 @@ function AvengerClientTick(XComPlayerController PC)
 		{
 			Info("client avenger: no upgrade we can afford, not tested");
 			ChooseUpgrade.CloseScreen();
-			AvClientStep = 2;
+			AvClientStep = 61;
 			break;
 		}
 		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(AvFacilityID));
@@ -4087,13 +4171,88 @@ function AvengerClientTick(XComPlayerController PC)
 			if (Elapsed - AvClientTime > 20)
 			{
 				Fail("client avenger: the host did not upgrade the facility within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
-				AvClientStep = 2;
+				AvClientStep = 61;
 			}
 			return;
 		}
 		Pass("client avenger: the host upgraded the facility after " $ int(Elapsed - AvClientTime) $ " s");
 		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		AvClientStep = 61;
+		AvClientTime = Elapsed;
+		break;
+	case 61:
+		// #16: an engineer or scientist put in a slot from the facility's list, and the slot emptied: a free one in an
+		// empty slot first, else a slot's own unit taken out then put back.
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		AvStaffSlotID = FindStaffTestSlot(XComHQ, AvStaffUnit, AvFacilityID);
+		if (AvStaffSlotID == 0)
+		{
+			Info("client avenger: no engineer or scientist slot to staff or empty, staffing not tested");
+			AvClientStep = 2;
+			break;
+		}
+		StaffSlot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvStaffSlotID));
+		bAvStaffWantFilled = !StaffSlot.IsSlotFilled();
+		AvStaffDone = 0;
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(AvFacilityID));
+		Facility.GetMyTemplate().SelectFacilityFn(Facility.GetReference(), true);
+		AvClientStep = 62;
+		AvClientTime = Elapsed;
+		break;
+	case 62:
+		if (Elapsed - AvClientTime < 3)
+			return;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		if (OpenStaffList(PC, AvStaffSlotID))
+		{
+			// the listener takes the list's choice within a poll
+			AvClientStep = 63;
+			AvClientTime = Elapsed;
+			break;
+		}
+		Info("client avenger: the facility's staff list did not open, the intent sent directly");
+		if (bAvStaffWantFilled)
+			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_STAFF_ASSIGN, class'UR_Intents'.const.VERB_ASSIGN, AvStaffSlotID, AvStaffUnit.UnitRef.ObjectID $ ":0:0:0");
+		else
+			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_STAFF_MOVE, class'UR_Intents'.const.VERB_UNASSIGN, AvStaffSlotID);
+		AvClientStep = 64;
+		AvClientTime = Elapsed;
+		break;
+	case 63:
+		if (Elapsed - AvClientTime < 1)
+			return;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		FindStaffContainer(PC).m_kPersonnelDropDown.onSelectedDelegate(bAvStaffWantFilled ? AvStaffUnit : EmptyStaff);
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: " $ (bAvStaffWantFilled ? "picking a free unit" : "emptying a slot") $ " in a slot's list sends an intent, nothing changed here (intents "
+			$ (GetSpike().NumIntentsSent - AvIntentSent) $ ", states " $ (`XCOMHISTORY.GetNumGameStates() - NumStates) $ ")");
+		AvClientStep = 64;
+		AvClientTime = Elapsed;
+		break;
+	case 64:
+		StaffSlot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvStaffSlotID));
+		if ((StaffSlot.GetAssignedStaffRef().ObjectID == AvStaffUnit.UnitRef.ObjectID) != bAvStaffWantFilled)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not " $ (bAvStaffWantFilled ? "staff" : "empty") $ " the slot within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 66;
+			}
+			return;
+		}
+		Pass("client avenger: the host " $ (bAvStaffWantFilled ? "put our unit in" : "emptied") $ " the slot after " $ int(Elapsed - AvClientTime) $ " s");
+		bAvStaffWantFilled = !bAvStaffWantFilled;
+		AvStaffDone += 1;
+		AvClientStep = AvStaffDone < 2 ? 62 : 66;
+		AvClientTime = Elapsed - 2;
+		break;
+	case 66:
+		// back to the grid
+		for (Idx = 0; Idx < 4 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility').CloseScreen();
 		AvClientStep = 2;
 		AvClientTime = Elapsed;
 		break;

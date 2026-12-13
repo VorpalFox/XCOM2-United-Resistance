@@ -39,6 +39,7 @@ var float LastPollTime; // Poll: every screen has its timer, the work done once 
 var name FilledSquadScreen; // host: the squad screen whose slots were given to their players (FillSlotsWithOwners)
 var string PendingIntentCategory; // client: a project confirmed while another runs, waiting for the switch window (OnSwitchConfirmed)
 var int PendingIntentID;
+var int PendingStaffSlotID; // client: the slot whose drop-down list is ours (HookStaffLists)
 
 
 static function bool IsStrategyClient()
@@ -192,6 +193,10 @@ function ApplyTo(UIScreen Screen)
 		return;
 	if (UIFacility_ProvingGround(Screen) != none)
 		HookProvingQueue(UIFacility_ProvingGround(Screen));
+	if (UIFacility(Screen) != none)
+		HookStaffList(UIFacility(Screen).m_kStaffSlotContainer);
+	if (UIRoom(Screen) != none)
+		HookStaffList(UIRoom(Screen).m_kStaffSlotContainer);
 	if (UIRoom(Screen) != none && UIRoom(Screen).ExcavateButton != none && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD)
 		&& UIRoom(Screen).ExcavateButton.OnClickedDelegate != OnExcavateClicked)
 		UIRoom(Screen).ExcavateButton.OnClickedDelegate = OnExcavateClicked;
@@ -881,7 +886,7 @@ static function bool IsRefreshable(UIScreen Screen)
 {
 	return UIArmory(Screen) != none || UIAfterAction(Screen) != none || UIRecruitSoldiers(Screen) != none || UIPersonnel(Screen) != none
 		|| UIBlackMarket_Sell(Screen) != none
-		|| UIFacilityGrid(Screen) != none || UIFacility(Screen) != none
+		|| UIFacilityGrid(Screen) != none || UIFacility(Screen) != none || UIRoom(Screen) != none
 		|| (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
 			|| UIInventory_Storage(Screen) != none));
 }
@@ -950,6 +955,12 @@ static function bool RefreshScreen(UIScreen Screen)
 	else if (UIFacility(Screen) != none)
 	{
 		UIFacility(Screen).RealizeStaffSlots();
+		RefreshStaffList(UIFacility(Screen).m_kStaffSlotContainer);
+	}
+	else if (UIRoom(Screen) != none)
+	{
+		UIRoom(Screen).RealizeStaffSlots(); // its engineers (#16)
+		RefreshStaffList(UIRoom(Screen).m_kStaffSlotContainer);
 	}
 	else
 	{
@@ -958,6 +969,13 @@ static function bool RefreshScreen(UIScreen Screen)
 	if (List != none && Selected >= 0 && Selected < List.ItemCount)
 		List.SetSelectedIndex(Selected);
 	return true;
+}
+
+/// #16: the slots' list, open, redrawn (another player's staffing changed who is free).
+static function RefreshStaffList(UIStaffContainer Container)
+{
+	if (Container != none && Container.m_kPersonnelDropDown != none && Container.m_kPersonnelDropDown.bIsVisible)
+		Container.m_kPersonnelDropDown.UpdateData();
 }
 
 /// A screen marked stale while hidden (RefreshOpenScreens) redrawn as it gets the focus back.
@@ -1094,6 +1112,9 @@ function DisableControls(UIPanel Panel, int Depth)
 			}
 			continue;
 		}
+		// #16: the engineers' and scientists' slots and their list (HookStaffLists)
+		if ((UIStaffSlot(Child) != none && IsStaffableSlot(UIStaffSlot(Child).StaffSlotRef.ObjectID)) || (UIPersonnel_DropDown(Child) != none && IsStaffingAllowed()))
+			continue;
 		if (UIStaffSlot(Child) != none || UIStrategyPolicy_Card(Child) != none || UIArmory_LoadoutItem(Child) != none
 			|| UIArmory_PromotionItem(Child) != none)
 		{
@@ -1487,6 +1508,75 @@ function OnRemoveFacilityConfirmed(name eAction)
 {
 	if (eAction == 'eUIAction_Accept')
 		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_REMOVE, class'UR_Intents'.const.VERB_REMOVE, PendingIntentID);
+}
+
+/// #16: staffing allowed at all (either right).
+static function bool IsStaffingAllowed()
+{
+	return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_STAFF_ASSIGN) || class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_STAFF_MOVE);
+}
+
+/// #16: a slot of engineers or scientists (not soldiers': 3.1), staffing allowed.
+static function bool IsStaffableSlot(int SlotID)
+{
+	local XComGameState_StaffSlot Slot;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotID));
+	return Slot != none && !Slot.IsSoldierSlot() && IsStaffingAllowed();
+}
+
+/// #16: the slots' drop-down list (UIStaffContainer.ShowDropDown points it to the slot clicked): its choice is ours.
+function HookStaffList(UIStaffContainer Container)
+{
+	if (Container == none || Container.m_kPersonnelDropDown == none)
+		return;
+	if (Container.m_kPersonnelDropDown.onSelectedDelegate != OnStaffPicked)
+		Container.m_kPersonnelDropDown.onSelectedDelegate = OnStaffPicked;
+	PendingStaffSlotID = Container.m_kPersonnelDropDown.SlotRef.ObjectID;
+}
+
+/// #16: a unit picked in a slot's list (in place of UIStaffSlot.OnPersonnelSelected): "empty" unassigns; a free unit in
+/// an empty slot is assigned; else someone leaves a slot (moved, replaced): the other right.
+function OnStaffPicked(StaffUnitInfo UnitInfo)
+{
+	local XComGameState_StaffSlot Slot;
+	local XComGameState_Unit Unit;
+	local string Category;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(PendingStaffSlotID));
+	if (Slot == none || Slot.IsSoldierSlot())
+		return;
+	if (UnitInfo.UnitRef.ObjectID == 0)
+	{
+		if (!Slot.IsSlotFilled())
+			return;
+		if (!class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_STAFF_MOVE))
+		{
+			ShowStaffRefusal();
+			return;
+		}
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Remove");
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_STAFF_MOVE, class'UR_Intents'.const.VERB_UNASSIGN, Slot.ObjectID);
+		return;
+	}
+	if (Slot.GetAssignedStaffRef().ObjectID == UnitInfo.UnitRef.ObjectID && !UnitInfo.bGhostUnit)
+		return;
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitInfo.UnitRef.ObjectID));
+	Category = class'UR_Intents'.static.IsStaffMove(Slot, Unit, UnitInfo) ? class'UR_Intents'.const.CAT_STAFF_MOVE : class'UR_Intents'.const.CAT_STAFF_ASSIGN;
+	if (!class'UR_Intents'.static.IsAllowed(Category))
+	{
+		ShowStaffRefusal();
+		return;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Assign");
+	class'UR_Intents'.static.Send(Category, class'UR_Intents'.const.VERB_ASSIGN, Slot.ObjectID,
+		UnitInfo.UnitRef.ObjectID $ ":" $ (UnitInfo.bGhostUnit ? "1" : "0") $ ":" $ UnitInfo.GhostLocation.ObjectID $ ":" $ UnitInfo.PairUnitRef.ObjectID);
+}
+
+static function ShowStaffRefusal()
+{
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+	class'UR_Intents'.static.Banner(class'UR_Intents'.default.m_strRefused, class'UR_Intents'.static.ReasonText(class'UR_Intents'.const.REASON_DENIED, ""), eUIState_Bad);
 }
 
 /// #15: a room's EXCAVATE (UIRoom.StartExcavation), as an intent; the screen closes as the game's does.
