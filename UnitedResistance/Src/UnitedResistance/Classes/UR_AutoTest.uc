@@ -135,6 +135,9 @@ var float GeoscapeSeenTime, GeoscapeLeftTime;
 var int GeoscapeTimesBefore;
 var bool bAvGeoscapeWaitChecked, bCheckedJoin; // the host's time waited; the client's join button
 var float JoinSeenTime;
+var bool bHostIntentSetup;      // -FromAvenger, host: what the players' intents need, set up (HostSetupIntentTargets)
+var int HostSpendStep;           // -FromAvenger, host: spending supplies denied after the player's recruit, then allowed again
+var int HostRecruitsAtSetup, HostRefusedAtDeny;
 var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the geoscape (G1)
 var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then closed
 var bool bAvMissionWindowShown, bAvMissionWindowClosed; // -FromAvenger, host: a mission window on the geoscape (G2)
@@ -156,6 +159,7 @@ var int AvStaffDone;
 var bool bAvStaffWantFilled;
 var int AvRecruitID; // AvengerClientTick: #105 (67 to 69, once the rest is done)
 var bool bAvRecruitTested;
+var int AvMarketCount, AvSaleItemID, AvSupplies; // AvengerClientTick: the black market (70 to 73)
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
 var int AvQueueMoved, AvQueueCancelled, AvQueueSupplies; // AvengerClientTick: the proving ground's queue (38 to 42)
@@ -3460,6 +3464,27 @@ function int FindStaffTestSlot(XComGameState_HeadquartersXCom XComHQ, out StaffU
 	return FilledID;
 }
 
+/// An item of our inventory the black market buys (its prices), 0 if none.
+function int FindSellableItem()
+{
+	local XComGameState_BlackMarket Market;
+	local XComGameState_Item Item;
+	local StateObjectReference Ref;
+	local int Idx;
+
+	Market = class'UIUtilities_Strategy'.static.GetBlackMarket();
+	foreach class'UIUtilities_Strategy'.static.GetXComHQ().Inventory(Ref)
+	{
+		Item = XComGameState_Item(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		for (Idx = 0; Item != none && Idx < Market.BuyPrices.Length; ++Idx)
+		{
+			if (Market.BuyPrices[Idx].ItemRef.ObjectID == Item.ObjectID && Item.Quantity > 0)
+				return Item.ObjectID;
+		}
+	}
+	return 0;
+}
+
 /// #16: the staff slots of the facility screen open (its container).
 function UIStaffContainer FindStaffContainer(XComPlayerController PC)
 {
@@ -3511,6 +3536,7 @@ function AvengerClientTick(XComPlayerController PC)
 	local XComGameState_StaffSlot StaffSlot;
 	local StaffUnitInfo EmptyStaff;
 	local UIRecruitSoldiers RecruitScreen;
+	local UIBlackMarket_Buy MarketBuy;
 	local UIEventQueue_ListItem QueueItem;
 	local XComGameState_Tech Tech;
 	local array<StateObjectReference> Available;
@@ -3904,8 +3930,10 @@ function AvengerClientTick(XComPlayerController PC)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
 		if (class'UR_Intents'.static.OpenMarketHere() != none)
 		{
-			Info("client avenger: the Avenger is at the open black market, its refusal not tested");
-			AvClientStep = 2;
+			// (the host set it up: HostSetupIntentTargets) a purchase from its screen, then a sale
+			HQPres.UIBlackMarketBuy();
+			AvClientStep = 70;
+			AvClientTime = Elapsed;
 			break;
 		}
 		AvNumRefused = GetSpike().NumIntentsRefused;
@@ -3927,6 +3955,106 @@ function AvengerClientTick(XComPlayerController PC)
 			"client avenger: buying at the black market away from it is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
 		AvClientStep = 48;
 		AvClientTime = Elapsed;
+		break;
+	case 70:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		MarketBuy = UIBlackMarket_Buy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket_Buy'));
+		if (!Check(MarketBuy != none && class'UR_StrategyClientListener'.static.IsIntentScreen(MarketBuy), "client avenger: the black market's purchases open, active"))
+		{
+			AvClientStep = 48;
+			break;
+		}
+		AvMarketCount = class'UIUtilities_Strategy'.static.GetBlackMarket().GetForSaleList().Length;
+		for (Idx = 0; Idx < MarketBuy.arrItems.Length && !MarketBuy.CanAffordItem(Idx); ++Idx);
+		if (Idx >= MarketBuy.arrItems.Length)
+		{
+			Info("client avenger: nothing at the black market we can afford (" $ MarketBuy.arrItems.Length $ "), purchase not tested");
+			MarketBuy.CloseScreen();
+			AvClientStep = 72;
+			break;
+		}
+		AvIntentSent = GetSpike().NumIntentsSent;
+		MarketBuy.List.OnItemDoubleClicked(MarketBuy.List, Idx);
+		// the game's window first, accepted like its button
+		if (PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'))
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1, "client avenger: a purchase at the black market asks first, then sends an intent");
+		AvClientStep = 71;
+		AvClientTime = Elapsed;
+		break;
+	case 71:
+		if (class'UIUtilities_Strategy'.static.GetBlackMarket().GetForSaleList().Length >= AvMarketCount)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not sell us the black market's item within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 72;
+			}
+			return;
+		}
+		Pass("client avenger: the host bought our black market item after " $ int(Elapsed - AvClientTime) $ " s");
+		MarketBuy = UIBlackMarket_Buy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket_Buy'));
+		if (MarketBuy != none)
+			MarketBuy.CloseScreen();
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		AvClientStep = 72;
+		AvClientTime = Elapsed;
+		break;
+	case 72:
+		// a sale: one of the first item the market buys
+		if (Elapsed - AvClientTime < 1)
+			return;
+		AvSaleItemID = FindSellableItem();
+		if (AvSaleItemID == 0)
+		{
+			Info("client avenger: nothing the black market buys in our inventory, sale not tested");
+			AvClientStep = 48;
+			break;
+		}
+		AvSupplies = class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies();
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_MARKET_SELL, class'UR_Intents'.const.VERB_START, 0, AvSaleItemID $ ":1");
+		AvClientStep = 73;
+		AvClientTime = Elapsed;
+		break;
+	case 73:
+		if (class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies() <= AvSupplies)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not sell our item within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 48;
+			}
+			return;
+		}
+		Pass("client avenger: the host sold our item at the black market after " $ int(Elapsed - AvClientTime) $ " s (supplies "
+			$ AvSupplies $ " -> " $ class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies() $ ")");
+		AvClientStep = 48;
+		AvClientTime = Elapsed;
+		break;
+	case 74:
+		// spending supplies denied by the host once we recruited (HostSpendingTick): our build refused, the reason said
+		if (class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_SPEND_SUPPLIES))
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not deny spending supplies within 20 s");
+				AvClientStep = AV_CLIENT_DONE;
+			}
+			return;
+		}
+		AvNumRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_BUILD, class'UR_Intents'.const.VERB_START, 0, "BattleScanner");
+		AvClientStep = 75;
+		AvClientTime = Elapsed;
+		break;
+	case 75:
+		if (GetSpike().NumIntentsRefused == AvNumRefused && Elapsed - AvClientTime < 15)
+			return;
+		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_NO_SPEND_SUPPLIES,
+			"client avenger: spending supplies denied, our build is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+		AvClientStep = AV_CLIENT_DONE;
 		break;
 	case 48:
 		// #15: a facility built in a free room (its screen), its construction cancelled (the grid's CANCEL), an upgrade.
@@ -4140,7 +4268,14 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		if (AvFacilityID == 0)
 		{
-			Info("client avenger: no facility to upgrade, not tested");
+			Found = "";
+			foreach XComHQ.Facilities(Ref)
+			{
+				Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+				if (Facility != none && Facility.GetMyTemplate().Upgrades.Length > 0)
+					Found $= Facility.GetMyTemplateName() $ ":" $ Facility.Upgrades.Length $ "/" $ Facility.GetBuildableUpgrades().Length $ "/" $ Facility.CanUpgrade() $ " ";
+			}
+			Info("client avenger: no facility to upgrade, not tested (built/buildable/can: " $ Found $ ")");
 			AvClientStep = 61;
 			break;
 		}
@@ -4317,7 +4452,7 @@ function AvengerClientTick(XComPlayerController PC)
 		RecruitScreen = UIRecruitSoldiers(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRecruitSoldiers'));
 		if (RecruitScreen != none)
 			RecruitScreen.CloseScreen();
-		AvClientStep = AV_CLIENT_DONE;
+		AvClientStep = 74;
 		AvClientTime = Elapsed;
 		break;
 	case 2:
@@ -5211,6 +5346,126 @@ static function int CountCloseButtons(UIPanel Panel, optional int Depth)
 	return Count;
 }
 
+/// -FromAvenger, host: what the players' intents need and the test save lacks (3.0): resources, an item to research,
+/// a free room and one to clear (facilities removed, the second given rubble), an upgrade to build again, the Avenger at
+/// the open black market.
+function HostSetupIntentTargets()
+{
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_BlackMarket Market;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_HeadquartersRoom Room;
+	local XComGameState_Item Item;
+	local X2ItemTemplate ItemTemplate;
+	local XComGameState_FacilityUpgrade Upgrade;
+	local StateObjectReference Ref;
+	local array<int> Removable;
+	local string Detail, UpgradeName;
+	local int UpgradeFacilityID;
+	local int Idx, FreeRoomID;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	HostRecruitsAtSetup = class'UIUtilities_Strategy'.static.GetResistanceHQ().Recruits.Length;
+	// 1) two facilities removed (the game's way, staff out first), not those that give power
+	foreach XComHQ.Facilities(Ref)
+	{
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		// (not those the other tests use)
+		if (Facility != none && Facility.CanRemove() && Facility.GetPowerOutput() <= 0 && Removable.Length < 2
+			&& Facility.GetMyTemplateName() != 'ProvingGround' && Facility.GetMyTemplateName() != 'ShadowChamber'
+			&& Facility.GetMyTemplateName() != 'OfficerTrainingSchool')
+			Removable.AddItem(Facility.ObjectID);
+	}
+	for (Idx = 0; Idx < Removable.Length; ++Idx)
+	{
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Removable[Idx]));
+		Room = Facility.GetRoom();
+		if (class'UR_Intents'.static.RemoveFacility(Removable[Idx], Detail) == "" && Idx == 1)
+			FreeRoomID = Room.ObjectID;
+	}
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: intent targets");
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+	// 2) resources
+	XComHQ.AddResource(NewGameState, 'Supplies', 3000);
+	XComHQ.AddResource(NewGameState, 'Intel', 500);
+	XComHQ.AddResource(NewGameState, 'AlienAlloy', 200);
+	XComHQ.AddResource(NewGameState, 'EleriumDust', 200);
+	XComHQ.AddResource(NewGameState, 'EleriumCore', 5);
+	// 3) an ADVENT datapad: its research available
+	ItemTemplate = class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate('AdventDatapad');
+	if (ItemTemplate != none)
+	{
+		Item = ItemTemplate.CreateInstanceFromTemplate(NewGameState);
+		XComHQ.PutItemInInventory(NewGameState, Item);
+	}
+	// 4) the second free room: rubble to clear
+	if (FreeRoomID != 0)
+	{
+		Room = XComGameState_HeadquartersRoom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersRoom', FreeRoomID));
+		Room.SpecialFeature = 'SpecialRoomFeature_AlienDebris';
+		Room.ConstructionBlocked = true;
+		Room.bSpecialRoomFeatureCleared = false;
+	}
+	// 5) a facility's last upgrade taken back: buildable again
+	foreach XComHQ.Facilities(Ref)
+	{
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (Facility == none || Facility.Upgrades.Length == 0 || Facility.CanUpgrade())
+			continue;
+		Upgrade = XComGameState_FacilityUpgrade(`XCOMHISTORY.GetGameStateForObjectID(Facility.Upgrades[Facility.Upgrades.Length - 1].ObjectID));
+		if (Upgrade != none && !Upgrade.GetMyTemplate().bHidden && XComHQ.MeetsEnoughRequirementsToBeVisible(Upgrade.GetMyTemplate().Requirements))
+		{
+			Facility = XComGameState_FacilityXCom(NewGameState.ModifyStateObject(class'XComGameState_FacilityXCom', Facility.ObjectID));
+			Facility.Upgrades.Remove(Facility.Upgrades.Length - 1, 1);
+			UpgradeName = string(Upgrade.GetMyTemplateName());
+			UpgradeFacilityID = Facility.ObjectID;
+			break;
+		}
+	}
+	// 6) the Avenger at the open black market
+	Market = class'UIUtilities_Strategy'.static.GetBlackMarket();
+	if (Market != none)
+	{
+		Market = XComGameState_BlackMarket(NewGameState.ModifyStateObject(class'XComGameState_BlackMarket', Market.ObjectID));
+		Market.OpenBlackMarket(NewGameState);
+		Market.bNeedsOpenPopup = false;
+		if (Market.ForSaleItems.Length == 0)
+			Market.ResetBlackMarketGoods(NewGameState);
+		XComHQ.CurrentLocation = Market.GetReference();
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	Info("avenger: set up for the players' intents: " $ Removable.Length $ " facility(ies) removed, room to clear " $ FreeRoomID
+		$ ", upgrade taken back " $ (UpgradeName != "" ? UpgradeName : "none") $ " (buildable: "
+		$ (UpgradeFacilityID != 0 && XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(UpgradeFacilityID)).CanUpgrade()) $ ")"
+		$ ", black market open here " $ (class'UR_Intents'.static.OpenMarketHere() != none) $ ", research(es) available "
+		$ class'UIUtilities_Strategy'.static.GetXComHQ().GetAvailableTechsForResearch().Length);
+}
+
+/// -FromAvenger, host: once the player has recruited (its last test), spending supplies is denied; its build refused,
+/// allowed again (the settings back as they were).
+function HostSpendingTick()
+{
+	switch (HostSpendStep)
+	{
+	case 0:
+		if (!bHostIntentSetup || class'UIUtilities_Strategy'.static.GetResistanceHQ().Recruits.Length >= HostRecruitsAtSetup)
+			return;
+		HostRefusedAtDeny = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.SetRight(class'UR_Intents'.const.CAT_SPEND_SUPPLIES, class'UR_Intents'.const.RIGHT_NONE);
+		Info("avenger: the player recruited: spending supplies denied");
+		HostSpendStep = 1;
+		return;
+	case 1:
+		if (GetSpike().NumIntentsRefused == HostRefusedAtDeny)
+			return;
+		class'UR_Intents'.static.SetRight(class'UR_Intents'.const.CAT_SPEND_SUPPLIES, class'UR_Intents'.const.RIGHT_FULL);
+		Check(class'UR_Settings'.default.IntentRights == "", "avenger: spending supplies allowed again once the player's build was refused");
+		HostSpendStep = 2;
+		return;
+	}
+}
+
 function AvengerLaunchTick()
 {
 	local XComPlayerController PC;
@@ -5221,6 +5476,13 @@ function AvengerLaunchTick()
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	HostBondTick(PC);
+	// (once the host's Avenger runs: its states would not be added while it loads)
+	if (!bHostIntentSetup && AvStep == 0 && WaitTime > 4 && `HQPRES != none && `HQPRES.m_kAvengerHUD != none)
+	{
+		bHostIntentSetup = true;
+		HostSetupIntentTargets();
+	}
+	HostSpendingTick();
 	// A player's project may raise its pop-up here (an instant proving ground project: the item received): closed like
 	// the host would, so that it does not cover the screens this test opens.
 	// (within a few seconds of the intent: an intent without pop-up must not close the alerts that come later)
@@ -5381,7 +5643,8 @@ function AvengerLaunchTick()
 		return;
 	case 31:
 		// An alert (G1, UR_AlertSync): shown here, then closed: the player sees it, then sees it close.
-		if (!bAvAlertShown && WaitTime > 2)
+		// (not within the seconds a player's intent closes the alerts here: its pop-up, above)
+		if (!bAvAlertShown && WaitTime > 2 && PC.WorldInfo.RealTimeSeconds - HostIntentTime >= 5)
 		{
 			bAvAlertShown = true;
 			Info("avenger: the host gets an alert (force understrength)");
