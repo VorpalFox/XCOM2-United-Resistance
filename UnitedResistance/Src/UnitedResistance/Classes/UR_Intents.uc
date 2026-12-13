@@ -1283,13 +1283,43 @@ static function string ReasonText(string ReasonKey, string Detail)
 /// The game's strategy banner (top of the screen, a few seconds).
 static function Banner(string Text, string Subtitle, EUIState State)
 {
-	local XComPresentationLayerBase Pres;
+	local UIEventNotices Notices;
 
-	Pres = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()) != none
-		? XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres : none;
-	if (Pres == none || Pres.m_kEventNotices == none)
-		return;
-	Pres.NotifyBanner(Text, "", Subtitle, "", State);
+	Notices = EventNotices();
+	if (Notices != none)
+		Notices.NotifyBanner(Text, "", Subtitle, "", State);
+}
+
+static function UIEventNotices EventNotices()
+{
+	local XComPlayerController PC;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return (PC != none && PC.Pres != none) ? PC.Pres.m_kEventNotices : none;
+}
+
+/// Every frame in strategy (UR_StrategyMarker): the banners age on any screen. The game ages them only on the Avenger's
+/// grid and the Geoscape: elsewhere they stayed, hidden, and the next banner showed them all again, for good.
+static function AgeNotices(float DeltaTime)
+{
+	local UIEventNotices Notices;
+	local int Idx, NumBefore;
+
+	Notices = EventNotices();
+	if (Notices == none || Notices.Notices.Length == 0 || (Notices.IsInState('Active') && Notices.bIsVisible))
+		return; // (none, or the game's own Tick ages them)
+	NumBefore = Notices.Notices.Length;
+	for (Idx = Notices.Notices.Length - 1; Idx >= 0; --Idx)
+	{
+		Notices.Notices[Idx].DisplayTime += DeltaTime;
+		if (Notices.Notices[Idx].DisplayTime <= Notices.Notices[Idx].MaxDisplayTime)
+			continue;
+		if (Notices.Notices[Idx].ListItem != none)
+			Notices.Notices[Idx].ListItem.Remove();
+		Notices.Notices.Remove(Idx, 1);
+	}
+	if (Notices.Notices.Length != NumBefore && Notices.bIsVisible)
+		Notices.UpdateEventNotices();
 }
 
 /// A project's name in this game's language.

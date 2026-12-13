@@ -124,6 +124,7 @@ var int NumIntentsRefused, NumIntentsApplied; // client: our intents the host re
 var string LastIntentRefusal;         // client: the reason key of the host's last refusal (automated test)
 var int LastIntentObjectID;           // host: the object of the last intent run (automated test: the last one wins)
 var int NumHostNotices;               // client: notices of the host's own actions received (automated test)
+var UR_MarketShortcut MarketShortcut; // the black market in the Avenger's Command shortcuts (GetMarketShortcut)
 var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
@@ -1160,6 +1161,14 @@ const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged b
 
 /// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
 /// then UR_LoadStrategy); later changes go to the players on it as partial histories.
+/// The black market entry of the Avenger's shortcuts (created once).
+function UR_MarketShortcut GetMarketShortcut()
+{
+	if (MarketShortcut == none)
+		MarketShortcut = new class'UR_MarketShortcut';
+	return MarketShortcut;
+}
+
 /// Host: the notices of its own actions (created once).
 function UR_HostNotices GetHostNotices()
 {

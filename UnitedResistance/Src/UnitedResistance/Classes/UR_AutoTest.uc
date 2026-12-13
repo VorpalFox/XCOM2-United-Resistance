@@ -174,6 +174,7 @@ var float AvConcTime;
 var int AvConcAnswers, AvConcRefused, AvConcNotices;
 var bool bAvConcSent;
 var int AvConcHostNotices;
+const NOTICE_TEST = "URTEST notice";
 var int AvMarketCount, AvSaleItemID, AvSupplies; // AvengerClientTick: the black market (70 to 73)
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
@@ -3588,6 +3589,22 @@ function AvengerClientTick(XComPlayerController PC)
 			return;
 		Check(class'UR_StrategyClientListener'.static.LineShows(class'UR_StrategyClientListener'.default.m_strReadOnly),
 			"client avenger: the screen says the Avenger is the host's, view only (" $ class'UR_StrategyClientListener'.static.LineDesc() $ ")");
+		// Banners shown while a screen is open (the game stops ageing them there): they still go away.
+		HQPres.m_kEventNotices.Deactivate();
+		class'UR_Intents'.static.Banner(NOTICE_TEST $ " 1", "", eUIState_Normal);
+		class'UR_Intents'.static.Banner(NOTICE_TEST $ " 2", "", eUIState_Normal);
+		AvClientStep = 90;
+		AvClientTime = Elapsed;
+		break;
+	case 90:
+		if (Elapsed - AvClientTime < 12)
+			return;
+		Check(CountTestNotices(HQPres) == 0, "client avenger: banners shown on a screen go away on their own ("
+			$ CountTestNotices(HQPres) $ " left after 12 s)");
+		class'UR_Intents'.static.Banner(NOTICE_TEST $ " 3", "", eUIState_Normal);
+		Check(CountTestNotices(HQPres) == 1, "client avenger: a new banner does not bring the old ones back ("
+			$ CountTestNotices(HQPres) $ " shown)");
+		HQPres.m_kEventNotices.Activate();
 		HQPres.UIChooseResearch(true);
 		AvClientStep = 1;
 		AvClientTime = Elapsed;
@@ -4015,9 +4032,14 @@ function AvengerClientTick(XComPlayerController PC)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
 		if (class'UR_Intents'.static.OpenMarketHere() != none)
 		{
-			// (the host set it up: HostSetupIntentTargets) a purchase from its screen, then a sale
-			HQPres.UIBlackMarketBuy();
-			AvClientStep = 70;
+			// (the host set it up: HostSetupIntentTargets) the market from the Command shortcuts, then a purchase, a sale
+			Idx = GetSpike().GetMarketShortcut().EntryIndex();
+			if (Check(Idx != INDEX_NONE, "client avenger: the black market is in the Command shortcuts while the Avenger is there"))
+			{
+				HQPres.m_kAvengerHUD.Shortcuts.CurrentCategory = eUIAvengerShortcutCat_CommandersQuarters;
+				HQPres.m_kAvengerHUD.Shortcuts.OnListItemCallback(HQPres.m_kAvengerHUD.Shortcuts.List, Idx);
+			}
+			AvClientStep = 76;
 			AvClientTime = Elapsed;
 			break;
 		}
@@ -4039,6 +4061,16 @@ function AvengerClientTick(XComPlayerController PC)
 		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_NOT_AT_MARKET,
 			"client avenger: buying at the black market away from it is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
 		AvClientStep = 48;
+		AvClientTime = Elapsed;
+		break;
+	case 76:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') != none, "client avenger: the Command shortcut opens the black market");
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket').CloseScreen();
+		HQPres.UIBlackMarketBuy();
+		AvClientStep = 70;
 		AvClientTime = Elapsed;
 		break;
 	case 70:
@@ -5461,6 +5493,70 @@ function HostSetupIntentTargets()
 	HostRecruitsAtSetup = class'UIUtilities_Strategy'.static.GetResistanceHQ().Recruits.Length;
 	ClearConcMarkers();
 	Info("avenger: set up for the players' intents: " $ PrepareIntentTargets(NumClients >= 2 ? 4 : 0));
+}
+
+static function int CountTestNotices(XComPresentationLayerBase Pres)
+{
+	local int Idx, Count;
+
+	for (Idx = 0; Idx < Pres.m_kEventNotices.Notices.Length; ++Idx)
+	{
+		if (InStr(Pres.m_kEventNotices.Notices[Idx].DisplayString, NOTICE_TEST) != INDEX_NONE)
+			++Count;
+	}
+	return Count;
+}
+
+/// Host on its Avenger, URTestSetup only (an early campaign tested by hand): engineers and scientists for the staff, the
+/// researches the proving ground and the training center need (their construction then possible).
+static function string PrepareEarlyCampaign()
+{
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Unit;
+	local XComGameState_Tech Tech;
+	local X2FacilityTemplate Template;
+	local array<name> Facilities, Needed;
+	local name FacilityName, TechName;
+	local int Idx;
+	local string Done;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR URTestSetup: early campaign");
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+	// 1) two engineers, two scientists
+	for (Idx = 0; Idx < 4; ++Idx)
+	{
+		Unit = class'X2StrategyElement_DefaultRewards'.static.CreatePersonnelUnit(NewGameState, Idx < 2 ? 'Engineer' : 'Scientist', '');
+		XComHQ.AddToCrew(NewGameState, Unit);
+	}
+	// 2) the researches these facilities need, done
+	Facilities.AddItem('ProvingGround');
+	Facilities.AddItem('OfficerTrainingSchool');
+	foreach Facilities(FacilityName)
+	{
+		Template = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(FacilityName));
+		if (Template == none)
+			continue;
+		foreach Template.Requirements.RequiredTechs(TechName)
+		{
+			if (!XComHQ.IsTechResearched(TechName) && Needed.Find(TechName) == INDEX_NONE)
+				Needed.AddItem(TechName);
+		}
+	}
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Tech', Tech)
+	{
+		if (Needed.Find(Tech.GetMyTemplateName()) == INDEX_NONE)
+			continue;
+		Tech = XComGameState_Tech(NewGameState.ModifyStateObject(class'XComGameState_Tech', Tech.ObjectID));
+		Tech.TimesResearched = 1;
+		XComHQ.TechsResearched.AddItem(Tech.GetReference());
+		Done $= (Done == "" ? "" : ", ") $ Tech.GetMyTemplateName();
+	}
+	XComHQ.HandlePowerOrStaffingChange(NewGameState);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	return "2 engineers and 2 scientists hired, researches done for the proving ground and the training center: "
+		$ (Done != "" ? Done : "none needed");
 }
 
 /// Host on its Avenger: what the players' intents need on a late campaign (the autotest's save, URTestSetup): resources,
