@@ -25,8 +25,7 @@ const WARNING_DURATION = 3.0;
 const START_DELAY = 5.0;  // seconds on the map before controls are touched (a client crashed when it was done while the Avenger loaded)
 const MAX_DEPTH = 40;    // the panels' tree is walked through ChildPanels (only real children: ParentPanel; a walk without it crashed the game)
 
-var localized string m_strReadOnly;   // the line on every screen
-var localized string m_strHostOnly;   // the warning after an action, and the greyed entries' tooltip
+var localized string m_strHostOnly;   // the warning after an action (banner), and the greyed entries' tooltip
 var localized string m_strGiveTo;     // host, soldier detail: "%PLAYER" (the soldier's player; a click gives it to the next)
 var localized string m_strLegend;     // soldier lists: the colours' legend title
 var localized string m_strOtherPlayer; // a soldier of another player (greyed in the picker)
@@ -145,7 +144,6 @@ function ApplyTo(UIScreen Screen)
 
 	if (Screen == none || !Screen.bIsInited)
 		return;
-	ShowLine(Screen);
 	UpdateJoinButton(Screen);
 	if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < START_DELAY)
 		return; // the map is still starting
@@ -197,9 +195,6 @@ function ApplyTo(UIScreen Screen)
 		HookStaffList(UIFacility(Screen).m_kStaffSlotContainer);
 	if (UIRoom(Screen) != none)
 		HookStaffList(UIRoom(Screen).m_kStaffSlotContainer);
-	if (UIRoom(Screen) != none && UIRoom(Screen).ExcavateButton != none && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD)
-		&& UIRoom(Screen).ExcavateButton.OnClickedDelegate != OnExcavateClicked)
-		UIRoom(Screen).ExcavateButton.OnClickedDelegate = OnExcavateClicked;
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
@@ -651,10 +646,10 @@ static function UIListItemString GiveEntry(UIArmory_MainMenu Screen)
 	return none;
 }
 
-/// Our own panels on the game's screens (the line, the geoscape line, READY, CLOSE): left as they are.
+/// Our own panels on the game's screens (the geoscape line, READY, CLOSE): left as they are.
 static function bool IsOurPanel(UIPanel Panel)
 {
-	return Panel.MCName == 'UR_ReadOnlyLine' || Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_ReadyButton'
+	return Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_ReadyButton'
 		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_ReadyBG' || Panel.MCName == 'UR_DismissButton';
 }
 
@@ -1079,7 +1074,7 @@ function DisableControls(UIPanel Panel, int Depth)
 		if (Child == none || Child.ParentPanel != Panel || !Child.bIsInited || UINavigationHelp(Child) != none || UIAvengerShortcuts(Child) != none
 			|| IsOurPanel(Child) || UIScrollbar(Child) != none)
 			continue;
-		// #15: a room's EXCAVATE (OnExcavateClicked)
+		// #15: a room's EXCAVATE (UR_UIRoom)
 		if (UIRoom(Child.Screen) != none && Child == UIRoom(Child.Screen).ExcavateButton && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD))
 			continue;
 		// 3.0 (#13): the proving ground's "start a project" button opens its project screen (an intent screen).
@@ -1582,19 +1577,6 @@ static function ShowStaffRefusal()
 }
 
 /// #15: a room's EXCAVATE (UIRoom.StartExcavation), as an intent; the screen closes as the game's does.
-function OnExcavateClicked(UIButton Button)
-{
-	local UIRoom Screen;
-
-	Screen = UIRoom(Button.Screen);
-	if (Screen == none)
-		return;
-	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuSelect");
-	if (Screen.GetRoom().GetClearRoomProject() == none)
-		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_CLEAR, Screen.RoomRef.ObjectID);
-	Screen.CloseScreen();
-}
-
 function OnCancelConstructionConfirmed(name eAction)
 {
 	if (eAction == 'eUIAction_Accept')
@@ -1785,22 +1767,25 @@ static function int QueuedProjectID(int ItemIndex)
 	return Facility.BuildQueue[ItemIndex].ObjectID;
 }
 
-/// The player tried an action reserved to the host: the line shows the warning for a while. (Only explicit clicks
-/// warn: the game also submits changes by itself, e.g. while loading, blocked silently by UR_StrategyClientRuleset.)
+/// The player tried an action reserved to the host: the game's banner says so (once per WARNING_DURATION). (Only
+/// explicit clicks warn: the game also submits changes by itself, e.g. while loading, blocked silently by
+/// UR_StrategyClientRuleset.)
 static function ShowHostOnlyWarning()
 {
-	local XComPlayerController PC;
+	local UR_NetSpike Spike;
+	local float Now;
 
-	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
-	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().StrategyWarningUntil
-		= class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds + WARNING_DURATION;
-	if (PC != none && PC.Pres != none && PC.Pres.ScreenStack.GetCurrentScreen() != none)
-		ShowLine(PC.Pres.ScreenStack.GetCurrentScreen());
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (Now < Spike.StrategyWarningUntil)
+		return;
+	Spike.StrategyWarningUntil = Now + WARNING_DURATION;
+	class'UR_Intents'.static.Banner(default.m_strHostOnly, "", eUIState_Bad);
 	class'UR_Log'.static.Add("StrategyClient: action reserved to the host (warning shown)");
 }
 
-/// The line "waiting for the launch" under the read-only line, on the geoscape once the squad left (the host confirms it).
+/// The line "waiting for the launch" at the top, on the geoscape once the squad left (the host confirms it).
 function UpdateJoinButton(UIScreen Screen)
 {
 	local UIText Line;
@@ -1817,7 +1802,7 @@ function UpdateJoinButton(UIScreen Screen)
 			return;
 		Line = Screen.Spawn(class'UIText', Screen).InitText('UR_JoinGeoscape');
 		Line.AnchorTopCenter();
-		Line.SetPosition(-400, 34);
+		Line.SetPosition(-400, 4);
 		Line.SetWidth(800);
 	}
 	// the mission launched, us on the geoscape: the host confirms the mission (playtest 4). (Where the host is: UR_PlayerPlaces.)
@@ -1835,76 +1820,9 @@ static function HideOurLines(UIScreen Screen)
 {
 	local UIPanel Line;
 
-	Line = class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_ReadOnlyLine');
-	if (Line != none && Line.bIsVisible)
-		Line.Hide();
 	Line = class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_JoinGeoscape');
 	if (Line != none && Line.bIsVisible)
 		Line.Hide();
-}
-
-/// The line at the top of the screen (created once per screen, its text updated).
-static function ShowLine(UIScreen Screen)
-{
-	local UIText Line;
-	local string NewText;
-	local bool bWarning;
-
-	Line = UIText(class'UR_PlayerPlaces'.static.DirectChild(Screen, 'UR_ReadOnlyLine'));
-	// Only on the top screen: the screens below often stay visible (measured: two lines over each other in the armory).
-	if (Screen.Movie != none && Screen.Movie.Pres != none && Screen != Screen.Movie.Pres.ScreenStack.GetCurrentScreen())
-	{
-		if (Line != none)
-			Line.Hide();
-		return;
-	}
-	// (3.0: a screen whose actions the host allows is not view only; the host's refusals show in the game's banner)
-	if (IsIntentScreen(Screen))
-	{
-		if (Line != none)
-			Line.Hide();
-		return;
-	}
-	if (Line == none)
-	{
-		Line = Screen.Spawn(class'UIText', Screen).InitText('UR_ReadOnlyLine');
-		Line.AnchorTopCenter();
-		Line.SetPosition(-400, 4);
-		Line.SetWidth(800);
-	}
-	bWarning = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().StrategyWarningUntil;
-	NewText = class'UIUtilities_Text'.static.GetColoredText(bWarning ? default.m_strHostOnly : default.m_strReadOnly,
-		bWarning ? eUIState_Bad : eUIState_Warning, 20);
-	Line.SetCenteredText(NewText); // only sent to the movie when it changed (UIText.SetHtmlText)
-	Line.Show();
-}
-
-/// (automated test) How the line of the current screen looks.
-static function string LineDesc()
-{
-	local XComPlayerController PC;
-	local UIText Line;
-	local UIScreen Screen;
-
-	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
-	Screen = (PC != none && PC.Pres != none) ? PC.Pres.ScreenStack.GetCurrentScreen() : none;
-	if (Screen == none)
-		return "no screen";
-	Line = UIText(Screen.GetChildByName('UR_ReadOnlyLine', false));
-	return Screen.Class.Name $ ": " $ (Line == none ? "no line" : "visible=" $ Line.bIsVisible $ " text=" $ Line.HtmlText);
-}
-
-/// (automated test) The line of the current screen shows this text.
-static function bool LineShows(string Text)
-{
-	local XComPlayerController PC;
-	local UIText Line;
-
-	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
-	if (PC == none || PC.Pres == none || PC.Pres.ScreenStack.GetCurrentScreen() == none)
-		return false;
-	Line = UIText(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_ReadOnlyLine', false));
-	return Line != none && Line.bIsVisible && InStr(Line.HtmlText, Text) != INDEX_NONE;
 }
 
 defaultproperties

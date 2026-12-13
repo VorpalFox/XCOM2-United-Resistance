@@ -95,8 +95,8 @@ const VERB_START = "start";
 const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
 const VERB_MOVE_DOWN = "down";
 const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
-const ALL_CATEGORIES = "research,shadow,provingground,facilitybuild,facilityremove,staffassign,spendsupplies,spendmaterials,spendintel,marketsell"; // every category with its own right, in the order of the rights window
-const RIGHTS_GROUPS = "0,0,0,1,1,1,2,2,2,2"; // the rights window's group of each one: research and development, construction and staff, spending
+const ALL_CATEGORIES = "research,shadow,provingground,facilitybuild,staffassign,spendsupplies,spendmaterials,spendintel,marketsell"; // every category with its own right, in the order of the rights window
+const RIGHTS_GROUPS = "0,0,0,1,1,2,2,2,2"; // the rights window's group of each one: research and development, construction and staff, spending
 const RIGHT_NONE = 0;   // the players may not
 const RIGHT_START = 1;  // the first level: start (research: when nothing is in progress; proving ground: and reorder;
                         // facilities: build and clear; staff: put a free one in an empty slot)
@@ -216,7 +216,10 @@ static function bool IsAllowed(string Category)
 	// the second level of a category's right
 	case CAT_PROVING_CANCEL:
 		return RightOf(CAT_PROVING) >= RIGHT_FULL;
+	// building and clearing include cancelling them; everything adds removing a facility
 	case CAT_FACILITY_CANCEL:
+		return RightOf(CAT_FACILITY_BUILD) >= RIGHT_START;
+	case CAT_FACILITY_REMOVE:
 		return RightOf(CAT_FACILITY_BUILD) >= RIGHT_FULL;
 	case CAT_STAFF_MOVE:
 		return RightOf(CAT_STAFF_ASSIGN) >= RIGHT_FULL;

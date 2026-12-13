@@ -3587,8 +3587,6 @@ function AvengerClientTick(XComPlayerController PC)
 	case 0:
 		if (Elapsed - AvClientTime < 8 || HQPres.IsBusy())
 			return;
-		Check(class'UR_StrategyClientListener'.static.LineShows(class'UR_StrategyClientListener'.default.m_strReadOnly),
-			"client avenger: the screen says the Avenger is the host's, view only (" $ class'UR_StrategyClientListener'.static.LineDesc() $ ")");
 		// Banners shown while a screen is open (the game stops ageing them there): they still go away.
 		HQPres.m_kEventNotices.Deactivate();
 		class'UR_Intents'.static.Banner(NOTICE_TEST $ " 1", "", eUIState_Normal);
@@ -3619,8 +3617,7 @@ function AvengerClientTick(XComPlayerController PC)
 			break;
 		}
 		// 3.0 (#12, #13): research is allowed by default: the screen is active, its confirmation an intent (UR_Intents).
-		Check(class'UR_StrategyClientListener'.static.IsIntentScreen(Research) && !class'UR_StrategyClientListener'.static.LineShows(class'UR_StrategyClientListener'.default.m_strReadOnly),
-			"client avenger: the research screen is active (allowed by the host), without the view-only line");
+		Check(class'UR_StrategyClientListener'.static.IsIntentScreen(Research), "client avenger: the research screen is active (allowed by the host)");
 		if (GetSpike().LocalSlot > 1)
 		{
 			Info("client avenger: starting a research is player 2's test (we are player " $ (GetSpike().LocalSlot + 1) $ ")");
@@ -4324,6 +4321,17 @@ function AvengerClientTick(XComPlayerController PC)
 		RoomScreen = UIRoom(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRoom'));
 		AvIntentSent = GetSpike().NumIntentsSent;
 		NumStates = `XCOMHISTORY.GetNumGameStates();
+		// the game's way (playtest): an engineer put in the room, then the room left: "begin excavation?" accepted
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(AvRoomID));
+		Unit = RoomEngineer(AvRoomID);
+		if (RoomScreen != none && Room.GetBuildSlot(0) != none && Unit != none)
+		{
+			AvStaffSlotID = Room.GetBuildSlot(0).ObjectID;
+			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_STAFF_ASSIGN, class'UR_Intents'.const.VERB_ASSIGN, AvStaffSlotID, Unit.ObjectID $ ":0:0:0");
+			AvClientStep = 77;
+			AvClientTime = Elapsed;
+			break;
+		}
 		if (RoomScreen != none && RoomScreen.ExcavateButton != none)
 		{
 			RoomScreen.ExcavateButton.OnClickedDelegate(RoomScreen.ExcavateButton);
@@ -4337,6 +4345,49 @@ function AvengerClientTick(XComPlayerController PC)
 				RoomScreen.CloseScreen();
 			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_CLEAR, AvRoomID);
 		}
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'); ++Idx)
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnCancel();
+		AvRoomNext = 59;
+		AvRoomCancelSent = 0;
+		AvClientStep = 50;
+		AvClientTime = Elapsed;
+		break;
+	case 77:
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(AvRoomID));
+		if (!Room.GetBuildSlot(0).IsSlotFilled())
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not put our engineer in the room to clear within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 59;
+			}
+			return;
+		}
+		RoomScreen = UIRoom(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRoom'));
+		if (RoomScreen == none)
+		{
+			Fail("client avenger: the room's screen closed while staffing it");
+			AvClientStep = 59;
+			break;
+		}
+		RoomScreen.RealizeStaffSlots();
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		RoomScreen.CloseScreen(); // the room left staffed: the game asks first
+		Check(PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox') && UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).ShowingDialog(),
+			"client avenger: leaving the staffed room asks to begin the excavation");
+		if (PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'))
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: BEGIN EXCAVATION sends an intent, nothing changed here");
+		AvClientStep = 78;
+		AvClientTime = Elapsed;
+		break;
+	case 78:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRoom') == none && !PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'),
+			"client avenger: the room is left, no window asks again (current " $ PC.Pres.ScreenStack.GetCurrentScreen().Class.Name $ ")");
 		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'); ++Idx)
 			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnCancel();
 		AvRoomNext = 59;
@@ -5039,8 +5090,15 @@ function CheckRightsWindow()
 	local UIButton Button;
 	local UR_UIIntentRights Window;
 	local string Seen;
-	local int Idx, Research, Proving;
+	local int Idx, Research, Proving, Construction;
 
+	// (the rights a manual test left: the defaults tested)
+	if (class'UR_Settings'.default.IntentRights != "")
+	{
+		Info("host: the rights kept from before ('" $ class'UR_Settings'.default.IntentRights $ "') put back to everything allowed");
+		class'UR_Settings'.static.SetIntentRights("");
+		class'UR_Intents'.static.SendRights();
+	}
 	Button = class'UR_ShellListener'.static.FindBoxButton('UR_RightsButton');
 	if (!Check(Button != none, "host: the box has a RIGHTS button once hosting"))
 		return;
@@ -5059,6 +5117,22 @@ function CheckRightsWindow()
 		&& Window.GetChildByName('UR_RightsGroup2', false) != none, "host: the lines in three groups, each under its title");
 	Research = Window.Categories.Find(class'UR_Intents'.const.CAT_RESEARCH);
 	Proving = Window.Categories.Find(class'UR_Intents'.const.CAT_PROVING);
+	Construction = Window.Categories.Find(class'UR_Intents'.const.CAT_FACILITY_BUILD);
+	Check(Window.Categories.Find(class'UR_Intents'.const.CAT_FACILITY_REMOVE) == INDEX_NONE && Construction != INDEX_NONE,
+		"host: construction is one line (removing a facility is its last level)");
+	if (Construction != INDEX_NONE)
+	{
+		Button = UIButton(Window.GetChildByName(name("UR_Right" $ Construction), false));
+		Button.OnClickedDelegate(Button);
+		Check(class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD) && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_CANCEL)
+			&& !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_REMOVE),
+			"host: construction: one click, build, clear and cancel, not remove (" $ Button.Text $ ")");
+		Button.OnClickedDelegate(Button);
+		Check(!class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD) && !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_CANCEL),
+			"host: construction: two clicks, not allowed (" $ Button.Text $ ")");
+		Button.OnClickedDelegate(Button);
+		Check(class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_REMOVE), "host: construction: three clicks, everything again");
+	}
 	if (Research != INDEX_NONE)
 	{
 		Button = UIButton(Window.GetChildByName(name("UR_Right" $ Research), false));
@@ -5493,6 +5567,27 @@ function HostSetupIntentTargets()
 	HostRecruitsAtSetup = class'UIUtilities_Strategy'.static.GetResistanceHQ().Recruits.Length;
 	ClearConcMarkers();
 	Info("avenger: set up for the players' intents: " $ PrepareIntentTargets(NumClients >= 2 ? 4 : 0));
+}
+
+/// An engineer for the room to clear: a free one, else one in another slot that can be emptied (moved); none if none.
+static function XComGameState_Unit RoomEngineer(int RoomID)
+{
+	local XComGameState_Unit Unit, Busy;
+	local StateObjectReference Ref;
+	local XComGameState_StaffSlot Slot;
+
+	foreach class'UIUtilities_Strategy'.static.GetXComHQ().Crew(Ref)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (Unit == none || !Unit.IsEngineer() || !Unit.IsAlive())
+			continue;
+		if (Unit.StaffingSlot.ObjectID == 0)
+			return Unit;
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Unit.StaffingSlot.ObjectID));
+		if (Busy == none && Slot != none && Slot.CanBeEmptied() && Slot.Room.ObjectID != RoomID)
+			Busy = Unit;
+	}
+	return Busy;
 }
 
 static function int CountTestNotices(XComPresentationLayerBase Pres)
