@@ -768,6 +768,15 @@ function DisableMapItems(UIPanel Panel, int Depth)
 				Child.DisableMouseHit();
 			continue;
 		}
+		// the black market's icon in the bar, the Avenger landed at the open market: opens its screen (playtest)
+		if (UIStrategyMap_MissionIcon(Child) != none && XComGameState_BlackMarket(UIStrategyMap_MissionIcon(Child).ScanSite) != none
+			&& class'UR_Intents'.static.OpenMarketHere() != none)
+		{
+			if (Child.bIsInited && Child.bHitTestDisabled)
+				Child.EnableMouseHit();
+			UIStrategyMap_MissionIcon(Child).OnClickedDelegate = OnMarketClicked;
+			continue;
+		}
 		// the places, and the mission icons of the geoscape's bar (playtest 4: a click on one started a flight here,
 		// blocked, the map stayed in flight mode)
 		if (UIStrategyMapItem(Child) != none || UIStrategyMap_MissionIcon(Child) != none)
@@ -955,6 +964,7 @@ static function bool RefreshScreen(UIScreen Screen)
 	else if (UIRoom(Screen) != none)
 	{
 		UIRoom(Screen).RealizeStaffSlots(); // its engineers (#16)
+		UIRoom(Screen).UpdateData(); // EXCAVATE enabled once an engineer is in (playtest)
 		RefreshStaffList(UIRoom(Screen).m_kStaffSlotContainer);
 	}
 	else

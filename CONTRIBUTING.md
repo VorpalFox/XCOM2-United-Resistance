@@ -23,7 +23,7 @@ New to XCOM 2 modding? The r/xcom2mods guide [Making your first mod](https://www
   - `URHost [port]`, `URJoin "address" [port]`, `URLeave`;
   - `URStatus`: the connection state;
   - `URUnits`: soldiers, owners, control;
-  - `URTestSetup` (host, on the Avenger): makes a campaign ready to test the players' actions by hand. It hires two engineers and two scientists, completes the researches the proving ground and the training center need, and, like the autotest, gives resources, frees one room and puts rubble in another, takes back an upgrade, makes four researches and a Shadow Chamber project available again, and moves the Avenger to the open black market. It changes only the game in progress; save to keep it. `save_UR_Test_Geoscape`, the `-FromAvenger` save, suits it.
+  - `URTestSetup` (host, on the Avenger): makes a campaign ready to test the players' actions by hand. It hires two engineers and two scientists, completes the researches the proving ground and the guerrilla school need, adds the power these and the training center take, and, like the autotest, gives resources, frees one room and puts rubble in another, takes back an upgrade, makes four researches and a Shadow Chamber project available again, and moves the Avenger to the open black market. It changes only the game in progress; save to keep it. `save_UR_Test_Geoscape`, the `-FromAvenger` save, suits it.
 
   The address takes quotes: the console cuts an IP address without quotes at the first dot.
 

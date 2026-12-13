@@ -84,6 +84,16 @@ static function HostTick(UR_NetSpike Spike)
 		Alert = UIAlert(Pres.ScreenStack.Screens[Idx]);
 		if (Alert == none || Alert.bIsRemoved || IsPersonalAlert(Alert.eAlertName))
 			continue;
+		// a unit put in a slot: the intent's notice says it to everyone, the game's window closed (playtest)
+		if (IsStaffAlert(Alert.eAlertName))
+		{
+			if (Alert.bIsInited)
+			{
+				class'UR_Log'.static.Add("AlertSync: the staff window " $ Alert.eAlertName $ " closed (the notice says it)");
+				Alert.CloseScreen();
+			}
+			continue;
+		}
 		Id = string(Alert.Name);
 		Open.AddItem(Id);
 		if (Spike.HostAlertIds.Find(Id) != INDEX_NONE)
@@ -136,6 +146,12 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 
 /// A soldier's promotion (new class, rank, training done): it concerns the player who promoted it, not shared (playtest 3:
 /// each player sees its own, on its own soldiers).
+/// The game's window after a unit is put in a slot (XComGameState_StaffSlot.FillSlot): not opened in a co-op session.
+static function bool IsStaffAlert(name AlertName)
+{
+	return AlertName == 'eAlert_StaffSlotFilled' || AlertName == 'eAlert_ClearRoomSlotFilled' || AlertName == 'eAlert_BuildSlotFilled';
+}
+
 static function bool IsPersonalAlert(name AlertName)
 {
 	return AlertName == 'eAlert_ClassEarned' || AlertName == 'eAlert_SoldierPromoted' || AlertName == 'eAlert_TrainingComplete'

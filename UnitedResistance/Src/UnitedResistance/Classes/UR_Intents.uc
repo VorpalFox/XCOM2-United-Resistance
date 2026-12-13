@@ -60,7 +60,7 @@
 class UR_Intents extends Object;
 
 const NOTICE_TITLE_SIZE = 18;    // the notice banner's sentence (the game fits a long one down to about this)
-const NOTICE_NAME_SIZE = 26;     // its second line: what the player started
+const NOTICE_NAME_SIZE = 30;     // its second line: what the player started
 const NOTICE_REPLACED_SIZE = 18; // after it: what it replaced (the line takes no break)
 const CMD_INTENT = "UR_Intent";              // C -> H (slot): string category, string verb, int object, string data
 const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail
@@ -763,8 +763,38 @@ static function string BuyFromMarket(int RewardID, out string Detail)
 		return REASON_NOT_AVAILABLE;
 	if (!class'UIUtilities_Strategy'.static.GetXComHQ().CanAffordCommodity(ForSale[Idx]))
 		return REASON_CANNOT_AFFORD;
+	Detail = CostData(ForSale[Idx]); // (the notice: its price)
 	Market.BuyBlackMarketItem(RewardRef);
 	return "";
+}
+
+/// A black market reward's price, for the notice: "resource:quantity,..." (named in each player's language).
+static function string CostData(Commodity Item)
+{
+	local StrategyCost Cost;
+	local string Data;
+	local int Idx;
+
+	Cost = class'XComGameState_HeadquartersXCom'.static.GetScaledStrategyCost(Item.Cost, Item.CostScalars, Item.DiscountPercent);
+	for (Idx = 0; Idx < Cost.ResourceCosts.Length; ++Idx)
+		Data $= (Data == "" ? "" : ",") $ Cost.ResourceCosts[Idx].ItemTemplateName $ ":" $ Cost.ResourceCosts[Idx].Quantity;
+	return Data;
+}
+
+/// "25 Intel, 10 Supplies" from CostData.
+static function string CostText(string Data)
+{
+	local array<string> Entries;
+	local X2ItemTemplate Template;
+	local string Entry, Text;
+
+	ParseStringIntoArray(Data, Entries, ",", true);
+	foreach Entries(Entry)
+	{
+		Template = class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Left(Entry, InStr(Entry, ":"))));
+		Text $= (Text == "" ? "" : ", ") $ Mid(Entry, InStr(Entry, ":") + 1) @ (Template != none ? Template.GetItemFriendlyName() : Left(Entry, InStr(Entry, ":")));
+	}
+	return Text;
 }
 
 /// Host: items sold to the black market at its prices (UIBlackMarket_Sell.OnConfirmButtonClicked). Detail: the supplies received.
@@ -1250,6 +1280,8 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	if (Category == CAT_MARKET_SELL)
 		Subtitle = Repl(default.m_strSoldAmount, "%NAME", Subtitle);
 	Replaced = ReplacedID > 0 ? Repl(default.m_strReplaces, "%NAME", ObjectName(ReplacedID)) : "";
+	if (Category == CAT_MARKET_BUY && Detail != "")
+		Replaced = CostText(Detail); // its price, under the name
 	class'UR_Log'.static.Add("Intents: notice '" $ Text $ "': '" $ Subtitle $ "'" $ (Replaced != "" ? " " $ Replaced : ""));
 	Banner("<font size='" $ NOTICE_TITLE_SIZE $ "'>" $ Text $ "</font>", (Subtitle != "" ? "<font size='" $ NOTICE_NAME_SIZE $ "'>" $ Subtitle $ "</font>" : "")
 		$ (Replaced != "" ? (Subtitle != "" ? "  " : "") $ "<font size='" $ NOTICE_REPLACED_SIZE $ "'>" $ Replaced $ "</font>" : ""), eUIState_Normal);
@@ -1289,8 +1321,12 @@ static function Banner(string Text, string Subtitle, EUIState State)
 	local UIEventNotices Notices;
 
 	Notices = EventNotices();
-	if (Notices != none)
-		Notices.NotifyBanner(Text, "", Subtitle, "", State);
+	if (Notices == none)
+		return;
+	// above any screen (the black market's covered the banners: playtest)
+	if (Notices.Movie != none && Notices.Movie.HighestDepthScreens.Find(Notices) == INDEX_NONE)
+		Notices.Movie.InsertHighestDepthScreen(Notices);
+	Notices.NotifyBanner(Text, "", Subtitle, "", State);
 }
 
 static function UIEventNotices EventNotices()

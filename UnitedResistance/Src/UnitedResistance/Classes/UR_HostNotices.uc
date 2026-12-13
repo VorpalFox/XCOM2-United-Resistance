@@ -4,7 +4,7 @@
 //           intents (UR_Intents.SendHostNotice). The host's screens call the game directly: its changes are found in the
 //           history, compared with what it held before (a research or Shadow Chamber project started, a proving ground
 //           project, a construction or a room's clearing started or cancelled, a facility removed or upgraded, staff
-//           assigned, moved or taken out, a recruit, a black market purchase). The players' intents take their own
+//           assigned, moved or taken out, a recruit, a black market purchase or sale). The players' intents take their own
 //           notice: the state is read again after each one (Refresh).
 //  NOTE:    what the game does alone (a project finished, the black market's new goods) is not the host's: only the
 //           changes above, in the direction a player's action takes them, are told.
@@ -31,6 +31,8 @@ var array<int> FacilityIDs, UpgradeCounts;
 var array<int> SlotIDs, SlotUnits;     // the staff slots (not the soldiers'), their unit
 var array<int> RecruitIDs;
 var array<int> MarketIDs;              // the black market's rewards for sale
+var array<string> MarketCosts;         // their price (UR_Intents.CostData)
+var int Supplies;
 
 /// Every frame on the host's Avenger: a new state in the history, compared with what was held.
 function Tick()
@@ -78,13 +80,18 @@ function Refresh()
 	for (Idx = 0; ResHQ != none && Idx < ResHQ.Recruits.Length; ++Idx)
 		RecruitIDs.AddItem(ResHQ.Recruits[Idx].ObjectID);
 	MarketIDs.Length = 0;
+	MarketCosts.Length = 0;
 	Market = class'UIUtilities_Strategy'.static.GetBlackMarket();
 	if (Market != none && Market.bIsOpen)
 	{
 		ForSale = Market.GetForSaleList();
 		for (Idx = 0; Idx < ForSale.Length; ++Idx)
+		{
 			MarketIDs.AddItem(ForSale[Idx].RewardRef.ObjectID);
+			MarketCosts.AddItem(class'UR_Intents'.static.CostData(ForSale[Idx]));
+		}
 	}
+	Supplies = XComHQ.GetSupplies();
 	bRead = true;
 }
 
@@ -180,10 +187,27 @@ function TellChanges()
 			for (Idx = 0; Idx < MarketIDs.Length; ++Idx)
 			{
 				if (NewIDs.Find(MarketIDs[Idx]) == INDEX_NONE)
-					Tell(class'UR_Intents'.const.CAT_MARKET_BUY, class'UR_Intents'.const.VERB_START, MarketIDs[Idx], 0, "");
+					Tell(class'UR_Intents'.const.CAT_MARKET_BUY, class'UR_Intents'.const.VERB_START, MarketIDs[Idx], 0, MarketCosts[Idx]);
 			}
 		}
 	}
+	// 8) a sale to the black market (UIBlackMarket_Sell's "Trading Post Exchange"): the supplies received, all at once
+	if (Market != none && Market.bIsOpen && XComHQ.GetSupplies() > Supplies && HasNewState("Trading Post Exchange"))
+		Tell(class'UR_Intents'.const.CAT_MARKET_SELL, class'UR_Intents'.const.VERB_START, 0, 0, string(XComHQ.GetSupplies() - Supplies));
+}
+
+/// A state of that name in the history since the last read.
+function bool HasNewState(string ChangeInfo)
+{
+	local int Idx;
+
+	for (Idx = NumStates; Idx < `XCOMHISTORY.GetNumGameStates(); ++Idx)
+	{
+		if (XComGameStateContext_ChangeContainer(`XCOMHISTORY.GetGameStateFromHistory(Idx).GetContext()) != none
+			&& XComGameStateContext_ChangeContainer(`XCOMHISTORY.GetGameStateFromHistory(Idx).GetContext()).ChangeInfo == ChangeInfo)
+			return true;
+	}
+	return false;
 }
 
 function Tell(string Category, string Verb, int ObjectID, int ReplacedID, string Detail)
