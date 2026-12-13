@@ -38,6 +38,9 @@
 #                    with the host and closed freely); the host picks an ordinary mission on the geoscape (adds one if
 #                    there is none), opens the squad screen, prepares the players' soldiers, everybody presses READY,
 #                    the mission is shared; then as -CampaignEnd.
+#                    With -Clients 2, first concurrency rounds: both players send conflicting intents at the same
+#                    moment (two researches, the host's and a player's, one engineer or one slot, one black market
+#                    item, one free room); the host's rules hold and every history ends the same.
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP

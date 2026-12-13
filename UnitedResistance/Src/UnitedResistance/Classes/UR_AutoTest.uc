@@ -75,6 +75,9 @@ const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
 const AV_CLIENT_DONE = 99;
+const CONC_ROUNDS = 5;     // -FromAvenger with 2 clients: the concurrency rounds (HostConcurrencyTick, ClientConcurrencyTick)
+const CONC_GO = "urtest";  // a round's start, in the host's rights (not a category): every client sees it at once
+const CONC_OK = "urtestok"; // a round's result on the host (ConcValue): the clients' histories must give the same
 const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
 
 var bool bChecked;
@@ -159,6 +162,17 @@ var int AvStaffDone;
 var bool bAvStaffWantFilled;
 var int AvRecruitID; // AvengerClientTick: #105 (67 to 69, once the rest is done)
 var bool bAvRecruitTested;
+var int ConcStep, ConcRound;     // -FromAvenger with 2 clients, host: the concurrency rounds (ConcStep -1: done)
+var float ConcTime;
+var int ConcDone, ConcApplied, ConcRefused, ConcResource, ConcForSale, ConcPrice; // host: the counters before a round
+var int ConcTechA, ConcTechB, ConcHostTech, ConcEngID, ConcEngID2, ConcRoomID; // both: the round's targets (ConcTargets)
+var array<int> ConcSlots;
+var name ConcFacility;
+var int ConcRewardID;
+var int AvConcRound, AvConcPhase; // client: the concurrency round, its phase (ClientConcurrencyTick)
+var float AvConcTime;
+var int AvConcAnswers, AvConcRefused, AvConcNotices;
+var bool bAvConcSent;
 var int AvMarketCount, AvSaleItemID, AvSupplies; // AvengerClientTick: the black market (70 to 73)
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
@@ -3553,9 +3567,16 @@ function AvengerClientTick(XComPlayerController PC)
 	if (AvClientStep == AV_CLIENT_DONE && !bAvRecruitTested)
 	{
 		bAvRecruitTested = true;
-		AvClientStep = 67;
-		AvClientTime = Elapsed;
+		// (player 2's test: the host denies spending after one recruit)
+		if (GetSpike().LocalSlot <= 1)
+		{
+			AvClientStep = 67;
+			AvClientTime = Elapsed;
+		}
 	}
+	// with 2 clients, the concurrency rounds first (the host starts each one)
+	if (AvClientStep == 0 && ClientConcurrencyTick(PC))
+		return;
 	if (AvClientStep >= AV_CLIENT_DONE)
 		return;
 	HQPres = XComHQPresentationLayer(PC.Pres);
@@ -5442,10 +5463,11 @@ function HostSetupIntentTargets()
 	local string Detail, UpgradeName, ShadowName;
 	local XComGameState_Tech Tech;
 	local int UpgradeFacilityID;
-	local int Idx, FreeRoomID;
+	local int Idx, FreeRoomID, NumUndone;
 
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 	HostRecruitsAtSetup = class'UIUtilities_Strategy'.static.GetResistanceHQ().Recruits.Length;
+	ClearConcMarkers();
 	// 1) two facilities removed (the game's way, staff out first), not those that give power
 	foreach XComHQ.Facilities(Ref)
 	{
@@ -5493,6 +5515,20 @@ function HostSetupIntentTargets()
 			break;
 		}
 	}
+	// 3c) with 2 clients, researches done, not done any more: the concurrency rounds pick from them
+	for (Idx = XComHQ.TechsResearched.Length - 1; Idx >= 0 && NumClients >= 2 && NumUndone < 4; --Idx)
+	{
+		Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.TechsResearched[Idx].ObjectID));
+		if (Tech != none && !Tech.GetMyTemplate().bShadowProject && !Tech.GetMyTemplate().bProvingGround && !Tech.GetMyTemplate().bRepeatable
+			&& !Tech.GetMyTemplate().bBreakthrough && Tech.GetMyTemplate().Requirements.RequiredItems.Length == 0
+			&& Tech.GetMyTemplate().Cost.ArtifactCosts.Length == 0 && XComHQ.MeetsEnoughRequirementsToBeVisible(Tech.GetMyTemplate().Requirements))
+		{
+			Tech = XComGameState_Tech(NewGameState.ModifyStateObject(class'XComGameState_Tech', Tech.ObjectID));
+			Tech.TimesResearched = 0;
+			XComHQ.TechsResearched.Remove(Idx, 1);
+			++NumUndone;
+		}
+	}
 	// 4) the second free room: rubble to clear
 	if (FreeRoomID != 0)
 	{
@@ -5537,6 +5573,785 @@ function HostSetupIntentTargets()
 		$ class'UIUtilities_Strategy'.static.GetXComHQ().GetAvailableTechsForResearch().Length);
 }
 
+//---------------------------------------------------------------------------------------
+// -FromAvenger with 2 clients: concurrency. The host starts each round in its rights (CONC_GO, every client gets it in
+// the same message): both players send their conflicting intents at once, the host runs them as they come. The host
+// checks its rules, then gives its result (CONC_OK): each player's history must give the same.
+//   1) two different researches at once: one current, the last one run;
+//   2) the host starts a research, a player another one at the same moment: the player's (the last) wins;
+//   3) the same free engineer put in two different slots: in one slot only, the same everywhere;
+//   4) the same black market item bought by both: one purchase, the other refused, the intel spent once;
+//   5) both build in the same free room: one construction, the other refused, the supplies spent once.
+//---------------------------------------------------------------------------------------
+
+/// The value of a marker in the host's rights; -1 if absent.
+function int ConcMarker(string Marker)
+{
+	local array<string> Entries;
+	local string Entry;
+
+	ParseStringIntoArray(class'UR_NetSpike'.static.GetRole() == "host" ? class'UR_Settings'.default.IntentRights : GetSpike().HostIntentRights,
+		Entries, ",", true);
+	foreach Entries(Entry)
+	{
+		if (Left(Entry, Len(Marker) + 1) == (Marker $ ":"))
+			return int(Mid(Entry, Len(Marker) + 1));
+	}
+	return -1;
+}
+
+/// Host: a marker set (Value >= 0) or removed, sent to every player with the rights.
+function SetConcMarker(string Marker, int Value)
+{
+	local array<string> Entries;
+	local string Entry, Text;
+
+	ParseStringIntoArray(class'UR_Settings'.default.IntentRights, Entries, ",", true);
+	foreach Entries(Entry)
+	{
+		if (Left(Entry, Len(Marker) + 1) != (Marker $ ":"))
+			Text $= (Text == "" ? "" : ",") $ Entry;
+	}
+	if (Value >= 0)
+		Text $= (Text == "" ? "" : ",") $ Marker $ ":" $ Value;
+	class'UR_Settings'.static.SetIntentRights(Text);
+	class'UR_Intents'.static.SendRights();
+}
+
+/// Host: every marker removed (also those of an interrupted run).
+function ClearConcMarkers()
+{
+	local array<string> Entries;
+	local string Entry, Text;
+
+	ParseStringIntoArray(class'UR_Settings'.default.IntentRights, Entries, ",", true);
+	foreach Entries(Entry)
+	{
+		if (Left(Entry, Len(CONC_GO)) != CONC_GO)
+			Text $= (Text == "" ? "" : ",") $ Entry;
+	}
+	if (Text == class'UR_Settings'.default.IntentRights)
+		return;
+	class'UR_Settings'.static.SetIntentRights(Text);
+	if (class'UR_NetSpike'.static.GetRole() == "host")
+		class'UR_Intents'.static.SendRights();
+}
+
+/// Host: more time on the Avenger for the players' tests, delayed by the rounds.
+function int ConcExtraTime()
+{
+	return NumClients >= 2 ? 120 : 0;
+}
+
+/// Researches a round may start (not the current one, affordable), by object ID: the same list on every side.
+function array<int> ConcResearches()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local array<StateObjectReference> Available;
+	local StateObjectReference Ref;
+	local XComGameState_Tech Tech;
+	local array<int> IDs;
+	local int Idx, CurrentID;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Available = XComHQ.GetAvailableTechsForResearch();
+	CurrentID = XComHQ.GetCurrentResearchTech() != none ? XComHQ.GetCurrentResearchTech().ObjectID : 0;
+	foreach Available(Ref)
+	{
+		Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (Tech == none || Tech.ObjectID == CurrentID || Tech.GetMyTemplate().bShadowProject || Tech.GetMyTemplate().bProvingGround
+			|| !XComHQ.MeetsRequirmentsAndCanAffordCost(Tech.GetMyTemplate().Requirements, Tech.GetMyTemplate().Cost, XComHQ.ResearchCostScalars))
+			continue;
+		for (Idx = 0; Idx < IDs.Length && IDs[Idx] < Tech.ObjectID; ++Idx);
+		IDs.InsertItem(Idx, Tech.ObjectID);
+	}
+	return IDs;
+}
+
+/// The engineer of round 3: the first free one (by object ID) the game's lists offer in two empty slots.
+function int ConcFreeEngineer()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local StateObjectReference Ref;
+	local XComGameState_Unit Unit;
+	local int BestID;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	foreach XComHQ.Crew(Ref)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (Unit != none && Unit.IsEngineer() && Unit.IsAlive() && Unit.StaffingSlot.ObjectID == 0 && (BestID == 0 || Unit.ObjectID < BestID)
+			&& ConcEngineerSlots(Unit.ObjectID, false).Length >= 2)
+			BestID = Unit.ObjectID;
+	}
+	return BestID;
+}
+
+/// The staff slots the engineer may go in: empty ones its list offers it in (or filled with an engineer, Filled),
+/// without ghosts, by object ID.
+function array<int> ConcEngineerSlots(int EngID, bool bFilled)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_StaffSlot Slot;
+	local StateObjectReference Ref;
+	local array<StaffUnitInfo> Units;
+	local StaffUnitInfo Candidate;
+	local array<int> IDs;
+	local int Idx, Pos;
+	local bool bOffered;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	foreach XComHQ.Facilities(Ref)
+	{
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		for (Idx = 0; Facility != none && Idx < Facility.StaffSlots.Length; ++Idx)
+		{
+			Slot = Facility.GetStaffSlot(Idx);
+			if (Slot == none || Slot.IsSoldierSlot() || Slot.IsLocked() || Slot.MaxAdjacentGhostStaff > 0 || Slot.IsSlotFilledWithGhost())
+				continue;
+			if (bFilled)
+			{
+				if (!Slot.IsSlotFilled() || Slot.GetAssignedStaff() == none || !Slot.GetAssignedStaff().IsEngineer() || !Slot.CanBeEmptied())
+					continue;
+			}
+			else
+			{
+				if (Slot.IsSlotFilled())
+					continue;
+				// (as the slot's list: UIPersonnel_DropDown)
+				Units = Slot.GetValidUnitsForSlot();
+				bOffered = false;
+				foreach Units(Candidate)
+				{
+					if (!Candidate.bGhostUnit && Candidate.UnitRef.ObjectID == EngID)
+						bOffered = true;
+				}
+				if (!bOffered)
+					continue;
+			}
+			for (Pos = 0; Pos < IDs.Length && IDs[Pos] < Slot.ObjectID; ++Pos);
+			IDs.InsertItem(Pos, Slot.ObjectID);
+		}
+	}
+	return IDs;
+}
+
+/// Round 3 when no engineer has two empty slots: one empty slot (by object ID) its list offers two free engineers in.
+function int ConcSharedSlot(out int EngA, out int EngB)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_StaffSlot Slot;
+	local XComGameState_Unit Unit;
+	local StateObjectReference Ref;
+	local array<StaffUnitInfo> Units;
+	local StaffUnitInfo Candidate;
+	local int Idx, A, B, BestSlot;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	EngA = 0;
+	EngB = 0;
+	foreach XComHQ.Facilities(Ref)
+	{
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		for (Idx = 0; Facility != none && Idx < Facility.StaffSlots.Length; ++Idx)
+		{
+			Slot = Facility.GetStaffSlot(Idx);
+			if (Slot == none || Slot.IsSoldierSlot() || Slot.IsLocked() || Slot.MaxAdjacentGhostStaff > 0 || Slot.IsSlotFilled()
+				|| (BestSlot != 0 && Slot.ObjectID > BestSlot))
+				continue;
+			Units = Slot.GetValidUnitsForSlot();
+			A = 0;
+			B = 0;
+			foreach Units(Candidate)
+			{
+				Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Candidate.UnitRef.ObjectID));
+				if (Candidate.bGhostUnit || Unit == none || !Unit.IsEngineer() || Unit.StaffingSlot.ObjectID != 0)
+					continue;
+				if (A == 0 || Unit.ObjectID < A)
+				{
+					B = A;
+					A = Unit.ObjectID;
+				}
+				else if (B == 0 || Unit.ObjectID < B)
+					B = Unit.ObjectID;
+			}
+			if (B != 0)
+			{
+				BestSlot = Slot.ObjectID;
+				EngA = A;
+				EngB = B;
+			}
+		}
+	}
+	return BestSlot;
+}
+
+/// What the staff slots offer (when round 3 finds nothing to test).
+function string ConcStaffText()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_StaffSlot Slot;
+	local StateObjectReference Ref;
+	local array<StaffUnitInfo> Units;
+	local StaffUnitInfo Candidate;
+	local string Text;
+	local int Idx;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	foreach XComHQ.Facilities(Ref)
+	{
+		Facility = XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		for (Idx = 0; Facility != none && Idx < Facility.StaffSlots.Length; ++Idx)
+		{
+			Slot = Facility.GetStaffSlot(Idx);
+			if (Slot == none || Slot.IsSoldierSlot())
+				continue;
+			Text $= Slot.GetMyTemplateName() $ "(" $ Slot.ObjectID $ (Slot.IsLocked() ? " locked" : "") $ (Slot.IsSlotFilled() ? " filled" : "")
+				$ (Slot.MaxAdjacentGhostStaff > 0 ? " ghosts" : "") $ ":";
+			Units = Slot.GetValidUnitsForSlot();
+			foreach Units(Candidate)
+				Text $= " " $ Candidate.UnitRef.ObjectID $ (Candidate.bGhostUnit ? "g" : "");
+			Text $= ") ";
+		}
+	}
+	return Text;
+}
+
+/// The free room of round 5 (by object ID) and the facility both build there (the first by name the host would accept).
+function int ConcFreeRoom(out name FacilityName)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersRoom Room;
+	local StateObjectReference Ref;
+	local array<X2FacilityTemplate> Buildable;
+	local X2FacilityTemplate Template;
+	local int RoomID, ScienceReq, EngineeringReq;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	foreach XComHQ.Rooms(Ref)
+	{
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (Room != none && !Room.HasFacility() && !Room.UnderConstruction && !Room.ConstructionBlocked && !Room.Locked && !Room.ClearingRoom
+			&& (RoomID == 0 || Room.ObjectID < RoomID))
+			RoomID = Room.ObjectID;
+	}
+	FacilityName = '';
+	Buildable = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().GetBuildableFacilityTemplates();
+	foreach Buildable(Template)
+	{
+		// (UR_Intents.BuildFacility's checks)
+		if (!XComHQ.MeetsRequirmentsAndCanAffordCost(Template.Requirements, Template.Cost, XComHQ.FacilityBuildCostScalars, XComHQ.GetPendingFacilityDiscountPercent(Template.DataName)))
+			continue;
+		if (Template.iPower < 0 && XComHQ.GetPowerConsumed() + Abs(Template.iPower) > XComHQ.GetPowerProduced())
+			continue;
+		if (Template.CalculateStaffingRequirementFn != none)
+		{
+			Template.CalculateStaffingRequirementFn(Template, ScienceReq, EngineeringReq);
+			if (XComHQ.GetEngineeringScore(true) < EngineeringReq || XComHQ.GetScienceScore(true) < ScienceReq)
+				continue;
+		}
+		if (FacilityName == '' || string(Template.DataName) < string(FacilityName))
+			FacilityName = Template.DataName;
+	}
+	return RoomID;
+}
+
+/// The black market item of round 4: the first one we can afford.
+function int ConcMarketItem(out int Price)
+{
+	local XComGameState_BlackMarket Market;
+	local array<Commodity> ForSale;
+	local StrategyCost Cost;
+	local int Idx, CostIdx;
+
+	Price = 0;
+	Market = class'UR_Intents'.static.OpenMarketHere();
+	if (Market == none)
+		return 0;
+	ForSale = Market.GetForSaleList();
+	for (Idx = 0; Idx < ForSale.Length; ++Idx)
+	{
+		if (!class'UIUtilities_Strategy'.static.GetXComHQ().CanAffordCommodity(ForSale[Idx]))
+			continue;
+		Cost = class'XComGameState_HeadquartersXCom'.static.GetScaledStrategyCost(ForSale[Idx].Cost, ForSale[Idx].CostScalars, ForSale[Idx].DiscountPercent);
+		for (CostIdx = 0; CostIdx < Cost.ResourceCosts.Length; ++CostIdx)
+		{
+			if (Cost.ResourceCosts[CostIdx].ItemTemplateName == 'Intel')
+				Price += Cost.ResourceCosts[CostIdx].Quantity;
+		}
+		return ForSale[Idx].RewardRef.ObjectID;
+	}
+	return 0;
+}
+
+/// A round's targets, the same on every side (from the same history): set before anybody acts.
+function ConcTargets(int Round)
+{
+	local array<int> IDs;
+	local int Idx;
+
+	switch (Round)
+	{
+	case 1:
+		IDs = ConcResearches();
+		ConcTechA = IDs.Length > 0 ? IDs[0] : 0;
+		ConcTechB = IDs.Length > 1 ? IDs[1] : 0;
+		break;
+	case 3:
+		ConcEngID = ConcFreeEngineer();
+		ConcEngID2 = 0;
+		ConcSlots = ConcEngineerSlots(ConcEngID, false);
+		if (ConcEngID == 0)
+		{
+			// one slot, two engineers
+			ConcSlots.Length = 0;
+			Idx = ConcSharedSlot(ConcEngID, ConcEngID2);
+			if (Idx != 0)
+				ConcSlots.AddItem(Idx);
+		}
+		break;
+	case 4:
+		ConcRewardID = ConcMarketItem(ConcPrice);
+		break;
+	case 5:
+		ConcRoomID = ConcFreeRoom(ConcFacility);
+		break;
+	}
+}
+
+/// What a round left, compared between the host and the players (>= 0).
+function int ConcValue(int Round)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_StaffSlot Slot;
+	local XComGameState_HeadquartersRoom Room;
+	local XComGameState_Unit Unit;
+	local int SlotID, Count;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	switch (Round)
+	{
+	case 1:
+	case 2:
+		return XComHQ.GetCurrentResearchTech() != none ? XComHQ.GetCurrentResearchTech().ObjectID : 0;
+	case 3:
+		if (ConcEngID2 != 0)
+		{
+			// one slot, two engineers: one in it, the other free
+			Slot = ConcSlots.Length > 0 ? XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(ConcSlots[0])) : none;
+			if (Slot == none)
+				return 0;
+			SlotID = Slot.GetAssignedStaffRef().ObjectID;
+			if (SlotID != ConcEngID && SlotID != ConcEngID2)
+				return 0;
+			Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(SlotID == ConcEngID ? ConcEngID2 : ConcEngID));
+			return Unit.StaffingSlot.ObjectID == 0 ? SlotID : 0;
+		}
+		// the slot the engineer is in, if in exactly one
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_StaffSlot', Slot)
+		{
+			if (ConcEngID != 0 && Slot.GetAssignedStaffRef().ObjectID == ConcEngID)
+			{
+				SlotID = Slot.ObjectID;
+				++Count;
+			}
+		}
+		return Count == 1 ? SlotID : 0;
+	case 4:
+		return XComHQ.GetIntel() + 1000 * class'UIUtilities_Strategy'.static.GetBlackMarket().GetForSaleList().Length;
+	case 5:
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(ConcRoomID));
+		return XComHQ.GetSupplies() * 10 + ((Room != none && Room.UnderConstruction) ? 1 : 0);
+	}
+	return 0;
+}
+
+/// Host: what a round needs that the players' tests may have taken (round 3: a free engineer, two empty slots).
+function ConcPrepare(int Round)
+{
+	local XComGameState_StaffSlot Slot;
+	local array<int> Filled;
+	local int Idx, EngA, EngB;
+
+	if (Round != 3)
+		return;
+	Filled = ConcEngineerSlots(0, true);
+	for (Idx = 0; Idx < Filled.Length && ConcFreeEngineer() == 0 && ConcSharedSlot(EngA, EngB) == 0; ++Idx)
+	{
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Filled[Idx]));
+		Slot.EmptySlot();
+		class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	}
+	Info("concurrency, round 3: free engineer " $ ConcFreeEngineer() $ ", " $ ConcEngineerSlots(ConcFreeEngineer(), false).Length
+		$ " empty slot(s) for it; else slot " $ ConcSharedSlot(EngA, EngB) $ " for " $ EngA $ " and " $ EngB
+		$ " (" $ Idx $ " of " $ Filled.Length $ " engineer slot(s) emptied)");
+	if (ConcFreeEngineer() == 0 && ConcSharedSlot(EngA, EngB) == 0)
+		Info("concurrency, round 3: the staff slots: " $ ConcStaffText());
+}
+
+/// Host: the rounds, once both players are on the Avenger.
+function HostConcurrencyTick()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersRoom Room;
+	local array<int> IDs;
+	local int Expected, Replaced, Value, Idx;
+	local string Detail;
+
+	if (ConcStep < 0 || NumClients < 2 || !bHostIntentSetup)
+		return;
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	switch (ConcStep)
+	{
+	case 0:
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients || ConcTime == 0)
+		{
+			ConcTime = Elapsed;
+			return;
+		}
+		// (their Avengers loaded, their tests waiting for the rounds)
+		if (Elapsed - ConcTime < 15)
+			return;
+		ConcRound = 1;
+		ConcStep = 1;
+		return;
+	case 1:
+		ConcPrepare(ConcRound);
+		ConcStep = 2;
+		ConcTime = Elapsed;
+		return;
+	case 2:
+		// (what was prepared in the players' histories)
+		if (Elapsed - ConcTime < 5)
+			return;
+		ConcTargets(ConcRound);
+		ConcDone = GetSpike().NumIntentsApplied + GetSpike().NumIntentsRefused;
+		ConcApplied = GetSpike().NumIntentsApplied;
+		ConcRefused = GetSpike().NumIntentsRefused;
+		ConcResource = ConcRound == 4 ? XComHQ.GetIntel() : XComHQ.GetSupplies();
+		ConcForSale = class'UIUtilities_Strategy'.static.GetBlackMarket().GetForSaleList().Length;
+		if (ConcRound == 5 && ConcFacility != '')
+			ConcPrice = FacilityCost(ConcFacility);
+		Info("concurrency, round " $ ConcRound $ ": targets " $ ConcTargetText(ConcRound));
+		if (ConcRound == 2)
+		{
+			// the host first, in the same frame as the players' signal
+			IDs = ConcResearches();
+			ConcHostTech = IDs.Length > 0 ? IDs[0] : 0;
+			SetConcMarker(CONC_GO $ ConcRound, ConcHostTech);
+			Check(ConcHostTech != 0 && class'UR_Intents'.static.StartResearch(false, ConcHostTech, Replaced, Detail) == "",
+				"concurrency, round 2: the host starts a research itself (" $ class'UR_Intents'.static.DescribeObject(ConcHostTech) $ ")");
+		}
+		else
+			SetConcMarker(CONC_GO $ ConcRound, 0);
+		ConcStep = 3;
+		ConcTime = Elapsed;
+		return;
+	case 3:
+		Expected = ConcRound == 2 ? 1 : 2;
+		if (GetSpike().NumIntentsApplied + GetSpike().NumIntentsRefused - ConcDone < Expected)
+		{
+			if (Elapsed - ConcTime > 25)
+			{
+				Fail("concurrency, round " $ ConcRound $ ": " $ (GetSpike().NumIntentsApplied + GetSpike().NumIntentsRefused - ConcDone)
+					$ " of the " $ Expected $ " intents came within 25 s");
+				ConcStep = 4;
+				ConcTime = Elapsed;
+				SetConcMarker(CONC_OK $ ConcRound, ConcValue(ConcRound));
+			}
+			return;
+		}
+		ConcCheckRound(ConcRound);
+		SetConcMarker(CONC_OK $ ConcRound, ConcValue(ConcRound));
+		ConcStep = 4;
+		ConcTime = Elapsed;
+		return;
+	case 4:
+		// (the players compare their histories)
+		if (Elapsed - ConcTime < 10)
+			return;
+		if (ConcRound == 5)
+		{
+			// the room free again for the player's own test
+			Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(ConcRoomID));
+			Value = ConcRoomID;
+			if (Room != none && Room.UnderConstruction)
+				class'UR_Intents'.static.CancelFacility(Value, Detail);
+		}
+		if (ConcRound < CONC_ROUNDS)
+		{
+			++ConcRound;
+			ConcStep = 1;
+			return;
+		}
+		for (Idx = 1; Idx <= CONC_ROUNDS; ++Idx)
+		{
+			SetConcMarker(CONC_GO $ Idx, -1);
+			SetConcMarker(CONC_OK $ Idx, -1);
+		}
+		Check(class'UR_Settings'.default.IntentRights == "", "concurrency: the rounds done, the rights as they were ('" $ class'UR_Settings'.default.IntentRights $ "')");
+		ConcStep = -1;
+		return;
+	}
+}
+
+function string ConcTargetText(int Round)
+{
+	switch (Round)
+	{
+	case 1: return class'UR_Intents'.static.DescribeObject(ConcTechA) $ " and " $ class'UR_Intents'.static.DescribeObject(ConcTechB);
+	case 2: return "the host's research, then a player's";
+	case 3: return "engineer " $ class'UR_Intents'.static.DescribeObject(ConcEngID) $ (ConcEngID2 != 0 ? " and " $ class'UR_Intents'.static.DescribeObject(ConcEngID2) : "")
+		$ ", " $ ConcSlots.Length $ " slot(s)";
+	case 4: return "item " $ class'UR_Intents'.static.DescribeObject(ConcRewardID) $ " (" $ ConcPrice $ " intel)";
+	case 5: return "room " $ ConcRoomID $ ", " $ ConcFacility $ " (" $ ConcPrice $ " supplies)";
+	}
+	return "";
+}
+
+/// The supplies a facility costs here (as XComHQ.AddFacilityProject pays it).
+function int FacilityCost(name FacilityName)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local X2FacilityTemplate Template;
+	local StrategyCost Cost;
+	local int Idx, Total;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Template = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(FacilityName));
+	Cost = class'XComGameState_HeadquartersXCom'.static.GetScaledStrategyCost(Template.Cost, XComHQ.FacilityBuildCostScalars,
+		XComHQ.GetPendingFacilityDiscountPercent(FacilityName));
+	for (Idx = 0; Idx < Cost.ResourceCosts.Length; ++Idx)
+	{
+		if (Cost.ResourceCosts[Idx].ItemTemplateName == 'Supplies')
+			Total += Cost.ResourceCosts[Idx].Quantity;
+	}
+	return Total;
+}
+
+/// Host: the round's rules, once its intents are answered.
+function ConcCheckRound(int Round)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Unit;
+	local XComGameState_HeadquartersRoom Room;
+	local int Applied, Refused, CurrentID;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Applied = GetSpike().NumIntentsApplied - ConcApplied;
+	Refused = GetSpike().NumIntentsRefused - ConcRefused;
+	CurrentID = XComHQ.GetCurrentResearchTech() != none ? XComHQ.GetCurrentResearchTech().ObjectID : 0;
+	switch (Round)
+	{
+	case 1:
+		Check(Applied == 2 && (CurrentID == ConcTechA || CurrentID == ConcTechB) && CurrentID == GetSpike().LastIntentObjectID,
+			"concurrency, round 1: two researches at once: both run, one current, the last one run ("
+			$ Applied $ " run, current " $ class'UR_Intents'.static.DescribeObject(CurrentID) $ ", last " $ class'UR_Intents'.static.DescribeObject(GetSpike().LastIntentObjectID) $ ")");
+		break;
+	case 2:
+		Check(Applied == 1 && CurrentID != ConcHostTech && CurrentID == GetSpike().LastIntentObjectID,
+			"concurrency, round 2: the host's research and a player's at the same moment: the player's (the last) is current ("
+			$ class'UR_Intents'.static.DescribeObject(CurrentID) $ ", the host's " $ class'UR_Intents'.static.DescribeObject(ConcHostTech) $ ")");
+		break;
+	case 3:
+		if (ConcEngID2 != 0)
+		{
+			Check(ConcSlots.Length == 1 && ConcValue(3) != 0, "concurrency, round 3: two engineers put in the same slot at once: one in it, the other free ("
+				$ Applied $ " run, " $ Refused $ " refused, in it " $ ConcValue(3) $ ")");
+			break;
+		}
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(ConcEngID));
+		Check(ConcEngID != 0 && ConcSlots.Length >= 2 && ConcValue(3) != 0 && Unit.StaffingSlot.ObjectID == ConcValue(3),
+			"concurrency, round 3: the same engineer put in two slots at once: in one slot only (" $ Applied $ " run, " $ Refused
+			$ " refused, slot " $ ConcValue(3) $ ", the unit's " $ (Unit != none ? Unit.StaffingSlot.ObjectID : -1) $ ")");
+		break;
+	case 4:
+		Check(ConcRewardID != 0 && Applied == 1 && Refused == 1 && ConcResource - XComHQ.GetIntel() == ConcPrice
+			&& ConcForSale - class'UIUtilities_Strategy'.static.GetBlackMarket().GetForSaleList().Length == 1,
+			"concurrency, round 4: the same black market item bought by both: one purchase, one refusal, the intel spent once ("
+			$ Applied $ " run, " $ Refused $ " refused, intel " $ ConcResource $ " -> " $ XComHQ.GetIntel() $ ", price " $ ConcPrice $ ")");
+		break;
+	case 5:
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(ConcRoomID));
+		Check(ConcRoomID != 0 && ConcFacility != '' && Applied == 1 && Refused == 1 && Room.UnderConstruction && ConcResource - XComHQ.GetSupplies() == ConcPrice,
+			"concurrency, round 5: both build in the same room: one construction, one refusal, the supplies spent once ("
+			$ Applied $ " run, " $ Refused $ " refused, supplies " $ ConcResource $ " -> " $ XComHQ.GetSupplies() $ ", cost " $ ConcPrice $ ")");
+		break;
+	}
+}
+
+/// Client: the number of players besides the host in the session.
+function int CountClientSlots()
+{
+	local int Slot, Count;
+
+	for (Slot = 1; Slot < GetSpike().PlayerStates.Length; ++Slot)
+	{
+		if (GetSpike().PlayerStates[Slot] != class'UR_Players'.const.STATE_EMPTY)
+			++Count;
+	}
+	return Count;
+}
+
+/// Client: the round's intent, sent as soon as the host's signal comes (false: none from us this round).
+function bool ConcSend(int Round)
+{
+	local array<int> IDs;
+	local int Mine, Idx, CurrentID;
+
+	Mine = GetSpike().LocalSlot - 1; // player 2: 0, player 3: 1
+	if (Mine > 1)
+		return false;
+	ConcTargets(Round);
+	switch (Round)
+	{
+	case 1:
+		Idx = Mine == 0 ? ConcTechA : ConcTechB;
+		if (Idx == 0)
+			return false;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_RESEARCH, class'UR_Intents'.const.VERB_START, Idx);
+		return true;
+	case 2:
+		// player 2 only: another research than the host's (its start may be here already, or not yet)
+		if (Mine != 0)
+			return false;
+		IDs = ConcResearches();
+		CurrentID = class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentResearchTech() != none
+			? class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentResearchTech().ObjectID : 0;
+		for (Idx = 0; Idx < IDs.Length && (IDs[Idx] == ConcMarker(CONC_GO $ Round) || IDs[Idx] == CurrentID); ++Idx);
+		if (Idx >= IDs.Length)
+			return false;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_RESEARCH, class'UR_Intents'.const.VERB_START, IDs[Idx]);
+		return true;
+	case 3:
+		if (ConcEngID2 != 0)
+		{
+			class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_STAFF_ASSIGN, class'UR_Intents'.const.VERB_ASSIGN, ConcSlots[0],
+				(Mine == 0 ? ConcEngID : ConcEngID2) $ ":0:0:0");
+			return true;
+		}
+		if (ConcEngID == 0 || ConcSlots.Length <= Mine)
+			return false;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_STAFF_ASSIGN, class'UR_Intents'.const.VERB_ASSIGN, ConcSlots[Mine], ConcEngID $ ":0:0:0");
+		return true;
+	case 4:
+		if (ConcRewardID == 0)
+			return false;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_MARKET_BUY, class'UR_Intents'.const.VERB_START, ConcRewardID);
+		return true;
+	case 5:
+		if (ConcRoomID == 0 || ConcFacility == '')
+			return false;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_START, ConcRoomID, string(ConcFacility));
+		return true;
+	}
+	return false;
+}
+
+/// Client: the rounds (true while they run: the other tests wait).
+function bool ClientConcurrencyTick(XComPlayerController PC)
+{
+	local int Value, Idx;
+	local bool bRefused;
+
+	if (AvConcRound > CONC_ROUNDS)
+		return false;
+	if (AvConcRound == 0)
+	{
+		if (CountClientSlots() < 2)
+		{
+			AvConcRound = CONC_ROUNDS + 1;
+			return false;
+		}
+		AvConcRound = 1;
+		AvConcPhase = 0;
+		AvConcTime = Elapsed;
+		AvConcNotices = GetSpike().NumIntentNotices;
+	}
+	switch (AvConcPhase)
+	{
+	case 0:
+		if (ConcMarker(CONC_GO $ AvConcRound) < 0)
+		{
+			if (Elapsed - AvConcTime > 150)
+			{
+				Fail("client concurrency: the host did not start round " $ AvConcRound $ " within 150 s");
+				AvConcRound = CONC_ROUNDS + 1;
+			}
+			return true;
+		}
+		AvConcAnswers = GetSpike().NumIntentsAccepted + GetSpike().NumIntentsRefused;
+		AvConcRefused = GetSpike().NumIntentsRefused;
+		bAvConcSent = ConcSend(AvConcRound);
+		AvConcPhase = 1;
+		AvConcTime = Elapsed;
+		return true;
+	case 1:
+		if (bAvConcSent && GetSpike().NumIntentsAccepted + GetSpike().NumIntentsRefused == AvConcAnswers)
+		{
+			if (Elapsed - AvConcTime > 20)
+			{
+				Fail("client concurrency, round " $ AvConcRound $ ": the host did not answer our intent within 20 s");
+				AvConcPhase = 2;
+				AvConcTime = Elapsed;
+			}
+			return true;
+		}
+		if (bAvConcSent)
+		{
+			bRefused = GetSpike().NumIntentsRefused > AvConcRefused;
+			Info("client concurrency, round " $ AvConcRound $ ": our intent " $ (bRefused ? "refused (" $ GetSpike().LastIntentRefusal $ ")" : "run"));
+			if (bRefused && AvConcRound == 4)
+				Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_NOT_AVAILABLE,
+					"client concurrency, round 4: the item the other player bought first: refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+			if (bRefused && AvConcRound == 5)
+				Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_ROOM_TAKEN,
+					"client concurrency, round 5: the room the other player took first: refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+			if (bRefused && AvConcRound <= 3)
+				Fail("client concurrency, round " $ AvConcRound $ ": our intent refused (" $ GetSpike().LastIntentRefusal $ ")");
+		}
+		AvConcPhase = 2;
+		AvConcTime = Elapsed;
+		return true;
+	case 2:
+		Value = ConcMarker(CONC_OK $ AvConcRound);
+		if (Value < 0 || ConcValue(AvConcRound) != Value)
+		{
+			if (Elapsed - AvConcTime > 35)
+			{
+				Fail("client concurrency, round " $ AvConcRound $ ": our history does not give the host's result within 35 s (ours "
+					$ ConcValue(AvConcRound) $ ", the host's " $ Value $ ")");
+				AvConcPhase = 3;
+			}
+			return true;
+		}
+		Pass("client concurrency, round " $ AvConcRound $ ": our history gives the host's result (" $ Value $ ")");
+		if (AvConcRound == 1)
+			Check(GetSpike().NumIntentNotices - AvConcNotices >= 2, "client concurrency, round 1: both players' notices received here ("
+				$ (GetSpike().NumIntentNotices - AvConcNotices) $ ")");
+		AvConcPhase = 3;
+		return true;
+	case 3:
+		// the next round; the host's pop-ups of these intents closed
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		++AvConcRound;
+		AvConcPhase = 0;
+		AvConcTime = Elapsed;
+		AvConcNotices = GetSpike().NumIntentNotices;
+		if (AvConcRound > CONC_ROUNDS)
+		{
+			AvClientTime = Elapsed;
+			return false;
+		}
+		return true;
+	}
+	return true;
+}
+
 /// -FromAvenger, host: once the player has recruited (its last test), spending supplies is denied; its build refused,
 /// allowed again (the settings back as they were).
 function HostSpendingTick()
@@ -5578,6 +6393,7 @@ function AvengerLaunchTick()
 		HostSetupIntentTargets();
 	}
 	HostSpendingTick();
+	HostConcurrencyTick();
 	// A player's project may raise its pop-up here (an instant proving ground project: the item received): closed like
 	// the host would, so that it does not cover the screens this test opens.
 	// (within a few seconds of the intent: an intent without pop-up must not close the alerts that come later)
@@ -5628,7 +6444,9 @@ function AvengerLaunchTick()
 				"avenger: we play a narrative moment (" $ TEST_NARRATIVE $ ")");
 		}
 		// (the player's 3.0 intents take about a minute more: research, market, rooms, staff before its soldiers)
-		if (WaitTime < 250 && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 200))
+		if (WaitTime < 250 + ConcExtraTime() && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 200 + ConcExtraTime()))
+			return;
+		if (ConcStep > 0 && WaitTime < 600)
 			return;
 		if (HostAvengerSince > 0 && !bAvChangesChecked)
 		{

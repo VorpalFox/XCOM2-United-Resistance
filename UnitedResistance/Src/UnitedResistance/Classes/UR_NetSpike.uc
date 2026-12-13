@@ -122,6 +122,7 @@ var string HostIntentRights;          // client: the host's rights per intent ca
 var int NumIntentsSent, NumIntentsAccepted, NumIntentNotices; // client: intents sent, run by the host; notices received (UR_Intents)
 var int NumIntentsRefused, NumIntentsApplied; // client: our intents the host refused; host: intents of clients refused, run
 var string LastIntentRefusal;         // client: the reason key of the host's last refusal (automated test)
+var int LastIntentObjectID;           // host: the object of the last intent run (automated test: the last one wins)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)

@@ -393,6 +393,7 @@ static function OnIntent(int Slot, array<byte> Params)
 		return;
 	}
 	++GetSpike().NumIntentsApplied;
+	GetSpike().LastIntentObjectID = ObjectID;
 	class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ " by the " $ class'UR_Players'.static.SlotName(Slot)
 		$ " done" $ (ReplacedID > 0 ? ", replaces " $ DescribeObject(ReplacedID) : ""));
 	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
