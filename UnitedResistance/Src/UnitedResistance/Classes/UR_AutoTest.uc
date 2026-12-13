@@ -3665,6 +3665,68 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_ALREADY_CURRENT,
 			"client avenger: the research already in progress is refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+		AvClientStep = 80;
+		AvClientTime = Elapsed;
+		break;
+	case 80:
+		// a Shadow Chamber project from its screen (the host made one available again: HostSetupIntentTargets)
+		if (Elapsed - AvClientTime < 1)
+			return;
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		if (!XComHQ.HasFacilityByName('ShadowChamber') || XComHQ.HasActiveShadowProject())
+		{
+			Info("client avenger: no Shadow Chamber, or a project in it already, its projects not tested");
+			AvClientStep = 36;
+			break;
+		}
+		HQPres.UIChooseShadowProject();
+		AvClientStep = 81;
+		AvClientTime = Elapsed;
+		break;
+	case 81:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Research = UIChooseResearch(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseResearch'));
+		if (!Check(Research != none && Research.bShadowChamber && class'UR_StrategyClientListener'.static.IsIntentScreen(Research),
+			"client avenger: the Shadow Chamber's projects open, active"))
+		{
+			AvClientStep = 36;
+			break;
+		}
+		Idx = AffordableProject(Research, true);
+		if (Idx < 0)
+		{
+			Info("client avenger: no Shadow Chamber project we can afford (" $ Research.m_arrRefs.Length $ "), not tested");
+			Research.CloseScreen();
+			AvClientStep = 36;
+			break;
+		}
+		AvIntentTech = Research.m_arrRefs[Idx].ObjectID;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		Research.List.OnItemDoubleClicked(Research.List, Idx);
+		if (PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox') && UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).ShowingDialog())
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: confirming the Shadow Chamber project " $ class'UR_Intents'.static.DescribeObject(AvIntentTech) $ " sends an intent, nothing changed here");
+		AvClientStep = 82;
+		AvClientTime = Elapsed;
+		break;
+	case 82:
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		if (XComHQ.GetCurrentShadowProject() == none || XComHQ.GetCurrentShadowProject().ProjectFocus.ObjectID != AvIntentTech)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not start our Shadow Chamber project within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 36;
+			}
+			return;
+		}
+		Pass("client avenger: the host started our Shadow Chamber project after " $ int(Elapsed - AvClientTime) $ " s");
+		Research = UIChooseResearch(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseResearch'));
+		if (Research != none)
+			Research.CloseScreen();
 		AvClientStep = 36;
 		AvClientTime = Elapsed;
 		break;
@@ -5377,7 +5439,8 @@ function HostSetupIntentTargets()
 	local XComGameState_FacilityUpgrade Upgrade;
 	local StateObjectReference Ref;
 	local array<int> Removable;
-	local string Detail, UpgradeName;
+	local string Detail, UpgradeName, ShadowName;
+	local XComGameState_Tech Tech;
 	local int UpgradeFacilityID;
 	local int Idx, FreeRoomID;
 
@@ -5414,6 +5477,21 @@ function HostSetupIntentTargets()
 	{
 		Item = ItemTemplate.CreateInstanceFromTemplate(NewGameState);
 		XComHQ.PutItemInInventory(NewGameState, Item);
+	}
+	// 3b) a Shadow Chamber project done, not done any more: available again (one that needs no item: a corpse...)
+	for (Idx = XComHQ.TechsResearched.Length - 1; Idx >= 0; --Idx)
+	{
+		Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.TechsResearched[Idx].ObjectID));
+		if (Tech != none && Tech.GetMyTemplate().bShadowProject && !Tech.GetMyTemplate().bRepeatable
+			&& Tech.GetMyTemplate().Requirements.RequiredItems.Length == 0 && Tech.GetMyTemplate().Cost.ArtifactCosts.Length == 0
+			&& XComHQ.MeetsEnoughRequirementsToBeVisible(Tech.GetMyTemplate().Requirements))
+		{
+			Tech = XComGameState_Tech(NewGameState.ModifyStateObject(class'XComGameState_Tech', Tech.ObjectID));
+			Tech.TimesResearched = 0;
+			XComHQ.TechsResearched.Remove(Idx, 1);
+			ShadowName = string(Tech.GetMyTemplateName());
+			break;
+		}
 	}
 	// 4) the second free room: rubble to clear
 	if (FreeRoomID != 0)
@@ -5452,6 +5530,7 @@ function HostSetupIntentTargets()
 	}
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
 	Info("avenger: set up for the players' intents: " $ Removable.Length $ " facility(ies) removed, room to clear " $ FreeRoomID
+		$ ", Shadow Chamber project again " $ (ShadowName != "" ? ShadowName : "none")
 		$ ", upgrade taken back " $ (UpgradeName != "" ? UpgradeName : "none") $ " (buildable: "
 		$ (UpgradeFacilityID != 0 && XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(UpgradeFacilityID)).CanUpgrade()) $ ")"
 		$ ", black market open here " $ (class'UR_Intents'.static.OpenMarketHere() != none) $ ", research(es) available "
