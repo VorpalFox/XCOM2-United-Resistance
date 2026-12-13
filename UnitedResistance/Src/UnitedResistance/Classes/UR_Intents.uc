@@ -59,6 +59,8 @@
 
 class UR_Intents extends Object;
 
+const NOTICE_NAME_SIZE = 22;     // the notice banner's second line: what the player started (the game's: about 18)
+const NOTICE_REPLACED_SIZE = 16; // its third line: what it replaced
 const CMD_INTENT = "UR_Intent";              // C -> H (slot): string category, string verb, int object, string data
 const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail
 const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object, string detail
@@ -124,9 +126,10 @@ var localized string m_strCatProvingCancel;
 var localized string m_strCatBuild;
 var localized string m_strCatMarketBuy;
 var localized string m_strCatMarketSell;
-var localized string m_strBuilt;            // %PLAYER, %NAME
-var localized string m_strBought;           // %PLAYER, %NAME
-var localized string m_strSold;             // %PLAYER, %NAME: the supplies received
+var localized string m_strBuilt;            // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strBought;           // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strSold;             // %PLAYER
+var localized string m_strSoldAmount;       // %NAME: the supplies received
 var localized string m_strReasonNotAtMarket;
 var localized string m_strReasonNoPower;
 var localized string m_strReasonRoomTaken;
@@ -142,27 +145,27 @@ var localized string m_strCatSpendMaterials;
 var localized string m_strReasonNoSpendMaterials;
 var localized string m_strReasonNoSpendSupplies;
 var localized string m_strReasonNoSpendIntel;
-var localized string m_strRecruited;          // %PLAYER, %NAME
-var localized string m_strStaffAssigned;      // %PLAYER, %NAME
-var localized string m_strStaffMoved;         // %PLAYER, %NAME
-var localized string m_strStaffUnassigned;    // %PLAYER, %NAME
+var localized string m_strRecruited;          // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strStaffAssigned;      // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strStaffMoved;         // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strStaffUnassigned;    // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strReasonCannotMove;
-var localized string m_strFacilityRemoved;    // %PLAYER, %NAME
-var localized string m_strRoomClearing;       // %PLAYER, %NAME: the room's feature
-var localized string m_strFacilityBuilt;      // %PLAYER, %NAME
-var localized string m_strFacilityUpgraded;   // %PLAYER, %NAME
-var localized string m_strFacilityCancelled;  // %PLAYER, %NAME
+var localized string m_strFacilityRemoved;    // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strRoomClearing;       // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strFacilityBuilt;      // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strFacilityUpgraded;   // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strFacilityCancelled;  // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strRightFull;        // the rights' levels (UR_UIIntentRights)
 var localized string m_strRightStart;
 var localized string m_strRightNone;
 var localized string m_strRightAllowed;     // a category with two levels
 var localized string m_strReasonNoReplace;
-var localized string m_strResearchStarted;  // %PLAYER, %NAME
-var localized string m_strShadowStarted;    // %PLAYER, %NAME
-var localized string m_strProvingStarted;   // %PLAYER, %NAME
-var localized string m_strProvingMoved;     // %PLAYER, %NAME: the project moved in the queue
-var localized string m_strProvingCancelled; // %PLAYER, %NAME
-var localized string m_strReplaces;         // %NAME: the project the new one replaced
+var localized string m_strResearchStarted;  // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strShadowStarted;    // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strProvingStarted;   // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strProvingMoved;     // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strProvingCancelled; // %PLAYER (the notice's sentence; what it is about goes under it)
+var localized string m_strReplaces;         // %NAME: the project the new one replaced (third line)
 var localized string m_strReasonDenied;
 var localized string m_strReasonNotOnAvenger;
 var localized string m_strReasonHostBusy;
@@ -1153,7 +1156,7 @@ static function SendNotice(int Slot, string Category, string Verb, int ObjectID,
 /// "<player> started the research <name>" (and what it replaced), in this game's language and names.
 static function ShowNotice(int Slot, string Category, string Verb, int ObjectID, int ReplacedID, string Detail)
 {
-	local string Text, Subtitle;
+	local string Text, Subtitle, Replaced;
 
 	switch (Category)
 	{
@@ -1171,7 +1174,7 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	case CAT_STAFF_ASSIGN: Text = default.m_strStaffAssigned; break;
 	case CAT_RECRUIT: Text = default.m_strRecruited; break;
 	case CAT_STAFF_MOVE: Text = Verb == VERB_UNASSIGN ? default.m_strStaffUnassigned : default.m_strStaffMoved; break;
-	default: Text = "%PLAYER: " $ Category $ " " $ Verb $ " %NAME";
+	default: Text = "%PLAYER: " $ Category $ " " $ Verb;
 	}
 	if (X2SpecialRoomFeatureTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))) != none)
 		Detail = X2SpecialRoomFeatureTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))).UnclearedDisplayName;
@@ -1183,11 +1186,15 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 		Detail = X2FacilityUpgradeTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))).DisplayName;
 	if (Category == CAT_BUILD && class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)) != none)
 		Detail = class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Detail)).GetItemFriendlyName();
-	Text = Repl(Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot)), "%NAME", ObjectID > 0 ? ObjectName(ObjectID) : Detail);
-	if (ReplacedID > 0)
-		Subtitle = Repl(default.m_strReplaces, "%NAME", ObjectName(ReplacedID));
-	class'UR_Log'.static.Add("Intents: notice '" $ Text $ "'" $ (Subtitle != "" ? " (" $ Subtitle $ ")" : ""));
-	Banner(Text, Subtitle, eUIState_Normal);
+	// the sentence on top; under it what it is about, larger; what it replaced on a third line, smaller
+	Text = Repl(Text, "%PLAYER", class'UR_Players'.static.SlotLabel(Slot));
+	Subtitle = ObjectID > 0 ? ObjectName(ObjectID) : Detail;
+	if (Category == CAT_MARKET_SELL)
+		Subtitle = Repl(default.m_strSoldAmount, "%NAME", Subtitle);
+	Replaced = ReplacedID > 0 ? Repl(default.m_strReplaces, "%NAME", ObjectName(ReplacedID)) : "";
+	class'UR_Log'.static.Add("Intents: notice '" $ Text $ "': '" $ Subtitle $ "'" $ (Replaced != "" ? " " $ Replaced : ""));
+	Banner(Text, (Subtitle != "" ? "<font size='" $ NOTICE_NAME_SIZE $ "'>" $ Subtitle $ "</font>" : "")
+		$ (Replaced != "" ? (Subtitle != "" ? "<br/>" : "") $ "<font size='" $ NOTICE_REPLACED_SIZE $ "'>" $ Replaced $ "</font>" : ""), eUIState_Normal);
 }
 
 static function string ReasonText(string ReasonKey, string Detail)
