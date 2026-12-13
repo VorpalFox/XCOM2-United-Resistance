@@ -1240,6 +1240,8 @@ static function bool IsIntentScreen(UIScreen Screen)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_BUILD);
 	if (UIChooseUpgrade(Screen) != none)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_UPGRADE);
+	if (UIRecruitSoldiers(Screen) != none) // its confirmation: UR_UIRecruitSoldiers
+		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_RECRUIT);
 	if (UIBlackMarket(Screen) != none) // its two buttons: buy, sell (HookIntentScreen)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY) || class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL);
 	return false;

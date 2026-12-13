@@ -78,7 +78,7 @@
 - **Everybody needs the same version of the mod** (shown in the box).
 - **Everybody needs the same gameplay DLCs**: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack. Cosmetic DLCs may differ.
 - **Other mods**: use the same ones on every side. A window lists the differences when someone joins.
-- **The campaign belongs to the host.** The host saves it and decides on building, the geoscape and missions. Every player may start research and proving ground projects, reorder or cancel the proving ground's queue, build items, buy and sell at the black market, build, upgrade and remove facilities, clear rooms or cancel a construction or a clearing, assign, move and unassign engineers and scientists; the others are told. Flying the Avenger and scanning stay the host's. The host chooses what they may do with **PLAYERS' RIGHTS**, in the co-op box once hosting.
+- **The campaign belongs to the host.** The host saves it and decides on building, the geoscape and missions. Every player may start research and proving ground projects, reorder or cancel the proving ground's queue, build items, buy and sell at the black market, build, upgrade and remove facilities, clear rooms or cancel a construction or a clearing, assign, move and unassign engineers and scientists, recruit soldiers (who then belong to them); the others are told. Flying the Avenger and scanning stay the host's. The host chooses what they may do with **PLAYERS' RIGHTS**, in the co-op box once hosting.
 - **A player who leaves mid-mission**: the host plays their soldiers until they come back.
 - **No pause** during a co-op session.
 

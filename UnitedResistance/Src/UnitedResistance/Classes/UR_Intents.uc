@@ -47,6 +47,14 @@
 //           the slot, data: the unit, "unit:ghost:ghost's slot:paired unit"). Picking a free one assigns it; picking one
 //           busy elsewhere moves it (the game empties its old slot), as does replacing a slot's unit, and emptying a
 //           slot unassigns: those are the other right. Soldiers' slots (training, psionics...) stay the host's (3.1).
+//
+//           #105: a soldier recruited (UIRecruitSoldiers, UR_UIRecruitSoldiers; object: the recruit). It belongs to the
+//           player who recruited it.
+//
+//           Spending: on top of its own right, an intent that costs something needs the right of each currency it spends
+//           (CheckSpending, from the cost of its template): supplies, intel, materials (alloys, elerium, cores, and the
+//           corpses some projects use). What only spends has no right of its own (SpendingCategory): recruiting,
+//           engineering, the black market's purchases, a facility's upgrade.
 //---------------------------------------------------------------------------------------
 
 class UR_Intents extends Object;
@@ -69,6 +77,13 @@ const CAT_FACILITY_CANCEL = "facilitycancel";   // a facility's construction or 
 const CAT_FACILITY_REMOVE = "facilityremove";   // a facility removed (the grid's REMOVE; object: the facility)
 const CAT_STAFF_ASSIGN = "staffassign"; // a free engineer or scientist put in an empty slot
 const CAT_STAFF_MOVE = "staffmove";     // one taken out of a slot: emptied, replaced, or moved from another slot
+const CAT_RECRUIT = "recruit";          // a soldier recruited, for the player who recruits it (its right: CAT_SPEND_SUPPLIES)
+const CAT_SPEND_SUPPLIES = "spendsupplies"; // spending supplies (CheckSpending)
+const CAT_SPEND_MATERIALS = "spendmaterials"; // spending alloys, elerium, cores (and corpses)
+const CAT_SPEND_INTEL = "spendintel";       // spending intel
+const SPENDS_SUPPLIES = 1;  // SpentCurrencies' flags
+const SPENDS_MATERIALS = 2;
+const SPENDS_INTEL = 4;
 const VERB_ASSIGN = "assign";
 const VERB_UNASSIGN = "unassign";
 const VERB_CLEAR = "clear";           // a room cleared (CAT_FACILITY_BUILD; object: the room)
@@ -77,7 +92,7 @@ const VERB_START = "start";
 const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
 const VERB_MOVE_DOWN = "down";
 const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
-const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,build,marketbuy,marketsell,facilitybuild,facilityupgrade,facilitycancel,facilityremove,staffassign,staffmove"; // every category, in the order of the rights window
+const ALL_CATEGORIES = "research,shadow,provingground,provingcancel,marketsell,facilitybuild,facilitycancel,facilityremove,staffassign,staffmove,spendsupplies,spendmaterials,spendintel"; // every category, in the order of the rights window
 const RIGHT_NONE = 0;   // the players may not
 const RIGHT_START = 1;  // start, when nothing is in progress (not replace it)
 const RIGHT_FULL = 2;   // start and replace (the default)
@@ -97,6 +112,9 @@ const REASON_NOT_AT_MARKET = "NotAtMarket";
 const REASON_NO_POWER = "NoPower";
 const REASON_ROOM_TAKEN = "RoomTaken";
 const REASON_CANNOT_MOVE = "CannotMove";
+const REASON_NO_SPEND_SUPPLIES = "NoSpendSupplies";
+const REASON_NO_SPEND_INTEL = "NoSpendIntel";
+const REASON_NO_SPEND_MATERIALS = "NoSpendMaterials";
 
 var localized string m_strRefused;          // banner title of a refusal
 var localized string m_strCatResearch;      // the rights window's labels, by category
@@ -118,6 +136,13 @@ var localized string m_strCatFacilityCancel;
 var localized string m_strCatFacilityRemove;
 var localized string m_strCatStaffAssign;
 var localized string m_strCatStaffMove;
+var localized string m_strCatSpendSupplies;
+var localized string m_strCatSpendIntel;
+var localized string m_strCatSpendMaterials;
+var localized string m_strReasonNoSpendMaterials;
+var localized string m_strReasonNoSpendSupplies;
+var localized string m_strReasonNoSpendIntel;
+var localized string m_strRecruited;          // %PLAYER, %NAME
 var localized string m_strStaffAssigned;      // %PLAYER, %NAME
 var localized string m_strStaffMoved;         // %PLAYER, %NAME
 var localized string m_strStaffUnassigned;    // %PLAYER, %NAME
@@ -171,6 +196,17 @@ static function int RightOf(string Category)
 
 static function bool IsAllowed(string Category)
 {
+	switch (Category)
+	{
+	case CAT_RECRUIT:
+		return IsAllowed(CAT_SPEND_SUPPLIES);
+	case CAT_MARKET_BUY:
+		return IsAllowed(CAT_SPEND_INTEL);
+	case CAT_BUILD:
+	case CAT_FACILITY_UPGRADE:
+		// what it costs decides (CheckSpending)
+		return IsAllowed(CAT_SPEND_SUPPLIES) || IsAllowed(CAT_SPEND_MATERIALS);
+	}
 	return RightOf(Category) >= RIGHT_START;
 }
 
@@ -206,6 +242,9 @@ static function string CategoryLabel(string Category)
 	case CAT_FACILITY_REMOVE: return default.m_strCatFacilityRemove;
 	case CAT_STAFF_ASSIGN: return default.m_strCatStaffAssign;
 	case CAT_STAFF_MOVE: return default.m_strCatStaffMove;
+	case CAT_SPEND_SUPPLIES: return default.m_strCatSpendSupplies;
+	case CAT_SPEND_INTEL: return default.m_strCatSpendIntel;
+	case CAT_SPEND_MATERIALS: return default.m_strCatSpendMaterials;
 	}
 	return Category;
 }
@@ -339,6 +378,10 @@ static function OnIntent(int Slot, array<byte> Params)
 		Reason = REASON_NOT_ON_AVENGER;
 	else if (`TACTICALRULES != none || `XCOMGAME.GameRuleset == none || `HQPRES == none)
 		Reason = REASON_HOST_BUSY;
+	else if (CheckSpending(Category, Verb, ObjectID, Data) != "")
+		Reason = CheckSpending(Category, Verb, ObjectID, Data);
+	else if (Category == CAT_RECRUIT && Verb == VERB_START)
+		Reason = Recruit(Slot, ObjectID, Detail);
 	else
 		Reason = Run(Category, Verb, ObjectID, Data, ReplacedID, Detail);
 	if (Reason != "")
@@ -932,6 +975,130 @@ static function string Staff(string Verb, out int SlotID, string Data, out strin
 	return "";
 }
 
+/// Host: the spending rights an intent needs, from what it costs (its template's cost): "" if allowed, else the reason.
+static function string CheckSpending(string Category, string Verb, int ObjectID, string Data)
+{
+	local StrategyCost Cost;
+	local int Spent;
+
+	if (Verb != VERB_START)
+		return "";
+	if (Category == CAT_RECRUIT)
+		Spent = SPENDS_SUPPLIES;
+	else if (FindCost(Category, ObjectID, Data, Cost))
+		Spent = SpentCurrencies(Cost);
+	if ((Spent & SPENDS_SUPPLIES) != 0 && !IsAllowed(CAT_SPEND_SUPPLIES))
+		return REASON_NO_SPEND_SUPPLIES;
+	if ((Spent & SPENDS_MATERIALS) != 0 && !IsAllowed(CAT_SPEND_MATERIALS))
+		return REASON_NO_SPEND_MATERIALS;
+	if ((Spent & SPENDS_INTEL) != 0 && !IsAllowed(CAT_SPEND_INTEL))
+		return REASON_NO_SPEND_INTEL;
+	return "";
+}
+
+/// The cost of what an intent starts (its template, the black market's price); false if it costs nothing known.
+static function bool FindCost(string Category, int ObjectID, string Data, out StrategyCost Cost)
+{
+	local XComGameState_Tech Tech;
+	local X2ItemTemplate Item;
+	local X2FacilityTemplate Facility;
+	local X2FacilityUpgradeTemplate Upgrade;
+	local XComGameState_BlackMarket Market;
+	local array<Commodity> ForSale;
+	local StateObjectReference RewardRef;
+	local int Idx;
+
+	switch (Category)
+	{
+	case CAT_RESEARCH:
+	case CAT_SHADOW:
+	case CAT_PROVING:
+		Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+		if (Tech == none)
+			return false;
+		Cost = Tech.GetMyTemplate().Cost;
+		return true;
+	case CAT_BUILD:
+		Item = class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Data));
+		if (Item == none)
+			return false;
+		Cost = Item.Cost;
+		return true;
+	case CAT_FACILITY_BUILD:
+		Facility = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Data)));
+		if (Facility == none)
+			return false;
+		Cost = Facility.Cost;
+		return true;
+	case CAT_FACILITY_UPGRADE:
+		Upgrade = X2FacilityUpgradeTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Data)));
+		if (Upgrade == none)
+			return false;
+		Cost = Upgrade.Cost;
+		return true;
+	case CAT_MARKET_BUY:
+		Market = XComGameState_BlackMarket(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BlackMarket'));
+		if (Market == none)
+			return false;
+		ForSale = Market.GetForSaleList();
+		RewardRef.ObjectID = ObjectID;
+		Idx = ForSale.Find('RewardRef', RewardRef);
+		if (Idx == INDEX_NONE)
+			return false;
+		Cost = ForSale[Idx].Cost;
+		return true;
+	}
+	return false;
+}
+
+/// The currencies a cost spends (SPENDS_ flags): supplies, intel, materials (every other resource, and the artifacts: cores, corpses).
+static function int SpentCurrencies(StrategyCost Cost)
+{
+	local ArtifactCost Part;
+	local int Spent;
+
+	foreach Cost.ResourceCosts(Part)
+	{
+		if (Part.Quantity <= 0)
+			continue;
+		if (Part.ItemTemplateName == 'Supplies')
+			Spent = Spent | SPENDS_SUPPLIES;
+		else if (Part.ItemTemplateName == 'Intel')
+			Spent = Spent | SPENDS_INTEL;
+		else
+			Spent = Spent | SPENDS_MATERIALS;
+	}
+	foreach Cost.ArtifactCosts(Part)
+	{
+		if (Part.Quantity > 0)
+			Spent = Spent | SPENDS_MATERIALS;
+	}
+	return Spent;
+}
+
+/// Host: a recruit hired as UIRecruitSoldiers.OnRecruitSelected does it (XComGameState_HeadquartersResistance.GiveRecruit),
+/// then given to the player who recruited it (its planned owner: the squads to come).
+static function string Recruit(int Slot, int RecruitID, out string Detail)
+{
+	local XComGameState_HeadquartersResistance ResistanceHQ;
+	local XComGameState_Unit Unit;
+
+	ResistanceHQ = class'UIUtilities_Strategy'.static.GetResistanceHQ();
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(RecruitID));
+	if (Unit == none)
+		return REASON_UNKNOWN;
+	Detail = Unit.GetFullName();
+	if (ResistanceHQ.Recruits.Find('ObjectID', RecruitID) == INDEX_NONE)
+		return REASON_NOT_AVAILABLE;
+	if (class'UIUtilities_Strategy'.static.GetXComHQ().GetSupplies() < ResistanceHQ.GetRecruitSupplyCost())
+		return REASON_CANNOT_AFFORD;
+	ResistanceHQ.GiveRecruit(Unit.GetReference());
+	if (Slot != class'UR_Players'.const.HOST_SLOT)
+		class'UR_Ownership'.static.SetPlannedOwner(RecruitID, Slot);
+	`HQPRES.m_kAvengerHUD.UpdateResources();
+	return "";
+}
+
 /// A unit put in this slot takes someone out of a slot: itself from another one (or a ghost from its slot), or the slot's.
 static function bool IsStaffMove(XComGameState_StaffSlot Slot, XComGameState_Unit Unit, StaffUnitInfo UnitInfo)
 {
@@ -1001,6 +1168,7 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	case CAT_FACILITY_CANCEL: Text = default.m_strFacilityCancelled; break;
 	case CAT_FACILITY_REMOVE: Text = default.m_strFacilityRemoved; break;
 	case CAT_STAFF_ASSIGN: Text = default.m_strStaffAssigned; break;
+	case CAT_RECRUIT: Text = default.m_strRecruited; break;
 	case CAT_STAFF_MOVE: Text = Verb == VERB_UNASSIGN ? default.m_strStaffUnassigned : default.m_strStaffMoved; break;
 	default: Text = "%PLAYER: " $ Category $ " " $ Verb $ " %NAME";
 	}
@@ -1041,6 +1209,9 @@ static function string ReasonText(string ReasonKey, string Detail)
 	case REASON_NO_POWER: Text = default.m_strReasonNoPower; break;
 	case REASON_ROOM_TAKEN: Text = default.m_strReasonRoomTaken; break;
 	case REASON_CANNOT_MOVE: Text = default.m_strReasonCannotMove; break;
+	case REASON_NO_SPEND_SUPPLIES: Text = default.m_strReasonNoSpendSupplies; break;
+	case REASON_NO_SPEND_INTEL: Text = default.m_strReasonNoSpendIntel; break;
+	case REASON_NO_SPEND_MATERIALS: Text = default.m_strReasonNoSpendMaterials; break;
 	default: Text = ReasonKey;
 	}
 	return Repl(Text, "%NAME", Detail);

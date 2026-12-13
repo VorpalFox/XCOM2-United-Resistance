@@ -154,6 +154,8 @@ var int AvStaffSlotID; // AvengerClientTick: #16 (61 to 66), the slot staffed
 var StaffUnitInfo AvStaffUnit;
 var int AvStaffDone;
 var bool bAvStaffWantFilled;
+var int AvRecruitID; // AvengerClientTick: #105 (67 to 69, once the rest is done)
+var bool bAvRecruitTested;
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
 var int AvQueueMoved, AvQueueCancelled, AvQueueSupplies; // AvengerClientTick: the proving ground's queue (38 to 42)
@@ -3508,6 +3510,7 @@ function AvengerClientTick(XComPlayerController PC)
 	local UIRoom RoomScreen;
 	local XComGameState_StaffSlot StaffSlot;
 	local StaffUnitInfo EmptyStaff;
+	local UIRecruitSoldiers RecruitScreen;
 	local UIEventQueue_ListItem QueueItem;
 	local XComGameState_Tech Tech;
 	local array<StateObjectReference> Available;
@@ -3519,6 +3522,13 @@ function AvengerClientTick(XComPlayerController PC)
 	local string Found;
 	local XComGameState_Unit Unit;
 
+	// #105, last (the recruit is ours: the tests of our soldiers before it would pick it)
+	if (AvClientStep == AV_CLIENT_DONE && !bAvRecruitTested)
+	{
+		bAvRecruitTested = true;
+		AvClientStep = 67;
+		AvClientTime = Elapsed;
+	}
 	if (AvClientStep >= AV_CLIENT_DONE)
 		return;
 	HQPres = XComHQPresentationLayer(PC.Pres);
@@ -4256,6 +4266,60 @@ function AvengerClientTick(XComPlayerController PC)
 		AvClientStep = 2;
 		AvClientTime = Elapsed;
 		break;
+	case 67:
+		// #105: a recruit hired from the recruitment screen: the host hires it, for us
+		if (Elapsed - AvClientTime < 1)
+			return;
+		HQPres.ScreenStack.Push(HQPres.Spawn(class'UIRecruitSoldiers', HQPres)); // as UIFacility_Armory.Recruit
+		AvClientStep = 68;
+		AvClientTime = Elapsed;
+		break;
+	case 68:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		RecruitScreen = UIRecruitSoldiers(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRecruitSoldiers'));
+		if (!Check(UR_UIRecruitSoldiers(RecruitScreen) != none && class'UR_StrategyClientListener'.static.IsIntentScreen(RecruitScreen),
+			"client avenger: the recruitment screen opens, ours, active"))
+		{
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
+		if (RecruitScreen.m_arrRecruits.Length == 0)
+		{
+			Info("client avenger: no recruit, recruiting not tested");
+			RecruitScreen.CloseScreen();
+			AvClientStep = AV_CLIENT_DONE;
+			break;
+		}
+		AvRecruitID = RecruitScreen.m_arrRecruits[0].ObjectID;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		RecruitScreen.OnRecruitSelected(RecruitScreen.List, 0);
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: recruiting sends an intent, nothing changed here");
+		AvClientStep = 69;
+		AvClientTime = Elapsed;
+		break;
+	case 69:
+		if (class'UIUtilities_Strategy'.static.GetXComHQ().Crew.Find('ObjectID', AvRecruitID) == INDEX_NONE
+			|| class'UR_Ownership'.static.GetPlannedOwner(AvRecruitID) != class'UR_Ownership'.static.GetLocalOwner())
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not recruit for us within 20 s (in the crew: "
+					$ (class'UIUtilities_Strategy'.static.GetXComHQ().Crew.Find('ObjectID', AvRecruitID) != INDEX_NONE) $ ", player "
+					$ class'UR_Ownership'.static.GetPlannedOwner(AvRecruitID) $ ", " $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = AV_CLIENT_DONE;
+			}
+			return;
+		}
+		Pass("client avenger: the host recruited our soldier after " $ int(Elapsed - AvClientTime) $ " s, ours");
+		RecruitScreen = UIRecruitSoldiers(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRecruitSoldiers'));
+		if (RecruitScreen != none)
+			RecruitScreen.CloseScreen();
+		AvClientStep = AV_CLIENT_DONE;
+		AvClientTime = Elapsed;
+		break;
 	case 2:
 		if (Elapsed - AvClientTime < 1)
 			return;
@@ -4755,6 +4819,15 @@ function CheckRightsWindow()
 		Button.OnClickedDelegate(Button);
 		Check(class'UR_Intents'.static.RightOf(class'UR_Intents'.const.CAT_PROVING) == class'UR_Intents'.const.RIGHT_FULL, "host: proving ground: two clicks, allowed again");
 	}
+	// spending rights: recruiting is spending supplies, the black market's purchases intel
+	class'UR_Intents'.static.SetRight(class'UR_Intents'.const.CAT_SPEND_SUPPLIES, class'UR_Intents'.const.RIGHT_NONE);
+	class'UR_Intents'.static.SetRight(class'UR_Intents'.const.CAT_SPEND_INTEL, class'UR_Intents'.const.RIGHT_NONE);
+	Check(!class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_RECRUIT) && !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY)
+		&& class'UR_Intents'.static.CheckSpending(class'UR_Intents'.const.CAT_RECRUIT, class'UR_Intents'.const.VERB_START, 0, "") == class'UR_Intents'.const.REASON_NO_SPEND_SUPPLIES
+		&& class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_BUILD),
+		"host: without supplies nor intel, no recruiting nor black market purchase; engineering left to materials");
+	class'UR_Intents'.static.SetRight(class'UR_Intents'.const.CAT_SPEND_SUPPLIES, class'UR_Intents'.const.RIGHT_FULL);
+	class'UR_Intents'.static.SetRight(class'UR_Intents'.const.CAT_SPEND_INTEL, class'UR_Intents'.const.RIGHT_FULL);
 	Check(class'UR_Settings'.default.IntentRights == "", "host: everything allowed again, nothing kept ('" $ class'UR_Settings'.default.IntentRights $ "')");
 	Window.CloseScreen();
 }
