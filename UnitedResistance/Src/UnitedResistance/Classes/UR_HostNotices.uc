@@ -4,7 +4,7 @@
 //           intents (UR_Intents.SendHostNotice). The host's screens call the game directly: its changes are found in the
 //           history, compared with what it held before (a research or Shadow Chamber project started, a proving ground
 //           project, a construction or a room's clearing started or cancelled, a facility removed or upgraded, staff
-//           assigned, moved or taken out, a recruit, a black market purchase or sale). The players' intents take their own
+//           assigned, moved or taken out, a soldier put in a soldier slot (#104), a recruit, a black market purchase or sale). The players' intents take their own
 //           notice: the state is read again after each one (Refresh).
 //  NOTE:    what the game does alone (a project finished, the black market's new goods) is not the host's: only the
 //           changes above, in the direction a player's action takes them, are told.
@@ -25,10 +25,12 @@ var int NumStates;
 var float LastTick;
 var int ResearchID, ShadowID;
 var array<int> ProvingIDs;            // the proving ground's queue: the techs
+var array<int> ProvingDoneIDs, ProvingDoneCounts; // the proving ground's techs done, how many times (an instant one: no queue)
 var array<int> RoomIDs, RoomStates;    // ROOM_*
 var array<name> RoomNames;             // its facility (built or being built) or its feature (to clear)
 var array<int> FacilityIDs, UpgradeCounts;
 var array<int> SlotIDs, SlotUnits;     // the staff slots (not the soldiers'), their unit
+var array<int> SoldierSlotIDs, SoldierSlotUnits; // #104: the soldier slots, their soldier
 var array<int> RecruitIDs;
 var array<int> MarketIDs;              // the black market's rewards for sale
 var array<string> MarketCosts;         // their price (UR_Intents.CostData)
@@ -72,9 +74,11 @@ function Refresh()
 	ResearchID = CurrentResearch(false);
 	ShadowID = CurrentResearch(true);
 	ProvingIDs = ProvingQueue();
+	ReadProvingDone(ProvingDoneIDs, ProvingDoneCounts);
 	ReadRooms(RoomIDs, RoomStates, RoomNames);
 	ReadFacilities(FacilityIDs, UpgradeCounts);
 	ReadSlots(SlotIDs, SlotUnits);
+	ReadSlots(SoldierSlotIDs, SoldierSlotUnits, true);
 	RecruitIDs.Length = 0;
 	ResHQ = class'UIUtilities_Strategy'.static.GetResistanceHQ();
 	for (Idx = 0; ResHQ != none && Idx < ResHQ.Recruits.Length; ++Idx)
@@ -118,6 +122,15 @@ function TellChanges()
 	for (Idx = 0; Idx < NewIDs.Length; ++Idx)
 	{
 		if (ProvingIDs.Find(NewIDs[Idx]) == INDEX_NONE)
+			Tell(class'UR_Intents'.const.CAT_PROVING, class'UR_Intents'.const.VERB_START, NewIDs[Idx], 0, "");
+	}
+	// 2b) a project done at once (a resistance order or a continent's bonus: XComGameState_Tech.IsInstant), never queued
+	// (playtest of 2026-12-14: nobody told)
+	ReadProvingDone(NewIDs, NewCounts);
+	for (Idx = 0; Idx < NewIDs.Length; ++Idx)
+	{
+		Pos = ProvingDoneIDs.Find(NewIDs[Idx]);
+		if ((Pos == INDEX_NONE || NewCounts[Idx] > ProvingDoneCounts[Pos]) && ProvingIDs.Find(NewIDs[Idx]) == INDEX_NONE)
 			Tell(class'UR_Intents'.const.CAT_PROVING, class'UR_Intents'.const.VERB_START, NewIDs[Idx], 0, "");
 	}
 	// 3) rooms: a construction or a clearing started or cancelled, a facility removed
@@ -166,6 +179,14 @@ function TellChanges()
 			Gone.AddItem(SlotUnits[Idx]);
 			Tell(class'UR_Intents'.const.CAT_STAFF_MOVE, class'UR_Intents'.const.VERB_UNASSIGN, SlotUnits[Idx], 0, "");
 		}
+	}
+	// 5b) #104: a soldier put in a soldier slot (its slot emptied: the training may be over, the game's)
+	ReadSlots(NewIDs, NewUnits, true);
+	for (Idx = 0; Idx < NewIDs.Length; ++Idx)
+	{
+		Pos = SoldierSlotIDs.Find(NewIDs[Idx]);
+		if (Pos != INDEX_NONE && NewUnits[Idx] != 0 && NewUnits[Idx] != SoldierSlotUnits[Pos])
+			Tell(class'UR_Intents'.const.CAT_SOLDIER_SLOT, class'UR_Intents'.const.VERB_ASSIGN, NewUnits[Idx], 0, "");
 	}
 	// 6) a recruit hired
 	for (Idx = 0; Idx < RecruitIDs.Length; ++Idx)
@@ -240,6 +261,23 @@ static function bool IsPaused(int TechID)
 		return false;
 	Ref.ObjectID = TechID;
 	return !class'UIUtilities_Strategy'.static.GetXComHQ().TechIsResearched(Ref);
+}
+
+/// The proving ground's techs done, and how many times (the repeatable ones: experimental ammo...).
+static function ReadProvingDone(out array<int> IDs, out array<int> Counts)
+{
+	local XComGameState_Tech Tech;
+
+	IDs.Length = 0;
+	Counts.Length = 0;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Tech', Tech)
+	{
+		if (Tech.TimesResearched > 0 && Tech.GetMyTemplate() != none && Tech.GetMyTemplate().bProvingGround)
+		{
+			IDs.AddItem(Tech.ObjectID);
+			Counts.AddItem(Tech.TimesResearched);
+		}
+	}
 }
 
 static function array<int> ProvingQueue()
@@ -334,7 +372,7 @@ static function string LastUpgrade(int FacilityID)
 	return Upgrade != none ? string(Upgrade.GetMyTemplateName()) : "";
 }
 
-static function ReadSlots(out array<int> IDs, out array<int> Units)
+static function ReadSlots(out array<int> IDs, out array<int> Units, optional bool bSoldiers)
 {
 	local XComGameState_FacilityXCom Facility;
 	local XComGameState_StaffSlot Slot;
@@ -349,7 +387,7 @@ static function ReadSlots(out array<int> IDs, out array<int> Units)
 		for (Idx = 0; Facility != none && Idx < Facility.StaffSlots.Length; ++Idx)
 		{
 			Slot = Facility.GetStaffSlot(Idx);
-			if (Slot == none || Slot.IsSoldierSlot())
+			if (Slot == none || Slot.IsSoldierSlot() != bSoldiers)
 				continue;
 			IDs.AddItem(Slot.ObjectID);
 			// (a ghost, the Gremlin of a workshop, is not a unit the host put there)

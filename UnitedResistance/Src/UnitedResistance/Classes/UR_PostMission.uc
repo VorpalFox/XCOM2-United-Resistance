@@ -74,6 +74,7 @@ static function HostTick(bool bAlways)
 	class'UR_AlertSync'.static.HostTick(Spike);
 	class'UR_NarrativeSync'.static.HostTick(Spike);
 	class'UR_PlayerPlaces'.static.HostTick(Spike);
+	class'UR_CovertActions'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
 	// (the loot screen's items do not change while it is open: looked up once, #79)
 	if (Stage == STAGE_LOOT)
@@ -271,6 +272,7 @@ static function ClientTick()
 	Loot = UIInventory_LootRecovered(Pres.ScreenStack.GetFirstInstanceOf(class'UIInventory_LootRecovered'));
 	Squad = UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	ClientTimeTick(Spike);
+	class'UR_Intents'.static.ClientTick(Spike);
 	class'UR_GeoscapeSync'.static.ClientTick(Spike, Pres);
 	// (the geoscape: the client goes and leaves when it wants, to look: rule of 2026-12-05, UR_GeoscapeSync)
 	// The mission left with everyone ready (UR_SquadReady): we follow the host to the geoscape (its flight).

@@ -119,11 +119,29 @@ var int NumBondNotices;               // client: bond notices received from the 
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
 var string HostIntentRights;          // client: the host's rights per intent category (UR_Intents.ReceiveRights)
+struct UR_HeldNotice                 // client: a notice whose change is not here yet (UR_Intents.ReceiveNotice)
+{
+	var int Slot, ObjectID, ReplacedID;
+	var int Frame;                    // the host's history size once the change was made
+	var string Category, Verb, Detail;
+	var float Time;                   // RealTimeSeconds when received
+};
+var array<UR_HeldNotice> HeldNotices; // client: shown with the host's history that holds their change (playtest of 2026-12-14)
+var int PendingIntentFrame;           // client: our intent's change, the host's history size awaited (-1: its answer awaited)
+var float PendingIntentTime;          // client: RealTimeSeconds when it was sent (0: none in flight)
 var int NumIntentsSent, NumIntentsAccepted, NumIntentNotices; // client: intents sent, run by the host; notices received (UR_Intents)
 var int NumIntentsRefused, NumIntentsApplied; // client: our intents the host refused; host: intents of clients refused, run
 var string LastIntentRefusal;         // client: the reason key of the host's last refusal (automated test)
 var int LastIntentObjectID;           // host: the object of the last intent run (automated test: the last one wins)
 var int NumHostNotices;               // client: notices of the host's own actions received (automated test)
+var int NumHostNoticesSent;           // host: notices of its own actions sent (automated test)
+var array<int> CovertViewing;         // host: #17, the covert action each player's screen shows, by slot (0: none; UR_CovertActions)
+var int CovertViewSent;               // client: the covert action our screen showed last, told to the host
+var int CovertLaunchID, CovertLaunchSlot; // host: the covert action launched last, and by whom (its new soldier on a tie)
+var int CovertRewardedID;             // host: the covert action whose new soldiers were given last
+var int CovertStartedID, CovertCheckFrame; // host: the covert action seen running; the history read last (UR_CovertActions.HostTick)
+var bool bCovertRead;                 // host: the running covert action read once (none told at the start)
+var int NumCovertLeft;                // host: soldiers taken back from covert actions their players left (automated test)
 var UR_MarketShortcut MarketShortcut; // the black market in the Avenger's Command shortcuts (GetMarketShortcut)
 var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
@@ -2325,6 +2343,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		if (GetRole() == "host")
 			class'UR_Intents'.static.OnIntent(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_CovertActions'.const.CMD_COVERT_VIEW)
+	{
+		if (GetRole() == "host")
+			class'UR_CovertActions'.static.OnView(SenderSlot, RawParams);
 	}
 	else if (Command == class'UR_Intents'.const.CMD_INTENT_RESULT)
 	{

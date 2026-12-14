@@ -46,7 +46,20 @@
 //           #16: engineers and scientists in the staff slots of facilities and rooms (the slot's drop-down list; object:
 //           the slot, data: the unit, "unit:ghost:ghost's slot:paired unit"). Picking a free one assigns it; picking one
 //           busy elsewhere moves it (the game empties its old slot), as does replacing a slot's unit, and emptying a
-//           slot unassigns: those are the other right. Soldiers' slots (training, psionics...) stay the host's (3.1).
+//           slot unassigns: those are the other right.
+//
+//           #104: soldiers in the slots that hold them (training center, infirmary, psionics, the guerrilla school, bond
+//           training; object: the slot, data "unit:paired unit:choice", the choice: the class to train, or the psionic
+//           ability's "rank:branch"). No right: each player puts and takes back its own soldiers, in a free slot; another
+//           player's soldier stays where it is (the reason names that player). Bond training of two players' soldiers
+//           starts once both players asked for it (the first one waits, UR_SoldierBonds tells them).
+//
+//           #18: the resistance orders, while the end of the month's window is open on the host (UR_UIStrategyPolicy,
+//           shared, blocking: only the host closes it). No right: every player moves the cards (object: the card; assign,
+//           data "faction:slot", the faction 0 for the wild card slots; unassign: back to the hand). The last move wins.
+//
+//           #17: the covert actions (UR_CovertActions): one's own soldiers in the slots of the action one looks at
+//           (no right), its optional costs (the spending rights), its launch (a right: allowed or not).
 //
 //           #105: a soldier recruited (UIRecruitSoldiers, UR_UIRecruitSoldiers; object: the recruit). It belongs to the
 //           player who recruited it.
@@ -57,14 +70,14 @@
 //           engineering, the black market's purchases, a facility's upgrade.
 //---------------------------------------------------------------------------------------
 
-class UR_Intents extends Object;
+class UR_Intents extends Object dependson(UR_NetSpike);
 
 const NOTICE_TITLE_SIZE = 18;    // the notice banner's sentence (the game fits a long one down to about this)
 const NOTICE_NAME_SIZE = 30;     // its second line: what the player started
 const NOTICE_REPLACED_SIZE = 18; // after it: what it replaced (the line takes no break)
 const CMD_INTENT = "UR_Intent";              // C -> H (slot): string category, string verb, int object, string data
-const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail
-const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object, string detail
+const CMD_INTENT_RESULT = "UR_IntentResult"; // H -> C (slot): int accepted (0/1), string category, string reason key, string reason detail, int frame
+const CMD_INTENT_NOTICE = "UR_IntentNotice"; // H -> C (all): int player slot, string category, string verb, int object, int replaced object, string detail, int frame
 const CMD_INTENT_RIGHTS = "UR_IntentRights"; // H -> C (all): string rights (category:right, comma separated; absent: RIGHT_FULL)
 
 const CAT_RESEARCH = "research";      // the laboratory's research (UIChooseResearch)
@@ -80,6 +93,11 @@ const CAT_FACILITY_CANCEL = "facilitycancel";   // a facility's construction or 
 const CAT_FACILITY_REMOVE = "facilityremove";   // a facility removed (the grid's REMOVE; object: the facility)
 const CAT_STAFF_ASSIGN = "staffassign"; // a free engineer or scientist put in an empty slot
 const CAT_STAFF_MOVE = "staffmove";     // one taken out of a slot: emptied, replaced, or moved from another slot
+const CAT_ORDERS = "orders";           // #18: a resistance order played or taken back, the orders' window open (no right)
+const CAT_SOLDIER_SLOT = "soldierslot"; // #104: one's own soldier put in a free soldier slot, or taken out (no right)
+const CAT_COVERT_SLOT = "covertslot";     // #17: a unit put in a covert action's slot or taken out (UR_CovertActions; no right)
+const CAT_COVERT_COST = "covertcost";     // #17: a covert action's optional cost chosen or dropped (data: its index; the spending rights)
+const CAT_COVERT_LAUNCH = "covertlaunch"; // #17: a covert action launched (object: the action)
 const CAT_RECRUIT = "recruit";          // a soldier recruited, for the player who recruits it (its right: CAT_SPEND_SUPPLIES)
 const CAT_SPEND_SUPPLIES = "spendsupplies"; // spending supplies (CheckSpending)
 const CAT_SPEND_MATERIALS = "spendmaterials"; // spending alloys, elerium, cores (and corpses)
@@ -95,8 +113,8 @@ const VERB_START = "start";
 const VERB_MOVE_UP = "up";            // a queue's project one place up (object: the project)
 const VERB_MOVE_DOWN = "down";
 const VERB_CANCEL = "cancel";         // a queue's project cancelled (object: the project)
-const ALL_CATEGORIES = "research,shadow,provingground,facilitybuild,staffassign,spendsupplies,spendmaterials,spendintel,marketsell"; // every category with its own right, in the order of the rights window
-const RIGHTS_GROUPS = "0,0,0,1,1,2,2,2,2"; // the rights window's group of each one: research and development, construction and staff, spending
+const ALL_CATEGORIES = "research,shadow,provingground,facilitybuild,staffassign,covertlaunch,spendsupplies,spendmaterials,spendintel,marketsell"; // every category with its own right, in the order of the rights window
+const RIGHTS_GROUPS = "0,0,0,1,1,1,2,2,2,2"; // the rights window's group of each one: research and development, construction, staff and covert actions, spending
 const RIGHT_NONE = 0;   // the players may not
 const RIGHT_START = 1;  // the first level: start (research: when nothing is in progress; proving ground: and reorder;
                         // facilities: build and clear; staff: put a free one in an empty slot)
@@ -120,6 +138,9 @@ const REASON_CANNOT_MOVE = "CannotMove";
 const REASON_NO_SPEND_SUPPLIES = "NoSpendSupplies";
 const REASON_NO_SPEND_INTEL = "NoSpendIntel";
 const REASON_NO_SPEND_MATERIALS = "NoSpendMaterials";
+const REASON_OTHER_PLAYER = "OtherPlayer"; // #104: another player's soldier (detail: that player)
+const PENDING_TIMEOUT = 15.0;              // s: an intent's answer and change awaited at most this long (IsWaitingHost)
+const REASON_WAITING = "Waiting";          // #104: bond training kept until the other player asks for it too (not a refusal)
 
 var localized string m_strRefused;          // banner title of a refusal
 var localized string m_strCatResearch;      // the rights window's labels, by category
@@ -150,12 +171,26 @@ var localized string m_strStaffAssigned;      // %PLAYER (the notice's sentence;
 var localized string m_strStaffMoved;         // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strStaffUnassigned;    // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strReasonCannotMove;
+var localized string m_strSoldierAssigned;    // %PLAYER (the notice's sentence; the soldier goes under it)
+var localized string m_strSoldierUnassigned;  // %PLAYER
+var localized string m_strReasonOtherPlayer;  // %NAME: the soldier's player
+var localized string m_strOrderPlayed;        // %PLAYER (#18)
+var localized string m_strOrderRemoved;       // %PLAYER
+var localized string m_strCatCovertLaunch;   // #17: the rights window's line
+var localized string m_strCovertAssigned;     // %PLAYER (the notice's sentence; the unit goes under it)
+var localized string m_strCovertUnassigned;   // %PLAYER
+var localized string m_strCovertCostChosen;   // %PLAYER (the action goes under it)
+var localized string m_strCovertCostDropped;  // %PLAYER
+var localized string m_strCovertLaunched;     // %PLAYER
+var localized string m_strWaitingHost;
+var localized string m_strSlotTaken;          // a slot's choice screen closed: %PLAYER took the slot meanwhile
+var localized string m_strUpgradeTaken;       // a facility's upgrades closed: another player upgraded it meanwhile        // a player's intent while its last one is not back from the host
+var localized string m_strOrdersHostCloses;   // a player's resistance orders: only the host closes them
 var localized string m_strFacilityRemoved;    // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strRoomClearing;       // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strFacilityBuilt;      // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strFacilityUpgraded;   // %PLAYER (the notice's sentence; what it is about goes under it)
 var localized string m_strFacilityCancelled;  // %PLAYER (the notice's sentence; what it is about goes under it)
-var localized string m_strRightFull;        // the rights' levels (UR_UIIntentRights)
 var localized string m_strRightStart;
 var localized string m_strRightNone;
 var localized string m_strRightAllowed;     // a category with two levels
@@ -223,6 +258,13 @@ static function bool IsAllowed(string Category)
 		return RightOf(CAT_FACILITY_BUILD) >= RIGHT_FULL;
 	case CAT_STAFF_MOVE:
 		return RightOf(CAT_STAFF_ASSIGN) >= RIGHT_FULL;
+	case CAT_SOLDIER_SLOT:
+		return true; // one's own soldiers (SoldierSlot)
+	case CAT_ORDERS:
+		return true; // the shared window of the orders
+	case CAT_COVERT_SLOT:
+	case CAT_COVERT_COST:
+		return true; // one's own soldiers; the costs: the spending rights (CheckSpending)
 	}
 	return RightOf(Category) >= RIGHT_START;
 }
@@ -274,6 +316,7 @@ static function string CategoryLabel(string Category)
 	case CAT_FACILITY_UPGRADE: return default.m_strCatFacilityUpgrade;
 	case CAT_FACILITY_REMOVE: return default.m_strCatFacilityRemove;
 	case CAT_STAFF_ASSIGN: return default.m_strCatStaffAssign;
+	case CAT_COVERT_LAUNCH: return default.m_strCatCovertLaunch;
 	case CAT_SPEND_SUPPLIES: return default.m_strCatSpendSupplies;
 	case CAT_SPEND_INTEL: return default.m_strCatSpendIntel;
 	case CAT_SPEND_MATERIALS: return default.m_strCatSpendMaterials;
@@ -288,7 +331,7 @@ static function string RightLabel(string Category, int Right)
 	if (!HasLevels(Category))
 		return default.m_strRightAllowed;
 	if (Right >= RIGHT_FULL)
-		return HasReplace(Category) ? default.m_strRightFull : default.m_strRightAll;
+		return default.m_strRightAll; // ("all" on every line, the replacing one included: playtest of 2026-12-14)
 	switch (Category)
 	{
 	case CAT_PROVING: return default.m_strRightStartProving;
@@ -346,10 +389,20 @@ static function ReceiveRights(array<byte> Params)
 // Client
 //---------------------------------------------------------------------------------------
 
-static function Send(string Category, string Verb, int ObjectID, optional string Data)
+static function bool Send(string Category, string Verb, int ObjectID, optional string Data)
 {
 	local array<byte> Params;
 
+	// One at a time: the screen shows the last one's change once the host's history brings it (playtest of 2026-12-14)
+	if (IsWaitingHost())
+	{
+		class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ " not sent, the last one not back from the host yet");
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		Banner(default.m_strWaitingHost, "", eUIState_Warning);
+		return false;
+	}
+	GetSpike().PendingIntentFrame = -1;
+	GetSpike().PendingIntentTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ (Data != "" ? " (" $ Data $ ")" : "") $ ", sent to the host");
 	class'UR_Players'.static.AddString(Category, Params);
 	class'UR_Players'.static.AddString(Verb, Params);
@@ -357,6 +410,42 @@ static function Send(string Category, string Verb, int ObjectID, optional string
 	class'UR_Players'.static.AddString(Data, Params);
 	class'UR_Players'.static.SendToHost(CMD_INTENT, Params);
 	++GetSpike().NumIntentsSent;
+	return true;
+}
+
+/// Client: our last intent not back yet: no answer, or its change not in our history (at most PENDING_TIMEOUT).
+static function bool IsWaitingHost()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	if (Spike == none || Spike.PendingIntentTime <= 0)
+		return false;
+	if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.PendingIntentTime > PENDING_TIMEOUT
+		|| (Spike.PendingIntentFrame >= 0 && `XCOMHISTORY.GetNumGameStates() >= Spike.PendingIntentFrame))
+		Spike.PendingIntentTime = 0;
+	return Spike.PendingIntentTime > 0;
+}
+
+/// Client, every frame on the Avenger: the notices whose change came with the host's history shown, our intent's wait over.
+static function ClientTick(UR_NetSpike Spike)
+{
+	local UR_NetSpike.UR_HeldNotice Held;
+	local float Now;
+	local int Idx;
+
+	IsWaitingHost();
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	for (Idx = 0; Idx < Spike.HeldNotices.Length; ++Idx)
+	{
+		Held = Spike.HeldNotices[Idx];
+		if (`XCOMHISTORY.GetNumGameStates() < Held.Frame && Now - Held.Time <= PENDING_TIMEOUT)
+			continue;
+		Spike.HeldNotices.Remove(Idx, 1);
+		--Idx;
+		CountNotice(Held.Slot);
+		ShowNotice(Held.Slot, Held.Category, Held.Verb, Held.ObjectID, Held.ReplacedID, Held.Detail);
+	}
 }
 
 /// Client: the host's answer. A refusal shows why, in the game's banner.
@@ -369,6 +458,7 @@ static function ReceiveResult(array<byte> Params)
 	Category = class'UR_Players'.static.GetString(Params);
 	ReasonKey = class'UR_Players'.static.GetString(Params);
 	Detail = class'UR_Players'.static.GetString(Params);
+	GetSpike().PendingIntentFrame = class'UR_Players'.static.GetInt(Params);
 	if (Accepted != 0)
 	{
 		++GetSpike().NumIntentsAccepted;
@@ -376,6 +466,7 @@ static function ReceiveResult(array<byte> Params)
 		return;
 	}
 	++GetSpike().NumIntentsRefused;
+	GetSpike().PendingIntentTime = 0;
 	GetSpike().LastIntentRefusal = ReasonKey;
 	class'UR_Log'.static.Add("Intents: the host refused our " $ Category $ " intent: " $ ReasonKey $ (Detail != "" ? " (" $ Detail $ ")" : ""));
 	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
@@ -385,7 +476,8 @@ static function ReceiveResult(array<byte> Params)
 /// Every player: what another player did (the host too, for the clients' intents).
 static function ReceiveNotice(array<byte> Params)
 {
-	local int Slot, ObjectID, ReplacedID;
+	local UR_NetSpike.UR_HeldNotice Held;
+	local int Slot, ObjectID, ReplacedID, Frame;
 	local string Category, Verb, Detail;
 
 	Slot = class'UR_Players'.static.GetInt(Params);
@@ -394,10 +486,30 @@ static function ReceiveNotice(array<byte> Params)
 	ObjectID = class'UR_Players'.static.GetInt(Params);
 	ReplacedID = class'UR_Players'.static.GetInt(Params);
 	Detail = class'UR_Players'.static.GetString(Params);
+	Frame = class'UR_Players'.static.GetInt(Params);
+	// shown with the change: the notice comes at once, the host's history seconds later (playtest of 2026-12-14)
+	if (`XCOMHISTORY.GetNumGameStates() < Frame)
+	{
+		Held.Slot = Slot;
+		Held.Category = Category;
+		Held.Verb = Verb;
+		Held.ObjectID = ObjectID;
+		Held.ReplacedID = ReplacedID;
+		Held.Detail = Detail;
+		Held.Frame = Frame;
+		Held.Time = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+		GetSpike().HeldNotices.AddItem(Held);
+		return;
+	}
+	CountNotice(Slot);
+	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
+}
+
+static function CountNotice(int Slot)
+{
 	++GetSpike().NumIntentNotices;
 	if (Slot == class'UR_Players'.const.HOST_SLOT)
 		++GetSpike().NumHostNotices;
-	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
 }
 
 //---------------------------------------------------------------------------------------
@@ -426,8 +538,20 @@ static function OnIntent(int Slot, array<byte> Params)
 		Reason = CheckSpending(Category, Verb, ObjectID, Data);
 	else if (Category == CAT_RECRUIT && Verb == VERB_START)
 		Reason = Recruit(Slot, ObjectID, Detail);
+	else if (Category == CAT_SOLDIER_SLOT)
+		Reason = SoldierSlot(Slot, Verb, ObjectID, Data, Detail);
+	else if (Category == CAT_ORDERS)
+		Reason = Orders(Verb, ObjectID, Data, Detail);
+	else if (Category == CAT_COVERT_SLOT || Category == CAT_COVERT_COST || Category == CAT_COVERT_LAUNCH)
+		Reason = class'UR_CovertActions'.static.Run(Slot, Category, Verb, ObjectID, Data, Detail);
 	else
 		Reason = Run(Category, Verb, ObjectID, Data, ReplacedID, Detail);
+	if (Reason == REASON_WAITING)
+	{
+		class'UR_Log'.static.Add("Intents: " $ Category $ " " $ Verb $ " by the " $ class'UR_Players'.static.SlotName(Slot) $ " kept, the other player's awaited");
+		SendResult(Slot, true, Category, "", "");
+		return;
+	}
 	if (Reason != "")
 	{
 		++GetSpike().NumIntentsRefused;
@@ -452,6 +576,7 @@ static function SendHostNotice(string Category, string Verb, int ObjectID, int R
 {
 	local array<byte> Params;
 
+	++GetSpike().NumHostNoticesSent;
 	class'UR_Log'.static.Add("Intents: the host's own " $ Category $ " " $ Verb $ " " $ DescribeObject(ObjectID) $ (Detail != "" ? " (" $ Detail $ ")" : "") $ ", told to the players");
 	class'UR_Players'.static.AddInt(class'UR_Players'.const.HOST_SLOT, Params);
 	class'UR_Players'.static.AddString(Category, Params);
@@ -459,6 +584,7 @@ static function SendHostNotice(string Category, string Verb, int ObjectID, int R
 	class'UR_Players'.static.AddInt(ObjectID, Params);
 	class'UR_Players'.static.AddInt(ReplacedID, Params);
 	class'UR_Players'.static.AddString(Detail, Params);
+	class'UR_Players'.static.AddInt(`XCOMHISTORY.GetNumGameStates(), Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_INTENT_NOTICE, Params);
 }
 
@@ -1067,6 +1193,298 @@ static function string Staff(string Verb, out int SlotID, string Data, out strin
 	return "";
 }
 
+/// Both: one's own soldier in a soldier slot (data "unit:paired unit:choice") or taken out: a client sends it, the host
+/// runs it as its player (the bond training of its soldier with a player's; its own slots are the game's).
+static function bool SoldierSlotAction(string Verb, int SlotID, optional string Data)
+{
+	local string Reason, Detail;
+
+	if (class'UR_StrategyClientListener'.static.IsStrategyClient())
+		return Send(CAT_SOLDIER_SLOT, Verb, SlotID, Data);
+	Reason = SoldierSlot(class'UR_Players'.const.HOST_SLOT, Verb, SlotID, Data, Detail);
+	class'UR_Log'.static.Add("Intents: our own soldierslot " $ Verb $ " " $ SlotID $ " (" $ Data $ "): " $ (Reason == "" ? "done" : Reason));
+	if (Reason != "" && Reason != REASON_WAITING)
+	{
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		Banner(default.m_strRefused, ReasonText(Reason, Detail), eUIState_Bad);
+	}
+	class'UR_StrategyClientListener'.static.RefreshOpenScreens();
+	return true;
+}
+
+/// Host: #104, a player's soldier put in a soldier slot or taken out, as the slot's screens do it (UIFacility_*Slot and
+/// their dialogs' callbacks: XComGameState_StaffSlot.FillSlot, EmptySlotStopProject; UIChooseClass.OnClassSelected,
+/// UIChoosePsiAbility.OnAbilitySelected, UISoldierBondConfirmScreen.ConfirmClicked). Only the player's own soldiers, in
+/// a free slot. ObjectID: the slot, then the soldier (the notice's).
+static function string SoldierSlot(int Player, string Verb, out int SlotID, string Data, out string Detail)
+{
+	local XComGameState_StaffSlot Slot;
+	local XComGameState_Unit Unit, Pair;
+	local StaffUnitInfo UnitInfo;
+	local array<string> Parts;
+	local int Owner, PairOwner, Other;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotID));
+	if (Slot == none)
+		return REASON_UNKNOWN;
+	if (!Slot.IsSoldierSlot() || Slot.IsLocked())
+		return REASON_NOT_AVAILABLE;
+	if (Verb == VERB_UNASSIGN)
+	{
+		Unit = Slot.GetAssignedStaff();
+		if (Unit == none)
+			return REASON_NOT_AVAILABLE;
+		Pair = Slot.GetPairedStaff();
+		if (class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID) != Player && (Pair == none || class'UR_Ownership'.static.OwnerSlotOf(Pair.ObjectID) != Player))
+		{
+			Detail = class'UR_Players'.static.SlotLabel(class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID));
+			return REASON_OTHER_PLAYER;
+		}
+		Detail = Unit.GetFullName();
+		Slot.EmptySlotStopProject();
+		class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+		SlotID = Unit.ObjectID;
+		return "";
+	}
+	if (Verb != VERB_ASSIGN)
+		return REASON_UNKNOWN;
+	ParseStringIntoArray(Data, Parts, ":", false);
+	UnitInfo.UnitRef.ObjectID = Parts.Length > 0 ? int(Parts[0]) : 0;
+	UnitInfo.PairUnitRef.ObjectID = Parts.Length > 1 ? int(Parts[1]) : 0;
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitInfo.UnitRef.ObjectID));
+	Pair = UnitInfo.PairUnitRef.ObjectID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitInfo.PairUnitRef.ObjectID)) : none;
+	if (Unit == none || (UnitInfo.PairUnitRef.ObjectID > 0 && Pair == none))
+		return REASON_UNKNOWN;
+	Detail = Unit.GetFullName();
+	// a slot taken: by another player's soldier, that player decides
+	if (Slot.IsSlotFilled())
+	{
+		Owner = class'UR_Ownership'.static.OwnerSlotOf(Slot.GetAssignedStaffRef().ObjectID);
+		if (Owner == Player || (Slot.GetPairedStaff() != none && class'UR_Ownership'.static.OwnerSlotOf(Slot.GetPairedStaff().ObjectID) == Player))
+			return REASON_NOT_AVAILABLE;
+		Detail = class'UR_Players'.static.SlotLabel(Owner);
+		return REASON_OTHER_PLAYER;
+	}
+	Owner = class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID);
+	PairOwner = Pair != none ? class'UR_Ownership'.static.OwnerSlotOf(Pair.ObjectID) : Owner;
+	if (Owner != Player && PairOwner != Player)
+	{
+		Detail = class'UR_Players'.static.SlotLabel(Owner);
+		return REASON_OTHER_PLAYER;
+	}
+	if (!Slot.ValidUnitForSlot(UnitInfo))
+		return REASON_NOT_AVAILABLE;
+	Other = Owner != Player ? Owner : PairOwner;
+	if (Other != Player && !class'UR_SoldierBonds'.static.AgreeTraining(Player, Other, Unit.ObjectID, Pair.ObjectID, SlotID))
+		return REASON_WAITING;
+	FillSoldierSlot(Slot, UnitInfo, Unit, Parts);
+	SlotID = Unit.ObjectID;
+	return "";
+}
+
+/// Host: #18, a resistance order played in a slot (data "faction:slot", 0: a wild card slot) or taken back to the hand,
+/// as UIStrategyPolicy's moves do it (PlayCard, SwapSlotLocations, RemoveCardFromSlot): only while the host's window
+/// of the end of the month is open. A card moved from a slot to a taken one: the two swapped when the other card fits
+/// there, else the other one back to the hand. The card's position is the host's at that moment (the last move wins).
+static function string Orders(string Verb, int CardID, string Data, out string Detail)
+{
+	local UIStrategyPolicy Screen;
+	local XComGameState NewGameState;
+	local XComGameState_StrategyCard Card, Other;
+	local XComGameState_ResistanceFaction Faction;
+	local array<StateObjectReference> Slots;
+	local array<string> Parts;
+	local int FromOwner, FromSlot, ToOwner, ToSlot;
+
+	Screen = UIStrategyPolicy(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy'));
+	if (Screen == none || !Screen.bResistanceReport)
+		return REASON_NOT_AVAILABLE;
+	Card = XComGameState_StrategyCard(`XCOMHISTORY.GetGameStateForObjectID(CardID));
+	if (Card == none)
+		return REASON_UNKNOWN;
+	Detail = Card.GetDisplayName();
+	FindCardSlot(CardID, FromOwner, FromSlot);
+	if (FromSlot != INDEX_NONE && !Card.CanBeRemoved())
+		return REASON_NOT_AVAILABLE;
+	if (Verb == VERB_UNASSIGN)
+	{
+		if (FromSlot == INDEX_NONE)
+			return REASON_NOT_AVAILABLE;
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Remove Card from Slot");
+		SetCardSlot(NewGameState, FromOwner, FromSlot, 0);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+		return "";
+	}
+	if (Verb != VERB_ASSIGN)
+		return REASON_UNKNOWN;
+	ParseStringIntoArray(Data, Parts, ":", false);
+	ToOwner = Parts.Length > 0 ? int(Parts[0]) : 0;
+	ToSlot = Parts.Length > 1 ? int(Parts[1]) : -1;
+	// the slot: one of the faction's (its own cards only), or a wild card slot
+	if (ToOwner == 0)
+		Slots = GetResistanceHQ().GetWildCardSlots();
+	else
+	{
+		Faction = XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(ToOwner));
+		if (Faction == none || Faction.GetMyTemplateName() != Card.GetAssociatedFactionName())
+			return REASON_NOT_AVAILABLE;
+		Slots = Faction.GetCardSlots();
+	}
+	if (ToSlot < 0 || ToSlot >= Slots.Length)
+		return REASON_NOT_AVAILABLE;
+	if (Slots[ToSlot].ObjectID == CardID)
+		return "";
+	// a card from the hand: one the factions met give
+	Slots = GetResistanceHQ().GetHandCards();
+	if (FromSlot == INDEX_NONE && Slots.Find('ObjectID', CardID) == INDEX_NONE)
+		return REASON_NOT_AVAILABLE;
+	Slots = ToOwner == 0 ? GetResistanceHQ().GetWildCardSlots() : Faction.GetCardSlots();
+	Other = XComGameState_StrategyCard(`XCOMHISTORY.GetGameStateForObjectID(Slots[ToSlot].ObjectID));
+	if (Other != none && !Other.CanBeRemoved(Card.GetReference()))
+		return REASON_NOT_AVAILABLE;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Place Card in Slot");
+	if (FromSlot != INDEX_NONE)
+		SetCardSlot(NewGameState, FromOwner, FromSlot, 0);
+	SetCardSlot(NewGameState, ToOwner, ToSlot, CardID);
+	if (FromSlot != INDEX_NONE && Other != none && CardFits(Other, FromOwner))
+		SetCardSlot(NewGameState, FromOwner, FromSlot, Other.ObjectID);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	return "";
+}
+
+static function XComGameState_HeadquartersResistance GetResistanceHQ()
+{
+	return XComGameState_HeadquartersResistance(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersResistance'));
+}
+
+/// #18: the slot holding the card: its faction (0: the wild card slots) and index; the index INDEX_NONE if in the hand.
+static function FindCardSlot(int CardID, out int Owner, out int SlotIndex)
+{
+	local XComGameState_ResistanceFaction Faction;
+	local array<StateObjectReference> Slots;
+
+	Owner = 0;
+	Slots = GetResistanceHQ().GetWildCardSlots();
+	SlotIndex = Slots.Find('ObjectID', CardID);
+	if (SlotIndex != INDEX_NONE)
+		return;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_ResistanceFaction', Faction)
+	{
+		Slots = Faction.GetCardSlots();
+		SlotIndex = Slots.Find('ObjectID', CardID);
+		if (SlotIndex != INDEX_NONE)
+		{
+			Owner = Faction.ObjectID;
+			return;
+		}
+	}
+}
+
+/// #18: the card may go in this faction's slots (0: a wild card slot, any card).
+static function bool CardFits(XComGameState_StrategyCard Card, int Owner)
+{
+	local XComGameState_ResistanceFaction Faction;
+
+	if (Owner == 0)
+		return true;
+	Faction = XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Owner));
+	return Faction != none && Faction.GetMyTemplateName() == Card.GetAssociatedFactionName();
+}
+
+/// #18: a card put in a slot (0: emptied), in the faction's slots or the wild card ones (the object modified once).
+static function SetCardSlot(XComGameState NewGameState, int Owner, int SlotIndex, int CardID)
+{
+	local XComGameState_ResistanceFaction Faction;
+	local XComGameState_HeadquartersResistance ResHQ;
+	local StateObjectReference CardRef;
+
+	CardRef.ObjectID = CardID;
+	if (Owner == 0)
+	{
+		foreach NewGameState.IterateByClassType(class'XComGameState_HeadquartersResistance', ResHQ)
+			break;
+		if (ResHQ == none)
+			ResHQ = XComGameState_HeadquartersResistance(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersResistance', GetResistanceHQ().ObjectID));
+		if (CardID == 0)
+			ResHQ.RemoveCardFromSlot(SlotIndex);
+		else
+			ResHQ.PlaceCardInSlot(CardRef, SlotIndex);
+		return;
+	}
+	foreach NewGameState.IterateByClassType(class'XComGameState_ResistanceFaction', Faction)
+	{
+		if (Faction.ObjectID == Owner)
+			break;
+	}
+	if (Faction == none || Faction.ObjectID != Owner)
+		Faction = XComGameState_ResistanceFaction(NewGameState.ModifyStateObject(class'XComGameState_ResistanceFaction', Owner));
+	if (CardID == 0)
+		Faction.RemoveCardFromSlot(SlotIndex);
+	else
+		Faction.PlaceCardInSlot(CardRef, SlotIndex);
+}
+
+/// Host: the slot filled the way its screen does (the class chosen at the guerrilla school, the psionic ability, the
+/// bond trained with its pair; elsewhere the slot's own project).
+static function FillSoldierSlot(XComGameState_StaffSlot Slot, StaffUnitInfo UnitInfo, XComGameState_Unit Unit, array<string> Parts)
+{
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersProjectTrainRookie TrainProject;
+	local XComGameState_HeadquartersProjectPsiTraining PsiProject;
+	local SoldierAbilityInfo Ability;
+
+	if (Slot.GetMyTemplateName() == 'OTSStaffSlot' && Parts.Length > 2 && Parts[2] != "")
+	{
+		// UIChooseClass.OnClassSelected
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Staffing Train Rookie Slot");
+		Slot.FillSlot(UnitInfo, NewGameState);
+		foreach NewGameState.IterateByClassType(class'XComGameState_HeadquartersProjectTrainRookie', TrainProject)
+		{
+			TrainProject.NewClassName = name(Parts[2]);
+			break;
+		}
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	}
+	else if (Unit.GetSoldierClassTemplateName() == 'PsiOperative' && Parts.Length > 3)
+	{
+		// UIChoosePsiAbility.OnAbilitySelected: a paused project of this ability resumed, else a new one
+		Slot.FillSlot(UnitInfo);
+		Ability.iRank = int(Parts[2]);
+		Ability.iBranch = int(Parts[3]);
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Staffing Train Psi Operative Slot");
+		PsiProject = XComHQ.GetPausedPsiAbilityTrainingProject(UnitInfo.UnitRef, Ability);
+		if (PsiProject != none)
+		{
+			PsiProject = XComGameState_HeadquartersProjectPsiTraining(NewGameState.ModifyStateObject(PsiProject.Class, PsiProject.ObjectID));
+			PsiProject.bForcePaused = false;
+		}
+		else
+		{
+			PsiProject = XComGameState_HeadquartersProjectPsiTraining(NewGameState.CreateNewStateObject(class'XComGameState_HeadquartersProjectPsiTraining'));
+			PsiProject.iAbilityRank = Ability.iRank;
+			PsiProject.iAbilityBranch = Ability.iBranch;
+			PsiProject.SetProjectFocus(UnitInfo.UnitRef, NewGameState, Slot.Facility);
+			XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+			XComHQ.Projects.AddItem(PsiProject.GetReference());
+		}
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	}
+	else if (UnitInfo.PairUnitRef.ObjectID > 0)
+	{
+		// UISoldierBondConfirmScreen.ConfirmClicked, the next bond level
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Confirm Soldier Bond Project");
+		Slot.FillSlot(UnitInfo, NewGameState);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	}
+	else
+	{
+		Slot.FillSlot(UnitInfo); // the dialogs' callbacks (respec, traits, psionic testing)
+	}
+	class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+}
+
 /// Host: the spending rights an intent needs, from what it costs (its template's cost): "" if allowed, else the reason.
 static function string CheckSpending(string Category, string Verb, int ObjectID, string Data)
 {
@@ -1098,6 +1516,7 @@ static function bool FindCost(string Category, int ObjectID, string Data, out St
 	local XComGameState_BlackMarket Market;
 	local array<Commodity> ForSale;
 	local StateObjectReference RewardRef;
+	local XComGameState_CovertAction Action;
 	local int Idx;
 
 	switch (Category)
@@ -1127,6 +1546,26 @@ static function bool FindCost(string Category, int ObjectID, string Data, out St
 		if (Upgrade == none)
 			return false;
 		Cost = Upgrade.Cost;
+		return true;
+	case CAT_COVERT_COST:
+	case CAT_COVERT_LAUNCH:
+		// a cost chosen; the launch: the action's cost and the costs chosen (XComGameState_CovertAction.CanBeginAction)
+		Action = XComGameState_CovertAction(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+		if (Action == none)
+			return false;
+		if (Category == CAT_COVERT_COST)
+		{
+			if (int(Data) < 0 || int(Data) >= Action.CostSlots.Length)
+				return false;
+			Cost = Action.CostSlots[int(Data)].Cost;
+			return true;
+		}
+		Cost = Action.GetMyTemplate().Cost;
+		for (Idx = 0; Idx < Action.CostSlots.Length; ++Idx)
+		{
+			if (Action.CostSlots[Idx].bPurchased)
+				class'X2StrategyGameRulesetDataStructures'.static.AddCosts(Action.CostSlots[Idx].Cost, Cost);
+		}
 		return true;
 	case CAT_MARKET_BUY:
 		Market = XComGameState_BlackMarket(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BlackMarket'));
@@ -1219,6 +1658,7 @@ static function SendResult(int Slot, bool bAccepted, string Category, string Rea
 	class'UR_Players'.static.AddString(Category, Params);
 	class'UR_Players'.static.AddString(Reason, Params);
 	class'UR_Players'.static.AddString(Detail, Params);
+	class'UR_Players'.static.AddInt(`XCOMHISTORY.GetNumGameStates(), Params);
 	class'UR_Players'.static.SendToSlot(Slot, CMD_INTENT_RESULT, Params);
 }
 
@@ -1233,6 +1673,7 @@ static function SendNotice(int Slot, string Category, string Verb, int ObjectID,
 	class'UR_Players'.static.AddInt(ObjectID, Params);
 	class'UR_Players'.static.AddInt(ReplacedID, Params);
 	class'UR_Players'.static.AddString(Detail, Params);
+	class'UR_Players'.static.AddInt(`XCOMHISTORY.GetNumGameStates(), Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_INTENT_NOTICE, Params);
 	ShowNotice(Slot, Category, Verb, ObjectID, ReplacedID, Detail);
 }
@@ -1262,6 +1703,11 @@ static function ShowNotice(int Slot, string Category, string Verb, int ObjectID,
 	case CAT_STAFF_ASSIGN: Text = default.m_strStaffAssigned; break;
 	case CAT_RECRUIT: Text = default.m_strRecruited; break;
 	case CAT_STAFF_MOVE: Text = Verb == VERB_UNASSIGN ? default.m_strStaffUnassigned : default.m_strStaffMoved; break;
+	case CAT_SOLDIER_SLOT: Text = Verb == VERB_UNASSIGN ? default.m_strSoldierUnassigned : default.m_strSoldierAssigned; break;
+	case CAT_ORDERS: Text = Verb == VERB_UNASSIGN ? default.m_strOrderRemoved : default.m_strOrderPlayed; break;
+	case CAT_COVERT_SLOT: Text = Verb == VERB_UNASSIGN ? default.m_strCovertUnassigned : default.m_strCovertAssigned; break;
+	case CAT_COVERT_COST: Text = Verb == VERB_CANCEL ? default.m_strCovertCostDropped : default.m_strCovertCostChosen; break;
+	case CAT_COVERT_LAUNCH: Text = default.m_strCovertLaunched; break;
 	default: Text = "%PLAYER: " $ Category $ " " $ Verb;
 	}
 	if (X2SpecialRoomFeatureTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(name(Detail))) != none)
@@ -1310,6 +1756,7 @@ static function string ReasonText(string ReasonKey, string Detail)
 	case REASON_NO_SPEND_SUPPLIES: Text = default.m_strReasonNoSpendSupplies; break;
 	case REASON_NO_SPEND_INTEL: Text = default.m_strReasonNoSpendIntel; break;
 	case REASON_NO_SPEND_MATERIALS: Text = default.m_strReasonNoSpendMaterials; break;
+	case REASON_OTHER_PLAYER: Text = default.m_strReasonOtherPlayer; break;
 	default: Text = ReasonKey;
 	}
 	return Repl(Text, "%NAME", Detail);
@@ -1391,6 +1838,10 @@ static function string ObjectName(int ObjectID)
 		return XComGameState_Item(Object).GetMyTemplate().GetItemFriendlyName();
 	if (XComGameState_Unit(Object) != none)
 		return XComGameState_Unit(Object).GetFullName();
+	if (XComGameState_StrategyCard(Object) != none)
+		return XComGameState_StrategyCard(Object).GetDisplayName();
+	if (XComGameState_CovertAction(Object) != none)
+		return XComGameState_CovertAction(Object).GetDisplayName();
 	Reward = XComGameState_Reward(Object);
 	if (Reward != none)
 	{

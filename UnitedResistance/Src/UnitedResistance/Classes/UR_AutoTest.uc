@@ -75,7 +75,7 @@ const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
 const AV_CLIENT_DONE = 99;
-const CONC_ROUNDS = 5;     // -FromAvenger with 2 clients: the concurrency rounds (HostConcurrencyTick, ClientConcurrencyTick)
+const CONC_ROUNDS = 7;     // -FromAvenger with 2 clients: the concurrency rounds (HostConcurrencyTick, ClientConcurrencyTick)
 const CONC_GO = "urtest";  // a round's start, in the host's rights (not a category): every client sees it at once
 const CONC_OK = "urtestok"; // a round's result on the host (ConcValue): the clients' histories must give the same
 const TEST_NARRATIVE = "X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop"; // a line of an advisor, played by the host on the Avenger (UR_NarrativeSync)     // AvClientStep once the checks on the Avenger are over
@@ -167,12 +167,25 @@ var StaffUnitInfo AvStaffUnit;
 var int AvStaffDone;
 var bool bAvStaffWantFilled;
 var int AvRecruitID; // AvengerClientTick: #105 (67 to 69, once the rest is done)
+var int HostOrdersStep, HostOrdersApplied; // host: #18, the shared orders window (HostOrdersTick; 3: done)
+var float HostOrdersTime;
+var int HostInstantStep, HostInstantNotices; // host: a proving ground project done at once from the game's screen (HostInstantTick; 3: done)
+var float HostInstantTime;
+var int AvOrdersStep, AvOrdersCard; // client: #18 (OrdersClientTick; 9: done), the order played
+var float AvOrdersTime;
+var int ConcOrderA, ConcOrderB; // round 7: the orders of players 2 and 3, played in the first wild card slot
+var int AvSoldierSlotID, AvSoldierID, AvIntentRefused, AvStatesBefore; // AvengerClientTick: #104 (91 to 98), the soldier slot, our soldier
+var int AvCovertActionID, AvCovertSlotID, AvCovertUnitID; // CovertClientTick: #17 (120 to 129), the action, its slot, our soldier
+var int HostCovertStep;              // host: #17, a player's soldier on a covert action (HostCovertTick; 2: done)
+var float HostCovertTime;
 var bool bAvRecruitTested;
 var int ConcStep, ConcRound;     // -FromAvenger with 2 clients, host: the concurrency rounds (ConcStep -1: done)
 var float ConcTime;
 var int ConcDone, ConcApplied, ConcRefused, ConcResource, ConcForSale, ConcPrice; // host: the counters before a round
 var int ConcTechA, ConcTechB, ConcHostTech, ConcEngID, ConcEngID2, ConcRoomID; // both: the round's targets (ConcTargets)
 var array<int> ConcSlots;
+var int ConcSoldierSlot, ConcSoldierA, ConcSoldierB; // round 6: the soldier slot, the soldiers of players 2 and 3
+var array<int> ConcGivenSoldiers; // host, round 6: the host's soldiers given to the players for it (given back after)
 var name ConcFacility;
 var int ConcRewardID;
 var int AvConcRound, AvConcPhase; // client: the concurrency round, its phase (ClientConcurrencyTick)
@@ -3544,6 +3557,506 @@ function bool OpenStaffList(XComPlayerController PC, int SlotID)
 	return false;
 }
 
+/// #104, client (91 to 98 and 89, after #16): our soldier put in a free soldier slot from its list (the game's window, then an
+/// intent), taken out with a click on the slot; a soldier of the host's refused.
+function SoldierSlotClientTick(XComPlayerController PC)
+{
+	local XComGameState_StaffSlot StaffSlot;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_Unit Unit;
+	local string Found;
+	local int Idx, NumStates;
+
+	switch (AvClientStep)
+	{
+	case 91:
+		// #104: our soldier put in a free soldier slot from its list (the game's window, then an intent), taken out with a
+		// click on the slot; a soldier of the host's refused
+		if (Elapsed - AvClientTime < 1)
+			return;
+		AvSoldierSlotID = SoldierTestSlot(GetSpike().LocalSlot, AvSoldierID);
+		if (AvSoldierSlotID == 0)
+		{
+			Info("client avenger: no free soldier slot for one of our soldiers (" $ SoldierSlotsText() $ "), soldier slots not tested");
+			AvClientStep = 2;
+			break;
+		}
+		StaffSlot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvSoldierSlotID));
+		Info("client avenger: soldier slot " $ StaffSlot.GetMyTemplateName() $ " for our " $ class'UR_Intents'.static.DescribeObject(AvSoldierID));
+		Facility = StaffSlot.GetFacility();
+		Facility.GetMyTemplate().SelectFacilityFn(Facility.GetReference(), true);
+		AvClientStep = 92;
+		AvClientTime = Elapsed;
+		break;
+	case 92:
+		if (Elapsed - AvClientTime < 3)
+			return;
+		if (!Check(OpenStaffList(PC, AvSoldierSlotID), "client avenger: the soldier slot's list opens"))
+		{
+			AvClientStep = 98;
+			break;
+		}
+		Found = OthersInStaffList(FindStaffContainer(PC).m_kPersonnelDropDown, AvSoldierID);
+		Check(Found == "", "client avenger: the soldier slot's list shows only our soldiers, ours in it (" $ Found $ ")");
+		AvClientStep = 93;
+		AvClientTime = Elapsed;
+		break;
+	case 93:
+		if (Elapsed - AvClientTime < 1)
+			return;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		AvStaffUnit.UnitRef.ObjectID = AvSoldierID;
+		AvStaffUnit.PairUnitRef.ObjectID = 0;
+		FindStaffContainer(PC).m_kPersonnelDropDown.onSelectedDelegate(AvStaffUnit);
+		// the game's window "start the training?", accepted like its button
+		Check(PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'),
+			"client avenger: our soldier picked: the game's window asks first");
+		if (PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'))
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: its answer sends an intent, nothing changed here (intents " $ (GetSpike().NumIntentsSent - AvIntentSent)
+			$ ", states " $ (`XCOMHISTORY.GetNumGameStates() - NumStates) $ ")");
+		AvClientStep = 94;
+		AvClientTime = Elapsed;
+		break;
+	case 94:
+		StaffSlot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvSoldierSlotID));
+		if (StaffSlot.GetAssignedStaffRef().ObjectID != AvSoldierID)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not put our soldier in the slot within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 98;
+			}
+			return;
+		}
+		Pass("client avenger: the host put our soldier in the soldier slot after " $ int(Elapsed - AvClientTime) $ " s");
+		AvClientStep = 95;
+		AvClientTime = Elapsed;
+		break;
+	case 95:
+		if (!IsNoticeShown(class'UR_Intents'.default.m_strSoldierAssigned, false) && Elapsed - AvClientTime < 5)
+			return;
+		Check(IsNoticeShown(class'UR_Intents'.default.m_strSoldierAssigned, false), "client avenger: the soldier slot's notice shows");
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		// (the facility's slots drawn again with the new history: the listener hooks them at its next poll)
+		AvClientStep = 89;
+		AvClientTime = Elapsed;
+		break;
+	case 89:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		// taken out: a click on the slot, the game's window "stop the training?"
+		AvIntentSent = GetSpike().NumIntentsSent;
+		AvStatesBefore = `XCOMHISTORY.GetNumGameStates();
+		Check(ClickStaffSlot(PC, AvSoldierSlotID) && PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'),
+			"client avenger: a click on our soldier's slot: the game's window asks first");
+		AvClientStep = 88;
+		AvClientTime = Elapsed;
+		break;
+	case 88:
+		// (answered like a player, a moment later)
+		if (Elapsed - AvClientTime < 1.5)
+			return;
+		if (PC.Pres.ScreenStack.GetCurrentScreen() != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'))
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnAccept();
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == AvStatesBefore,
+			"client avenger: taking our soldier out sends an intent, nothing changed here (intents " $ (GetSpike().NumIntentsSent - AvIntentSent)
+			$ ", states " $ (`XCOMHISTORY.GetNumGameStates() - AvStatesBefore) $ ")");
+		AvClientStep = 96;
+		AvClientTime = Elapsed;
+		break;
+	case 96:
+		StaffSlot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvSoldierSlotID));
+		if (StaffSlot.IsSlotFilled())
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not take our soldier out within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 98;
+			}
+			return;
+		}
+		Pass("client avenger: the host took our soldier out of the slot after " $ int(Elapsed - AvClientTime) $ " s");
+		// a soldier of the host's: refused, the host named
+		Unit = HostSoldierForSlot(StaffSlot);
+		if (Unit == none)
+		{
+			Info("client avenger: no soldier of the host's for this slot, its refusal not tested");
+			AvClientStep = 98;
+			break;
+		}
+		AvIntentRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_SOLDIER_SLOT, class'UR_Intents'.const.VERB_ASSIGN, AvSoldierSlotID, Unit.ObjectID $ ":0");
+		AvClientStep = 97;
+		AvClientTime = Elapsed;
+		break;
+	case 97:
+		if (GetSpike().NumIntentsRefused == AvIntentRefused)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not refuse a soldier of its own in our intent within 20 s");
+				AvClientStep = 98;
+			}
+			return;
+		}
+		StaffSlot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvSoldierSlotID));
+		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_OTHER_PLAYER && !StaffSlot.IsSlotFilled(),
+			"client avenger: a soldier of the host's in a slot: refused, its player named (" $ GetSpike().LastIntentRefusal $ ")");
+		AvClientStep = 98;
+		AvClientTime = Elapsed;
+		break;
+	case 98:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIDialogueBox') != none && PC.Pres.ScreenStack.GetCurrentScreen().IsA('UIDialogueBox'); ++Idx)
+			UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()).OnCancel();
+		for (Idx = 0; Idx < 4 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility').CloseScreen();
+		AvClientStep = GetSpike().LocalSlot <= 1 ? 120 : 2; // #17 next (player 2's test)
+		AvClientTime = Elapsed;
+		break;
+	}
+}
+
+/// #17, client (120 to 129, after #104): the covert actions' screen: our soldier put in a slot from the slot's list (the
+/// others' soldiers greyed there), a soldier of the host's refused, the launch of an action not ready refused, the screen
+/// closed: the host takes our soldier back.
+function CovertClientTick(XComPlayerController PC)
+{
+	local UR_UICovertActions Screen;
+	local UIPersonnel_CovertAction Picker;
+	local UIPersonnel_ListItem Item;
+	local XComGameState_CovertAction Action;
+	local XComGameState_StaffSlot Slot;
+	local XComGameState_Unit Unit;
+	local StateObjectReference UnitRef;
+	local int Idx, NumOthers, NumStates;
+
+	Screen = UR_UICovertActions(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICovertActions'));
+	switch (AvClientStep)
+	{
+	case 120:
+		if (Elapsed - AvClientTime < 1)
+			return;
+		XComHQPresentationLayer(PC.Pres).UICovertActions();
+		AvClientStep = 121;
+		AvClientTime = Elapsed;
+		break;
+	case 121:
+		if (Elapsed - AvClientTime < 3)
+			return;
+		if (!Check(Screen != none, "client avenger: the covert actions' screen opens, ours") || Screen.IsCovertActionInProgress())
+		{
+			Info("client avenger: a covert action in progress (or no screen): their preparation not tested");
+			AvClientStep = 129;
+			break;
+		}
+		// an action with a free slot one of our soldiers fits
+		AvCovertSlotID = 0;
+		for (Idx = 0; Idx < Screen.arrActions.Length && AvCovertSlotID == 0; ++Idx)
+		{
+			if (Screen.arrActions[Idx].bStarted || !Screen.IsActionInfluenceMet(Idx))
+				continue;
+			AvCovertSlotID = CovertTestSlot(Screen.arrActions[Idx], AvCovertUnitID);
+			if (AvCovertSlotID != 0)
+				Action = Screen.arrActions[Idx];
+		}
+		if (AvCovertSlotID == 0)
+		{
+			Info("client avenger: no covert action slot for one of our soldiers, their preparation not tested");
+			AvClientStep = 129;
+			break;
+		}
+		AvCovertActionID = Action.ObjectID;
+		if (Screen.ActionRef.ObjectID != AvCovertActionID)
+			Screen.SelectAction(Action);
+		Check(GetSpike().CovertViewSent == AvCovertActionID, "client avenger: the covert action shown told to the host (" $ GetSpike().CovertViewSent $ ")");
+		// its slot's button: the slot's list (ours only)
+		for (Idx = 0; Idx < Screen.SlotContainer.ActionSlots.Length; ++Idx)
+		{
+			if (UICovertActionStaffSlot(Screen.SlotContainer.ActionSlots[Idx]) != none
+				&& UICovertActionStaffSlot(Screen.SlotContainer.ActionSlots[Idx]).StaffSlotRef.ObjectID == AvCovertSlotID)
+				Screen.ClickSlot(Screen.SlotContainer.ActionSlots[Idx], "theButton");
+		}
+		AvClientStep = 122;
+		AvClientTime = Elapsed;
+		break;
+	case 122:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		Picker = UIPersonnel_CovertAction(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel_CovertAction'));
+		if (!Check(Picker != none, "client avenger: a covert action slot's button opens its soldier list"))
+		{
+			AvClientStep = 129;
+			break;
+		}
+		for (Idx = 0; Picker.m_kList != none && Idx < Picker.m_kList.ItemCount; ++Idx)
+		{
+			Item = UIPersonnel_ListItem(Picker.m_kList.GetItem(Idx));
+			if (Item != none && !Item.IsDisabled && !class'UR_StrategyClientListener'.static.IsOwnSoldier(Item.UnitRef.ObjectID))
+				++NumOthers;
+		}
+		Check(NumOthers == 0, "client avenger: the covert action slot's list greys the other players' soldiers (" $ NumOthers $ " not)");
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		UnitRef.ObjectID = AvCovertUnitID;
+		Picker.onSelectedDelegate(UnitRef);
+		Picker.CloseScreen();
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: our soldier picked for a covert action sends an intent, nothing changed here");
+		AvClientStep = 123;
+		AvClientTime = Elapsed;
+		break;
+	case 123:
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvCovertSlotID));
+		if (Slot.GetAssignedStaffRef().ObjectID != AvCovertUnitID)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not put our soldier on the covert action within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvClientStep = 129;
+			}
+			return;
+		}
+		Pass("client avenger: the host put our soldier on the covert action after " $ int(Elapsed - AvClientTime) $ " s");
+		AvClientStep = 124;
+		AvClientTime = Elapsed;
+		break;
+	case 124:
+		// (the host checks it may not take it out meanwhile: HostCovertTick)
+		if (Elapsed - AvClientTime < 4)
+			return;
+		Check(IsNoticeShown(class'UR_Intents'.default.m_strCovertAssigned, false), "client avenger: the covert action's notice shows");
+		Unit = HostSoldierForSlot(XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvCovertSlotID)));
+		if (Unit == none)
+		{
+			Info("client avenger: no soldier of the host's for the covert action slot, its refusal not tested");
+			AvClientStep = 126;
+			break;
+		}
+		AvIntentRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_COVERT_SLOT, class'UR_Intents'.const.VERB_ASSIGN, AvCovertSlotID, string(Unit.ObjectID));
+		AvClientStep = 125;
+		AvClientTime = Elapsed;
+		break;
+	case 125:
+		if (GetSpike().NumIntentsRefused == AvIntentRefused)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: the host did not refuse a soldier of its own on the covert action within 20 s");
+				AvClientStep = 126;
+			}
+			return;
+		}
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvCovertSlotID));
+		Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_OTHER_PLAYER && Slot.GetAssignedStaffRef().ObjectID == AvCovertUnitID,
+			"client avenger: a soldier of the host's on the covert action: refused, its player named, ours stays (" $ GetSpike().LastIntentRefusal $ ")");
+		AvClientStep = 126;
+		AvClientTime = Elapsed;
+		break;
+	case 126:
+		if (Elapsed - AvClientTime < 2)
+			return;
+		// the launch of an action whose slots are not all filled: refused, nothing launched
+		Action = XComGameState_CovertAction(`XCOMHISTORY.GetGameStateForObjectID(AvCovertActionID));
+		if (Action.CanBeginAction())
+		{
+			Info("client avenger: the covert action could start as it is, its launch not tested (it would run)");
+			AvClientStep = 128;
+			break;
+		}
+		AvIntentRefused = GetSpike().NumIntentsRefused;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_COVERT_LAUNCH, class'UR_Intents'.const.VERB_START, AvCovertActionID, "");
+		AvClientStep = 127;
+		AvClientTime = Elapsed;
+		break;
+	case 127:
+		if (GetSpike().NumIntentsRefused == AvIntentRefused && Elapsed - AvClientTime < 20)
+			return;
+		Check(GetSpike().NumIntentsRefused > AvIntentRefused && !class'XComGameState_HeadquartersResistance'.static.IsCovertActionInProgress(),
+			"client avenger: a covert action not ready: its launch refused (" $ GetSpike().LastIntentRefusal $ "), nothing launched");
+		AvClientStep = 128;
+		AvClientTime = Elapsed;
+		break;
+	case 128:
+		// the screen closed: the host takes our soldier back
+		if (Screen != none)
+			Screen.CloseScreen();
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(AvCovertSlotID));
+		if (Slot.GetAssignedStaffRef().ObjectID == AvCovertUnitID)
+		{
+			if (Elapsed - AvClientTime > 20)
+			{
+				Fail("client avenger: our soldier still on the covert action 20 s after we left it");
+				AvClientStep = 129;
+			}
+			return;
+		}
+		Pass("client avenger: we left the covert action: our soldier back after " $ int(Elapsed - AvClientTime) $ " s (view sent " $ GetSpike().CovertViewSent $ ")");
+		AvClientStep = 129;
+		AvClientTime = Elapsed;
+		break;
+	case 129:
+		if (Screen != none)
+			Screen.CloseScreen();
+		for (Idx = 0; Idx < 2 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel_CovertAction') != none; ++Idx)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel_CovertAction').CloseScreen();
+		AvClientStep = 2;
+		AvClientTime = Elapsed;
+		break;
+	}
+}
+
+/// #17: a free soldier slot of this covert action and one of our soldiers it takes (the lowest ID, free), 0 if none.
+static function int CovertTestSlot(XComGameState_CovertAction Action, out int UnitID)
+{
+	local XComGameState_StaffSlot Slot;
+	local array<XComGameState_Unit> Units;
+	local StaffUnitInfo UnitInfo;
+	local int Idx, UnitIdx;
+
+	GetCrewUnits(Units);
+	for (Idx = 0; Idx < Action.StaffSlots.Length; ++Idx)
+	{
+		Slot = Action.GetStaffSlot(Idx);
+		if (Slot == none || !Slot.IsSoldierSlot() || Slot.IsSlotFilled() || !Action.ShouldStaffSlotBeDisplayed(Idx))
+			continue;
+		for (UnitIdx = 0; UnitIdx < Units.Length; ++UnitIdx)
+		{
+			if (!Units[UnitIdx].IsSoldier() || Units[UnitIdx].StaffingSlot.ObjectID != 0
+				|| !class'UR_StrategyClientListener'.static.IsOwnSoldier(Units[UnitIdx].ObjectID))
+				continue;
+			UnitInfo.UnitRef = Units[UnitIdx].GetReference();
+			if (Slot.ValidUnitForSlot(UnitInfo))
+			{
+				UnitID = Units[UnitIdx].ObjectID;
+				return Slot.ObjectID;
+			}
+		}
+	}
+	return 0;
+}
+
+/// #104: a free soldier slot (respec, traits; by object ID) and this player's soldier for it (the lowest ID), 0 if none.
+static function int SoldierTestSlot(int Player, out int UnitID)
+{
+	local array<int> Slots;
+	local int Idx;
+
+	Slots = FreeSoldierSlots();
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+	{
+		UnitID = SoldierForSlot(XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Slots[Idx])), Player);
+		if (UnitID != 0)
+			return Slots[Idx];
+	}
+	UnitID = 0;
+	return 0;
+}
+
+/// #104: the free soldier slots a test may fill (respec, traits: no choice to make), by object ID.
+static function array<int> FreeSoldierSlots()
+{
+	local XComGameState_StaffSlot Slot;
+	local array<int> IDs;
+	local int Idx;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_StaffSlot', Slot)
+	{
+		if (Slot.Facility.ObjectID == 0 || !Slot.IsSoldierSlot() || Slot.IsLocked() || Slot.IsSlotFilled()
+			|| (Slot.GetMyTemplateName() != 'AWCSoldierStaffSlot' && Slot.GetMyTemplateName() != 'InfirmarySoldierStaffSlot'))
+			continue;
+		for (Idx = 0; Idx < IDs.Length && IDs[Idx] < Slot.ObjectID; ++Idx);
+		IDs.InsertItem(Idx, Slot.ObjectID);
+	}
+	return IDs;
+}
+
+/// #104: this player's soldier the slot takes (the lowest ID, not in the squad), 0 if none.
+static function int SoldierForSlot(XComGameState_StaffSlot Slot, int Player)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local StateObjectReference Ref;
+	local StaffUnitInfo UnitInfo;
+	local int BestID;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	foreach XComHQ.Crew(Ref)
+	{
+		UnitInfo.UnitRef = Ref;
+		if (class'UR_Ownership'.static.OwnerSlotOf(Ref.ObjectID) != Player || XComHQ.Squad.Find('ObjectID', Ref.ObjectID) != INDEX_NONE
+			|| !Slot.ValidUnitForSlot(UnitInfo) || (BestID != 0 && Ref.ObjectID > BestID))
+			continue;
+		BestID = Ref.ObjectID;
+	}
+	return BestID;
+}
+
+static function XComGameState_Unit HostSoldierForSlot(XComGameState_StaffSlot Slot)
+{
+	return XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(SoldierForSlot(Slot, class'UR_Players'.const.HOST_SLOT)));
+}
+
+/// #104: the soldier slots there are (when none is free for a test).
+static function string SoldierSlotsText()
+{
+	local XComGameState_StaffSlot Slot;
+	local string Text;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_StaffSlot', Slot)
+	{
+		if (Slot.Facility.ObjectID != 0 && Slot.IsSoldierSlot())
+			Text $= (Text == "" ? "" : ", ") $ Slot.GetMyTemplateName() $ (Slot.IsLocked() ? " locked" : (Slot.IsSlotFilled() ? " filled" : " free"));
+	}
+	return Text == "" ? "none" : Text;
+}
+
+/// #104: the soldiers of the slot's list that are not ours, and ours if missing ("" when right).
+static function string OthersInStaffList(UIPersonnel_DropDown DropDown, int OurUnitID)
+{
+	local string Text;
+	local int Idx;
+	local bool bOurs;
+
+	for (Idx = 0; Idx < DropDown.m_staff.Length; ++Idx)
+	{
+		if (DropDown.m_staff[Idx].UnitRef.ObjectID == OurUnitID)
+			bOurs = true;
+		if (DropDown.m_staff[Idx].UnitRef.ObjectID != 0 && !class'UR_StrategyClientListener'.static.IsOwnSoldier(DropDown.m_staff[Idx].UnitRef.ObjectID))
+			Text $= " " $ DropDown.m_staff[Idx].UnitRef.ObjectID;
+	}
+	if (Text != "")
+		Text = "others:" $ Text;
+	if (!bOurs)
+		Text $= (Text == "" ? "" : ", ") $ "ours missing, " $ DropDown.m_staff.Length $ " entries";
+	return Text;
+}
+
+/// #104: a click on the facility's slot, as the mouse does (its handler: ours once the listener hooked it).
+function bool ClickStaffSlot(XComPlayerController PC, int SlotID)
+{
+	local UIStaffContainer Container;
+	local UIStaffSlot Slot;
+
+	Container = FindStaffContainer(PC);
+	if (Container == none)
+		return false;
+	foreach Container.StaffSlots(Slot)
+	{
+		if (Slot != none && Slot.StaffSlotRef.ObjectID == SlotID && Slot.OnMouseEventDelegate != none)
+		{
+			Slot.OnMouseEventDelegate(Slot, class'UIUtilities_Input'.const.FXS_L_MOUSE_UP);
+			return true;
+		}
+	}
+	return false;
+}
+
 /// -FromAvenger: on the Avenger (the save), launch a mission like the player: a mission of the geoscape
 /// (XComGameState_MissionSite.SelectSquad, as a click on it), the squad screen's Launch button, then the Skyranger
 /// arrival screen's Confirm. The mission loads, then the usual flow (shared by itself, -CampaignEnd).
@@ -3589,11 +4102,23 @@ function AvengerClientTick(XComPlayerController PC)
 			AvClientTime = Elapsed;
 		}
 	}
-	// with 2 clients, the concurrency rounds first (the host starts each one)
+	// #18: the host's orders window first (it blocks), then with 2 clients the concurrency rounds (the host starts each one)
+	if (AvClientStep == 0 && OrdersClientTick(PC))
+		return;
 	if (AvClientStep == 0 && ClientConcurrencyTick(PC))
 		return;
+	if (AvClientStep >= 120 && AvClientStep <= 129)
+	{
+		CovertClientTick(PC);
+		return;
+	}
 	if (AvClientStep >= AV_CLIENT_DONE)
 		return;
+	if (AvClientStep == 88 || AvClientStep == 89 || (AvClientStep >= 91 && AvClientStep <= 98))
+	{
+		SoldierSlotClientTick(PC);
+		return;
+	}
 	HQPres = XComHQPresentationLayer(PC.Pres);
 	switch (AvClientStep)
 	{
@@ -4633,7 +5158,7 @@ function AvengerClientTick(XComPlayerController PC)
 		// back to the grid
 		for (Idx = 0; Idx < 4 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility') != none; ++Idx)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIFacility').CloseScreen();
-		AvClientStep = 2;
+		AvClientStep = 91;
 		AvClientTime = Elapsed;
 		break;
 	case 67:
@@ -4694,7 +5219,10 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 1)
 			return;
 		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-		if (XComHQ.Crew.Length > 0)
+		// a soldier of the host's (the squad's first may be empty or ours by now: the soldier slot test took it out)
+		if (CrewSoldierOf(class'UR_Players'.const.HOST_SLOT) != none)
+			HQPres.UIArmory_MainMenu(CrewSoldierOf(class'UR_Players'.const.HOST_SLOT).GetReference(),,,,,, true);
+		else if (XComHQ.Crew.Length > 0)
 			HQPres.UIArmory_MainMenu(XComHQ.Squad.Length > 0 ? XComHQ.Squad[0] : XComHQ.Crew[0],,,,,, true);
 		AvClientStep = 3;
 		AvClientTime = Elapsed;
@@ -4711,7 +5239,8 @@ function AvengerClientTick(XComPlayerController PC)
 				if (!UIListItemString(Armory.List.GetItem(Idx)).bDisabled)
 					++NumEnabled;
 			}
-			Check(NumEnabled == 0, "client avenger: every armory action is greyed (" $ NumEnabled $ " not)");
+			Check(NumEnabled == 0, "client avenger: every armory action is greyed (" $ NumEnabled $ " not; soldier " $ Armory.GetUnitRef().ObjectID
+				$ " of player " $ class'UR_Ownership'.static.OwnerSlotOf(Armory.GetUnitRef().ObjectID) $ ", " $ CountScreens(PC, class'UIArmory_MainMenu') $ " armory screen(s))");
 			Armory.CloseScreen();
 		}
 		AvClientStep = 4;
@@ -4755,6 +5284,14 @@ function AvengerClientTick(XComPlayerController PC)
 			if (`HQPRES.StrategyMap2D != none)
 				`HQPRES.StrategyMap2D.CloseScreen();
 			Check(CountScreens(PC, class'UIStrategyMap') == 0, "client avenger: the geoscape left, no geoscape screen stays under the Avenger");
+		}
+		else if (AvScreenOpened == "UICovertActions")
+		{
+			// #17: every player's (its slots: CovertClientTick)
+			Check(UR_UICovertActions(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICovertActions')) != none,
+				"client avenger: the covert actions' screen opens, ours (shared)");
+			if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICovertActions') != none)
+				PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICovertActions').CloseScreen();
 		}
 		else
 			CheckScreenInactive(PC, AvScreenOpened);
@@ -5583,7 +6120,7 @@ function CheckScreenInactive(XComPlayerController PC, string ClassName)
 
 	for (Idx = PC.Pres.ScreenStack.Screens.Length - 1; Idx >= 0; --Idx)
 	{
-		if (string(PC.Pres.ScreenStack.Screens[Idx].Class.Name) == ClassName)
+		if (string(PC.Pres.ScreenStack.Screens[Idx].Class.Name) == ClassName || string(PC.Pres.ScreenStack.Screens[Idx].Class.Name) == ("UR_" $ ClassName))
 			Screen = PC.Pres.ScreenStack.Screens[Idx];
 	}
 	if (Screen == none)
@@ -6017,7 +6554,7 @@ function ClearConcMarkers()
 /// Host: more time on the Avenger for the players' tests, delayed by the rounds.
 function int ConcExtraTime()
 {
-	return NumClients >= 2 ? 120 : 0;
+	return 45 + (NumClients >= 2 ? 200 : 0); // (45: the orders' window, #18)
 }
 
 /// Researches a round may start (not the current one, affordable), by object ID: the same list on every side.
@@ -6296,7 +6833,66 @@ function ConcTargets(int Round)
 	case 5:
 		ConcRoomID = ConcFreeRoom(ConcFacility);
 		break;
+	case 6:
+		ConcSoldierSlot = ConcSoldierTargets(ConcSoldierA, ConcSoldierB);
+		break;
+	case 7:
+		ConcOrderTargets(ConcOrderA, ConcOrderB);
+		break;
 	}
+}
+
+/// Round 7: the two orders of the hand of lowest IDs, if the first wild card slot takes them (else none).
+function ConcOrderTargets(out int CardA, out int CardB)
+{
+	local XComGameState_HeadquartersResistance ResHQ;
+	local array<StateObjectReference> Cards, Slots;
+	local XComGameState_StrategyCard InSlot;
+	local StateObjectReference CardRef;
+
+	CardA = 0;
+	CardB = 0;
+	ResHQ = class'UR_Intents'.static.GetResistanceHQ();
+	Slots = ResHQ.GetWildCardSlots();
+	if (Slots.Length == 0)
+		return;
+	InSlot = XComGameState_StrategyCard(`XCOMHISTORY.GetGameStateForObjectID(Slots[0].ObjectID));
+	if (InSlot != none && !InSlot.CanBeRemoved())
+		return;
+	Cards = ResHQ.GetHandCards();
+	foreach Cards(CardRef)
+	{
+		if (CardA == 0 || CardRef.ObjectID < CardA)
+		{
+			CardB = CardA;
+			CardA = CardRef.ObjectID;
+		}
+		else if (CardB == 0 || CardRef.ObjectID < CardB)
+			CardB = CardRef.ObjectID;
+	}
+	if (CardB == 0)
+		CardA = 0;
+}
+
+/// Round 6: the first free soldier slot both players have a soldier for, and those soldiers (players 2 and 3).
+function int ConcSoldierTargets(out int UnitA, out int UnitB)
+{
+	local array<int> Slots;
+	local XComGameState_StaffSlot Slot;
+	local int Idx;
+
+	Slots = FreeSoldierSlots();
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+	{
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Slots[Idx]));
+		UnitA = SoldierForSlot(Slot, 1);
+		UnitB = SoldierForSlot(Slot, 2);
+		if (UnitA != 0 && UnitB != 0)
+			return Slots[Idx];
+	}
+	UnitA = 0;
+	UnitB = 0;
+	return 0;
 }
 
 /// What a round left, compared between the host and the players (>= 0).
@@ -6306,7 +6902,8 @@ function int ConcValue(int Round)
 	local XComGameState_StaffSlot Slot;
 	local XComGameState_HeadquartersRoom Room;
 	local XComGameState_Unit Unit;
-	local int SlotID, Count;
+	local array<StateObjectReference> Slots;
+	local int SlotID, Count, Value;
 
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 	switch (Round)
@@ -6342,6 +6939,19 @@ function int ConcValue(int Round)
 	case 5:
 		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(ConcRoomID));
 		return XComHQ.GetSupplies() * 10 + ((Room != none && Room.UnderConstruction) ? 1 : 0);
+	case 7:
+		// the order in the first wild card slot, if one of the two, the other back in the hand
+		Slots = class'UR_Intents'.static.GetResistanceHQ().GetWildCardSlots();
+		SlotID = Slots.Length > 0 ? Slots[0].ObjectID : 0;
+		if (SlotID != ConcOrderA && SlotID != ConcOrderB)
+			return 0;
+		class'UR_Intents'.static.FindCardSlot(SlotID == ConcOrderA ? ConcOrderB : ConcOrderA, Count, Value);
+		return Value == INDEX_NONE ? SlotID : 0;
+	case 6:
+		// the soldier in the slot, if one of the two
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(ConcSoldierSlot));
+		SlotID = Slot != none ? Slot.GetAssignedStaffRef().ObjectID : 0;
+		return (SlotID == ConcSoldierA || SlotID == ConcSoldierB) ? SlotID : 0;
 	}
 	return 0;
 }
@@ -6353,6 +6963,17 @@ function ConcPrepare(int Round)
 	local array<int> Filled;
 	local int Idx, EngA, EngB;
 
+	if (Round == 6)
+	{
+		ConcGiveSoldiers();
+		return;
+	}
+	if (Round == 7)
+	{
+		// the orders: only while the host's window of the end of the month is open (it opens on the players too)
+		`HQPRES.UIStrategyPolicy(true, true);
+		return;
+	}
 	if (Round != 3)
 		return;
 	Filled = ConcEngineerSlots(0, true);
@@ -6367,6 +6988,51 @@ function ConcPrepare(int Round)
 		$ " (" $ Idx $ " of " $ Filled.Length $ " engineer slot(s) emptied)");
 	if (ConcFreeEngineer() == 0 && ConcSharedSlot(EngA, EngB) == 0)
 		Info("concurrency, round 3: the staff slots: " $ ConcStaffText());
+}
+
+/// Host, round 6: a soldier of ours for each player without one for a free soldier slot (given back after the round).
+function ConcGiveSoldiers()
+{
+	local array<int> Slots;
+	local XComGameState_StaffSlot Slot;
+	local int Player, UnitID;
+
+	ConcGivenSoldiers.Length = 0;
+	Slots = FreeSoldierSlots();
+	if (Slots.Length == 0)
+	{
+		Info("concurrency, round 6: no free soldier slot (" $ SoldierSlotsText() $ ")");
+		return;
+	}
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Slots[0]));
+	for (Player = 1; Player <= 2; ++Player)
+	{
+		if (SoldierForSlot(Slot, Player) != 0)
+			continue;
+		UnitID = SoldierForSlot(Slot, class'UR_Players'.const.HOST_SLOT);
+		if (UnitID == 0)
+			continue;
+		class'UR_Ownership'.static.SetPlannedOwner(UnitID, Player);
+		ConcGivenSoldiers.AddItem(UnitID);
+	}
+	Info("concurrency, round 6: slot " $ Slot.GetMyTemplateName() $ ", " $ ConcGivenSoldiers.Length $ " soldier(s) of ours given for it");
+}
+
+/// Host, after round 6: the slot emptied, the soldiers given back.
+function ConcTakeSoldiersBack()
+{
+	local XComGameState_StaffSlot Slot;
+	local int UnitID;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(ConcSoldierSlot));
+	if (Slot != none && Slot.IsSlotFilled())
+	{
+		Slot.EmptySlotStopProject();
+		class'UIUtilities_Strategy'.static.GetXComHQ().HandlePowerOrStaffingChange();
+	}
+	foreach ConcGivenSoldiers(UnitID)
+		class'UR_Ownership'.static.SetPlannedOwner(UnitID, class'UR_Players'.const.HOST_SLOT);
+	ConcGivenSoldiers.Length = 0;
 }
 
 /// Host: the rounds, once both players are on the Avenger.
@@ -6384,7 +7050,7 @@ function HostConcurrencyTick()
 	switch (ConcStep)
 	{
 	case 0:
-		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients || ConcTime == 0)
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients || ConcTime == 0 || HostOrdersStep < 3 || HostInstantStep < 3)
 		{
 			ConcTime = Elapsed;
 			return;
@@ -6429,6 +7095,8 @@ function HostConcurrencyTick()
 		return;
 	case 3:
 		Expected = ConcRound == 2 ? 1 : 2;
+		if ((ConcRound == 6 && ConcSoldierSlot == 0) || (ConcRound == 7 && ConcOrderA == 0))
+			Expected = 0;
 		if (GetSpike().NumIntentsApplied + GetSpike().NumIntentsRefused - ConcDone < Expected)
 		{
 			if (Elapsed - ConcTime > 25)
@@ -6458,6 +7126,10 @@ function HostConcurrencyTick()
 			if (Room != none && Room.UnderConstruction)
 				class'UR_Intents'.static.CancelFacility(Value, Detail);
 		}
+		if (ConcRound == 6)
+			ConcTakeSoldiersBack();
+		if (ConcRound == 7)
+			CloseOrders(UIStrategyPolicy(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy')));
 		if (ConcRound < CONC_ROUNDS)
 		{
 			++ConcRound;
@@ -6485,6 +7157,9 @@ function string ConcTargetText(int Round)
 		$ ", " $ ConcSlots.Length $ " slot(s)";
 	case 4: return "item " $ class'UR_Intents'.static.DescribeObject(ConcRewardID) $ " (" $ ConcPrice $ " intel)";
 	case 5: return "room " $ ConcRoomID $ ", " $ ConcFacility $ " (" $ ConcPrice $ " supplies)";
+	case 7: return "orders " $ ConcOrderA $ " and " $ ConcOrderB $ " in the first wild card slot";
+	case 6: return "soldier slot " $ ConcSoldierSlot $ ", soldiers " $ class'UR_Intents'.static.DescribeObject(ConcSoldierA) $ " and "
+		$ class'UR_Intents'.static.DescribeObject(ConcSoldierB);
 	}
 	return "";
 }
@@ -6557,6 +7232,25 @@ function ConcCheckRound(int Round)
 			"concurrency, round 5: both build in the same room: one construction, one refusal, the supplies spent once ("
 			$ Applied $ " run, " $ Refused $ " refused, supplies " $ ConcResource $ " -> " $ XComHQ.GetSupplies() $ ", cost " $ ConcPrice $ ")");
 		break;
+	case 6:
+		if (ConcSoldierSlot == 0)
+		{
+			Info("concurrency, round 6: no free soldier slot for both players' soldiers, not run");
+			break;
+		}
+		Check(Applied == 1 && Refused == 1 && ConcValue(6) != 0,
+			"concurrency, round 6: both players put their soldier in the same slot: one in it, the other refused ("
+			$ Applied $ " run, " $ Refused $ " refused, in it " $ class'UR_Intents'.static.DescribeObject(ConcValue(6)) $ ")");
+		break;
+	case 7:
+		if (ConcOrderA == 0)
+		{
+			Info("concurrency, round 7: no two orders for a wild card slot, not run");
+			break;
+		}
+		Check(Applied == 2 && ConcValue(7) != 0, "concurrency, round 7: both players play an order in the same slot: both run, the last one in it, the other in the hand ("
+			$ Applied $ " run, " $ Refused $ " refused, in it " $ ConcValue(7) $ ")");
+		break;
 	}
 }
 
@@ -6624,6 +7318,17 @@ function bool ConcSend(int Round)
 			return false;
 		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_START, ConcRoomID, string(ConcFacility));
 		return true;
+	case 7:
+		if (ConcOrderA == 0)
+			return false;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_ORDERS, class'UR_Intents'.const.VERB_ASSIGN, Mine == 0 ? ConcOrderA : ConcOrderB, "0:0");
+		return true;
+	case 6:
+		if (ConcSoldierSlot == 0)
+			return false;
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_SOLDIER_SLOT, class'UR_Intents'.const.VERB_ASSIGN, ConcSoldierSlot,
+			(Mine == 0 ? ConcSoldierA : ConcSoldierB) $ ":0");
+		return true;
 	}
 	return false;
 }
@@ -6685,10 +7390,13 @@ function bool ClientConcurrencyTick(XComPlayerController PC)
 			if (bRefused && AvConcRound == 4)
 				Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_NOT_AVAILABLE,
 					"client concurrency, round 4: the item the other player bought first: refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
+			if (bRefused && AvConcRound == 6)
+				Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_OTHER_PLAYER,
+					"client concurrency, round 6: the slot the other player's soldier took first: refused, its player named (" $ GetSpike().LastIntentRefusal $ ")");
 			if (bRefused && AvConcRound == 5)
 				Check(GetSpike().LastIntentRefusal == class'UR_Intents'.const.REASON_ROOM_TAKEN,
 					"client concurrency, round 5: the room the other player took first: refused, the reason said (" $ GetSpike().LastIntentRefusal $ ")");
-			if (bRefused && AvConcRound <= 3)
+			if (bRefused && (AvConcRound <= 3 || AvConcRound == 7))
 				Fail("client concurrency, round " $ AvConcRound $ ": our intent refused (" $ GetSpike().LastIntentRefusal $ ")");
 		}
 		AvConcPhase = 2;
@@ -6732,6 +7440,364 @@ function bool ClientConcurrencyTick(XComPlayerController PC)
 		return true;
 	}
 	return true;
+}
+
+/// -FromAvenger, host, #18: the end of the month's resistance orders opened once the players are on the Avenger (shared,
+/// blocking them), closed once a player played and took back an order (OrdersClientTick), without confirming them.
+function HostOrdersTick(XComPlayerController PC)
+{
+	local UR_UIStrategyPolicy Screen;
+
+	if (HostOrdersStep >= 3)
+		return;
+	Screen = UR_UIStrategyPolicy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy'));
+	switch (HostOrdersStep)
+	{
+	case 0:
+		if (!bHostIntentSetup || HostAvengerSince == 0 || Elapsed - HostAvengerSince < 8
+			|| class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients)
+			return;
+		XComHQPresentationLayer(PC.Pres).UIStrategyPolicy(true, true);
+		Screen = UR_UIStrategyPolicy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy'));
+		if (!Check(Screen != none && Screen.IsShared(), "avenger: the end of the month's resistance orders open, ours, shared"))
+		{
+			HostOrdersStep = 3;
+			return;
+		}
+		HostOrdersApplied = GetSpike().NumIntentsApplied;
+		HostOrdersTime = Elapsed;
+		HostOrdersStep = 1;
+		return;
+	case 1:
+		if (Screen == none)
+		{
+			Fail("avenger: our resistance orders closed before the players' moves");
+			HostOrdersStep = 3;
+			return;
+		}
+		if (GetSpike().NumIntentsApplied - HostOrdersApplied < 2 && Elapsed - HostOrdersTime < 75)
+			return;
+		Info("avenger: " $ (GetSpike().NumIntentsApplied - HostOrdersApplied) $ " move(s) of the players' orders run here");
+		Check(Screen.SlotsKey == Screen.ReadSlotsKey(), "avenger: our orders screen shows the players' moves");
+		CloseOrders(Screen);
+		HostOrdersStep = 2;
+		HostOrdersTime = Elapsed;
+		return;
+	case 2:
+		// (the players' windows close with ours)
+		if (Elapsed - HostOrdersTime < 8)
+			return;
+		HostOrdersStep = 3;
+		return;
+	}
+}
+
+/// Host, #17: a player's soldier on a covert action: the host may not take it out, and leaving the action (someone
+/// still on it) leaves it there.
+function HostCovertTick(XComPlayerController PC)
+{
+	local XComGameState_CovertAction Action;
+	local XComGameState_StaffSlot Slot;
+	local string Reason, Detail;
+	local int Idx, ObjectID;
+
+	if (HostCovertStep >= 1 || Elapsed - HostCovertTime < 1)
+		return;
+	HostCovertTime = Elapsed;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_CovertAction', Action)
+	{
+		for (Idx = 0; !Action.bStarted && Idx < Action.StaffSlots.Length; ++Idx)
+		{
+			Slot = Action.GetStaffSlot(Idx);
+			if (Slot == none || !Slot.IsSlotFilled() || class'UR_Ownership'.static.OwnerSlotOf(Slot.GetAssignedStaffRef().ObjectID) == class'UR_Players'.const.HOST_SLOT)
+				continue;
+			HostCovertStep = 1;
+			Check(class'UR_CovertActions'.static.IsViewed(GetSpike(), Action.ObjectID), "avenger: a player's soldier on a covert action the player looks at");
+			// our screen on it too: its soldier is not ours to take out
+			class'UR_CovertActions'.static.HostSetViewing(class'UR_Players'.const.HOST_SLOT, Action.ObjectID);
+			ObjectID = Slot.ObjectID;
+			Reason = class'UR_CovertActions'.static.Run(class'UR_Players'.const.HOST_SLOT, class'UR_Intents'.const.CAT_COVERT_SLOT,
+				class'UR_Intents'.const.VERB_UNASSIGN, ObjectID, "", Detail);
+			Check(Reason == class'UR_Intents'.const.REASON_OTHER_PLAYER, "avenger: the host may not take a player's soldier off a covert action (" $ Reason $ ", " $ Detail $ ")");
+			class'UR_CovertActions'.static.HostSetViewing(class'UR_Players'.const.HOST_SLOT, 0);
+			Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Slot.ObjectID));
+			Check(Slot.IsSlotFilled(), "avenger: the host leaving the covert action leaves the player's soldier there (the player still on it)");
+			return;
+		}
+	}
+}
+
+/// Host (playtest of 2026-12-14): an experimental ammo started from the game's proving ground screen while a resistance
+/// order makes it instant (XComHQ.bInstantRandomAmmo): its "item received" window here, the players told.
+function HostInstantTick(XComPlayerController PC)
+{
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local UIChooseProject Screen;
+	local XComGameState_Tech Tech;
+	local UIAlert Alert;
+	local int Idx;
+
+	if (HostInstantStep >= 3 || HostOrdersStep < 3)
+		return;
+	Screen = UIChooseProject(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseProject'));
+	switch (HostInstantStep)
+	{
+	case 0:
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: instant experimental ammo");
+		XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+		XComHQ.bInstantRandomAmmo = true;
+		XComHQ.AddResource(NewGameState, 'EleriumCore', 2);
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+		XComHQPresentationLayer(PC.Pres).UIChooseProject();
+		Screen = UIChooseProject(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIChooseProject'));
+		for (Idx = 0; Screen != none && Idx < Screen.m_arrRefs.Length; ++Idx)
+		{
+			Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Screen.m_arrRefs[Idx].ObjectID));
+			if (Tech != none && Tech.GetMyTemplateName() == 'ExperimentalAmmo')
+				break;
+		}
+		if (Screen == none || Idx >= Screen.m_arrRefs.Length)
+		{
+			Info("avenger: no experimental ammo to start here (" $ (Screen != none ? Screen.m_arrRefs.Length $ " project(s)" : "no project screen") $ "), skipped");
+			HostInstantStep = 2;
+			HostInstantTime = Elapsed;
+			return;
+		}
+		HostInstantNotices = GetSpike().NumHostNoticesSent;
+		Screen.OnPurchaseClicked(Screen.List, Idx);
+		HostInstantStep = 1;
+		HostInstantTime = Elapsed;
+		return;
+	case 1:
+		for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+		{
+			Alert = UIAlert(PC.Pres.ScreenStack.Screens[Idx]);
+			if (Alert != none && (Alert.eAlertName == 'eAlert_ItemReceivedProvingGround' || Alert.eAlertName == 'eAlert_ProvingGroundProjectComplete') && !Alert.bIsRemoved)
+				break;
+		}
+		if (Idx >= PC.Pres.ScreenStack.Screens.Length)
+			Alert = none;
+		if ((Alert == none || GetSpike().NumHostNoticesSent == HostInstantNotices) && Elapsed - HostInstantTime < 6)
+			return;
+		Check(Alert != none && Alert == PC.Pres.ScreenStack.GetCurrentScreen(), "avenger: an instant experimental ammo started on the game's screen shows the item received on top ("
+			$ (Alert != none ? "at " $ Idx : "no window") $ ", screens: " $ DescribeScreenStack() $ ")");
+		Check(GetSpike().NumHostNoticesSent > HostInstantNotices, "avenger: the players are told of the instant project");
+		HostInstantStep = 2;
+		HostInstantTime = Elapsed;
+		return;
+	case 2:
+		// closed as the host would (the orders' card popups too), back as it was
+		Alert = UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert'));
+		if (Alert != none)
+		{
+			Alert.CloseScreen();
+			return;
+		}
+		if (Screen != none)
+			Screen.CloseScreen();
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: instant experimental ammo, back");
+		XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+		XComHQ.bInstantRandomAmmo = false;
+		`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+		HostInstantStep = 3;
+		return;
+	}
+}
+
+/// Host: the orders' window closed as its Continue does, without confirming the orders (the test save as it was) nor
+/// the covert actions' screen that follows it.
+static function CloseOrders(UIStrategyPolicy Screen)
+{
+	if (Screen == none)
+		return;
+	Screen.bResistanceReport = false;
+	Screen.CloseScreen();
+}
+
+/// Client, #18: the host's orders window open here, shared: it cannot be closed here; player 2 plays an order of the
+/// hand in a free slot, then takes it back (intents); it closes with the host's. True while it runs (the rest waits).
+function bool OrdersClientTick(XComPlayerController PC)
+{
+	local UR_UIStrategyPolicy Screen;
+	local UIStrategyPolicy_Card Card, Target;
+	local int NumStates, Owner, SlotIndex;
+
+	if (AvOrdersStep >= 9)
+		return false;
+	Screen = UR_UIStrategyPolicy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy'));
+	if (Screen != none && Screen.bIsRemoved)
+		Screen = none;
+	switch (AvOrdersStep)
+	{
+	case 0:
+		if (AvOrdersTime == 0)
+			AvOrdersTime = Elapsed;
+		if (Screen == none || !Screen.bIsInited)
+		{
+			if (Elapsed - AvOrdersTime > 60)
+			{
+				Fail("client avenger: the host's resistance orders did not open here within 60 s");
+				AvOrdersStep = 9;
+				AvClientTime = Elapsed;
+				return false;
+			}
+			return true;
+		}
+		Check(Screen.IsSharedClient(), "client avenger: the host's resistance orders open here, shared");
+		AvOrdersStep = 1;
+		AvOrdersTime = Elapsed;
+		return true;
+	case 1:
+		if (Elapsed - AvOrdersTime < 2)
+			return true;
+		if (Screen == none)
+		{
+			Fail("client avenger: the host's resistance orders gone before our test");
+			AvOrdersStep = 9;
+			return false;
+		}
+		Screen.CloseScreen();
+		Screen.OnClickedContinue();
+		Check(!Screen.bIsRemoved && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy') == Screen
+			&& class'UR_StrategyClientListener'.static.FindDismissButton() == none,
+			"client avenger: the orders cannot be closed here (no CLOSE button, closing and Continue refused)");
+		Check(IsNoticeShown(class'UR_Intents'.default.m_strOrdersHostCloses, false), "client avenger: a refused closing says the host closes them");
+		AvOrdersStep = 6;
+		AvOrdersTime = Elapsed;
+		if (GetSpike().LocalSlot != 1)
+			return true;
+		if (!FindOrderMove(Screen, Card, Target))
+		{
+			Info("client avenger: no order of the hand for a free slot, the moves not tested");
+			return true;
+		}
+		AvOrdersCard = Card.CardRef.ObjectID;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		Screen.SelectCard(Card);   // picked up
+		Screen.SelectCard(Target); // dropped on the free slot
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: an order played here sends an intent, nothing changed here (intents " $ (GetSpike().NumIntentsSent - AvIntentSent)
+			$ ", states " $ (`XCOMHISTORY.GetNumGameStates() - NumStates) $ ")");
+		AvOrdersStep = 2;
+		return true;
+	case 2:
+		class'UR_Intents'.static.FindCardSlot(AvOrdersCard, Owner, SlotIndex);
+		if (SlotIndex == INDEX_NONE)
+		{
+			if (Elapsed - AvOrdersTime > 20)
+			{
+				Fail("client avenger: the host did not play our order within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvOrdersStep = 6;
+			}
+			return true;
+		}
+		Pass("client avenger: the host played our order after " $ int(Elapsed - AvOrdersTime) $ " s");
+		AvOrdersStep = 3;
+		AvOrdersTime = Elapsed;
+		return true;
+	case 3:
+		if (Elapsed - AvOrdersTime < 2)
+			return true;
+		Card = Screen != none ? ShownOrder(Screen, AvOrdersCard) : none;
+		Check(Card != none, "client avenger: our orders screen shows the order in its slot");
+		Check(IsNoticeShown(class'UR_Intents'.default.m_strOrderPlayed, false), "client avenger: the order's notice shows");
+		AvOrdersStep = 6;
+		AvOrdersTime = Elapsed;
+		if (Card == none)
+			return true;
+		AvIntentSent = GetSpike().NumIntentsSent;
+		NumStates = `XCOMHISTORY.GetNumGameStates();
+		Screen.SelectCard(Card);
+		Screen.DropCardBackInToHand(Card);
+		Check(GetSpike().NumIntentsSent == AvIntentSent + 1 && `XCOMHISTORY.GetNumGameStates() == NumStates,
+			"client avenger: an order dropped on the hand sends an intent, nothing changed here");
+		AvOrdersStep = 4;
+		return true;
+	case 4:
+		class'UR_Intents'.static.FindCardSlot(AvOrdersCard, Owner, SlotIndex);
+		if (SlotIndex != INDEX_NONE)
+		{
+			if (Elapsed - AvOrdersTime > 20)
+			{
+				Fail("client avenger: the host did not take our order back within 20 s (" $ GetSpike().LastIntentRefusal $ ")");
+				AvOrdersStep = 6;
+			}
+			return true;
+		}
+		Pass("client avenger: the host took our order back to the hand after " $ int(Elapsed - AvOrdersTime) $ " s");
+		AvOrdersStep = 6;
+		AvOrdersTime = Elapsed;
+		return true;
+	case 6:
+		// closed with the host's
+		if (Screen != none)
+		{
+			if (Elapsed - AvOrdersTime > 100)
+			{
+				Fail("client avenger: the orders did not close with the host's within 100 s");
+				AvOrdersStep = 9;
+				AvClientTime = Elapsed;
+				return false;
+			}
+			return true;
+		}
+		Pass("client avenger: the orders closed here with the host's");
+		AvOrdersStep = 9;
+		AvClientTime = Elapsed;
+		return false;
+	}
+	return true;
+}
+
+/// #18: an order of the hand and a free slot it may go in (its faction's, or a wild card slot).
+static function bool FindOrderMove(UIStrategyPolicy Screen, out UIStrategyPolicy_Card Card, out UIStrategyPolicy_Card Target)
+{
+	local XComGameState_ResistanceFaction Faction;
+	local int HandIdx, Column, Idx;
+
+	for (HandIdx = 0; HandIdx < Screen.Hand.GetItemCount(); ++HandIdx)
+	{
+		Card = UIStrategyPolicy_Card(Screen.Hand.GetItem(HandIdx));
+		if (Card == none || Card.CardRef.ObjectID == 0 || !Card.CanInspectCard())
+			continue;
+		for (Column = 0; Column < Screen.Columns.Length; ++Column)
+		{
+			Faction = Screen.GetColumnFaction(Column);
+			if (Faction != none && Faction.GetMyTemplateName() != Card.AssociatedFactionName)
+				continue;
+			for (Idx = 0; Idx < Screen.Columns[Column].GetItemCount(); ++Idx)
+			{
+				Target = UIStrategyPolicy_Card(Screen.Columns[Column].GetItem(Idx));
+				if (Target != none && !Target.bLocked && Target.CardRef.ObjectID == 0)
+					return true;
+			}
+		}
+	}
+	Card = none;
+	Target = none;
+	return false;
+}
+
+/// #18: the card of a slot showing this order, none if not shown.
+static function UIStrategyPolicy_Card ShownOrder(UIStrategyPolicy Screen, int CardID)
+{
+	local UIStrategyPolicy_Card Card;
+	local int Column, Idx;
+
+	for (Column = 0; Column < Screen.Columns.Length; ++Column)
+	{
+		for (Idx = 0; Idx < Screen.Columns[Column].GetItemCount(); ++Idx)
+		{
+			Card = UIStrategyPolicy_Card(Screen.Columns[Column].GetItem(Idx));
+			if (Card != none && Card.CardRef.ObjectID == CardID)
+				return Card;
+		}
+	}
+	return none;
 }
 
 /// -FromAvenger, host: once the player has recruited (its last test), spending supplies is denied; its build refused,
@@ -6860,6 +7926,9 @@ function AvengerLaunchTick()
 		HostSetupIntentTargets();
 	}
 	HostSpendingTick();
+	HostOrdersTick(PC);
+	HostInstantTick(PC);
+	HostCovertTick(PC);
 	HostConcurrencyTick();
 	HostStaffInfoTick(PC);
 	// A player's project may raise its pop-up here (an instant proving ground project: the item received): closed like
@@ -6913,6 +7982,10 @@ function AvengerLaunchTick()
 		}
 		// (the player's 3.0 intents take about a minute more: research, market, rooms, staff before its soldiers)
 		if (WaitTime < 250 + ConcExtraTime() && (HostAvengerSince == 0 || Elapsed - HostAvengerSince < 200 + ConcExtraTime()))
+			return;
+		// (3.0's soldier slots and orders came before the player's renaming: waited for, within limits)
+		if (!bAvChangesChecked && HostAvengerSince > 0 && CrewSoldier(0) != none && CrewSoldier(0).GetNickName(true) != TEST_NICKNAME
+			&& Elapsed - HostAvengerSince < 320 + ConcExtraTime())
 			return;
 		if (ConcStep > 0 && WaitTime < 600)
 			return;

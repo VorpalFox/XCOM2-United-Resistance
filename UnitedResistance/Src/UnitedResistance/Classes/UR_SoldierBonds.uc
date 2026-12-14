@@ -5,8 +5,9 @@
 //           confirms. Soldiers of two players: each of them confirms, in any order; the bond forms at the second
 //           confirmation. The host keeps the confirmations and forms the bond (the change reaches everyone with the
 //           next partial history); a client sends its confirmation (CMD_BOND). The players concerned learn where it
-//           stands with a dialog box (CMD_BOND_NOTICE). The next bond levels are trained in the Avenger's facility
-//           (staff slots: the host's), unchanged.
+//           stands with a dialog box (CMD_BOND_NOTICE). The next bond levels are trained in a slot of the Avenger's
+//           training center (#104, UR_Intents.SoldierSlot): two players' soldiers once both players asked for it
+//           (AgreeTraining).
 //---------------------------------------------------------------------------------------
 
 class UR_SoldierBonds extends Object;
@@ -18,12 +19,16 @@ const NOTICE_WAITING = 1;   // our confirmation is kept, the other player has no
 const NOTICE_PROPOSED = 2;  // the other player confirmed, ours is awaited
 const NOTICE_FORMED = 3;    // the bond is formed
 const NOTICE_REFUSED = 4;   // not possible (not our soldiers, bond no longer possible)
+const NOTICE_TRAIN_WAITING = 5;  // #104: our ask to train the bond is kept, the other player's awaited
+const NOTICE_TRAIN_PROPOSED = 6; // #104: the other player asked to train it, ours is awaited
 
 var localized string m_strTitle;
 var localized string m_strWaiting;   // "%PLAYER", "%SOLDIER1", "%SOLDIER2"
 var localized string m_strProposed;
 var localized string m_strFormed;
 var localized string m_strRefused;
+var localized string m_strTrainWaiting;
+var localized string m_strTrainProposed;
 
 //---------------------------------------------------------------------------------------
 // Both
@@ -57,6 +62,8 @@ static function ShowNotice(int Kind, int UnitID1, int UnitID2, int OtherSlot)
 	case NOTICE_WAITING: Text = default.m_strWaiting; break;
 	case NOTICE_PROPOSED: Text = default.m_strProposed; break;
 	case NOTICE_FORMED: Text = default.m_strFormed; break;
+	case NOTICE_TRAIN_WAITING: Text = default.m_strTrainWaiting; break;
+	case NOTICE_TRAIN_PROPOSED: Text = default.m_strTrainProposed; break;
 	default: Text = default.m_strRefused; break;
 	}
 	Text = Repl(Repl(Repl(Text, "%SOLDIER1", UnitName(UnitID1)), "%SOLDIER2", UnitName(UnitID2)), "%PLAYER", class'UR_Players'.static.ColoredSlotLabel(OtherSlot));
@@ -147,6 +154,31 @@ static function OnConfirm(int PlayerSlot, int UnitID1, int UnitID2)
 	Notify(Owner1, NOTICE_FORMED, UnitID1, UnitID2, Owner2);
 	if (Owner2 != Owner1)
 		Notify(Owner2, NOTICE_FORMED, UnitID1, UnitID2, Owner1);
+}
+
+/// Host, #104: this player asks to train the bond of its soldier with another player's, in this slot; true once both
+/// players asked (their asks forgotten then), else the two told where it stands.
+static function bool AgreeTraining(int PlayerSlot, int OtherSlot, int UnitID1, int UnitID2, int SlotID)
+{
+	local UR_NetSpike Spike;
+	local string Key;
+
+	Spike = GetSpike();
+	Key = "train|" $ SlotID $ "|" $ PairKey(UnitID1, UnitID2);
+	if (Spike.BondConfirms.Find(Key $ OtherSlot) != INDEX_NONE)
+	{
+		Spike.BondConfirms.RemoveItem(Key $ OtherSlot);
+		Spike.BondConfirms.RemoveItem(Key $ PlayerSlot);
+		class'UR_Log'.static.Add("SoldierBonds: both players asked to train the bond " $ UnitID1 $ " - " $ UnitID2);
+		return true;
+	}
+	if (Spike.BondConfirms.Find(Key $ PlayerSlot) == INDEX_NONE)
+		Spike.BondConfirms.AddItem(Key $ PlayerSlot);
+	class'UR_Log'.static.Add("SoldierBonds: the " $ class'UR_Players'.static.SlotName(PlayerSlot) $ " asks to train the bond " $ UnitID1 $ " - " $ UnitID2
+		$ ", the " $ class'UR_Players'.static.SlotName(OtherSlot) $ " has not yet");
+	Notify(PlayerSlot, NOTICE_TRAIN_WAITING, UnitID1, UnitID2, OtherSlot);
+	Notify(OtherSlot, NOTICE_TRAIN_PROPOSED, UnitID1, UnitID2, PlayerSlot);
+	return false;
 }
 
 /// "smaller|larger|": the same pair whichever soldier the screen started from.

@@ -39,6 +39,8 @@ var name FilledSquadScreen; // host: the squad screen whose slots were given to 
 var string PendingIntentCategory; // client: a project confirmed while another runs, waiting for the switch window (OnSwitchConfirmed)
 var int PendingIntentID;
 var int PendingStaffSlotID; // client: the slot whose drop-down list is ours (HookStaffLists)
+var UIStaffContainer PendingStaffContainer; // its slots' container (the slot clicked: its SelectedStaffSlot)
+var int PendingSoldierSlotID; // #104: the soldier slot whose game window (put a soldier, take it out) is ours
 
 
 static function bool IsStrategyClient()
@@ -97,6 +99,8 @@ function Poll()
 		return;
 	LastPollTime = Now;
 	class'UR_Effect_Suppression'.static.SyncDescriptionValue(); // (audit S3: the description's suppression penalty)
+	if (IsCoopHost() || IsStrategyClient())
+		TakeStopTrainingDialogs(XComHQPresentationLayer(PC.Pres));
 	if (IsCoopHost())
 	{
 		for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
@@ -166,6 +170,14 @@ function ApplyTo(UIScreen Screen)
 		class'UR_SquadReady'.static.ClientUpdate(UR_UISquadSelect(Screen), self);
 	if (UIArmory_MainMenu(Screen) != none)
 		UpdateGiveButton(UIArmory_MainMenu(Screen));
+	// #17: the covert actions' screen is every player's (UR_UICovertActions), its slots' list our soldiers only.
+	if (UR_UICovertActions(Screen) != none)
+		return;
+	if (UIPersonnel_CovertAction(Screen) != none)
+	{
+		LockOthersInCovertPicker(UIPersonnel_CovertAction(Screen));
+		return;
+	}
 	// 3.0 (#12): the screens of the actions the host allows stay active; their confirmation becomes an intent (UR_Intents).
 	if (IsIntentScreen(Screen))
 	{
@@ -276,6 +288,13 @@ function HostApplyTo(UIScreen Screen)
 	}
 	if (UIPersonnel_SquadSelect(Screen) != none)
 		LockOthersInPicker(UIPersonnel(Screen));
+	if (UIPersonnel_CovertAction(Screen) != none)
+		LockOthersInCovertPicker(UIPersonnel_CovertAction(Screen));
+	// #104: the soldier slots: our own soldiers only (the engineers' and scientists' stay the game's)
+	if (UIFacility(Screen) != none)
+		HookStaffList(UIFacility(Screen).m_kStaffSlotContainer);
+	if (UIRoom(Screen) != none)
+		HookStaffList(UIRoom(Screen).m_kStaffSlotContainer);
 	// The after-action line-up: the players' soldiers are promoted by their players (C1).
 	if (UIAfterAction(Screen) != none)
 		LockOthersInAfterAction(UIAfterAction(Screen));
@@ -364,6 +383,12 @@ function ArrangeClientAlert(UIAlert Alert)
 	class'UR_Log'.static.Add("StrategyClient: the host's alert " $ Alert.DisplayPropertySet.SecondaryRoutingKey $ ": its action is the host's, a close button here");
 }
 
+/// #18: the end of the month's resistance orders, a shared window: its cards are ours to move, the host closes it.
+static function bool IsSharedOrders(UIScreen Screen)
+{
+	return UR_UIStrategyPolicy(Screen) != none && UR_UIStrategyPolicy(Screen).IsSharedClient();
+}
+
 /// The game's overlay windows (rule of 2026-12-05, playtest 3: shown with the host's, closed by each player on its own
 /// game, never with the host's): alerts, the loot screen, research report, faction, end of month, Chosen...
 static function bool IsOverlayScreen(UIScreen Screen)
@@ -389,7 +414,7 @@ function UpdateDismissButton(XComHQPresentationLayer Pres)
 	if (Pres == none || Spike == none)
 		return;
 	Top = Pres.ScreenStack.GetCurrentScreen();
-	bShow = Top != none && UIAlert(Top) == none && UIMission(Top) == none
+	bShow = Top != none && UIAlert(Top) == none && UIMission(Top) == none && !IsSharedOrders(Top)
 		&& (IsOverlayScreen(Top) || Spike.ClientAlertScreenNames.Find(string(Top.Name)) != INDEX_NONE);
 	Holder = Pres.m_kAvengerHUD;
 	if (Pres.StrategyMap2D != none)
@@ -563,6 +588,16 @@ static function LockOthersInPicker(UIPersonnel Picker)
 		if (Item != none && !Item.IsDisabled && !IsOwnSoldier(Item.UnitRef.ObjectID))
 			Item.SetDisabled(true, default.m_strOtherPlayer);
 	}
+}
+
+/// #17: a covert action slot's list: the other players' soldiers greyed (engineers and scientists are nobody's).
+static function LockOthersInCovertPicker(UIPersonnel_CovertAction Picker)
+{
+	local XComGameState_StaffSlot Slot;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Picker.SlotRef.ObjectID));
+	if (Slot != none && Slot.IsSoldierSlot())
+		LockOthersInPicker(Picker);
 }
 
 /// Soldier detail, every player: an entry "PLAYER: <name>" at the end of its list, after Dismiss (the game knows its
@@ -825,6 +860,7 @@ static function RefreshOpenScreens()
 	if (Pres == none)
 		return;
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	CloseOutdatedChoices(Pres);
 	if (RefreshCustomization(Pres))
 		++NumRefreshed;
 	NumRefreshed += RefreshArmoryPawns(Pres);
@@ -863,6 +899,104 @@ static function RefreshOpenScreens()
 		class'UR_Log'.static.Add("Reactivity: " $ NumRefreshed $ " open screen(s) refreshed");
 }
 
+/// Reactivity (playtest of 2026-12-14): a choice another player's action made pointless, closed back to the room with
+/// why: a slot's screen (the guerrilla school's class, the psionic ability, the bond's training) whose slot was taken,
+/// a facility's upgrades with one bought meanwhile.
+static function CloseOutdatedChoices(XComHQPresentationLayer Pres)
+{
+	local array<UIScreen> Outdated;
+	local array<string> Reasons;
+	local string Reason;
+	local int Idx;
+
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Reason = OutdatedReason(Pres.ScreenStack.Screens[Idx]);
+		if (Reason == "")
+			continue;
+		Outdated.AddItem(Pres.ScreenStack.Screens[Idx]);
+		Reasons.AddItem(Reason);
+	}
+	for (Idx = 0; Idx < Outdated.Length; ++Idx)
+	{
+		class'UR_Log'.static.Add("Reactivity: " $ Outdated[Idx].Class.Name $ " closed, made outdated by another player");
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		class'UR_Intents'.static.Banner(Reasons[Idx], "", eUIState_Warning);
+		Outdated[Idx].Movie.Stack.Pop(Outdated[Idx]);
+	}
+}
+
+/// Why a screen's choice became pointless ("" if it did not, or if it is not one of those).
+static function string OutdatedReason(UIScreen Screen)
+{
+	local UIChooseUpgrade Upgrades;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_StaffSlot Slot;
+	local UIListItemString Item;
+	local int Idx, UnitID, PairID;
+
+	if (Screen == none || !Screen.bIsInited || Screen.bIsRemoved)
+		return "";
+	Upgrades = UIChooseUpgrade(Screen);
+	if (Upgrades != none)
+	{
+		// an upgrade it offers done since it was drawn
+		for (Idx = 0; Idx < Upgrades.m_arrUpgrades.Length; ++Idx)
+		{
+			Item = UIListItemString(Upgrades.m_List.GetItem(Idx));
+			if (Item != none && !Item.bDisabled && Upgrades.UpgradeAlreadyPerformed(Upgrades.m_arrUpgrades[Idx]))
+				return class'UR_Intents'.default.m_strUpgradeTaken;
+		}
+		return "";
+	}
+	if (UIChooseClass(Screen) != none)
+	{
+		// (UIChooseClass.OnClassSelected: the guerrilla school's free slot)
+		Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('OfficerTrainingSchool');
+		if (Facility == none || Facility.GetEmptyStaffSlotByTemplate('OTSStaffSlot') != none)
+			return "";
+		return SlotTakenText(TakenOTSSlot(Facility, UIChooseClass(Screen).m_UnitRef.ObjectID));
+	}
+	if (UIChoosePsiAbility(Screen) != none)
+	{
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(UIChoosePsiAbility(Screen).m_StaffSlotRef.ObjectID));
+		UnitID = UIChoosePsiAbility(Screen).m_UnitRef.ObjectID;
+	}
+	else if (UISoldierBondConfirmScreen(Screen) != none && UISoldierBondConfirmScreen(Screen).UnitSlotState != none)
+	{
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(UISoldierBondConfirmScreen(Screen).UnitSlotState.ObjectID));
+		UnitID = UISoldierBondConfirmScreen(Screen).Soldier1State.ObjectID;
+		PairID = UISoldierBondConfirmScreen(Screen).Soldier2State.ObjectID;
+	}
+	if (Slot == none || !Slot.IsSlotFilled() || Slot.GetAssignedStaffRef().ObjectID == UnitID || Slot.GetAssignedStaffRef().ObjectID == PairID)
+		return "";
+	return SlotTakenText(Slot);
+}
+
+/// The guerrilla school's slot taken by another soldier than ours (the last one found).
+static function XComGameState_StaffSlot TakenOTSSlot(XComGameState_FacilityXCom Facility, int UnitID)
+{
+	local XComGameState_StaffSlot Slot, Taken;
+	local int Idx;
+
+	for (Idx = 0; Idx < Facility.StaffSlots.Length; ++Idx)
+	{
+		Slot = Facility.GetStaffSlot(Idx);
+		if (Slot != none && Slot.GetMyTemplateName() == 'OTSStaffSlot' && Slot.IsSlotFilled() && Slot.GetAssignedStaffRef().ObjectID != UnitID)
+			Taken = Slot;
+	}
+	return Taken;
+}
+
+/// "<player> just took this slot": the player of the soldier in it.
+static function string SlotTakenText(XComGameState_StaffSlot Slot)
+{
+	local int Owner;
+
+	Owner = Slot != none ? class'UR_Ownership'.static.OwnerSlotOf(Slot.GetAssignedStaffRef().ObjectID) : class'UR_Players'.const.HOST_SLOT;
+	return Repl(class'UR_Intents'.default.m_strSlotTaken, "%PLAYER", class'UR_Players'.static.SlotLabel(Owner));
+}
+
 /// A screen of that name in the stack.
 static function bool IsInStack(XComHQPresentationLayer Pres, name ScreenName)
 {
@@ -880,6 +1014,7 @@ static function bool IsInStack(XComHQPresentationLayer Pres, name ScreenName)
 static function bool IsRefreshable(UIScreen Screen)
 {
 	return UIArmory(Screen) != none || UIAfterAction(Screen) != none || UIRecruitSoldiers(Screen) != none || UIPersonnel(Screen) != none
+		|| UR_UICovertActions(Screen) != none
 		|| UIBlackMarket_Sell(Screen) != none
 		|| UIFacilityGrid(Screen) != none || UIFacility(Screen) != none || UIRoom(Screen) != none
 		|| (UIInventory(Screen) != none && (UISimpleCommodityScreen(Screen) != none || UIInventory_BuildItems(Screen) != none
@@ -895,6 +1030,10 @@ static function bool RefreshScreen(UIScreen Screen)
 	if (UIArmory(Screen) != none)
 	{
 		RefreshArmoryScreen(Screen);
+	}
+	else if (UR_UICovertActions(Screen) != none)
+	{
+		UR_UICovertActions(Screen).RefreshShared(); // #17: the preparation, every player's
 	}
 	else if (UIAfterAction(Screen) != none)
 	{
@@ -1081,6 +1220,9 @@ function DisableControls(UIPanel Panel, int Depth)
 		// 3.0 (#13): the proving ground's "start a project" button opens its project screen (an intent screen).
 		if (UIRoomContainer(Child) != none && UIFacility_ProvingGround(Child.Screen) != none && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING))
 			continue;
+		// #17: the resistance ring's "covert actions" opens their screen (every player's)
+		if (UIRoomContainer(Child) != none && UIFacility_CovertActions(Child.Screen) != none)
+			continue;
 		if (UIButton(Child) != none)
 		{
 			if (IsCloseButton(UIButton(Child)))
@@ -1110,6 +1252,8 @@ function DisableControls(UIPanel Panel, int Depth)
 		}
 		// #16: the engineers' and scientists' slots and their list (HookStaffLists)
 		if ((UIStaffSlot(Child) != none && IsStaffableSlot(UIStaffSlot(Child).StaffSlotRef.ObjectID)) || (UIPersonnel_DropDown(Child) != none && IsStaffingAllowed()))
+			continue;
+		if (UIStrategyPolicy_Card(Child) != none && IsSharedOrders(Child.Screen))
 			continue;
 		if (UIStaffSlot(Child) != none || UIStrategyPolicy_Card(Child) != none || UIArmory_LoadoutItem(Child) != none
 			|| UIArmory_PromotionItem(Child) != none)
@@ -1240,6 +1384,8 @@ static function bool IsIntentScreen(UIScreen Screen)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_RECRUIT);
 	if (UIBlackMarket(Screen) != none) // its two buttons: buy, sell (HookIntentScreen)
 		return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_BUY) || class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL);
+	if (UIChooseClass(Screen) != none || UIChoosePsiAbility(Screen) != none) // #104: our soldier's training (no right)
+		return true;
 	return false;
 }
 
@@ -1262,6 +1408,12 @@ function HookIntentScreen(UIScreen Screen)
 			Market.Button1.SetDisabled(true, m_strHostOnly);
 		if (Market.Button2 != none && !Market.Button2.IsDisabled && !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_MARKET_SELL))
 			Market.Button2.SetDisabled(true, m_strHostOnly);
+		return;
+	}
+	if (UIChooseClass(Screen) != none || UIChoosePsiAbility(Screen) != none)
+	{
+		if (UISimpleCommodityScreen(Screen).List != none && UISimpleCommodityScreen(Screen).List.OnItemDoubleClicked != OnSoldierTrainingChoice)
+			UISimpleCommodityScreen(Screen).List.OnItemDoubleClicked = OnSoldierTrainingChoice;
 		return;
 	}
 	List = UIInventory(Screen) != none ? UIInventory(Screen).List : none;
@@ -1384,12 +1536,12 @@ function ConfirmFacility(UIScreen Screen, int ItemIndex)
 		`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
 		return;
 	}
-	if (Facility != none)
-		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_START, Facility.m_RoomRef.ObjectID,
-			string(Facility.m_arrFacilities[ItemIndex].DataName));
-	else
-		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_UPGRADE, class'UR_Intents'.const.VERB_START, Upgrade.m_FacilityRef.ObjectID,
-			string(Upgrade.m_arrUpgrades[ItemIndex].DataName));
+	if (Facility != none && !class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_BUILD, class'UR_Intents'.const.VERB_START,
+		Facility.m_RoomRef.ObjectID, string(Facility.m_arrFacilities[ItemIndex].DataName)))
+		return;
+	if (Upgrade != none && !class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_FACILITY_UPGRADE, class'UR_Intents'.const.VERB_START,
+		Upgrade.m_FacilityRef.ObjectID, string(Upgrade.m_arrUpgrades[ItemIndex].DataName)))
+		return;
 	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Facility_Upgrade");
 	Screen.CloseScreen();
 }
@@ -1514,23 +1666,305 @@ static function bool IsStaffingAllowed()
 	return class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_STAFF_ASSIGN) || class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_STAFF_MOVE);
 }
 
-/// #16: a slot of engineers or scientists (not soldiers': 3.1), staffing allowed.
+/// #16: a slot of engineers or scientists, staffing allowed; #104: a soldier slot (no right: our own soldiers).
 static function bool IsStaffableSlot(int SlotID)
 {
 	local XComGameState_StaffSlot Slot;
 
 	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotID));
-	return Slot != none && !Slot.IsSoldierSlot() && IsStaffingAllowed();
+	return Slot != none && (Slot.IsSoldierSlot() || IsStaffingAllowed());
 }
 
 /// #16: the slots' drop-down list (UIStaffContainer.ShowDropDown points it to the slot clicked): its choice is ours.
+/// #104: a soldier slot's click too (OnSoldierSlotClick), on the host as well (the engineers' slots: the game's there).
 function HookStaffList(UIStaffContainer Container)
 {
-	if (Container == none || Container.m_kPersonnelDropDown == none)
+	local XComGameState_StaffSlot Slot;
+	local UIStaffSlot SlotPanel;
+
+	if (Container == none)
+		return;
+	foreach Container.StaffSlots(SlotPanel)
+	{
+		if (SlotPanel == none || SlotPanel.OnMouseEventDelegate == OnSoldierSlotClick)
+			continue;
+		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotPanel.StaffSlotRef.ObjectID));
+		if (Slot != none && Slot.IsSoldierSlot())
+			SlotPanel.ProcessMouseEvents(OnSoldierSlotClick);
+	}
+	if (Container.m_kPersonnelDropDown == none)
+		return;
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(Container.m_kPersonnelDropDown.SlotRef.ObjectID));
+	if (IsCoopHost() && (Slot == none || !Slot.IsSoldierSlot()))
 		return;
 	if (Container.m_kPersonnelDropDown.onSelectedDelegate != OnStaffPicked)
 		Container.m_kPersonnelDropDown.onSelectedDelegate = OnStaffPicked;
 	PendingStaffSlotID = Container.m_kPersonnelDropDown.SlotRef.ObjectID;
+	PendingStaffContainer = Container;
+}
+
+/// #104: a soldier slot clicked. Taken by another player's soldier: that player's (its name said). Ours, on a client: the
+/// game's window "stop the training?", its answer an intent. Else the game's click (an empty slot: its list).
+function OnSoldierSlotClick(UIPanel Panel, int Cmd)
+{
+	local UIStaffSlot SlotPanel;
+	local XComGameState_StaffSlot Slot;
+	local int NumDialogs;
+
+	SlotPanel = UIStaffSlot(Panel);
+	if (SlotPanel == none)
+		return;
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotPanel.StaffSlotRef.ObjectID));
+	if (Cmd == class'UIUtilities_Input'.const.FXS_L_MOUSE_UP && Slot != none && Slot.IsSlotFilled() && !Slot.IsLocked()
+		&& (IsStrategyClient() || IsCoopHost()))
+	{
+		if (!IsOwnSoldier(Slot.GetAssignedStaffRef().ObjectID) && (Slot.GetPairedStaff() == none || !IsOwnSoldier(Slot.GetPairedStaff().ObjectID)))
+		{
+			ShowOtherPlayersSoldier(Slot.GetAssignedStaffRef().ObjectID);
+			return;
+		}
+		if (IsStrategyClient())
+		{
+			NumDialogs = CountDialogs();
+			PendingSoldierSlotID = Slot.ObjectID;
+			SlotPanel.HandleClick();
+			TakeSlotDialog(NumDialogs, true);
+			return;
+		}
+	}
+	SlotPanel.OnClickStaffSlot(Panel, Cmd);
+}
+
+/// #104: the game's "stop the training?" of a soldier slot (its click when the game drew the slot again before our hook,
+/// UIStaffSlot.ConfirmEmptyProjectSlotPopup): its answer an intent, the host's own included (another player's soldier
+/// refused there).
+function TakeStopTrainingDialog(UIStaffSlot SlotPanel)
+{
+	local UIDialogueBox DialogBox;
+	local int Idx;
+
+	DialogBox = UIDialogueBox(`HQPRES.ScreenStack.GetScreen(class'UIDialogueBox'));
+	for (Idx = 0; DialogBox != none && Idx < DialogBox.m_arrData.Length; ++Idx)
+	{
+		if (DialogBox.m_arrData[Idx].fnCallback != SlotPanel.ConfirmEmptyProjectSlotPopupCallback)
+			continue;
+		DialogBox.m_arrData[Idx].fnCallback = OnEmptySoldierSlot;
+		PendingSoldierSlotID = SlotPanel.StaffSlotRef.ObjectID;
+		class'UR_Log'.static.Add("StrategyClient: the game's window to stop the training in slot " $ PendingSoldierSlotID $ ", its answer ours");
+	}
+}
+
+/// #104: the game's "stop the training?" of any soldier slot open in the stack, hidden rooms included (measured: the
+/// game's click ran while the room was drawn again, the dialog on top, the room's slots never hooked in time).
+function TakeStopTrainingDialogs(XComHQPresentationLayer Pres)
+{
+	local UIStaffContainer Container;
+	local UIStaffSlot SlotPanel;
+	local XComGameState_StaffSlot Slot;
+	local int Idx;
+
+	if (Pres == none || Pres.ScreenStack == none || Pres.ScreenStack.GetScreen(class'UIDialogueBox') == none)
+		return;
+	for (Idx = 0; Idx < Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		Container = UIFacility(Pres.ScreenStack.Screens[Idx]) != none ? UIFacility(Pres.ScreenStack.Screens[Idx]).m_kStaffSlotContainer
+			: (UIRoom(Pres.ScreenStack.Screens[Idx]) != none ? UIRoom(Pres.ScreenStack.Screens[Idx]).m_kStaffSlotContainer : none);
+		if (Container == none)
+			continue;
+		foreach Container.StaffSlots(SlotPanel)
+		{
+			Slot = SlotPanel != none ? XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotPanel.StaffSlotRef.ObjectID)) : none;
+			if (Slot != none && Slot.IsSoldierSlot())
+				TakeStopTrainingDialog(SlotPanel);
+		}
+	}
+}
+
+/// #104, client: a soldier slot's project stopped by the game (EmptyStopProjectFn: the guerrilla school, the training
+/// center, psionics, the infirmary): when it is our soldier's, the host takes it out (an intent). False otherwise.
+static function bool TryForwardSlotStop(XComGameStateContext Context)
+{
+	local XComGameStateContext_HeadquartersOrder Order;
+	local XComGameState_HeadquartersProject Project;
+	local XComGameState_StaffSlot Slot;
+
+	Order = XComGameStateContext_HeadquartersOrder(Context);
+	if (Order == none || (Order.InputContext.OrderType != eHeadquartersOrderType_CancelTrainRookie
+		&& Order.InputContext.OrderType != eHeadquartersOrderType_CancelRespecSoldier && Order.InputContext.OrderType != eHeadquartersOrderType_CancelPsiTraining
+		&& Order.InputContext.OrderType != eHeadquartersOrderType_CancelRemoveTraits))
+		return false;
+	Project = XComGameState_HeadquartersProject(`XCOMHISTORY.GetGameStateForObjectID(Order.InputContext.AcquireObjectReference.ObjectID));
+	if (Project == none || !IsOwnSoldier(Project.ProjectFocus.ObjectID))
+		return false;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_StaffSlot', Slot)
+	{
+		if (Slot.IsSoldierSlot() && Slot.GetAssignedStaffRef().ObjectID == Project.ProjectFocus.ObjectID)
+		{
+			class'UR_Log'.static.Add("StrategyClient: the game stopped our soldier's training in slot " $ Slot.ObjectID $ ": the host's to do");
+			class'UR_Intents'.static.SoldierSlotAction(class'UR_Intents'.const.VERB_UNASSIGN, Slot.ObjectID);
+			return true;
+		}
+	}
+	return false;
+}
+
+/// #104: another player's soldier: refused, its player named.
+static function ShowOtherPlayersSoldier(int UnitID)
+{
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+	class'UR_Intents'.static.Banner(class'UR_Intents'.default.m_strRefused, class'UR_Intents'.static.ReasonText(class'UR_Intents'.const.REASON_OTHER_PLAYER,
+		class'UR_Players'.static.SlotLabel(class'UR_Ownership'.static.OwnerSlotOf(UnitID))), eUIState_Bad);
+}
+
+static function int CountDialogs()
+{
+	local UIDialogueBox DialogBox;
+
+	DialogBox = UIDialogueBox(`HQPRES.ScreenStack.GetScreen(class'UIDialogueBox'));
+	return DialogBox != none ? DialogBox.m_arrData.Length : 0;
+}
+
+/// #104, client: the window the game just opened for a soldier slot (AddDialog: the newest goes last, or under the one
+/// shown): its answer is ours, an intent (OnSoldierSlotDialog, OnEmptySoldierSlot).
+function TakeSlotDialog(int NumBefore, bool bEmpty)
+{
+	local UIDialogueBox DialogBox;
+	local int Idx;
+
+	DialogBox = UIDialogueBox(`HQPRES.ScreenStack.GetScreen(class'UIDialogueBox'));
+	if (DialogBox == none || DialogBox.m_arrData.Length <= NumBefore)
+		return;
+	Idx = DialogBox.m_arrData.Length - (NumBefore > 0 ? 2 : 1);
+	if (bEmpty)
+		DialogBox.m_arrData[Idx].fnCallback = OnEmptySoldierSlot;
+	else
+		DialogBox.m_arrData[Idx].fnCallbackEx = OnSoldierSlotDialog;
+}
+
+/// #104, client: "put this soldier in training?" answered (the game's: FillSlot).
+function OnSoldierSlotDialog(Name eAction, UICallbackData xUserData)
+{
+	if (eAction != 'eUIAction_Accept' || UICallbackData_StateObjectReference(xUserData) == none)
+		return;
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Assign");
+	class'UR_Intents'.static.SoldierSlotAction(class'UR_Intents'.const.VERB_ASSIGN, PendingSoldierSlotID,
+		UICallbackData_StateObjectReference(xUserData).ObjectRef.ObjectID $ ":0");
+}
+
+/// #104, client: "stop the training?" answered (the game's: EmptySlotStopProject).
+function OnEmptySoldierSlot(Name eAction)
+{
+	if (eAction != 'eUIAction_Accept')
+	{
+		`HQPRES.PlayUISound(eSUISound_MenuClose);
+		return;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Remove");
+	class'UR_Intents'.static.SoldierSlotAction(class'UR_Intents'.const.VERB_UNASSIGN, PendingSoldierSlotID);
+}
+
+/// #104: a soldier picked in a soldier slot's list (ours only: UR_UIPersonnel_DropDown). On the host the game's slot
+/// goes on (its own soldier; the bond with a player's soldier asks that player: UR_UISoldierBondConfirmScreen). On a
+/// client the slot's own window or screen opens; its answer becomes an intent (TakeSlotDialog, OnSoldierTrainingChoice,
+/// the bond's confirmation); a slot with neither (a mod's) sends it at once.
+function OnSoldierPicked(XComGameState_StaffSlot Slot, StaffUnitInfo UnitInfo)
+{
+	local UIStaffSlot SlotPanel;
+	local XComGameState_Unit Unit;
+	local int NumDialogs;
+
+	SlotPanel = PendingStaffContainer != none ? PendingStaffContainer.SelectedStaffSlot : none;
+	if (SlotPanel != none && SlotPanel.StaffSlotRef.ObjectID != Slot.ObjectID)
+		SlotPanel = none;
+	if (UnitInfo.UnitRef.ObjectID == 0)
+	{
+		// the list's "empty" entry (a slot without its own window)
+		if (!Slot.IsSlotFilled())
+			return;
+		if (!IsOwnSoldier(Slot.GetAssignedStaffRef().ObjectID) && (Slot.GetPairedStaff() == none || !IsOwnSoldier(Slot.GetPairedStaff().ObjectID)))
+			ShowOtherPlayersSoldier(Slot.GetAssignedStaffRef().ObjectID);
+		else if (IsStrategyClient())
+			class'UR_Intents'.static.SoldierSlotAction(class'UR_Intents'.const.VERB_UNASSIGN, Slot.ObjectID);
+		else if (SlotPanel != none)
+			SlotPanel.OnPersonnelSelected(UnitInfo);
+		return;
+	}
+	if (!IsOwnSoldier(UnitInfo.UnitRef.ObjectID) && (UnitInfo.PairUnitRef.ObjectID == 0 || !IsOwnSoldier(UnitInfo.PairUnitRef.ObjectID)))
+	{
+		ShowOtherPlayersSoldier(UnitInfo.UnitRef.ObjectID);
+		return;
+	}
+	if (IsCoopHost())
+	{
+		if (SlotPanel != none)
+			SlotPanel.OnPersonnelSelected(UnitInfo);
+		return;
+	}
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitInfo.UnitRef.ObjectID));
+	PendingSoldierSlotID = Slot.ObjectID;
+	if (SlotPanel != none && (UIFacility_AdvancedWarfareCenterSlot(SlotPanel) != none || UIFacility_InfirmarySlot(SlotPanel) != none
+		|| (UIFacility_PsiLabSlot(SlotPanel) != none && Unit != none && Unit.GetSoldierClassTemplateName() != 'PsiOperative')))
+	{
+		NumDialogs = CountDialogs();
+		SlotPanel.OnPersonnelSelected(UnitInfo);
+		TakeSlotDialog(NumDialogs, false);
+		return;
+	}
+	// the guerrilla school's class, the psionic ability, the bond: their screens (OnSoldierTrainingChoice,
+	// UR_UISoldierBondConfirmScreen)
+	if (SlotPanel != none && (UIFacility_AcademySlot(SlotPanel) != none || UIFacility_PsiLabSlot(SlotPanel) != none || UIFacility_BondSlot(SlotPanel) != none))
+	{
+		SlotPanel.OnPersonnelSelected(UnitInfo);
+		return;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Assign");
+	class'UR_Intents'.static.SoldierSlotAction(class'UR_Intents'.const.VERB_ASSIGN, Slot.ObjectID, UnitInfo.UnitRef.ObjectID $ ":" $ UnitInfo.PairUnitRef.ObjectID);
+}
+
+/// #104, client: the class of our rookie (UIChooseClass) or the psionic ability of our operative (UIChoosePsiAbility)
+/// chosen, in place of their OnPurchaseClicked: an intent; the screen closes as theirs does.
+function OnSoldierTrainingChoice(UIList List, int ItemIndex)
+{
+	local UIChooseClass ClassScreen;
+	local UIChoosePsiAbility PsiScreen;
+	local XComGameState_FacilityXCom Facility;
+	local XComGameState_StaffSlot Slot;
+
+	ClassScreen = UIChooseClass(List.Screen);
+	PsiScreen = UIChoosePsiAbility(List.Screen);
+	if (ClassScreen != none && ItemIndex >= 0 && ItemIndex < ClassScreen.m_arrClasses.Length && ClassScreen.CanAffordItem(ItemIndex))
+	{
+		// (UIChooseClass.OnClassSelected: the guerrilla school's free slot)
+		Facility = class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityByName('OfficerTrainingSchool');
+		Slot = Facility != none ? Facility.GetEmptyStaffSlotByTemplate('OTSStaffSlot') : none;
+		if (Slot != none)
+		{
+			if (!class'UR_Intents'.static.SoldierSlotAction(class'UR_Intents'.const.VERB_ASSIGN, Slot.ObjectID,
+				ClassScreen.m_UnitRef.ObjectID $ ":0:" $ ClassScreen.m_arrClasses[ItemIndex].DataName))
+				return;
+			`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Assign");
+			ClassScreen.Movie.Stack.Pop(ClassScreen);
+			return;
+		}
+		if (Facility != none)
+		{
+			// taken meanwhile (playtest of 2026-12-14: nothing happened, nothing said)
+			`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+			class'UR_Intents'.static.Banner(SlotTakenText(TakenOTSSlot(Facility, ClassScreen.m_UnitRef.ObjectID)), "", eUIState_Bad);
+			ClassScreen.Movie.Stack.Pop(ClassScreen);
+			return;
+		}
+	}
+	if (PsiScreen != none && ItemIndex >= 0 && ItemIndex < PsiScreen.m_arrAbilities.Length && PsiScreen.CanAffordItem(ItemIndex))
+	{
+		if (!class'UR_Intents'.static.SoldierSlotAction(class'UR_Intents'.const.VERB_ASSIGN, PsiScreen.m_StaffSlotRef.ObjectID,
+			PsiScreen.m_UnitRef.ObjectID $ ":0:" $ PsiScreen.m_arrAbilities[ItemIndex].iRank $ ":" $ PsiScreen.m_arrAbilities[ItemIndex].iBranch))
+			return;
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Assign");
+		PsiScreen.Movie.Stack.Pop(PsiScreen);
+		return;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
 }
 
 /// #16: a unit picked in a slot's list (in place of UIStaffSlot.OnPersonnelSelected): "empty" unassigns; a free unit in
@@ -1542,8 +1976,13 @@ function OnStaffPicked(StaffUnitInfo UnitInfo)
 	local string Category;
 
 	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(PendingStaffSlotID));
-	if (Slot == none || Slot.IsSoldierSlot())
+	if (Slot == none)
 		return;
+	if (Slot.IsSoldierSlot())
+	{
+		OnSoldierPicked(Slot, UnitInfo);
+		return;
+	}
 	if (UnitInfo.UnitRef.ObjectID == 0)
 	{
 		if (!Slot.IsSlotFilled())
