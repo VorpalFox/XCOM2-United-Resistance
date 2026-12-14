@@ -145,7 +145,8 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 }
 
 /// A soldier's promotion (new class, rank, training done): it concerns the player who promoted it, not shared (playtest 3:
-/// each player sees its own, on its own soldiers).
+/// each player sees its own, on its own soldiers). A unit's staff info (the click on the "engineer unassigned" warning): the
+/// host's own look.
 /// The game's window after a unit is put in a slot (XComGameState_StaffSlot.FillSlot): not opened in a co-op session.
 static function bool IsStaffAlert(name AlertName)
 {
@@ -155,7 +156,7 @@ static function bool IsStaffAlert(name AlertName)
 static function bool IsPersonalAlert(name AlertName)
 {
 	return AlertName == 'eAlert_ClassEarned' || AlertName == 'eAlert_SoldierPromoted' || AlertName == 'eAlert_TrainingComplete'
-		|| AlertName == 'eAlert_PsiTrainingComplete' || AlertName == 'eAlert_PsiOperativeIntro';
+		|| AlertName == 'eAlert_PsiTrainingComplete' || AlertName == 'eAlert_PsiOperativeIntro' || AlertName == 'eAlert_StaffInfo';
 }
 
 /// The research done last (XComHQ.TechsResearched), 0 if none.

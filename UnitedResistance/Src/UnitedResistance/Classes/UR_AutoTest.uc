@@ -141,7 +141,10 @@ var float JoinSeenTime;
 var bool bHostIntentSetup;      // -FromAvenger, host: what the players' intents need, set up (HostSetupIntentTargets)
 var int HostStaffInfoStep;       // AvengerLaunchTick: the staff info window (playtest: the host frozen after one)
 var float HostStaffInfoTime;
+var string HostStaffInfoName;    // its screen (UR_AlertSync: not sent to the players)
+var int AvGiveReopened;          // client step 24: the soldier detail opened again (gone with the host's window)
 var int GeoStaffInfoStep;        // AvStep 31: the same on the geoscape
+var name GeoStaffInfoUnder;      // the geoscape's top screen under it
 var int HostSpendStep;           // -FromAvenger, host: spending supplies denied after the player's recruit, then allowed again
 var int HostRecruitsAtSetup, HostRefusedAtDeny;
 var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the geoscape (G1)
@@ -3091,7 +3094,14 @@ function ClientAlertTick(XComPlayerController PC)
 		Pass("client avenger: the host's alert is shown here (" $ Alert.eAlertName $ ")");
 		return;
 	}
-	if (UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none || !HostClosedOurCopy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')))
+	if (UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none)
+	{
+		// (shown over one of our test's screens, it may go with it when that one closes, measured: not the host's doing)
+		bCheckedAlertClosed = true;
+		Info("client avenger: our copy of the host's alert went with the screen under it, its closing not checked");
+		return;
+	}
+	if (!HostClosedOurCopy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')))
 		return;
 	bCheckedAlertClosed = true;
 	Pass("client avenger: the alert stays here after the host closed its own");
@@ -5051,10 +5061,37 @@ function AvengerClientTick(XComPlayerController PC)
 		Armory = UIArmory_MainMenu(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
 		if (Elapsed - AvClientTime < 3)
 			return;
+		// a window of the host over the soldier detail (its geoscape's, measured): the player closes a mission window, an
+		// alert waits for the host (ClientAlertTick)
+		if (Armory != none && AvNumAccepted >= 0 && PC.Pres.ScreenStack.GetCurrentScreen() != Armory)
+		{
+			if (UIMission(PC.Pres.ScreenStack.GetCurrentScreen()) != none)
+			{
+				Info("client avenger: the host's " $ PC.Pres.ScreenStack.GetCurrentClass() $ " over our soldier's detail, closed");
+				PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
+			}
+			AvClientTime = Elapsed;
+			return;
+		}
+		// (the host's mission window takes our screens with it when it goes, measured: open the soldier detail again)
+		if (Armory == none && AvNumAccepted >= 0 && AvGiveReopened < 2)
+		{
+			++AvGiveReopened;
+			Info("client avenger: our soldier's detail gone with the host's window, opened again");
+			AvClientStep = 23;
+			AvClientTime = Elapsed;
+			break;
+		}
 		if (AvClientTime > 0 && Armory != none && class'UR_StrategyClientListener'.static.GiveEntry(Armory) != none && AvNumAccepted >= 0)
 		{
 			if (!Check(!class'UR_StrategyClientListener'.static.GiveEntry(Armory).bDisabled, "client avenger: our soldier's detail has an active player entry"))
 			{
+				Info("client avenger: the player entry greyed: on top " $ PC.Pres.ScreenStack.GetCurrentClass() $ ", ours "
+					$ class'UR_StrategyClientListener'.static.IsOwnSoldier(Armory.GetUnitRef().ObjectID) $ " (unit " $ Armory.GetUnitRef().ObjectID
+					$ ", picked " $ AvGiveID $ "), entries greyed " $ CountGreyedEntries(Armory.List) $ "/" $ Armory.List.ItemCount
+					$ "; its player id '" $ class'UR_Ownership'.static.GetStoredPlayerId(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Armory.GetUnitRef().ObjectID)))
+					$ "', ours '" $ class'UR_Settings'.static.GetPlayerId() $ "', its slot " $ class'UR_Ownership'.static.OwnerSlotOf(Armory.GetUnitRef().ObjectID)
+					$ ", client " $ class'UR_HQGame'.static.IsStrategyClient() $ ", history " $ `XCOMHISTORY.GetCurrentHistoryIndex());
 				Armory.CloseScreen();
 				AvClientStep = AV_CLIENT_DONE;
 				break;
@@ -6762,6 +6799,7 @@ function HostStaffInfoTick(XComPlayerController PC)
 			HostStaffInfoStep = 3;
 			return;
 		}
+		HostStaffInfoName = string(Alert.Name);
 		Alert.OnUnrealCommand(class'UIUtilities_Input'.const.FXS_KEY_ESCAPE, class'UIUtilities_Input'.const.FXS_ACTION_RELEASE);
 		HostStaffInfoStep = 2;
 		HostStaffInfoTime = Elapsed;
@@ -6772,9 +6810,22 @@ function HostStaffInfoTick(XComPlayerController PC)
 		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') == none && PC.Pres.ScreenStack.GetCurrentClass() == class'UIFacilityGrid'
 			&& PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused,
 			"avenger: Escape closes the staff info, the Avenger's grid has the input again (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ")");
+		Check(GetSpike().HostAlertIds.Find(HostStaffInfoName) == INDEX_NONE, "avenger: the staff info stays the host's, not sent to the players");
 		HostStaffInfoStep = 3;
 		return;
 	}
+}
+
+static function int CountGreyedEntries(UIList List)
+{
+	local int Idx, Count;
+
+	for (Idx = 0; Idx < List.ItemCount; ++Idx)
+	{
+		if (UIListItemString(List.GetItem(Idx)) != none && UIListItemString(List.GetItem(Idx)).bDisabled)
+			++Count;
+	}
+	return Count;
 }
 
 static function XComGameState_Unit FirstEngineer()
@@ -6794,6 +6845,7 @@ static function XComGameState_Unit FirstEngineer()
 function AvengerLaunchTick()
 {
 	local XComPlayerController PC;
+	local UIAlert Alert;
 	local XComGameState_MissionSite Mission, Chosen;
 	local UISquadSelect SquadScreen;
 	local UISkyrangerArrives ArrivalScreen;
@@ -6879,7 +6931,6 @@ function AvengerLaunchTick()
 			Check(GetSpike().NumStrategyApplied > 0 && GetSpike().NumStrategyRefused > 0 && CrewSoldier(0).GetNickName(true) == TEST_NICKNAME,
 				"avenger: the player's change of its soldier was applied (" $ GetSpike().NumStrategyApplied $ "), the one of our soldier refused ("
 				$ GetSpike().NumStrategyRefused $ ")");
-			class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(0).ObjectID, class'UR_Players'.const.HOST_SLOT); // back to the squad screen's split
 			Info("avenger: the players' intents run here: " $ GetSpike().NumIntentsApplied $ ", refused: " $ GetSpike().NumIntentsRefused
 				$ " (current research " $ (class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentResearchTech() != none
 				? class'UR_Intents'.static.DescribeObject(class'UIUtilities_Strategy'.static.GetXComHQ().GetCurrentResearchTech().ObjectID) : "none") $ ", "
@@ -7014,29 +7065,33 @@ function AvengerLaunchTick()
 		}
 		// The staff info (the "engineer unassigned" warning's click) on the geoscape: opens, Escape closes it, the
 		// geoscape takes input again (playtest: the host stopped answering after one)
+		// (on top of the geoscape or of the mission window the game opens there by itself, measured)
 		if (GeoStaffInfoStep == 0 && WaitTime > 46)
 		{
 			GeoStaffInfoStep = 1;
+			GeoStaffInfoUnder = PC.Pres.ScreenStack.GetCurrentClass().Name;
 			if (FirstEngineer() != none)
 				`HQPRES.UIStaffInfo(FirstEngineer().GetReference());
 		}
 		if (GeoStaffInfoStep == 1 && WaitTime > 49)
 		{
 			GeoStaffInfoStep = 2;
-			if (Check(UIAlert(PC.Pres.ScreenStack.GetCurrentScreen()) != none && UIAlert(PC.Pres.ScreenStack.GetCurrentScreen()).eAlertName == 'eAlert_StaffInfo',
-				"avenger: the staff info opens on top of the geoscape (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ")"))
-				PC.Pres.ScreenStack.GetCurrentScreen().OnUnrealCommand(class'UIUtilities_Input'.const.FXS_KEY_ESCAPE, class'UIUtilities_Input'.const.FXS_ACTION_RELEASE);
+			// (a queued pop-up: the game holds it while the mission window it opens there by itself is up, measured)
+			Alert = UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert'));
+			if (Alert == none && UIMission(PC.Pres.ScreenStack.GetCurrentScreen()) != none)
+				Info("avenger: the staff info held by the game under its mission window " $ PC.Pres.ScreenStack.GetCurrentClass());
+			else if (Check(Alert != none && Alert.eAlertName == 'eAlert_StaffInfo',
+				"avenger: the staff info opens on the geoscape (" $ PC.Pres.ScreenStack.GetCurrentClass() $ " on top)"))
+				Alert.OnUnrealCommand(class'UIUtilities_Input'.const.FXS_KEY_ESCAPE, class'UIUtilities_Input'.const.FXS_ACTION_RELEASE);
 		}
 		if (GeoStaffInfoStep == 2 && WaitTime > 52)
 		{
 			GeoStaffInfoStep = 3;
-			// (the game may open its next window then: a mission's, measured: the input is that window's, shown)
 			Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none && PC.Pres.ScreenStack.IsInStack(class'UIStrategyMap')
+				&& PC.Pres.ScreenStack.GetCurrentClass().Name == GeoStaffInfoUnder
 				&& PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused && PC.Pres.ScreenStack.GetCurrentScreen().bIsVisible,
-				"avenger: Escape closes the staff info, the geoscape's top screen has the input, shown (" $ PC.Pres.ScreenStack.GetCurrentClass()
-				$ ", focused " $ PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused $ ", visible " $ PC.Pres.ScreenStack.GetCurrentScreen().bIsVisible $ ")");
-			if (PC.Pres.ScreenStack.GetCurrentClass() != class'UIStrategyMap')
-				PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
+				"avenger: Escape closes the staff info, the screen under it has the input again, shown (" $ PC.Pres.ScreenStack.GetCurrentClass()
+				$ " / " $ GeoStaffInfoUnder $ ", focused " $ PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused $ ", visible " $ PC.Pres.ScreenStack.GetCurrentScreen().bIsVisible $ ")");
 		}
 		if (WaitTime < 54)
 		{
@@ -7051,6 +7106,9 @@ function AvengerLaunchTick()
 	case 32: // back on the Avenger: the soldier detail of the player's soldier (greyed here, its "player" button)
 		if (WaitTime < 10)
 			return;
+		// the renamed soldier back to the squad screen's split (not before: the player gives its soldier meanwhile)
+		if (class'UR_Ownership'.static.OwnerSlotOf(CrewSoldier(0).ObjectID) != class'UR_Players'.const.HOST_SLOT)
+			class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(0).ObjectID, class'UR_Players'.const.HOST_SLOT);
 		if (CrewSoldierOf(1) == none && CrewSoldier(1) != none)
 			class'UR_Ownership'.static.SetPlannedOwner(CrewSoldier(1).ObjectID, 1); // (the player dismissed its other one)
 		if (!Check(CrewSoldierOf(1) != none, "avenger: the player has a soldier"))
