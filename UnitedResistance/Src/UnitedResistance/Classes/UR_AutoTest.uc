@@ -189,6 +189,7 @@ var array<int> ConcGivenSoldiers; // host, round 6: the host's soldiers given to
 var name ConcFacility;
 var int ConcRewardID;
 var int AvConcRound, AvConcPhase; // client: the concurrency round, its phase (ClientConcurrencyTick)
+var float AvConcResultTime; // concurrency: when our history gave the round's result (its notices waited for after)
 var float AvConcTime;
 var int AvConcAnswers, AvConcRefused, AvConcNotices;
 var bool bAvConcSent;
@@ -1303,6 +1304,21 @@ static function XComGameState_Unit CrewSoldier(int Index)
 }
 
 /// The first soldier of the crew that belongs to this player (UR_Ownership.OwnerSlotOf), none if none.
+/// Client: a soldier of the crew that is not ours (UR_StrategyClientListener.IsOwnSoldier: the one the armory greys).
+static function XComGameState_Unit CrewSoldierNotOurs()
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx;
+
+	GetCrewUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (Units[Idx].IsSoldier() && !class'UR_StrategyClientListener'.static.IsOwnSoldier(Units[Idx].ObjectID))
+			return Units[Idx];
+	}
+	return none;
+}
+
 static function XComGameState_Unit CrewSoldierOf(int Slot)
 {
 	local array<XComGameState_Unit> Units;
@@ -5219,9 +5235,10 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 1)
 			return;
 		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-		// a soldier of the host's (the squad's first may be empty or ours by now: the soldier slot test took it out)
-		if (CrewSoldierOf(class'UR_Players'.const.HOST_SLOT) != none)
-			HQPres.UIArmory_MainMenu(CrewSoldierOf(class'UR_Players'.const.HOST_SLOT).GetReference(),,,,,, true);
+		// a soldier not ours, as the listener sees it (the squad's first may be empty or ours by now: the soldier slot test
+		// took it out; a player id this game does not know counts as the host's slot, not as ours)
+		if (CrewSoldierNotOurs() != none)
+			HQPres.UIArmory_MainMenu(CrewSoldierNotOurs().GetReference(),,,,,, true);
 		else if (XComHQ.Crew.Length > 0)
 			HQPres.UIArmory_MainMenu(XComHQ.Squad.Length > 0 ? XComHQ.Squad[0] : XComHQ.Crew[0],,,,,, true);
 		AvClientStep = 3;
@@ -7414,7 +7431,17 @@ function bool ClientConcurrencyTick(XComPlayerController PC)
 			}
 			return true;
 		}
-		Pass("client concurrency, round " $ AvConcRound $ ": our history gives the host's result (" $ Value $ ")");
+		// the notices are held until the history that holds their change is applied (UR_Intents.ShowHeldNotices): a few
+		// frames after the result, so waited for a little
+		if (AvConcResultTime <= 0)
+		{
+			Pass("client concurrency, round " $ AvConcRound $ ": our history gives the host's result (" $ Value $ ")");
+			AvConcResultTime = Elapsed;
+		}
+		if (Elapsed - AvConcResultTime < 5 && ((AvConcRound == 2 && GetSpike().NumHostNotices <= AvConcHostNotices)
+			|| (AvConcRound == 1 && GetSpike().NumIntentNotices - AvConcNotices < 2)))
+			return true;
+		AvConcResultTime = 0;
 		if (AvConcRound == 2)
 			Check(GetSpike().NumHostNotices > AvConcHostNotices, "client concurrency, round 2: the host's own research told here ("
 				$ (GetSpike().NumHostNotices - AvConcHostNotices) $ " notice(s) of the host)");
@@ -7579,9 +7606,13 @@ function HostInstantTick(XComPlayerController PC)
 		}
 		if (Idx >= PC.Pres.ScreenStack.Screens.Length)
 			Alert = none;
-		if ((Alert == none || GetSpike().NumHostNoticesSent == HostInstantNotices) && Elapsed - HostInstantTime < 6)
+		// as in the game alone: the project's window is queued, shown once its screen is left (measured: nothing while
+		// the project screen is open), so left after a moment
+		if (Alert == none && Elapsed - HostInstantTime >= 2 && UIChooseProject(PC.Pres.ScreenStack.GetCurrentScreen()) != none)
+			UIChooseProject(PC.Pres.ScreenStack.GetCurrentScreen()).CloseScreen();
+		if ((Alert == none || GetSpike().NumHostNoticesSent == HostInstantNotices) && Elapsed - HostInstantTime < 8)
 			return;
-		Check(Alert != none && Alert == PC.Pres.ScreenStack.GetCurrentScreen(), "avenger: an instant experimental ammo started on the game's screen shows the item received on top ("
+		Check(Alert != none && Alert == PC.Pres.ScreenStack.GetCurrentScreen(), "avenger: an instant experimental ammo started on the game's screen shows the item received on top once its screen is left ("
 			$ (Alert != none ? "at " $ Idx : "no window") $ ", screens: " $ DescribeScreenStack() $ ")");
 		Check(GetSpike().NumHostNoticesSent > HostInstantNotices, "avenger: the players are told of the instant project");
 		HostInstantStep = 2;

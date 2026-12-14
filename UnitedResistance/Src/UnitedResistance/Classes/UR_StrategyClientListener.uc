@@ -1220,6 +1220,10 @@ function DisableControls(UIPanel Panel, int Depth)
 		// 3.0 (#13): the proving ground's "start a project" button opens its project screen (an intent screen).
 		if (UIRoomContainer(Child) != none && UIFacility_ProvingGround(Child.Screen) != none && class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING))
 			continue;
+		// a facility's UPGRADE (the room's side) opens its upgrades' screen (an intent screen; playtest of 2026-12-14)
+		if (UIFacility(Child.Screen) != none && Child == UIFacility(Child.Screen).UpgradeButton
+			&& class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_FACILITY_UPGRADE))
+			continue;
 		// #17: the resistance ring's "covert actions" opens their screen (every player's)
 		if (UIRoomContainer(Child) != none && UIFacility_CovertActions(Child.Screen) != none)
 			continue;
@@ -1353,12 +1357,15 @@ static function bool IsCloseButton(UIButton Button)
 
 function OnDisabledButtonClick(UIButton Button)
 {
-	ShowHostOnlyWarning();
+	ShowHostOnlyWarning(Button != none ? Button.Text : "");
 }
 
 function OnBlockedClick(UIList ContainerList, int ItemIndex)
 {
-	ShowHostOnlyWarning();
+	local UIPanel Item;
+
+	Item = ContainerList != none ? ContainerList.GetItem(ItemIndex) : none;
+	ShowHostOnlyWarning(UIListItemString(Item) != none ? UIListItemString(Item).Text : "");
 }
 
 /// 3.0: a screen whose confirmation goes to the host as an intent, if the host allows its category: research and the
@@ -2210,7 +2217,8 @@ static function int QueuedProjectID(int ItemIndex)
 /// The player tried an action reserved to the host: the game's banner says so (once per WARNING_DURATION). (Only
 /// explicit clicks warn: the game also submits changes by itself, e.g. while loading, blocked silently by
 /// UR_StrategyClientRuleset.)
-static function ShowHostOnlyWarning()
+/// What: the action tried (its button's or entry's text), under the warning (playtest of 2026-12-14: which one was it?).
+static function ShowHostOnlyWarning(optional string What)
 {
 	local UR_NetSpike Spike;
 	local float Now;
@@ -2221,8 +2229,33 @@ static function ShowHostOnlyWarning()
 	if (Now < Spike.StrategyWarningUntil)
 		return;
 	Spike.StrategyWarningUntil = Now + WARNING_DURATION;
-	class'UR_Intents'.static.Banner(default.m_strHostOnly, "", eUIState_Bad);
-	class'UR_Log'.static.Add("StrategyClient: action reserved to the host (warning shown)");
+	What = PlainText(What);
+	class'UR_Intents'.static.Banner(default.m_strHostOnly, What, eUIState_Bad);
+	class'UR_Log'.static.Add("StrategyClient: action reserved to the host (warning shown" $ (What != "" ? ": " $ What : "") $ ")");
+}
+
+/// A control's text without its markup (tags, the gamepad icons' images), on one line.
+static function string PlainText(string Text)
+{
+	local string Plain;
+	local int Start, Finish;
+
+	Text = Repl(Text, Chr(10), " ");
+	Start = InStr(Text, "<");
+	while (Start != INDEX_NONE)
+	{
+		Plain $= Left(Text, Start);
+		Text = Mid(Text, Start);
+		Finish = InStr(Text, ">");
+		if (Finish == INDEX_NONE)
+			return Plain;
+		Text = Mid(Text, Finish + 1);
+		Start = InStr(Text, "<");
+	}
+	Plain $= Text;
+	while (Left(Plain, 1) == " ")
+		Plain = Mid(Plain, 1);
+	return Plain;
 }
 
 /// The line "waiting for the launch" at the top, on the geoscape once the squad left (the host confirms it).
