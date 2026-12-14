@@ -5,8 +5,6 @@
 //           are intents, UR_StrategyClientListener). The game rebuilds the shortcuts often (UpdateCategories): the entry
 //           is put back every frame (UR_StrategyMarker), last in its list, and the list shown again if it was open
 //           without it (playtest: shown a second, then gone).
-//           The host's black market icon in the geoscape's bar, the Avenger landed there: opens the market too (the game
-//           only flies there; the players' icon: UR_StrategyClientListener.DisableMapItems).
 //---------------------------------------------------------------------------------------
 
 class UR_MarketShortcut extends Object;
@@ -35,8 +33,6 @@ function Tick()
 		class'UR_Log'.static.Add("MarketShortcut: the Command list shown again with the black market");
 		Shortcuts.DoShowList(eUIAvengerShortcutCat_CommandersQuarters);
 	}
-	if (bWanted && class'UR_AutosaveMgr'.static.IsHostingSession())
-		HostMapIcon();
 }
 
 /// The Command list open without our entry (the game showed it from its own messages): false. True otherwise.
@@ -55,30 +51,6 @@ function bool IsShown(UIAvengerShortcuts Shortcuts)
 	return false;
 }
 
-/// Host: the black market's icon in the geoscape's bar opens the market while the Avenger is there.
-function HostMapIcon()
-{
-	local UIStrategyMap StrategyMap;
-	local int Idx;
-
-	StrategyMap = `HQPRES.StrategyMap2D;
-	if (StrategyMap == none)
-		return;
-	for (Idx = 0; Idx < StrategyMap.MissionItemUI.MissionIcons.Length; ++Idx)
-	{
-		if (StrategyMap.MissionItemUI.MissionIcons[Idx] != none && XComGameState_BlackMarket(StrategyMap.MissionItemUI.MissionIcons[Idx].ScanSite) != none
-			&& StrategyMap.MissionItemUI.MissionIcons[Idx].OnClickedDelegate != OpenMarketFromMap)
-			StrategyMap.MissionItemUI.MissionIcons[Idx].OnClickedDelegate = OpenMarketFromMap;
-	}
-}
-
-function OpenMarketFromMap()
-{
-	if (`HQPRES.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') != none)
-		return;
-	class'UR_Log'.static.Add("MarketShortcut: the black market opened from its icon in the geoscape's bar");
-	OpenMarket();
-}
 
 function AddEntry(UIAvengerShortcuts Shortcuts)
 {

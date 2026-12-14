@@ -222,10 +222,11 @@ exec function URClientGame(string GameClass)
 	GetNetSpike().SetClientGameClass(GameClass);
 }
 
-/// (dev) Host on its Avenger: a campaign made ready to test the players' actions by hand: engineers and scientists, the
-/// researches the proving ground and the training center need (UR_AutoTest.PrepareEarlyCampaign), then as the autotest
-/// does (PrepareIntentTargets) resources, a free room and one to clear, an upgrade, researches and a Shadow Chamber
-/// project to do again, the Avenger at the open black market. Only the game in progress changes.
+/// (dev) Host on its Avenger: a campaign made ready to test the players' actions by hand: as the autotest does
+/// (PrepareIntentTargets) resources, a free room and one to clear, an upgrade, researches and a Shadow Chamber project to
+/// do again, the black market open (the Avenger stays where it is: the player flies there); then engineers and
+/// scientists, the researches and the power the early facilities need, a free room if none (PrepareEarlyCampaign: after,
+/// since the other undoes the last researches). Only the game in progress changes.
 exec function URTestSetup()
 {
 	local string Done;
@@ -235,7 +236,8 @@ exec function URTestSetup()
 		class'UR_Log'.static.Add("URTestSetup: on the Avenger only");
 		return;
 	}
-	Done = class'UR_AutoTest'.static.PrepareEarlyCampaign() $ "; " $ class'UR_AutoTest'.static.PrepareIntentTargets(4);
+	Done = class'UR_AutoTest'.static.PrepareIntentTargets(4, false);
+	Done = class'UR_AutoTest'.static.PrepareEarlyCampaign() $ "; " $ Done;
 	class'UR_Log'.static.Add("URTestSetup: " $ Done);
 	`HQPRES.NotifyBanner("URTestSetup", "", Done, "", eUIState_Good);
 }

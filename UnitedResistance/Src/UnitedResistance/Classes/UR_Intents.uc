@@ -1323,10 +1323,26 @@ static function Banner(string Text, string Subtitle, EUIState State)
 	Notices = EventNotices();
 	if (Notices == none)
 		return;
-	// above any screen (the black market's covered the banners: playtest)
-	if (Notices.Movie != none && Notices.Movie.HighestDepthScreens.Find(Notices) == INDEX_NONE)
-		Notices.Movie.InsertHighestDepthScreen(Notices);
+	KeepNoticesOnTop(Notices);
 	Notices.NotifyBanner(Text, "", Subtitle, "", State);
+}
+
+/// The banners above the black market's screens (they covered them: playtest), only while one is open: everywhere else
+/// they keep the game's place (on top of every screen, the host's geoscape stopped answering: playtest).
+static function KeepNoticesOnTop(UIEventNotices Notices)
+{
+	local bool bOnTop, bWanted;
+
+	if (Notices == none || Notices.Movie == none)
+		return;
+	bOnTop = Notices.Movie.HighestDepthScreens.Find(Notices) != INDEX_NONE;
+	bWanted = Notices.Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') != none
+		|| Notices.Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket_Buy') != none
+		|| Notices.Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket_Sell') != none;
+	if (bWanted && !bOnTop)
+		Notices.Movie.InsertHighestDepthScreen(Notices);
+	else if (!bWanted && bOnTop)
+		Notices.Movie.RemoveHighestDepthScreen(Notices);
 }
 
 static function UIEventNotices EventNotices()
@@ -1345,6 +1361,7 @@ static function AgeNotices(float DeltaTime)
 	local int Idx, NumBefore;
 
 	Notices = EventNotices();
+	KeepNoticesOnTop(Notices);
 	if (Notices == none || Notices.Notices.Length == 0 || (Notices.IsInState('Active') && Notices.bIsVisible))
 		return; // (none, or the game's own Tick ages them)
 	NumBefore = Notices.Notices.Length;

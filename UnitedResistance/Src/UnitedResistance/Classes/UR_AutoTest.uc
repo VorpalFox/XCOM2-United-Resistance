@@ -139,6 +139,8 @@ var int GeoscapeTimesBefore;
 var bool bAvGeoscapeWaitChecked, bCheckedJoin; // the host's time waited; the client's join button
 var float JoinSeenTime;
 var bool bHostIntentSetup;      // -FromAvenger, host: what the players' intents need, set up (HostSetupIntentTargets)
+var int HostStaffInfoStep;       // AvengerLaunchTick: the staff info window (playtest: the host frozen after one)
+var float HostStaffInfoTime;
 var int HostSpendStep;           // -FromAvenger, host: spending supplies denied after the player's recruit, then allowed again
 var int HostRecruitsAtSetup, HostRefusedAtDeny;
 var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the geoscape (G1)
@@ -4135,6 +4137,11 @@ function AvengerClientTick(XComPlayerController PC)
 			MarketBuy.CloseScreen();
 		for (Idx = 0; Idx < 3 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') != none; ++Idx)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket').CloseScreen();
+		class'UR_Intents'.static.KeepNoticesOnTop(class'UR_Intents'.static.EventNotices());
+		Check(class'UR_Intents'.static.EventNotices().Movie.HighestDepthScreens.Find(class'UR_Intents'.static.EventNotices()) == INDEX_NONE,
+			"client avenger: the banners back in their place once the black market is closed");
 		AvClientStep = 72;
 		AvClientTime = Elapsed;
 		break;
@@ -5637,7 +5644,7 @@ static function bool IsFacilityListed(name FacilityName)
 		class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(FacilityName)));
 }
 
-/// A banner showing (on top of every screen) whose text has that sentence (its %PLAYER left out); with a price if asked.
+/// A banner showing whose text has that sentence (its %PLAYER left out); with a price if asked.
 static function bool IsNoticeShown(string Sentence, bool bWithPrice)
 {
 	local UIEventNotices Notices;
@@ -5645,8 +5652,8 @@ static function bool IsNoticeShown(string Sentence, bool bWithPrice)
 	local int Idx;
 
 	Notices = class'UR_Intents'.static.EventNotices();
-	if (Notices == none || !Notices.bIsVisible || Notices.Movie.HighestDepthScreens.Find(Notices) == INDEX_NONE)
-		return false;
+	if (Notices == none || !Notices.bIsVisible || (bWithPrice && Notices.Movie.HighestDepthScreens.Find(Notices) == INDEX_NONE))
+		return false; // (a purchase: on the black market's screen, the banners above it)
 	Fragment = Repl(Sentence, "%PLAYER", "");
 	Fragment = Mid(Fragment, InStr(Fragment, " ") + 1); // (the sentence's words after the player)
 	for (Idx = 0; Idx < Notices.Notices.Length; ++Idx)
@@ -5693,7 +5700,8 @@ static function int CountTestNotices(XComPresentationLayerBase Pres)
 
 /// Host on its Avenger, URTestSetup only (an early campaign tested by hand): engineers and scientists for the staff, the
 /// researches the proving ground and the guerrilla school need, the power for them and the training center (their
-/// construction then possible: the training center needs no research, but 3 power an early Avenger lacks).
+/// construction then possible: the training center needs no research, but 3 power an early Avenger lacks); a room to
+/// build in, cleared at once, if the Avenger has none. Ends with the facilities the build list shows.
 static function string PrepareEarlyCampaign()
 {
 	local XComGameState NewGameState;
@@ -5704,7 +5712,10 @@ static function string PrepareEarlyCampaign()
 	local array<name> Facilities, Needed;
 	local name FacilityName, TechName;
 	local int Idx, Power;
-	local string Done;
+	local string Done, FreeRoom;
+	local XComGameState_HeadquartersRoom Room;
+	local StateObjectReference Ref;
+	local array<X2FacilityTemplate> Buildable;
 
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR URTestSetup: early campaign");
@@ -5744,16 +5755,40 @@ static function string PrepareEarlyCampaign()
 	Power = XComHQ.GetPowerConsumed() + Power - XComHQ.GetPowerProduced();
 	if (Power > 0)
 		XComHQ.BonusPowerProduced += Power;
+	// 4) a room to build in: an early Avenger's are rubble until cleared
+	foreach XComHQ.Rooms(Ref)
+	{
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (Room != none && !Room.ConstructionBlocked && !Room.UnderConstruction && !Room.ClearingRoom
+			&& Room.GetFacility() == none)
+			FreeRoom = "free room " $ Room.ObjectID;
+	}
+	foreach XComHQ.Rooms(Ref)
+	{
+		Room = XComGameState_HeadquartersRoom(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (FreeRoom == "" && Room != none && Room.ConstructionBlocked && !Room.ClearingRoom && !Room.UnderConstruction && Room.GetFacility() == none)
+		{
+			Room = XComGameState_HeadquartersRoom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersRoom', Room.ObjectID));
+			Room.ConstructionBlocked = false;
+			Room.bSpecialRoomFeatureCleared = true;
+			FreeRoom = "room " $ Room.ObjectID $ " cleared";
+		}
+	}
 	XComHQ.HandlePowerOrStaffingChange(NewGameState);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
-	return "2 engineers and 2 scientists hired, researches done for the proving ground and the guerrilla school: "
-		$ (Done != "" ? Done : "none needed") $ ", power +" $ Max(Power, 0) $ " for them and the training center";
+	Buildable = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().GetBuildableFacilityTemplates();
+	Done = "2 engineers and 2 scientists hired, researches done for the proving ground and the guerrilla school: "
+		$ (Done != "" ? Done : "none needed") $ ", power +" $ Max(Power, 0) $ " for them and the training center, "
+		$ (FreeRoom != "" ? FreeRoom : "no room to build in") $ "; to build:";
+	for (Idx = 0; Idx < Buildable.Length; ++Idx)
+		Done @= string(Buildable[Idx].DataName);
+	return Done;
 }
 
 /// Host on its Avenger: what the players' intents need on a late campaign (the autotest's save, URTestSetup): resources,
 /// two facilities removed (a free room, a room to clear), a facility's upgrade and a Shadow Chamber project to do
-/// again, NumResearches researches to do again, the Avenger at the open black market. Returns what was done.
-static function string PrepareIntentTargets(int NumResearches)
+/// again, NumResearches researches to do again, the black market open (bAtMarket: the Avenger put there, the autotest; else only opened). Returns what was done.
+static function string PrepareIntentTargets(int NumResearches, optional bool bAtMarket = true)
 {
 	local XComGameState NewGameState;
 	local XComGameState_HeadquartersXCom XComHQ;
@@ -5865,7 +5900,8 @@ static function string PrepareIntentTargets(int NumResearches)
 		Market.bNeedsOpenPopup = false;
 		if (Market.ForSaleItems.Length == 0)
 			Market.ResetBlackMarketGoods(NewGameState);
-		XComHQ.CurrentLocation = Market.GetReference();
+		if (bAtMarket)
+			XComHQ.CurrentLocation = Market.GetReference(); // (the globe's Avenger does not move: the autotest only)
 	}
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
 	return Removable.Length $ " facility(ies) removed, room to clear " $ FreeRoomID
@@ -6684,6 +6720,62 @@ function HostSpendingTick()
 	}
 }
 
+/// Host on its Avenger: the game's staff info (the "engineer unassigned" warning's click) opens, Escape closes it, the
+/// Avenger takes input again (playtest: the host stopped answering after one; checked on the Avenger only).
+function HostStaffInfoTick(XComPlayerController PC)
+{
+	local XComGameState_Unit Unit;
+	local UIAlert Alert;
+	local StateObjectReference Ref;
+
+	if (!bHostIntentSetup || HostStaffInfoStep >= 3 || WaitTime < 8)
+		return;
+	Alert = UIAlert(PC.Pres.ScreenStack.GetCurrentScreen());
+	switch (HostStaffInfoStep)
+	{
+	case 0:
+		if (PC.Pres.ScreenStack.GetCurrentClass() != class'UIFacilityGrid')
+			return; // (another screen of the test in front: later)
+		foreach class'UIUtilities_Strategy'.static.GetXComHQ().Crew(Ref)
+		{
+			Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+			if (Unit != none && Unit.IsEngineer())
+				break;
+			Unit = none;
+		}
+		if (Unit == none)
+		{
+			Info("avenger: no engineer, the staff info not tested");
+			HostStaffInfoStep = 3;
+			return;
+		}
+		`HQPRES.UIStaffInfo(Unit.GetReference());
+		HostStaffInfoStep = 1;
+		HostStaffInfoTime = Elapsed;
+		return;
+	case 1:
+		if ((Alert == none || Alert.eAlertName != 'eAlert_StaffInfo') && Elapsed - HostStaffInfoTime < 5)
+			return;
+		if (!Check(Alert != none && Alert.eAlertName == 'eAlert_StaffInfo', "avenger: the staff info opens on top"))
+		{
+			HostStaffInfoStep = 3;
+			return;
+		}
+		Alert.OnUnrealCommand(class'UIUtilities_Input'.const.FXS_KEY_ESCAPE, class'UIUtilities_Input'.const.FXS_ACTION_RELEASE);
+		HostStaffInfoStep = 2;
+		HostStaffInfoTime = Elapsed;
+		return;
+	case 2:
+		if (Elapsed - HostStaffInfoTime < 2)
+			return;
+		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert') == none && PC.Pres.ScreenStack.GetCurrentClass() == class'UIFacilityGrid'
+			&& PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused,
+			"avenger: Escape closes the staff info, the Avenger's grid has the input again (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ")");
+		HostStaffInfoStep = 3;
+		return;
+	}
+}
+
 function AvengerLaunchTick()
 {
 	local XComPlayerController PC;
@@ -6702,6 +6794,7 @@ function AvengerLaunchTick()
 	}
 	HostSpendingTick();
 	HostConcurrencyTick();
+	HostStaffInfoTick(PC);
 	// A player's project may raise its pop-up here (an instant proving ground project: the item received): closed like
 	// the host would, so that it does not cover the screens this test opens.
 	// (within a few seconds of the intent: an intent without pop-up must not close the alerts that come later)
