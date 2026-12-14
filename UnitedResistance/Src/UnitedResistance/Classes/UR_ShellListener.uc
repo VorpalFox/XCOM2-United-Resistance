@@ -21,6 +21,7 @@ const POLL_INTERVAL = 0.5;
 const BOX_WIDTH = 400;
 const HOST_BUTTON_HEIGHT = 32; // (UIButton's)
 const MODE_ROW_HEIGHT = 30;   // the frame around HOST's mode (LayoutModeButton)
+const MODE_FRAME_INSET = 8;   // the frame: this much narrower than HOST on each side
 const LINE_HEIGHT = 30; // measured on screen: a line of size 20 takes about 29 units
 
 var localized string m_strModName;       // "United Resistance %VERSION"
@@ -174,7 +175,7 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIBGBox', CoopBox).InitBG('UR_ModeLink').SetOutline(false, class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR);
 	Shell.Spawn(class'UIPanel', CoopBox).InitPanel('UR_ModeFill', class'UIUtilities_Controls'.const.MC_X2BackgroundSimple).SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
 	Shell.Spawn(class'UIBGBox', CoopBox).InitBG('UR_ModeFrame').SetOutline(true, class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR);
-	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked).SetFontSize(14);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked).SetFontSize(14).SetResizeToText(true);
 	// our name for the other players: a line, and a small button (like the report's) to change it
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_NameButton', m_strNameButton, OnNameClicked).SetFontSize(14);
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_NameText');
@@ -202,7 +203,7 @@ function AlignReportButton()
 function LayoutModeButton()
 {
 	local UIPanel CoopBox, HostButton, ModeButton;
-	local float ModeWidth;
+	local float HostWidth, ModeWidth, FrameX, FrameWidth;
 
 	CoopBox = FindBox();
 	if (CoopBox == none)
@@ -216,11 +217,16 @@ function LayoutModeButton()
 		CoopBox.GetChildByName('UR_ModeFrame', false).Hide();
 		return;
 	}
-	ModeWidth = ModeButton.Width > 0 ? ModeButton.Width : 120.0;
-	// the frame: 6 px around the button; the line: from under HOST (its left part) down to the frame's top
-	CoopBox.GetChildByName('UR_ModeFrame', false).SetPosition(ModeButton.X - 6, ModeButton.Y - 5).SetSize(ModeWidth + 12, MODE_ROW_HEIGHT).Show();
-	CoopBox.GetChildByName('UR_ModeFill', false).SetPosition(ModeButton.X - 5, ModeButton.Y - 4).SetSize(ModeWidth + 10, MODE_ROW_HEIGHT - 2).Show();
-	CoopBox.GetChildByName('UR_ModeLink', false).SetPosition(HostButton.X + 20, HostButton.Y + HOST_BUTTON_HEIGHT)
+	// the frame: a little narrower than HOST, centred under it (playtest of 2026-12-14); the button (its text's width)
+	// centred in it; the line: from under HOST (its left part) down to the frame's top
+	HostWidth = HostButton.Width > 0 ? HostButton.Width : 140.0;
+	ModeWidth = ModeButton.Width > 0 ? ModeButton.Width : 80.0;
+	FrameWidth = FMax(HostWidth - 2 * MODE_FRAME_INSET, ModeWidth + 12);
+	FrameX = HostButton.X + (HostWidth - FrameWidth) / 2;
+	ModeButton.SetX(FrameX + (FrameWidth - ModeWidth) / 2);
+	CoopBox.GetChildByName('UR_ModeFrame', false).SetPosition(FrameX, ModeButton.Y - 5).SetSize(FrameWidth, MODE_ROW_HEIGHT).Show();
+	CoopBox.GetChildByName('UR_ModeFill', false).SetPosition(FrameX + 1, ModeButton.Y - 4).SetSize(FrameWidth - 2, MODE_ROW_HEIGHT - 2).Show();
+	CoopBox.GetChildByName('UR_ModeLink', false).SetPosition(FrameX + 12, HostButton.Y + HOST_BUTTON_HEIGHT)
 		.SetSize(2, ModeButton.Y - 5 - HostButton.Y - HOST_BUTTON_HEIGHT).Show();
 }
 
@@ -429,7 +435,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 		if (class'UR_NetSpike'.static.GetLocalSteamId() != "")
 		{
 			ModeButton.SetText(class'UR_Settings'.default.bUseSteamSockets ? m_strModeSteam : m_strModeIP);
-			ModeButton.SetPosition(28, Y + 4);
+			ModeButton.SetPosition(28, Y);
 			ModeButton.Show();
 		}
 		else
