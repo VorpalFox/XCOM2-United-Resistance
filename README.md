@@ -62,7 +62,7 @@
 ## 🎮 How to play
 
 1. **Everyone** subscribes on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568) and enables the mod in the game's launcher. A **United Resistance** box then shows at the top right of the main menu.
-2. **Host**: click **HOST**. With **HOST VIA**, choose how friends connect:
+2. **Host**: with the small button under **HOST** (**DIRECT IP** or **STEAM**), choose how friends connect, then click **HOST**:
    - **Steam** (experimental): they join with your Steam id (**COPY STEAM ID**);
    - **direct IP**: port 7777 must be reachable (same network, port forwarded, or a VPN such as Tailscale).
 3. **Friends**: click **JOIN** and paste the host's Steam id or IP address.

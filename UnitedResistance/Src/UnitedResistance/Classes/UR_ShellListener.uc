@@ -19,6 +19,8 @@ class UR_ShellListener extends UIScreenListener;
 
 const POLL_INTERVAL = 0.5;
 const BOX_WIDTH = 400;
+const HOST_BUTTON_HEIGHT = 32; // (UIButton's)
+const MODE_ROW_HEIGHT = 30;   // the frame around HOST's mode (LayoutModeButton)
 const LINE_HEIGHT = 30; // measured on screen: a line of size 20 takes about 29 units
 
 var localized string m_strModName;       // "United Resistance %VERSION"
@@ -167,7 +169,12 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_JoinButton', m_strJoin, OnJoinClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
-	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked);
+	// HOST's mode, tied to it (playtest of 2026-12-14: read as a setting of JOIN too): a line from HOST down to a frame
+	// around a small dark button, under it (LayoutModeButton)
+	Shell.Spawn(class'UIBGBox', CoopBox).InitBG('UR_ModeLink').SetOutline(false, class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR);
+	Shell.Spawn(class'UIPanel', CoopBox).InitPanel('UR_ModeFill', class'UIUtilities_Controls'.const.MC_X2BackgroundSimple).SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
+	Shell.Spawn(class'UIBGBox', CoopBox).InitBG('UR_ModeFrame').SetOutline(true, class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ModeButton', m_strModeIP, OnModeClicked).SetFontSize(14);
 	// our name for the other players: a line, and a small button (like the report's) to change it
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_NameButton', m_strNameButton, OnNameClicked).SetFontSize(14);
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_NameText');
@@ -187,6 +194,34 @@ function AlignReportButton()
 	Button = FindBox() != none ? FindBox().GetChildByName('UR_ReportButton', false) : none;
 	if (Button != none && Button.Width > 0)
 		Button.SetX(BOX_WIDTH - 16 - Button.Width);
+	LayoutModeButton();
+}
+
+/// HOST's mode under it: the line from HOST's left part down to the frame around the mode button, once Flash has given
+/// both widths (else a guess).
+function LayoutModeButton()
+{
+	local UIPanel CoopBox, HostButton, ModeButton;
+	local float ModeWidth;
+
+	CoopBox = FindBox();
+	if (CoopBox == none)
+		return;
+	HostButton = CoopBox.GetChildByName('UR_HostButton', false);
+	ModeButton = CoopBox.GetChildByName('UR_ModeButton', false);
+	if (HostButton == none || ModeButton == none || !ModeButton.bIsVisible || !HostButton.bIsVisible)
+	{
+		CoopBox.GetChildByName('UR_ModeLink', false).Hide();
+		CoopBox.GetChildByName('UR_ModeFill', false).Hide();
+		CoopBox.GetChildByName('UR_ModeFrame', false).Hide();
+		return;
+	}
+	ModeWidth = ModeButton.Width > 0 ? ModeButton.Width : 120.0;
+	// the frame: 6 px around the button; the line: from under HOST (its left part) down to the frame's top
+	CoopBox.GetChildByName('UR_ModeFrame', false).SetPosition(ModeButton.X - 6, ModeButton.Y - 5).SetSize(ModeWidth + 12, MODE_ROW_HEIGHT).Show();
+	CoopBox.GetChildByName('UR_ModeFill', false).SetPosition(ModeButton.X - 5, ModeButton.Y - 4).SetSize(ModeWidth + 10, MODE_ROW_HEIGHT - 2).Show();
+	CoopBox.GetChildByName('UR_ModeLink', false).SetPosition(HostButton.X + 20, HostButton.Y + HOST_BUTTON_HEIGHT)
+		.SetSize(2, ModeButton.Y - 5 - HostButton.Y - HOST_BUTTON_HEIGHT).Show();
 }
 
 function OnReportClicked(UIButton Button)
@@ -394,7 +429,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 		if (class'UR_NetSpike'.static.GetLocalSteamId() != "")
 		{
 			ModeButton.SetText(class'UR_Settings'.default.bUseSteamSockets ? m_strModeSteam : m_strModeIP);
-			ModeButton.SetPosition(16, Y);
+			ModeButton.SetPosition(28, Y + 4);
 			ModeButton.Show();
 		}
 		else
