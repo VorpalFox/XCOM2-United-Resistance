@@ -141,6 +141,7 @@ var float JoinSeenTime;
 var bool bHostIntentSetup;      // -FromAvenger, host: what the players' intents need, set up (HostSetupIntentTargets)
 var int HostStaffInfoStep;       // AvengerLaunchTick: the staff info window (playtest: the host frozen after one)
 var float HostStaffInfoTime;
+var int GeoStaffInfoStep;        // AvStep 31: the same on the geoscape
 var int HostSpendStep;           // -FromAvenger, host: spending supplies denied after the player's recruit, then allowed again
 var int HostRecruitsAtSetup, HostRefusedAtDeny;
 var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the geoscape (G1)
@@ -6776,6 +6777,20 @@ function HostStaffInfoTick(XComPlayerController PC)
 	}
 }
 
+static function XComGameState_Unit FirstEngineer()
+{
+	local XComGameState_Unit Unit;
+	local StateObjectReference Ref;
+
+	foreach class'UIUtilities_Strategy'.static.GetXComHQ().Crew(Ref)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		if (Unit != none && Unit.IsEngineer())
+			return Unit;
+	}
+	return none;
+}
+
 function AvengerLaunchTick()
 {
 	local XComPlayerController PC;
@@ -6997,7 +7012,33 @@ function AvengerLaunchTick()
 			Info("avenger: the host closes the ADVENT operations");
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations').CloseScreen();
 		}
-		if (WaitTime < 50)
+		// The staff info (the "engineer unassigned" warning's click) on the geoscape: opens, Escape closes it, the
+		// geoscape takes input again (playtest: the host stopped answering after one)
+		if (GeoStaffInfoStep == 0 && WaitTime > 46)
+		{
+			GeoStaffInfoStep = 1;
+			if (FirstEngineer() != none)
+				`HQPRES.UIStaffInfo(FirstEngineer().GetReference());
+		}
+		if (GeoStaffInfoStep == 1 && WaitTime > 49)
+		{
+			GeoStaffInfoStep = 2;
+			if (Check(UIAlert(PC.Pres.ScreenStack.GetCurrentScreen()) != none && UIAlert(PC.Pres.ScreenStack.GetCurrentScreen()).eAlertName == 'eAlert_StaffInfo',
+				"avenger: the staff info opens on top of the geoscape (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ")"))
+				PC.Pres.ScreenStack.GetCurrentScreen().OnUnrealCommand(class'UIUtilities_Input'.const.FXS_KEY_ESCAPE, class'UIUtilities_Input'.const.FXS_ACTION_RELEASE);
+		}
+		if (GeoStaffInfoStep == 2 && WaitTime > 52)
+		{
+			GeoStaffInfoStep = 3;
+			// (the game may open its next window then: a mission's, measured: the input is that window's, shown)
+			Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none && PC.Pres.ScreenStack.IsInStack(class'UIStrategyMap')
+				&& PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused && PC.Pres.ScreenStack.GetCurrentScreen().bIsVisible,
+				"avenger: Escape closes the staff info, the geoscape's top screen has the input, shown (" $ PC.Pres.ScreenStack.GetCurrentClass()
+				$ ", focused " $ PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused $ ", visible " $ PC.Pres.ScreenStack.GetCurrentScreen().bIsVisible $ ")");
+			if (PC.Pres.ScreenStack.GetCurrentClass() != class'UIStrategyMap')
+				PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
+		}
+		if (WaitTime < 54)
 		{
 			`GAME.GetGeoscape().m_fTimeScale = 1800; // 30 min a second, like a scan
 			return;
