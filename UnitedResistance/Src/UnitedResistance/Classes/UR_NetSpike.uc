@@ -145,6 +145,8 @@ var bool bCovertRead;                 // host: the running covert action read on
 var int NumCovertLeft;                // host: soldiers taken back from covert actions their players left (automated test)
 var UR_MarketShortcut MarketShortcut; // the black market in the Avenger's Command shortcuts (GetMarketShortcut)
 var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
+var UR_SteamSession SteamSession;     // #108: the Steam online session, the game's own way (GetSteamSession)
+var string SteamResolvedURL;          // client: the host's address given by its Steam session ("" until known)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -320,6 +322,8 @@ function bool Host(int Port)
 	}
 	class'UR_Players'.static.ResetRoster();
 	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the joiners' Steam sessions accepted
+	if (ServerURL.Op.Length > 0)
+		GetSteamSession().HostAdvertise(); // #108: the game's Steam game server, which the joiners reach
 	if (`TACTICALRULES != none)
 		Say("Hosting: the players can join, this mission is shared with them as soon as they are connected");
 	return true;
@@ -343,8 +347,16 @@ function Join(string Address, int Port)
 	HelloToken = Right("0000" $ ToHex(Rand(65536)), 4) $ Right("0000" $ ToHex(Rand(65536)), 4);
 	ClientURL.Host = IsSteamId(Address) ? "steam." $ Address : Address; // a Steam id: through Steam (P2P, see AddSteamSockets)
 	ClientURL.Port = Port;
+	// #108: a Steam id: the host's Steam session gives its game server's address (UR_SteamSession)
+	if (IsSteamId(Address))
+	{
+		if (SteamResolvedURL != "")
+			SetResolvedAddress(ClientURL, SteamResolvedURL);
+		else
+			GetSteamSession().Follow(Address);
+	}
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
-	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
+	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ (ClientURL.Host != Address ? "(" $ ClientURL.Host $ ":" $ ClientURL.Port $ ")" : "") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
 	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the host's Steam session accepted
 	bJoinAttemptClosed = false;
 	LastJoinTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
@@ -387,6 +399,8 @@ function StartJoin(string Text)
 		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().bIgnoreNetworkMessages = false; // see Leave
 	JoinElapsed = 0;
 	JoinRetryElapsed = 0;
+	SteamResolvedURL = "";
+	GetSteamSession().Forget();
 	Join(JoinAddress, JoinPort);
 }
 
@@ -730,6 +744,7 @@ function Leave()
 	if (bHostingServer)
 	{
 		// the host ends the session: nobody is in it any more
+		GetSteamSession().HostStop();
 		bHostingServer = false;
 		bWaitForPlayers = false;
 		PlayerIds.Length = 0;
@@ -840,6 +855,20 @@ static function AddSteamSockets(out URL ServerURL)
 {
 	if (class'UR_Settings'.default.bUseSteamSockets && GetLocalSteamId() != "")
 		ServerURL.Op.AddItem("steamsockets");
+}
+
+/// "host:port" (a Steam session's address, UR_SteamSession) into the URL.
+static function SetResolvedAddress(out URL ClientURL, string Address)
+{
+	local int Colon;
+
+	Colon = InStr(Address, ":");
+	ClientURL.Host = Colon == INDEX_NONE ? Address : Left(Address, Colon);
+	if (Colon != INDEX_NONE)
+		ClientURL.Port = int(Mid(Address, Colon + 1));
+	Colon = InStr(ClientURL.Host, "?");
+	if (Colon != INDEX_NONE)
+		ClientURL.Host = Left(ClientURL.Host, Colon);
 }
 
 /// A 64-bit Steam id: 17 digits.
@@ -1196,6 +1225,13 @@ function UR_MarketShortcut GetMarketShortcut()
 }
 
 /// Host: the notices of its own actions (created once).
+function UR_SteamSession GetSteamSession()
+{
+	if (SteamSession == none)
+		SteamSession = new class'UR_SteamSession';
+	return SteamSession;
+}
+
 function UR_HostNotices GetHostNotices()
 {
 	if (HostNotices == none)

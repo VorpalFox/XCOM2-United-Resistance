@@ -6,15 +6,15 @@
 //           without relay). The game accepts a Steam session only inside its own multiplayer lobby, which the mod
 //           does not use. So, while a Steam session is hosted or joined:
 //           - Steam's relay allowed on both sides (its servers carry the traffic when no direct path exists);
-//           - the host accepts the sessions of its Steam friends online (the joiner is one: the game only shows
-//             the friends), the client the host's;
+//           - the host accepts the sessions of its Steam friends in XCOM 2 (the joiner is one; all the friends
+//             online opened a session to each of them, measured), the client the host's;
 //           - each session that opens or closes is logged (both reports).
 //           One per map (actors go with the map): UR_SteamP2PListener spawns it again on every screen.
 //---------------------------------------------------------------------------------------
 
 class UR_SteamP2P extends Actor;
 
-const POLL_INTERVAL = 1.0;     // seconds between two rounds of accepting
+const POLL_INTERVAL = 2.0;     // seconds between two rounds of accepting (each asks Steam: not more often)
 const FRIENDS_REREAD = 30.0;   // seconds between two reads of the friends list (friends coming online)
 
 var float SinceRound;
@@ -76,7 +76,7 @@ function AcceptFriends()
 	OnlineSub.PlayerInterface.GetFriendsList(0, Friends);
 	foreach Friends(Friend)
 	{
-		if (Friend.bIsOnline)
+		if (Friend.bIsOnline && Friend.bIsPlayingThisGame)
 			Accept(Friend.UniqueId, Friend.NickName);
 	}
 }
