@@ -920,6 +920,8 @@ function LeaveSession()
 	local bool bWasClient;
 
 	bWasClient = !bHostingServer;
+	if (bWasClient)
+		GetSteamSession().ClientStop(); // #108: the host's Steam lobby left
 	if (bHostingServer && !bServerSuspended)
 	{
 		Params.Length = 0;

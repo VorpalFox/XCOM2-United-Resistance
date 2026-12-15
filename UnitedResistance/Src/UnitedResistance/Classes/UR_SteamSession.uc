@@ -28,6 +28,7 @@ var string LookedUpHost;  // client: the account id looked up ("" none)
 var string FoundServer;   // client: the game server found for LookedUpHost ("" not yet)
 var OnlineGameSearch Search; // client: the search running (none if none)
 var bool bJoiningSession; // client: JoinOnlineGame running
+var bool bLobbyRejoined;  // client: the host's lobby left and joined again once (see RejoinLobby)
 
 //#region Host
 
@@ -41,10 +42,16 @@ function HostAdvertise()
 	Games = GameInterface();
 	if (Games == none)
 		return;
+	// a session left from a join (measured: the host then had no lobby of its own): a new one once it is gone
 	if (Games.GetGameSettings(SESSION_NAME) != none)
 	{
-		class'UR_Log'.static.Add("SteamSession: the online session is already there");
-		return;
+		Games.AddDestroyOnlineGameCompleteDelegate(OnOldSessionDestroyed);
+		if (Games.DestroyOnlineGame(SESSION_NAME))
+		{
+			class'UR_Log'.static.Add("SteamSession: an online session was left, closing it first");
+			return;
+		}
+		Games.ClearDestroyOnlineGameCompleteDelegate(OnOldSessionDestroyed);
 	}
 	Settings = new class'OnlineGameSettings';
 	Settings.bIsLanMatch = false;
@@ -67,6 +74,17 @@ function HostAdvertise()
 	class'UR_Log'.static.Add("SteamSession: creating the online session");
 }
 
+function OnOldSessionDestroyed(name SessionName, bool bWasSuccessful)
+{
+	GameInterface().ClearDestroyOnlineGameCompleteDelegate(OnOldSessionDestroyed);
+	if (GameInterface().GetGameSettings(SESSION_NAME) != none)
+	{
+		class'UR_Log'.static.Add("SteamSession: the old online session could not be closed");
+		return;
+	}
+	HostAdvertise();
+}
+
 function OnCreateComplete(name SessionName, bool bWasSuccessful)
 {
 	GameInterface().ClearCreateOnlineGameCompleteDelegate(OnCreateComplete);
@@ -78,10 +96,11 @@ function HostRound()
 {
 	local OnlineGameInterfaceXCom Games;
 
-	if (++HostRounds != PUBLISH_ROUND)
-		return;
+	++HostRounds;
 	Games = class'UR_SteamP2P'.static.GameInterface();
-	if (Games != none && Games.GetGameSettings(SESSION_NAME) != none)
+	if (Games == none || Games.GetGameSettings(SESSION_NAME) == none)
+		return;
+	if (HostRounds == PUBLISH_ROUND)
 		class'UR_Log'.static.Add("SteamSession: game server published -> " $ Games.PublishSteamServer());
 }
 
@@ -101,6 +120,20 @@ function HostStop()
 
 //#region Client
 
+/// Client, the co-op session left: the host's online session joined is left too.
+function ClientStop()
+{
+	local OnlineGameInterface Games;
+
+	LookedUpHost = "";
+	FoundServer = "";
+	Games = GameInterface();
+	if (Games == none || Games.GetGameSettings(SESSION_NAME) == none)
+		return;
+	Games.DestroyOnlineGame(SESSION_NAME);
+	class'UR_Log'.static.Add("SteamSession: left the host's online session");
+}
+
 /// Client, joining a Steam id: the game server to connect to (the host's, once found; as typed until then).
 function string ServerFor(string SteamId)
 {
@@ -111,6 +144,8 @@ function string ServerFor(string SteamId)
 	}
 	if (FoundServer != "")
 		return FoundServer;
+	if (bJoiningSession)
+		RejoinLobby();
 	StartSearch();
 	return SteamId;
 }
@@ -168,15 +203,43 @@ function OnSearchComplete(bool bWasSuccessful)
 	if (Games.GetGameSettings(SESSION_NAME) != none)
 		Games.DestroyOnlineGame(SESSION_NAME);
 	Games.AddJoinOnlineGameCompleteDelegate(OnSessionJoined);
+	class'UR_SteamP2P'.static.GameInterface().AddLobbyJoinGameDelegate(OnLobbyJoinGame);
+	bLobbyRejoined = false;
 	bJoiningSession = Games.JoinOnlineGame(0, SESSION_NAME, Done.Results[Found]);
 	if (!bJoiningSession)
 		Games.ClearJoinOnlineGameCompleteDelegate(OnSessionJoined);
 	class'UR_Log'.static.Add("SteamSession: joining the host's online session -> " $ (bJoiningSession ? "started" : "could not start"));
 }
 
+/// Measured: in the host's lobby, the host never started the game there (its game "kicks off" when all players
+/// have joined, which tells every member its game server; its log said the joiner was "already in lobby"). The
+/// joiner leaves the lobby and joins it again, once.
+function RejoinLobby()
+{
+	local OnlineGameInterfaceXCom Games;
+	local UniqueNetId LobbyId;
+
+	Games = class'UR_SteamP2P'.static.GameInterface();
+	if (bLobbyRejoined || Games == none || Games.ActiveLobbies.Length == 0)
+		return;
+	bLobbyRejoined = true;
+	LobbyId = Games.ActiveLobbies[0].LobbyUID;
+	Games.LeaveLobby(LobbyId);
+	class'UR_Log'.static.Add("SteamSession: host's lobby left, joining it again -> " $ Games.JoinLobby(LobbyId));
+}
+
+/// The host's game started in its lobby: its game server, the one to connect to.
+function OnLobbyJoinGame(const out array<OnlineGameInterfaceXCom_ActiveLobbyInfo> LobbyList, int LobbyIndex, UniqueNetId ServerId, string ServerIP)
+{
+	local string SteamId;
+
+	SteamId = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem()).UniqueNetIdToInt64(ServerId);
+	class'UR_Log'.static.Add("SteamSession: the host started the game in its lobby: server " $ SteamId $ ", IP '" $ ServerIP $ "'");
+	UseServer(SteamId);
+}
+
 function OnSessionJoined(name SessionName, bool bWasSuccessful)
 {
-	local UR_NetSpike Spike;
 	local string Address;
 
 	bJoiningSession = false;
@@ -187,7 +250,15 @@ function OnSessionJoined(name SessionName, bool bWasSuccessful)
 		Address = Mid(Address, 6);
 	if (InStr(Address, ":") != INDEX_NONE)
 		Address = Left(Address, InStr(Address, ":"));
-	if (!class'UR_NetSpike'.static.IsSteamId(Address))
+	UseServer(Address);
+}
+
+/// The host's game server found: the connection goes there from now on.
+function UseServer(string Address)
+{
+	local UR_NetSpike Spike;
+
+	if (!class'UR_NetSpike'.static.IsSteamId(Address) || Address == FoundServer)
 		return;
 	FoundServer = Address;
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
