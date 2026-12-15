@@ -1372,10 +1372,28 @@ function OnDisabledButtonClick(UIButton Button)
 
 function OnBlockedClick(UIList ContainerList, int ItemIndex)
 {
-	local UIPanel Item;
+	ShowHostOnlyWarning(ContainerList != none ? ListItemName(ContainerList.GetItem(ItemIndex)) : "");
+}
 
-	Item = ContainerList != none ? ContainerList.GetItem(ItemIndex) : none;
-	ShowHostOnlyWarning(UIListItemString(Item) != none ? UIListItemString(Item).Text : "");
+/// A list entry's name (#109): its text, or for the inventory's entries (UIInventory_ListItem: their text is drawn by
+/// the movie, their Text left empty) the item, commodity or database entry they show.
+static function string ListItemName(UIPanel Item)
+{
+	local UIInventory_ListItem Inventory;
+
+	Inventory = UIInventory_ListItem(Item);
+	if (Inventory != none && Inventory.Text == "")
+	{
+		if (Inventory.ItemTemplate != none)
+			return Inventory.ItemTemplate.GetItemFriendlyName();
+		if (Inventory.ItemComodity.Title != "")
+			return Inventory.ItemComodity.Title;
+		if (Inventory.ItemRef.ObjectID > 0)
+			return class'UR_Intents'.static.ObjectName(Inventory.ItemRef.ObjectID);
+		if (Inventory.XComDatabaseEntry != none)
+			return Inventory.XComDatabaseEntry.GetListTitle();
+	}
+	return UIListItemString(Item) != none ? UIListItemString(Item).Text : "";
 }
 
 /// 3.0: a screen whose confirmation goes to the host as an intent, if the host allows its category: research and the
@@ -1622,7 +1640,7 @@ function OnCancelConstruction(UIButton Button)
 	Project = (Room != none && Room.UnderConstruction) ? class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityProject(Room.GetReference()) : none;
 	if (Project == none && (Room == none || !Room.ClearingRoom))
 	{
-		ShowHostOnlyWarning();
+		ShowHostOnlyWarning(Button.Text);
 		return;
 	}
 	Facility = Project != none ? XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Project.ProjectFocus.ObjectID)) : none;
@@ -2179,7 +2197,7 @@ function OnQueueCancel(int ItemIndex)
 	Project = XComGameState_HeadquartersProjectProvingGround(`XCOMHISTORY.GetGameStateForObjectID(PendingIntentID));
 	if (Project == none || !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING_CANCEL))
 	{
-		ShowHostOnlyWarning();
+		ShowHostOnlyWarning(Project != none ? class'UR_Intents'.static.ObjectName(Project.ProjectFocus.ObjectID) : class'UIFacility_ProvingGround'.default.m_strRemoveItem);
 		return;
 	}
 	LocTag = XGParamTag(`XEXPANDCONTEXT.FindTag("XGParam"));
@@ -2206,7 +2224,8 @@ function SendQueueIntent(string Category, string Verb, int ItemIndex)
 	ProjectID = QueuedProjectID(ItemIndex);
 	if (ProjectID <= 0 || !class'UR_Intents'.static.IsAllowed(Category))
 	{
-		ShowHostOnlyWarning();
+		ShowHostOnlyWarning(Verb == class'UR_Intents'.const.VERB_MOVE_UP ? class'UIFacility_ProvingGround'.default.m_strMoveItemUp
+			: class'UIFacility_ProvingGround'.default.m_strMoveItemDown);
 		return;
 	}
 	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuSelect");

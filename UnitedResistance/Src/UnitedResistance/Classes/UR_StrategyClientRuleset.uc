@@ -48,7 +48,7 @@ function CancelTravel(XComGameState NewState)
 		return;
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bClientTravelCancelled = true;
 	class'UR_Log'.static.Add("StrategyClient: a place picked on the geoscape: the flight is the host's, our map back to normal");
-	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(class'UIStrategyMap'.default.m_strMoveToSite);
 }
 
 simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool bAISpawningCode = false)

@@ -124,7 +124,7 @@ simulated function ChangeSlot(optional StateObjectReference UnitRef)
 	}
 	if (IsReady() || !IsOurSlot(m_iSelectedSlot) || (UnitRef.ObjectID > 0 && !class'UR_StrategyClientListener'.static.IsOwnSoldier(UnitRef.ObjectID)))
 	{
-		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning((UnitRef.ObjectID > 0 ? class'UR_Intents'.static.ObjectName(UnitRef.ObjectID) : ""));
 		return;
 	}
 	class'UR_StrategyChanges'.static.SendSquadSlot(m_iSelectedSlot, UnitRef.ObjectID);
@@ -136,7 +136,7 @@ simulated function CloseScreen()
 {
 	if (class'UR_HQGame'.static.IsStrategyClient() && !bClosedByHost)
 	{
-		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(class'UIUtilities_Text'.default.m_strGenericBack);
 		return;
 	}
 	super.CloseScreen();
@@ -187,7 +187,7 @@ simulated function OnLaunchMission(UIButton Button)
 {
 	if (class'UR_HQGame'.static.IsStrategyClient())
 	{
-		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(Button != none ? Button.Text : m_strLaunch);
 		return;
 	}
 	super.OnLaunchMission(Button);

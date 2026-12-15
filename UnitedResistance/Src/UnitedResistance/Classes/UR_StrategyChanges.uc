@@ -67,6 +67,7 @@ static function bool TryForward(XComGameState NewState)
 	Context.ChangeInfo = MakeTag(Spike.LocalSlot, BaseFrame, NewIDs) $ Context.ChangeInfo;
 	class'UR_NetSpike'.static.GetNetMgr().SendGameState(NewState, `XCOMHISTORY.GetCurrentHistoryIndex());
 	++Spike.NumStrategyForwarded;
+	Spike.StrategyForwardedWhat = ChangedSoldierName(NewState);
 	class'UR_Log'.static.Add("StrategyChanges: sent to the host (" $ DescribeObjects(NewState) $ "), frame " $ BaseFrame
 		$ (NewIDs.Length > 0 ? ", new objects " $ JoinInts(NewIDs) : ""));
 	return true;
@@ -96,7 +97,20 @@ static function ReceiveResult(array<byte> Params)
 	}
 	++Spike.NumStrategyRefused;
 	class'UR_Log'.static.Add("StrategyChanges: the host refused our change: " $ Reason);
-	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(Spike.StrategyForwardedWhat);
+}
+
+/// The name of the first soldier a change holds, empty if none (the refused action named, #109).
+static function string ChangedSoldierName(XComGameState NewState)
+{
+	local XComGameState_Unit Unit;
+
+	foreach NewState.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.IsSoldier())
+			return Unit.GetFullName();
+	}
+	return "";
 }
 
 /// Client, the armory's "Dismiss" confirmed for one of our soldiers: the game's order (XComGameStateContext_HeadquartersOrder,

@@ -124,7 +124,7 @@ static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listen
 	{
 		class'UR_Log'.static.Add("SquadReady: everyone is ready, but the squad cannot launch: the host's READY taken back");
 		Spike.SquadReadySlots.RemoveItem(class'UR_Players'.const.HOST_SLOT);
-		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(class'UISquadSelect'.default.m_strLaunch);
 		return;
 	}
 	class'UR_Log'.static.Add("SquadReady: everyone is ready, the mission leaves");

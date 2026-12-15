@@ -12,7 +12,7 @@ simulated function OnContinue()
 {
 	if (class'UR_HQGame'.static.IsStrategyClient())
 	{
-		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+		class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(class'UIUtilities_Text'.default.m_strGenericContinue);
 		return;
 	}
 	super.OnContinue();
