@@ -2266,7 +2266,8 @@ function RunScenario()
 		if (Spike.NumActionResults > ResultsAtStart)
 		{
 			// Work item 3: the client is ready first, the turn waits for the host (the host's test presses End turn then).
-			if (Check(Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "waiting for the host") >= 0,
+			if (Check((Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "waiting for the host") >= 0)
+				|| (UnitsWithPointsAtEndTurn == 0 && InStr(Spike.LastActionResult, "can act") >= 0),
 				"end turn: client ready, waiting for the host (" $ Spike.LastActionResult $ ")"))
 				GotoStep(bTookBackTurn ? 11 : 85);
 			else
@@ -2329,7 +2330,11 @@ function RunScenario()
 			break;
 		if (CountLocalUnitsWithActionPoints() < UnitsWithPointsAtEndTurn && WaitTime < 10)
 			break;
-		Check(InStr(Spike.LastActionResult, "taken back") >= 0, "end turn: pressed again, taken back by the host (" $ Spike.LastActionResult $ ")");
+		// none of our soldiers could act: ready by itself, for good (UR_TurnSync.AutoReady)
+		if (UnitsWithPointsAtEndTurn == 0)
+			Check(InStr(Spike.LastActionResult, "can act") >= 0, "end turn: pressed again, kept by the host, none of our soldiers can act (" $ Spike.LastActionResult $ ")");
+		else
+			Check(InStr(Spike.LastActionResult, "taken back") >= 0, "end turn: pressed again, taken back by the host (" $ Spike.LastActionResult $ ")");
 		if (UnitsWithPointsAtEndTurn == 0)
 			Info("end turn: no soldier of ours had action points left, none to give back");
 		else

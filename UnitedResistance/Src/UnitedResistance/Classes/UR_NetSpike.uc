@@ -162,6 +162,7 @@ var float JoinElapsed, JoinRetryElapsed;
 var array<int> EndTurnReadySlots;     // slots of the players who pressed End turn this XCOM turn (host; copy on the clients)
 var int ReadyTurnIndex;               // host: history index of the XCOM turn begin these flags belong to
 var array<int> TakenPointsUnits;      // host: soldiers whose action points a player's End turn removed (#24: given back if taken back)
+var array<int> EndTurnLockedSlots;    // host: of EndTurnReadySlots, the players made ready because none of their soldiers could act (UR_TurnSync.AutoReady)
 var array<int> TakenPointsSlots;      // host: the player of each (its slot)
 var array<string> TakenPointsNames;   // host: the points removed, their names joined by ","
 
