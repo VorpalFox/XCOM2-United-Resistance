@@ -3,10 +3,11 @@
 #   powershell -ExecutionPolicy Bypass -File tools\autotest_all.ps1 [-Only Standard,FromAvenger] [-OutDir <folder>]
 #
 # Requirements: those of autotest.ps1 (CONTRIBUTING.md, "Testing"), and the saves each scenario names below, in the
-# host's SaveData folder. About 10 minutes per scenario. Do not build while it runs: the build deploys the mod the games use.
+# host's SaveData folder. About 5 minutes per scenario, 12 for an Avenger one. Do not build while it runs: the build deploys the mod the games use.
 #
 # Options:
-#   -Only     the scenarios to run, by name (the default: all of them).
+#   -Only     the scenarios to run, by name (the default: all of them but Standard and FromAvenger, whose whole scenario
+#             player 2 already plays in FourPlayers / ContentDiff and AvengerThreePlayers; -Only runs them too).
 #   -OutDir   where each run's output goes (per scenario: the script's output and every game's whole Launch.log; the
 #             report). Default: a new folder in %TEMP%.
 #   -Saves    the saves, by kind: Skirmish (a tactical save at the start of an XCOM turn), Hacking (the same, a soldier
@@ -35,9 +36,10 @@ $saveNames = @{
 }
 foreach ($key in $Saves.Keys) { $saveNames[$key] = $Saves[$key] }
 
-# Name, arguments of autotest.ps1, number of games expected to report (host + clients + latecomer).
+# Name, arguments of autotest.ps1, number of games expected to report (host + clients + latecomer); Extra: only with -Only
+# (its scenario is already played by player 2 of a bigger one).
 $scenarios = @(
-    @{ Name = "Standard";      Args = @("-SaveFile", $saveNames.Skirmish);                         Games = 2 },
+    @{ Name = "Standard";      Args = @("-SaveFile", $saveNames.Skirmish);                         Games = 2; Extra = $true },
     @{ Name = "Hacking";       Args = @("-SaveFile", $saveNames.Hacking);                          Games = 2 },
     @{ Name = "FourPlayers";   Args = @("-SaveFile", $saveNames.Skirmish, "-Clients", "3");        Games = 4 },
     @{ Name = "Latecomer";     Args = @("-SaveFile", $saveNames.Skirmish, "-Latecomer");           Games = 3 },
@@ -48,7 +50,7 @@ $scenarios = @(
     @{ Name = "TransferCancel"; Args = @("-SaveFile", $saveNames.Skirmish, "-TransferCancel");     Games = 2 },
     @{ Name = "CampaignEnd";   Args = @("-SaveFile", $saveNames.CampaignMission, "-CampaignEnd");  Games = 2 },
     @{ Name = "CampaignEndFinal"; Args = @("-SaveFile", $saveNames.FinalMission, "-CampaignEnd");  Games = 2 },
-    @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2 },
+    @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2; Extra = $true },
     @{ Name = "AvengerThreePlayers"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-TimeoutMinutes", "20"); Games = 3 },
     @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff");         Games = 2 }
 )
@@ -57,6 +59,8 @@ if ($Only.Count -gt 0) {
     $unknown = $Only | Where-Object { $_ -notin ($scenarios | ForEach-Object { $_.Name }) }
     if ($unknown) { throw "Unknown scenario(s): $($unknown -join ', '). Known: $(($scenarios | ForEach-Object { $_.Name }) -join ', ')" }
     $scenarios = $scenarios | Where-Object { $_.Name -in $Only }
+} else {
+    $scenarios = $scenarios | Where-Object { -not $_.Extra }
 }
 if ($OutDir -eq "") { $OutDir = Join-Path $env:TEMP ("UR_autotest_" + (Get-Date -Format "yyyyMMdd_HHmm")) }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
