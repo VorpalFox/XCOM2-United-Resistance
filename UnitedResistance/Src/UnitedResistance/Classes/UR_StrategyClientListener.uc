@@ -1750,6 +1750,7 @@ function HookStaffList(UIStaffContainer Container)
 		return;
 	foreach Container.StaffSlots(SlotPanel)
 	{
+		ColorSoldierSlot(SlotPanel);
 		if (SlotPanel == none || SlotPanel.OnMouseEventDelegate == OnSoldierSlotClick)
 			continue;
 		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotPanel.StaffSlotRef.ObjectID));
@@ -1765,6 +1766,34 @@ function HookStaffList(UIStaffContainer Container)
 		Container.m_kPersonnelDropDown.onSelectedDelegate = OnStaffPicked;
 	PendingStaffSlotID = Container.m_kPersonnelDropDown.SlotRef.ObjectID;
 	PendingStaffContainer = Container;
+}
+
+/// A facility's soldier slot taken: its soldier's name in its player's colour (every player may put its soldiers
+/// there; playtest of 2026-12-15). The game writes the slot again when it refreshes it: done again at each poll.
+function ColorSoldierSlot(UIStaffSlot SlotPanel)
+{
+	local XComGameState_StaffSlot Slot;
+	local string StaffName;
+
+	if (SlotPanel == none || !SlotPanel.bIsInited)
+		return;
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotPanel.StaffSlotRef.ObjectID));
+	if (Slot == none || !Slot.IsSoldierSlot() || !Slot.IsSlotFilled())
+		return;
+	StaffName = OwnerColoredStaffName(Slot.ObjectID, Slot.GetNameDisplayString());
+	if (StaffName != Slot.GetNameDisplayString())
+		SlotPanel.Update(StaffName, Caps(Slot.GetBonusDisplayString()), Slot.GetUnitTypeImage());
+}
+
+/// A slot's name, its soldier's player's colour on it in a co-op session (a soldier slot taken); else as it is.
+static function string OwnerColoredStaffName(int StaffSlotID, string Text)
+{
+	local XComGameState_StaffSlot Slot;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(StaffSlotID));
+	if (Text == "" || Slot == none || !Slot.IsSoldierSlot() || !Slot.IsSlotFilled() || !class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession())
+		return Text;
+	return class'UR_Players'.static.ColorForSlot(Text, class'UR_Ownership'.static.OwnerSlotOf(Slot.GetAssignedStaffRef().ObjectID));
 }
 
 /// #104: a soldier slot clicked. Taken by another player's soldier: that player's (its name said). Ours, on a client: the
