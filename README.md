@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-2.2-blue" alt="Version 2.2">
+  <img src="https://img.shields.io/badge/version-3.0-blue" alt="Version 3.0">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -21,7 +21,7 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-> 🎉 **Version 2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list). **Version 2.1**: a lighter Avenger and mission for the players. **Version 2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them. Found a bug? There is a button for that in the game.
+> 🎉 **Version 3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets. **Version 2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list). **Version 2.1**: a lighter Avenger and mission for the players. **Version 2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them. Found a bug? There is a button for that in the game.
 
 ## ⚔️ What you get
 
@@ -29,6 +29,7 @@
 |---|---|
 | 🪖 **Real co-op missions** | Each player commands their own soldiers with the normal interface. Everyone plays the XCOM turn at the same time. |
 | 🛸 **A shared campaign** | The whole team is on the host's Avenger. Each player equips, promotes and customizes their own soldiers. |
+| 🤝 **Shared campaign decisions** | Every player starts research and projects, builds, trades, staffs rooms, recruits and prepares covert actions. The host runs them with the game's own rules, and decides who may do what. |
 | ✅ **A shared squad screen** | Fill your slots with your soldiers and press **READY**. The Skyranger leaves when everyone is ready. |
 | 🎨 **Player colours** | Every soldier shows who commands them, in missions and in the soldier lists. |
 | 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. |
@@ -93,7 +94,6 @@ Click **REPORT A BUG**, in the main menu box or in the pause menu's **Co-op** sc
 | | |
 |---|---|
 | ⏩ **Smoother transitions** | Friends load at the same time as the host between the Avenger and a mission, instead of after them. |
-| 🤝 **Shared campaign decisions** | Research, building, staff, covert actions and resistance orders for everyone. |
 | 📨 **Steam invitations** | Invite a friend from Steam. |
 | ✨ **Polish** | The small details noticed in playtests. |
 | 🧩 **Other mods** | Not tested yet with big mods (Community Highlander, Long War of the Chosen, class or weapon mods). |
