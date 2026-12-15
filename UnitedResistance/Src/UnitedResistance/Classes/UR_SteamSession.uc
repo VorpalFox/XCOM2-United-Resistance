@@ -91,6 +91,9 @@ function Follow(string SteamId)
 	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
 	if (Steam == none || !Steam.Int64ToUniqueNetId(SteamId, HostId))
 		return;
+	// the game server the friend is in, straight from Steam (measured: JoinFriendGame could not start)
+	if (ReadFriendServer(Steam, HostId))
+		return;
 	FollowedId = SteamId;
 	// a session left from an earlier join would make the new one fail
 	if (GameInterface().GetGameSettings(SESSION_NAME) != none)
@@ -126,10 +129,28 @@ function OnJoinSessionComplete(name SessionName, bool bWasSuccessful)
 		ReadAddress();
 }
 
+/// The game server the friend is in, as Steam's friends list knows it (its Steam id: joined through Steam sockets).
+/// True if found: the connection being made uses it (UR_NetSpike.Join).
+function bool ReadFriendServer(OnlineSubsystemSteamworks Steam, UniqueNetId HostId)
+{
+	local string ServerURL, ServerUID;
+
+	if (!Steam.GetFriendJoinURL(HostId, ServerURL, ServerUID))
+	{
+		class'UR_Log'.static.Add("SteamSession: Steam knows no game server of the host");
+		return false;
+	}
+	class'UR_Log'.static.Add("SteamSession: the host's game server: URL '" $ ServerURL $ "', Steam id '" $ ServerUID $ "'");
+	if (ServerUID != "" && ServerUID != "0")
+		return UseAddress("steam." $ ServerUID, false);
+	if (ServerURL != "")
+		return UseAddress(ServerURL, false);
+	return false;
+}
+
 /// The address the session gives ("host:port"): the next connection goes there (UR_NetSpike.Join).
 function ReadAddress()
 {
-	local UR_NetSpike Spike;
 	local string Address;
 
 	if (!GameInterface().GetResolvedConnectString(SESSION_NAME, Address) || Address == "")
@@ -137,16 +158,25 @@ function ReadAddress()
 		class'UR_Log'.static.Add("SteamSession: no address in the session");
 		return;
 	}
+	UseAddress(Address, true);
+}
+
+/// The client connects to Address; bReconnect: now (the connection being made goes elsewhere).
+function bool UseAddress(string Address, bool bReconnect)
+{
+	local UR_NetSpike Spike;
+
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike == none || Spike.SteamResolvedURL == Address)
-		return;
+		return false;
 	Spike.SteamResolvedURL = Address;
 	class'UR_Log'.static.Add("SteamSession: the host's address through Steam: " $ Address $ ", connecting there");
-	if (Spike.bJoining)
+	if (bReconnect && Spike.bJoining)
 	{
 		Spike.Leave();
 		Spike.Join(Spike.JoinAddress, Spike.JoinPort);
 	}
+	return true;
 }
 
 /// Client, a new join: the session followed before is forgotten.

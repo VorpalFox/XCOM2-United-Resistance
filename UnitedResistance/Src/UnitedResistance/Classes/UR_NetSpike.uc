@@ -350,10 +350,10 @@ function Join(string Address, int Port)
 	// #108: a Steam id: the host's Steam session gives its game server's address (UR_SteamSession)
 	if (IsSteamId(Address))
 	{
+		if (SteamResolvedURL == "")
+			GetSteamSession().Follow(Address);
 		if (SteamResolvedURL != "")
 			SetResolvedAddress(ClientURL, SteamResolvedURL);
-		else
-			GetSteamSession().Follow(Address);
 	}
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
 	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ (ClientURL.Host != Address ? "(" $ ClientURL.Host $ ":" $ ClientURL.Port $ ")" : "") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
