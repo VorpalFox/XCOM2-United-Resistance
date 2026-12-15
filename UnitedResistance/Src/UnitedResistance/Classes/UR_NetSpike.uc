@@ -146,7 +146,6 @@ var int NumCovertLeft;                // host: soldiers taken back from covert a
 var UR_MarketShortcut MarketShortcut; // the black market in the Avenger's Command shortcuts (GetMarketShortcut)
 var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
 var UR_SteamSession SteamSession;     // #108: the Steam online session, the game's own way (GetSteamSession)
-var string SteamResolvedURL;          // client: the host's address given by its Steam session ("" until known)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -345,18 +344,11 @@ function Join(string Address, int Port)
 	bHelloSent = false;
 	HelloElapsed = 0;
 	HelloToken = Right("0000" $ ToHex(Rand(65536)), 4) $ Right("0000" $ ToHex(Rand(65536)), 4);
-	ClientURL.Host = IsSteamId(Address) ? "steam." $ Address : Address; // a Steam id: through Steam (P2P, see AddSteamSockets)
+	// a Steam id: through Steam (P2P, see AddSteamSockets), to the host's game server (#108, UR_SteamSession)
+	ClientURL.Host = IsSteamId(Address) ? "steam." $ GetSteamSession().ServerFor(Address) : Address;
 	ClientURL.Port = Port;
-	// #108: a Steam id: the host's Steam session gives its game server's address (UR_SteamSession)
-	if (IsSteamId(Address))
-	{
-		if (SteamResolvedURL == "")
-			GetSteamSession().Follow(Address);
-		if (SteamResolvedURL != "")
-			SetResolvedAddress(ClientURL, SteamResolvedURL);
-	}
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
-	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ (ClientURL.Host != Address ? "(" $ ClientURL.Host $ ":" $ ClientURL.Port $ ")" : "") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
+	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ (ClientURL.Host != Address ? "(" $ ClientURL.Host $ ")" : "") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
 	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the host's Steam session accepted
 	bJoinAttemptClosed = false;
 	LastJoinTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
@@ -399,8 +391,6 @@ function StartJoin(string Text)
 		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().bIgnoreNetworkMessages = false; // see Leave
 	JoinElapsed = 0;
 	JoinRetryElapsed = 0;
-	SteamResolvedURL = "";
-	GetSteamSession().Forget();
 	Join(JoinAddress, JoinPort);
 }
 
@@ -855,20 +845,6 @@ static function AddSteamSockets(out URL ServerURL)
 {
 	if (class'UR_Settings'.default.bUseSteamSockets && GetLocalSteamId() != "")
 		ServerURL.Op.AddItem("steamsockets");
-}
-
-/// "host:port" (a Steam session's address, UR_SteamSession) into the URL.
-static function SetResolvedAddress(out URL ClientURL, string Address)
-{
-	local int Colon;
-
-	Colon = InStr(Address, ":");
-	ClientURL.Host = Colon == INDEX_NONE ? Address : Left(Address, Colon);
-	if (Colon != INDEX_NONE)
-		ClientURL.Port = int(Mid(Address, Colon + 1));
-	Colon = InStr(ClientURL.Host, "?");
-	if (Colon != INDEX_NONE)
-		ClientURL.Host = Left(ClientURL.Host, Colon);
 }
 
 /// A 64-bit Steam id: 17 digits.

@@ -418,7 +418,8 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 		if (GetSteamIdToShow() != "")
 		{
 			CopyButton.SetText(m_strCopyId);
-			CopyButton.SetPosition(BOX_WIDTH / 2 - 40, Y);
+			// against the box's right edge once Flash has given its width (#115: in the middle it ran over LEAVE)
+			CopyButton.SetPosition(CopyButton.Width > 0 ? BOX_WIDTH - 16 - CopyButton.Width : float(BOX_WIDTH / 2), Y);
 			CopyButton.Show();
 		}
 		else
@@ -619,7 +620,8 @@ function OnAddressEntered(string Text)
 	Poll();
 }
 
-/// Host: its Steam id, if the session also accepts players through Steam ("" otherwise).
+/// Host: its Steam id, if the session also accepts players through Steam ("" otherwise). The joiner finds the game
+/// server from it (#108, UR_SteamSession).
 static function string GetSteamIdToShow()
 {
 	return (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHostingServer && class'UR_Settings'.default.bUseSteamSockets)
