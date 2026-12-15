@@ -30,6 +30,7 @@
 //             20-27     grenades: one 40 tiles away sent by hand (refused: out of range), one through the UI, one sent by
 //                       hand on a safe tile (the host computes the area itself)
 //             9-11      End turn: ready, our soldiers lose their action points, the turn ends with the host's, enemy turn
+//             85-86     (in 10) End turn pressed again: taken back, our soldiers' action points back; then ready again
 //             12-18     new turn: selection and preview; a shot if an enemy is in sight
 //             30-31     reconnection: the connection cut, back to the main menu, joined again, the mission received again,
 //                       our soldiers and flags back
@@ -233,6 +234,8 @@ var TTile StartTile, CursorTile;
 var bool bSawEnemyTurn;
 var float AllClientsReadyTime; // host: Elapsed when every client was ready to end the turn
 var bool bCheckedTurnWait;
+var bool bTookBackTurn; // #24: the End turn taken back once (steps 85-86)
+var int UnitsWithPointsAtEndTurn; // #24: our soldiers with action points when End turn was pressed
 var bool bCheckedTurnText;  // client, step 11: "waiting for the host" on screen  // client, step 11: action points removed and "waiting for" shown
 var int NumClientLosses;                        // host: connections closed (clients and latecomers)
 var int Player2Losses;                          // host: times player 2 was marked away (roll call)
@@ -948,6 +951,8 @@ function HostTick()
 			NextPhase();
 		}
 	}
+	else if (!bHostEndedTurn)
+		AllClientsReadyTime = 0; // a client took its End turn back (#24): 2 s again once all are ready
 }
 
 /// Host, once player 2's connection closed: the host takes its soldiers, then it comes back (client scenario
@@ -2251,6 +2256,8 @@ function RunScenario()
 		bSawEnemyTurn = false;
 		bCheckedTurnWait = false;
 		bCheckedTurnText = false;
+		bTookBackTurn = false;
+		UnitsWithPointsAtEndTurn = CountLocalUnitsWithActionPoints();
 		Check(PC.PerformEndTurn(ePlayerEndTurnType_PlayerInput), "end turn button accepted");
 		GotoStep(10);
 		break;
@@ -2261,7 +2268,7 @@ function RunScenario()
 			// Work item 3: the client is ready first, the turn waits for the host (the host's test presses End turn then).
 			if (Check(Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "waiting for the host") >= 0,
 				"end turn: client ready, waiting for the host (" $ Spike.LastActionResult $ ")"))
-				GotoStep(11);
+				GotoStep(bTookBackTurn ? 11 : 85);
 			else
 				GotoStep(13);
 		}
@@ -2305,6 +2312,32 @@ function RunScenario()
 			Fail("turn did not come back to XCOM after 300 s (enemy turn seen: " $ bSawEnemyTurn $ ")");
 			GotoStep(13);
 		}
+		break;
+
+	case 85: // #24: End turn pressed again while waiting: taken back
+		if (WaitTime < 0.5)
+			break;
+		bTookBackTurn = true;
+		ResultsAtStart = Spike.NumActionResults;
+		Check(class'UR_TurnSync'.static.IsReady(Spike.LocalSlot), "end turn: we are ready here (the host's status)");
+		PC.PerformEndTurn(ePlayerEndTurnType_PlayerInput);
+		GotoStep(86);
+		break;
+
+	case 86: // the host's answer, our soldiers' action points back; then End turn again
+		if (Spike.NumActionResults <= ResultsAtStart && WaitTime < 15)
+			break;
+		if (CountLocalUnitsWithActionPoints() < UnitsWithPointsAtEndTurn && WaitTime < 10)
+			break;
+		Check(InStr(Spike.LastActionResult, "taken back") >= 0, "end turn: pressed again, taken back by the host (" $ Spike.LastActionResult $ ")");
+		if (UnitsWithPointsAtEndTurn == 0)
+			Info("end turn: no soldier of ours had action points left, none to give back");
+		else
+			Check(CountLocalUnitsWithActionPoints() == UnitsWithPointsAtEndTurn, "end turn: taken back, our soldiers have their action points again ("
+				$ CountLocalUnitsWithActionPoints() $ "/" $ UnitsWithPointsAtEndTurn $ " with some)");
+		ResultsAtStart = Spike.NumActionResults;
+		Check(PC.PerformEndTurn(ePlayerEndTurnType_PlayerInput), "end turn button accepted again");
+		GotoStep(10);
 		break;
 
 	case 12: // new turn: controls and selection like in solo

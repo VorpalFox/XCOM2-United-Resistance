@@ -71,7 +71,7 @@
 5. **Give soldiers to your friends**:
    - in a mission: from the pause menu, **Co-op** entry;
    - on the Avenger: each player from their soldier's page, **PLAYER** entry.
-6. **End turn**: the XCOM turn ends when every player has pressed it.
+6. **End turn**: the XCOM turn ends when every player has pressed it. Pressed again while waiting for the others, it is taken back and your soldiers get their actions back.
 
 <details>
 <summary><b>📋 Requirements and things to know</b></summary>

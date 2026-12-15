@@ -101,7 +101,7 @@ Hacking takes two steps (`UR_UIHackingScreen`). The game reads the chosen reward
   - Each player selects and plays only their own soldiers: `UR_TacticalController` on the host, `UR_MPTacticalController` and `UR_ClientRuleset` on the clients.
   - Their soldiers' flags show the player's colour (`UR_UIUnitFlag`).
   - A unit that appears during the mission goes to the owner of the soldier whose last ability targeted it.
-- **Simultaneous turn** (`UR_TurnSync`): the XCOM turn ends when every player present has pressed End turn.
+- **Simultaneous turn** (`UR_TurnSync`): the XCOM turn ends when every player present has pressed End turn. A player who pressed it loses its soldiers' action points (kept by the host); pressed again before the turn ends, it is taken back and the points are given back (#24).
   - A player who is ready before the others loses their soldiers' action points, so the ready state cannot be taken back.
   - `UR_TurnStatusListener` shows who the turn waits for.
 - **Disconnection** (`UR_Players`): a closed connection does not say which player left, so the host takes a roll call (`UR_RollCall`).

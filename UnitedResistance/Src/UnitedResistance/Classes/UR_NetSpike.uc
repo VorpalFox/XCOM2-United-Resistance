@@ -160,6 +160,9 @@ var float JoinElapsed, JoinRetryElapsed;
 // Work item 3: simultaneous XCOM turn (see UR_TurnSync)
 var array<int> EndTurnReadySlots;     // slots of the players who pressed End turn this XCOM turn (host; copy on the clients)
 var int ReadyTurnIndex;               // host: history index of the XCOM turn begin these flags belong to
+var array<int> TakenPointsUnits;      // host: soldiers whose action points a player's End turn removed (#24: given back if taken back)
+var array<int> TakenPointsSlots;      // host: the player of each (its slot)
+var array<string> TakenPointsNames;   // host: the points removed, their names joined by ","
 
 // Several players (see UR_Players). Parallel arrays indexed by slot (0 = host).
 var array<string> PlayerIds;
@@ -2424,6 +2427,13 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		Message = class'UR_Actions'.static.ExecuteOnHost(SenderSlot, RawParams);
 		Say("Action of " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": " $ Message);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
+		class'UR_Players'.static.SendToSlot(SenderSlot, class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+	}
+	else if (Command == class'UR_TurnSync'.const.CMD_TAKE_BACK)
+	{
+		Message = class'UR_TurnSync'.static.TakeBack(SenderSlot);
+		Say("End turn taken back by " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
 		class'UR_Players'.static.SendToSlot(SenderSlot, class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
 	}

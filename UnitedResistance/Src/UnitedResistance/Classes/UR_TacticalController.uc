@@ -36,6 +36,14 @@ simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 /// Work item 3: during a co-op session, the host's End turn only ends the turn once the client is ready too.
 simulated function bool PerformEndTurn(EPlayerEndTurnType eEndTurnType)
 {
+	// #24: pressed again while waiting for the others, the End turn is taken back
+	if (eEndTurnType == ePlayerEndTurnType_PlayerInput && class'UR_Session'.static.IsCoopHostActive()
+		&& class'UR_TurnSync'.static.CheckXComTurn() == "" && class'UR_TurnSync'.static.IsReadyThisTurn(class'UR_Players'.const.HOST_SLOT))
+	{
+		class'UR_TurnSync'.static.TakeBack(class'UR_Players'.const.HOST_SLOT);
+		PlaySound(SoundCue'SoundUI.PositiveUISelctionCue', true, true);
+		return true;
+	}
 	if (eEndTurnType == ePlayerEndTurnType_PlayerInput && class'UR_Session'.static.IsCoopHostActive()
 		&& class'UR_TurnSync'.static.CheckXComTurn() == "" && !class'UR_TurnSync'.static.OnHostEndTurn())
 	{

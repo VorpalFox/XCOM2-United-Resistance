@@ -12,11 +12,13 @@
 //           The host tells the clients who is ready (UR_TurnStatus), UR_TurnStatusListener shows it on screen.
 //           A player who pressed End turn is done for this turn: the host removes the action points of the
 //           soldiers it controls (ConsumeActionPoints; overwatch, a reserve point, stays).
+//           #24: End turn pressed again while waiting takes it back (TakeBack): the points removed are given back.
 //---------------------------------------------------------------------------------------
 
 class UR_TurnSync extends Object;
 
 const CMD_TURN_STATUS = "UR_TurnStatus"; // H -> C (all): int count, then the slots of the players ready
+const CMD_TAKE_BACK = "UR_TakeBackEndTurn"; // C -> H: no parameters; answered with UR_ActionResult
 
 /// Host: the host pressed End turn. Returns true if the turn ends now (everybody ready).
 static function bool OnHostEndTurn()
@@ -60,6 +62,70 @@ static function string OnClientEndTurn(int Slot)
 		return "OK: ready, waiting for the host to end its turn";
 	}
 	return "OK: ready, waiting for the other players to end their turn";
+}
+
+/// Client: End turn pressed again while ready: the host gives our soldiers their points back (TakeBack).
+static function bool RequestTakeBack()
+{
+	local array<byte> Params;
+
+	class'UR_Log'.static.Add("Client action: end turn taken back");
+	Params.Length = 0;
+	class'UR_Players'.static.SendToHost(CMD_TAKE_BACK, Params);
+	return true;
+}
+
+/// Host: the player is ready in this XCOM turn (the flags of an older turn forgotten first).
+static function bool IsReadyThisTurn(int Slot)
+{
+	ResetIfNewTurn();
+	return IsReady(Slot);
+}
+
+/// Host: the player takes its End turn back (#24): no longer ready, the action points removed given back to its
+/// soldiers that can still act (one killed or stunned meanwhile stays as it is).
+static function string TakeBack(int Slot)
+{
+	local XComGameState NewGameState;
+	local XComGameState_Unit Unit;
+	local UR_NetSpike Spike;
+	local array<string> Points;
+	local string Refusal, Names, PointName;
+	local int Idx;
+
+	Refusal = CheckXComTurn();
+	if (Refusal != "")
+		return Refusal;
+	if (!IsReadyThisTurn(Slot))
+		return "refused: not ready this turn";
+	Spike = GetSpike();
+	Spike.EndTurnReadySlots.RemoveItem(Slot);
+	for (Idx = Spike.TakenPointsUnits.Length - 1; Idx >= 0; --Idx)
+	{
+		if (Spike.TakenPointsSlots[Idx] != Slot)
+			continue;
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Spike.TakenPointsUnits[Idx]));
+		if (Unit != none && Unit.IsAlive() && Unit.IsAbleToAct() && Unit.ActionPoints.Length == 0)
+		{
+			if (NewGameState == none)
+				NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR: " $ class'UR_Players'.static.SlotName(Slot) $ " took its End turn back");
+			Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+			ParseStringIntoArray(Spike.TakenPointsNames[Idx], Points, ",", true);
+			foreach Points(PointName)
+				Unit.ActionPoints.AddItem(name(PointName));
+			Names $= (Names == "" ? "" : ", ") $ Unit.GetFullName();
+		}
+		Spike.TakenPointsUnits.Remove(Idx, 1);
+		Spike.TakenPointsSlots.Remove(Idx, 1);
+		Spike.TakenPointsNames.Remove(Idx, 1);
+	}
+	if (NewGameState != none)
+		`TACTICALRULES.SubmitGameState(NewGameState);
+	class'UR_Log'.static.Add("TurnSync: " $ class'UR_Players'.static.SlotName(Slot) $ " took its End turn back, action points given back: " $ Names);
+	if (Slot == class'UR_Players'.const.HOST_SLOT)
+		class'UR_NetSpike'.static.Say("End turn taken back: your soldiers can act again");
+	SendStatus();
+	return "OK: end turn taken back";
 }
 
 /// Host: a player left (UR_Players.OnPlayerLost): if everybody still there is ready, end the turn.
@@ -136,8 +202,8 @@ static function ConsumeActionPoints(int Slot)
 	local array<XComGameState_Unit> Units;
 	local XComGameState NewGameState;
 	local XComGameState_Unit Unit;
-	local int Idx, UnitOwner;
-	local string Names;
+	local int Idx, UnitOwner, Point;
+	local string Names, Removed;
 
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
@@ -149,6 +215,13 @@ static function ConsumeActionPoints(int Slot)
 		if (NewGameState == none)
 			NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR: " $ class'UR_Players'.static.SlotName(Slot) $ " ended its turn");
 		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[Idx].ObjectID));
+		// kept to be given back (#24)
+		Removed = "";
+		for (Point = 0; Point < Unit.ActionPoints.Length; ++Point)
+			Removed $= (Point > 0 ? "," : "") $ Unit.ActionPoints[Point];
+		GetSpike().TakenPointsUnits.AddItem(Unit.ObjectID);
+		GetSpike().TakenPointsSlots.AddItem(Slot);
+		GetSpike().TakenPointsNames.AddItem(Removed);
 		Unit.ActionPoints.Length = 0;
 		Names $= (Names == "" ? "" : ", ") $ Unit.GetFullName();
 	}
@@ -194,7 +267,7 @@ static function ResetIfNewTurn()
 	TurnIndex = FindTurnBegin(-1, true);
 	if (TurnIndex != Spike.ReadyTurnIndex)
 	{
-		Spike.EndTurnReadySlots.Length = 0;
+		Reset();
 		Spike.ReadyTurnIndex = TurnIndex;
 	}
 }
@@ -225,6 +298,9 @@ static function Reset()
 
 	Spike = GetSpike();
 	Spike.EndTurnReadySlots.Length = 0;
+	Spike.TakenPointsUnits.Length = 0;
+	Spike.TakenPointsSlots.Length = 0;
+	Spike.TakenPointsNames.Length = 0;
 }
 
 static function UR_NetSpike GetSpike()
