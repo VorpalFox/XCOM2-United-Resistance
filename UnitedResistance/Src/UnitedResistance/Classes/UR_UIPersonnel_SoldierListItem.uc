@@ -33,10 +33,15 @@ simulated function AS_UpdateDataSoldier(string UnitName,
 
 /// The entry's background ("bg" in its Flash symbol: found by trying on screenshots, playtest 4) tinted with the player's
 /// colour, mixed with the dark background of the game (30 %): the texts stay readable. Again when the entry gets or
-/// loses the focus (the game may draw its background again then).
+/// loses the focus (the game may draw its background again then). The selected entry, whose texts the game turns
+/// black, mixes it with the game's light selection colour instead (#21: it was as dark as the others).
 simulated function ApplyOwnerTint()
 {
-	if (OwnerText != "")
+	if (OwnerText == "")
+		return;
+	if (bIsFocused)
+		MC.ChildFunctionString("bg", "setColor", MixColour(OwnerText, class'UIUtilities_Colors'.const.HILITE_HTML_COLOR, 0.35));
+	else
 		MC.ChildFunctionString("bg", "setColor", MixColour(OwnerText, "0E1719", 0.30));
 }
 
