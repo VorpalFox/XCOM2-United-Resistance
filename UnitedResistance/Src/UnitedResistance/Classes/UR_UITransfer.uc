@@ -116,6 +116,8 @@ static function RecordMission(XComGameState_MissionSite MissionState)
 		Details $= (Details != "" ? "  -  " : "") $ MissionState.GetMissionDifficultyLabel(true);
 	Spike.TransferDetails = Details;
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (XComHQ == none)
+		return;
 	foreach XComHQ.Squad(UnitRef)
 	{
 		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitRef.ObjectID));
