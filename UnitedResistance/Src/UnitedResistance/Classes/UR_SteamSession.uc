@@ -7,12 +7,14 @@
 //           (CreateOnlineGame, as the game's multiplayer). So:
 //           - host (UR_NetSpike.Host): an online session, then, once its game server runs, the game's own
 //             PublishSteamServer (as its multiplayer does), which should show it to the friends on Steam;
-//           - client given the host's account id: asks Steam which game server that friend is in (GetFriendJoinURL),
-//             at each connection until known, and connects there (ServerFor, UR_NetSpike.Join); a game server's id
-//             typed directly is joined as typed.
+//           - client given the host's account id: the game's own search and join, as its multiplayer
+//             (FindOnlineGames, the result whose owner is that account, JoinOnlineGame, GetResolvedConnectString:
+//             "steam.<game server>"), at each connection until known; it connects there (ServerFor, UR_NetSpike.Join).
+//             A game server's id typed directly is joined as typed.
 //           Measured, not used: the game server's id is nowhere a mod can read it on the host (GetServerUniqueId is a
 //           placeholder, CurrentGameServerId and the session address empty); following a friend's session
-//           (JoinFriendGame) could not start; a lobby search crashed the game when it found the lobby.
+//           (JoinFriendGame) could not start; Steam knew no game server of the friend (GetFriendJoinURL); a bare lobby
+//           search (FindLobbies) crashed the game when it found the lobby.
 //---------------------------------------------------------------------------------------
 
 class UR_SteamSession extends Object;
@@ -24,6 +26,8 @@ const PUBLISH_ROUND = 2; // host: the UR_SteamP2P round publishing the game serv
 var int HostRounds;       // host: UR_SteamP2P rounds this hosting
 var string LookedUpHost;  // client: the account id looked up ("" none)
 var string FoundServer;   // client: the game server found for LookedUpHost ("" not yet)
+var OnlineGameSearch Search; // client: the search running (none if none)
+var bool bJoiningSession; // client: JoinOnlineGame running
 
 //#region Host
 
@@ -97,13 +101,9 @@ function HostStop()
 
 //#region Client
 
-/// Client, joining a Steam id: the game server to connect to (the friend's, once Steam tells it; as typed until then).
+/// Client, joining a Steam id: the game server to connect to (the host's, once found; as typed until then).
 function string ServerFor(string SteamId)
 {
-	local OnlineSubsystemSteamworks Steam;
-	local UniqueNetId HostId;
-	local string ServerURL, ServerUID;
-
 	if (SteamId != LookedUpHost)
 	{
 		LookedUpHost = SteamId;
@@ -111,18 +111,92 @@ function string ServerFor(string SteamId)
 	}
 	if (FoundServer != "")
 		return FoundServer;
-	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
-	if (Steam == none || !Steam.Int64ToUniqueNetId(SteamId, HostId))
-		return SteamId;
-	if (!Steam.GetFriendJoinURL(HostId, ServerURL, ServerUID))
+	StartSearch();
+	return SteamId;
+}
+
+/// The game's own search of the online sessions (FindOnlineGames, its lobbies), as its multiplayer.
+function StartSearch()
+{
+	local OnlineGameInterface Games;
+
+	Games = GameInterface();
+	if (Games == none || Search != none || bJoiningSession)
+		return;
+	Search = new class'OnlineGameSearch';
+	Search.GameSettingsClass = class'OnlineGameSettings';
+	Search.MaxSearchResults = 50;
+	Search.bIsLanQuery = false;
+	Games.AddFindOnlineGamesCompleteDelegate(OnSearchComplete);
+	if (!Games.FindOnlineGames(0, Search))
 	{
-		class'UR_Log'.static.Add("SteamSession: Steam knows no game server of " $ SteamId $ " (a game server's id, or not a friend: joined as typed)");
-		return SteamId;
+		Games.ClearFindOnlineGamesCompleteDelegate(OnSearchComplete);
+		Search = none;
+		class'UR_Log'.static.Add("SteamSession: search of the online sessions could not start");
+		return;
 	}
-	class'UR_Log'.static.Add("SteamSession: " $ SteamId $ " is in the game server '" $ ServerUID $ "' (URL '" $ ServerURL $ "')");
-	if (class'UR_NetSpike'.static.IsSteamId(ServerUID))
-		FoundServer = ServerUID;
-	return FoundServer != "" ? FoundServer : SteamId;
+	class'UR_Log'.static.Add("SteamSession: searching the online sessions for the host " $ LookedUpHost);
+}
+
+function OnSearchComplete(bool bWasSuccessful)
+{
+	local OnlineSubsystemSteamworks Steam;
+	local OnlineGameInterface Games;
+	local OnlineGameSearch Done;
+	local string Owners, OwnerId;
+	local int Idx, Found;
+
+	Games = GameInterface();
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	Games.ClearFindOnlineGamesCompleteDelegate(OnSearchComplete);
+	Done = Search;
+	Search = none;
+	if (Done == none || Steam == none)
+		return;
+	Found = INDEX_NONE;
+	for (Idx = 0; Idx < Done.Results.Length; Idx++)
+	{
+		OwnerId = Done.Results[Idx].GameSettings != none ? Steam.UniqueNetIdToInt64(Done.Results[Idx].GameSettings.OwningPlayerId) : "?";
+		Owners $= " " $ OwnerId;
+		if (OwnerId == LookedUpHost && Found == INDEX_NONE)
+			Found = Idx;
+	}
+	class'UR_Log'.static.Add("SteamSession: " $ Done.Results.Length $ " online sessions found" $ (bWasSuccessful ? "" : " (search failed)")
+		$ ", owners:" $ Owners $ (Found == INDEX_NONE ? ", none of the host (searched again at the next connection)" : ""));
+	if (Found == INDEX_NONE)
+		return;
+	if (Games.GetGameSettings(SESSION_NAME) != none)
+		Games.DestroyOnlineGame(SESSION_NAME);
+	Games.AddJoinOnlineGameCompleteDelegate(OnSessionJoined);
+	bJoiningSession = Games.JoinOnlineGame(0, SESSION_NAME, Done.Results[Found]);
+	if (!bJoiningSession)
+		Games.ClearJoinOnlineGameCompleteDelegate(OnSessionJoined);
+	class'UR_Log'.static.Add("SteamSession: joining the host's online session -> " $ (bJoiningSession ? "started" : "could not start"));
+}
+
+function OnSessionJoined(name SessionName, bool bWasSuccessful)
+{
+	local UR_NetSpike Spike;
+	local string Address;
+
+	bJoiningSession = false;
+	GameInterface().ClearJoinOnlineGameCompleteDelegate(OnSessionJoined);
+	GameInterface().GetResolvedConnectString(SESSION_NAME, Address);
+	class'UR_Log'.static.Add("SteamSession: host's online session joined -> " $ (bWasSuccessful ? "OK" : "FAILED") $ ", address '" $ Address $ "'");
+	if (Left(Address, 6) ~= "steam.")
+		Address = Mid(Address, 6);
+	if (InStr(Address, ":") != INDEX_NONE)
+		Address = Left(Address, InStr(Address, ":"));
+	if (!class'UR_NetSpike'.static.IsSteamId(Address))
+		return;
+	FoundServer = Address;
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike != none && Spike.bJoining && Spike.JoinAddress == LookedUpHost)
+	{
+		class'UR_Log'.static.Add("SteamSession: connecting to the host's game server " $ FoundServer);
+		Spike.Leave();
+		Spike.Join(Spike.JoinAddress, Spike.JoinPort);
+	}
 }
 
 //#endregion
