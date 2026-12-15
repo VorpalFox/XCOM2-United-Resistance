@@ -2333,6 +2333,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_SoldierBonds'.static.OnReceiveNotice(RawParams);
 	}
+	else if (Command == class'UR_StrategyChanges'.const.CMD_CLASS_MOVIE)
+	{
+		if (GetRole() == "host")
+			class'UR_StrategyChanges'.static.OnClassMovieSeen(SenderSlot, RawParams);
+	}
 	else if (Command == class'UR_StrategyChanges'.const.CMD_DISMISS)
 	{
 		if (GetRole() == "host")
