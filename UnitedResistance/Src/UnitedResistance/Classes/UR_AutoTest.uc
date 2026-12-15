@@ -105,6 +105,7 @@ var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
+var float AvRenameSeenTime;     // -FromAvenger host: when the player's renaming of its soldier came in (0: not yet)
 var bool bAvChangesChecked;     // -FromAvenger host: the step 4 checks ran (the player changed its soldier)
 var int AvClientStep;          // client on the host's Avenger (AvengerClientTick): read-only checks, a research and a proving ground project by intents (32 to 35), then changes of our soldier (10 to 12), its equipment (13, 14), an old change (15, 16), customization (17, 18), promotion (19, 20), dismissal (21, 22), giving a soldier (23, 24); AV_CLIENT_DONE: over
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
@@ -152,6 +153,7 @@ var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then close
 var bool bAvMissionWindowShown, bAvMissionWindowClosed; // -FromAvenger, host: a mission window on the geoscape (G2)
 var bool bCheckedMissionWindowShown, bCheckedMissionWindowClosed; // client: it came, then closed
 var float MissionWindowSeenTime;
+var float MissionWindowGoneTime; // client: when a mission window seen went away before it was checked (a diagnosis)
 var bool bAvHostScreenShown, bAvHostScreenClosed; // -FromAvenger, host: the ADVENT operations on the geoscape (G4)
 var bool bCheckedHostScreenShown, bCheckedHostScreenClosed; // client: they came, then closed
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
@@ -1832,7 +1834,8 @@ function ClientTick()
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
 			Check(bCheckedGeoscape && bCheckedGeoscapeClosed, "client: followed the host's geoscape before the mission");
 			Check(bCheckedAlertShown && bCheckedAlertClosed, "client: saw the host's alert open and close before the mission");
-			Check(bCheckedMissionWindowShown && bCheckedMissionWindowClosed, "client: saw the host's mission window open and close before the mission");
+			Check(bCheckedMissionWindowShown && bCheckedMissionWindowClosed, "client: saw the host's mission window open and close before the mission (shown "
+				$ bCheckedMissionWindowShown $ ", first seen at " $ int(MissionWindowSeenTime) $ " s, last gone at " $ int(MissionWindowGoneTime) $ " s)");
 			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
 			Check(Spike.NarrativesPlayed.Find(TEST_NARRATIVE) != INDEX_NONE,
 				"client: the host's narrative moment played here too (" $ Spike.NumNarrativesPlayed $ " played)");
@@ -3086,6 +3089,8 @@ function ClientMissionWindowTick(XComPlayerController PC)
 	{
 		if (Window == none)
 		{
+			if (MissionWindowSeenTime > 0)
+				MissionWindowGoneTime = Elapsed;
 			MissionWindowSeenTime = 0;
 			return;
 		}
@@ -4081,6 +4086,7 @@ function bool ClickStaffSlot(XComPlayerController PC, int SlotID)
 function AvengerClientTick(XComPlayerController PC)
 {
 	local XComHQPresentationLayer HQPres;
+	local UIDialogueBox Dialog;
 	local UIChooseResearch Research;
 	local UIChooseProject Project;
 	local UIArmory_MainMenu Armory;
@@ -5235,6 +5241,15 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 1)
 			return;
 		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		// a window left open by the steps before hides what opens under it (the listener greys a screen once it shows):
+		// closed like a player would (pre-release series of 2026-12-15)
+		Dialog = UIDialogueBox(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIDialogueBox'));
+		if (Dialog != none && Dialog.ShowingDialog())
+		{
+			Info("client avenger: a window left open before the armory, closed: '" $ Dialog.m_arrData[Dialog.m_arrData.Length - 1].strTitle $ "'");
+			Dialog.OnCancel();
+			return;
+		}
 		// a soldier not ours, as the listener sees it (the squad's first may be empty or ours by now: the soldier slot test
 		// took it out; a player id this game does not know counts as the host's slot, not as ours)
 		if (CrewSoldierNotOurs() != none)
@@ -7571,6 +7586,15 @@ function HostInstantTick(XComPlayerController PC)
 	switch (HostInstantStep)
 	{
 	case 0:
+		// alerts left open (the month's order cards) keep the item's window queued behind them, as in the game alone:
+		// closed first, as the host would (pre-release series of 2026-12-15)
+		Alert = UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert'));
+		if (Alert != none)
+		{
+			Info("avenger: an alert left open before the instant project, closed (" $ Alert.eAlertName $ ")");
+			Alert.CloseScreen();
+			return;
+		}
 		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: instant experimental ammo");
 		XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
@@ -7601,7 +7625,7 @@ function HostInstantTick(XComPlayerController PC)
 		for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
 		{
 			Alert = UIAlert(PC.Pres.ScreenStack.Screens[Idx]);
-			if (Alert != none && (Alert.eAlertName == 'eAlert_ItemReceivedProvingGround' || Alert.eAlertName == 'eAlert_ProvingGroundProjectComplete') && !Alert.bIsRemoved)
+			if (Alert != none && (Alert.eAlertName == 'eAlert_ItemReceivedProvingGround' || Alert.eAlertName == 'eAlert_ItemReceived' || Alert.eAlertName == 'eAlert_ProvingGroundProjectComplete') && !Alert.bIsRemoved)
 				break;
 		}
 		if (Idx >= PC.Pres.ScreenStack.Screens.Length)
@@ -7612,8 +7636,19 @@ function HostInstantTick(XComPlayerController PC)
 			UIChooseProject(PC.Pres.ScreenStack.GetCurrentScreen()).CloseScreen();
 		if ((Alert == none || GetSpike().NumHostNoticesSent == HostInstantNotices) && Elapsed - HostInstantTime < 8)
 			return;
+		// another screen of this test on top (the player's soldier's customization): the game shows its queued pop-ups
+		// once back on the Avenger's view, as in the game alone
+		if (Alert == none && UIChooseProject(PC.Pres.ScreenStack.GetCurrentScreen()) == none && InStr(DescribeQueuedPopups(), "ItemReceived") != INDEX_NONE)
+		{
+			Pass("avenger: an instant experimental ammo started on the game's screen: its item window waits for the Avenger's view ("
+				$ PC.Pres.ScreenStack.GetCurrentScreen().Class.Name $ " on top; queued: " $ DescribeQueuedPopups() $ ")");
+			Check(GetSpike().NumHostNoticesSent > HostInstantNotices, "avenger: the players are told of the instant project");
+			HostInstantStep = 2;
+			HostInstantTime = Elapsed;
+			return;
+		}
 		Check(Alert != none && Alert == PC.Pres.ScreenStack.GetCurrentScreen(), "avenger: an instant experimental ammo started on the game's screen shows the item received on top once its screen is left ("
-			$ (Alert != none ? "at " $ Idx : "no window") $ ", screens: " $ DescribeScreenStack() $ ")");
+			$ (Alert != none ? "at " $ Idx : "no window") $ ", screens: " $ DescribeScreenStack() $ ", alerts: " $ DescribeAlerts(PC) $ ", queued: " $ DescribeQueuedPopups() $ ")");
 		Check(GetSpike().NumHostNoticesSent > HostInstantNotices, "avenger: the players are told of the instant project");
 		HostInstantStep = 2;
 		HostInstantTime = Elapsed;
@@ -8020,6 +8055,16 @@ function AvengerLaunchTick()
 			return;
 		if (ConcStep > 0 && WaitTime < 600)
 			return;
+		// the renaming in: the player's forced renaming of ours follows (refused), then its loadout change; the host waits
+		// for them (its customization, its barracks: about 45 s) before changing the campaign or leaving for the geoscape (pre-release series of 2026-12-15: checked too early, the
+		// player's next changes refused as built on an older campaign)
+		if (HostAvengerSince > 0 && !bAvChangesChecked && CrewSoldier(0) != none && CrewSoldier(0).GetNickName(true) == TEST_NICKNAME)
+		{
+			if (AvRenameSeenTime == 0)
+				AvRenameSeenTime = Elapsed;
+			if (Elapsed - AvRenameSeenTime < 50 || (GetSpike().NumStrategyRefused == 0 && Elapsed - AvRenameSeenTime < 60))
+				return;
+		}
 		if (HostAvengerSince > 0 && !bAvChangesChecked)
 		{
 			if (Check(HostCustomizeStep == 2 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UICustomize') != none && PC.Pres.m_kCustomizeManager != none,
@@ -8729,6 +8774,33 @@ function ClientMissionEndTick()
 }
 
 /// (diagnosis) The classes of the screen stack, top first.
+/// The game's queued pop-ups (XComHQ.QueuedDynamicPopups, shown on the Avenger's view): their names.
+static function string DescribeQueuedPopups()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local string Names;
+	local int Idx;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	for (Idx = 0; XComHQ != none && Idx < XComHQ.QueuedDynamicPopups.Length; ++Idx)
+		Names $= (Names != "" ? ", " : "") $ XComHQ.QueuedDynamicPopups[Idx].SecondaryRoutingKey;
+	return Names;
+}
+
+/// The alerts on the stack, top first: their names (a check's message).
+static function string DescribeAlerts(XComPlayerController PC)
+{
+	local string Names;
+	local int Idx;
+
+	for (Idx = 0; Idx < PC.Pres.ScreenStack.Screens.Length; ++Idx)
+	{
+		if (UIAlert(PC.Pres.ScreenStack.Screens[Idx]) != none)
+			Names $= (Names != "" ? ", " : "") $ UIAlert(PC.Pres.ScreenStack.Screens[Idx]).eAlertName;
+	}
+	return Names;
+}
+
 static function string DescribeScreenStack()
 {
 	local XComPlayerController PC;
