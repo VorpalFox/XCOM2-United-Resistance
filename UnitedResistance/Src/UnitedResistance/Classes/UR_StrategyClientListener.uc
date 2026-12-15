@@ -852,6 +852,7 @@ static function RefreshArmoryScreens()
 static function RefreshOpenScreens()
 {
 	local XComHQPresentationLayer Pres;
+	local UR_StrategyClientListener Listener;
 	local UR_NetSpike Spike;
 	local UIScreen Screen;
 	local int Idx, NumRefreshed;
@@ -883,8 +884,17 @@ static function RefreshOpenScreens()
 				Spike.StaleScreens.AddItem(Screen.Name);
 			continue;
 		}
-		if (RefreshScreen(Screen))
-			++NumRefreshed;
+		if (!RefreshScreen(Screen))
+			continue;
+		++NumRefreshed;
+		// client: the rebuilt screen's actions greyed again at once, not at the next poll (pre-release series of
+		// 2026-12-15: a storage list rebuilt, its items active for a moment)
+		if (IsStrategyClient())
+		{
+			if (Listener == none)
+				Listener = new class'UR_StrategyClientListener';
+			Listener.ApplyTo(Screen);
+		}
 	}
 	if (Pres.m_kAvengerHUD != none && Pres.m_kAvengerHUD.bIsInited)
 	{
