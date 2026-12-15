@@ -8,6 +8,9 @@
 # Options:
 #   -Only     the scenarios to run, by name (the default: all of them but Standard and FromAvenger, whose whole scenario
 #             player 2 already plays in FourPlayers / ContentDiff and AvengerThreePlayers; -Only runs them too).
+#   -Area     Tactical or Strategy: only the scenarios that cover that part of the game (a mission; the Avenger), the
+#             way to and from a mission belonging to both. To check a change that touches one part only: before a
+#             release, the whole series.
 #   -OutDir   where each run's output goes (per scenario: the script's output and every game's whole Launch.log; the
 #             report). Default: a new folder in %TEMP%.
 #   -Saves    the saves, by kind: Skirmish (a tactical save at the start of an XCOM turn), Hacking (the same, a soldier
@@ -19,6 +22,7 @@
 
 param(
     [string[]]$Only = @(),
+    [ValidateSet("", "Tactical", "Strategy")][string]$Area = "",
     [string]$OutDir = "",
     [hashtable]$Saves = @{},
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
@@ -36,23 +40,23 @@ $saveNames = @{
 }
 foreach ($key in $Saves.Keys) { $saveNames[$key] = $Saves[$key] }
 
-# Name, arguments of autotest.ps1, number of games expected to report (host + clients + latecomer); Extra: only with -Only
-# (its scenario is already played by player 2 of a bigger one).
+# Name, arguments of autotest.ps1, number of games expected to report (host + clients + latecomer); the parts of the game it
+# covers (-Area); Extra: only with -Only (its scenario is already played by player 2 of a bigger one).
 $scenarios = @(
-    @{ Name = "Standard";      Args = @("-SaveFile", $saveNames.Skirmish);                         Games = 2; Extra = $true },
-    @{ Name = "Hacking";       Args = @("-SaveFile", $saveNames.Hacking);                          Games = 2 },
-    @{ Name = "FourPlayers";   Args = @("-SaveFile", $saveNames.Skirmish, "-Clients", "3");        Games = 4 },
-    @{ Name = "Latecomer";     Args = @("-SaveFile", $saveNames.Skirmish, "-Latecomer");           Games = 3 },
-    @{ Name = "HostInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-HostInMission");       Games = 2 },
-    @{ Name = "MissionEnd";    Args = @("-SaveFile", $saveNames.Skirmish, "-MissionEnd");          Games = 2 },
-    @{ Name = "LoadInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-LoadInMission");       Games = 2 },
-    @{ Name = "HostQuits";     Args = @("-SaveFile", $saveNames.Skirmish, "-HostQuits");           Games = 2 },
-    @{ Name = "TransferCancel"; Args = @("-SaveFile", $saveNames.Skirmish, "-TransferCancel");     Games = 2 },
-    @{ Name = "CampaignEnd";   Args = @("-SaveFile", $saveNames.CampaignMission, "-CampaignEnd");  Games = 2 },
-    @{ Name = "CampaignEndFinal"; Args = @("-SaveFile", $saveNames.FinalMission, "-CampaignEnd");  Games = 2 },
-    @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2; Extra = $true },
-    @{ Name = "AvengerThreePlayers"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-TimeoutMinutes", "20"); Games = 3 },
-    @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff");         Games = 2 }
+    @{ Name = "Standard";      Args = @("-SaveFile", $saveNames.Skirmish);                         Games = 2; Areas = @("Tactical"); Extra = $true },
+    @{ Name = "Hacking";       Args = @("-SaveFile", $saveNames.Hacking);                          Games = 2; Areas = @("Tactical") },
+    @{ Name = "FourPlayers";   Args = @("-SaveFile", $saveNames.Skirmish, "-Clients", "3");        Games = 4; Areas = @("Tactical") },
+    @{ Name = "Latecomer";     Args = @("-SaveFile", $saveNames.Skirmish, "-Latecomer");           Games = 3; Areas = @("Tactical") },
+    @{ Name = "HostInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-HostInMission");       Games = 2; Areas = @("Tactical") },
+    @{ Name = "MissionEnd";    Args = @("-SaveFile", $saveNames.Skirmish, "-MissionEnd");          Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "LoadInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-LoadInMission");       Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "HostQuits";     Args = @("-SaveFile", $saveNames.Skirmish, "-HostQuits");           Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "TransferCancel"; Args = @("-SaveFile", $saveNames.Skirmish, "-TransferCancel");     Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "CampaignEnd";   Args = @("-SaveFile", $saveNames.CampaignMission, "-CampaignEnd");  Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "CampaignEndFinal"; Args = @("-SaveFile", $saveNames.FinalMission, "-CampaignEnd");  Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2; Areas = @("Strategy"); Extra = $true },
+    @{ Name = "AvengerThreePlayers"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-TimeoutMinutes", "20"); Games = 3; Areas = @("Strategy") },
+    @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff");         Games = 2; Areas = @("Tactical") }
 )
 if ($Only.Count -gt 0) {
     $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ -ne "" }) # "-Only A,B" through powershell -File: one string
@@ -62,6 +66,7 @@ if ($Only.Count -gt 0) {
 } else {
     $scenarios = $scenarios | Where-Object { -not $_.Extra }
 }
+if ($Area -ne "") { $scenarios = @($scenarios | Where-Object { $Area -in $_.Areas }) }
 if ($OutDir -eq "") { $OutDir = Join-Path $env:TEMP ("UR_autotest_" + (Get-Date -Format "yyyyMMdd_HHmm")) }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
