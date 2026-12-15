@@ -72,6 +72,7 @@ static function OnReceive(array<byte> RawParams)
 	// or UR_ShellListener.UpdateTransferScreen would close it).
 	Spike.HostPlace = -1;
 	Spike.TransferKind = 1;
+	class'UR_UITransfer'.static.RecordMission(none); // not one we saw leave: no stale details of an earlier one (#22)
 	if (Shell.Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UITransfer') == none)
 	{
 		Shell.Movie.Pres.ScreenStack.Push(Shell.Spawn(class'UR_UITransfer', Shell.Movie.Pres));

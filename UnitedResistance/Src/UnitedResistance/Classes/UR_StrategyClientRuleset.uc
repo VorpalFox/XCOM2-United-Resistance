@@ -19,6 +19,12 @@ simulated function bool SubmitGameStates(array<XComGameState> NewStates)
 	foreach NewStates(NewState)
 	{
 		CancelTravel(NewState);
+		// #67: a class's intro cinematic seen here, recorded by the host
+		if (NewState != none && class'UR_StrategyChanges'.static.TryForwardClassMovie(NewState))
+		{
+			CachedHistory.CleanupPendingGameState(NewState);
+			continue;
+		}
 		// Level 3, step 4: a change of our own soldiers goes to the host, which applies it (UR_StrategyChanges).
 		if (NewState != none && class'UR_StrategyChanges'.static.TryForward(NewState))
 		{
@@ -48,7 +54,7 @@ function CancelTravel(XComGameState NewState)
 		return;
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bClientTravelCancelled = true;
 	class'UR_Log'.static.Add("StrategyClient: a place picked on the geoscape: the flight is the host's, our map back to normal");
-	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(class'UIStrategyMap'.default.m_strMoveToSite);
 }
 
 simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool bAISpawningCode = false)

@@ -105,6 +105,7 @@ var int NumStrategyPartials;          // client: partial histories received on t
 var int NumScreenRefreshes;           // both: open strategy screens refreshed after a change of the other side (UR_StrategyClientListener.RefreshOpenScreens)
 var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
 var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
+var string StrategyForwardedWhat;       // client: the soldier of the last change sent to the host (named if it is refused)
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
 var array<string> RecentLog;          // the mod's last log lines (UR_Log), for the bug reports
 var UR_BugReport ReportFlow;          // the bug report being made (its dialogs only hold delegates to it)
@@ -159,6 +160,9 @@ var float JoinElapsed, JoinRetryElapsed;
 // Work item 3: simultaneous XCOM turn (see UR_TurnSync)
 var array<int> EndTurnReadySlots;     // slots of the players who pressed End turn this XCOM turn (host; copy on the clients)
 var int ReadyTurnIndex;               // host: history index of the XCOM turn begin these flags belong to
+var array<int> TakenPointsUnits;      // host: soldiers whose action points a player's End turn removed (#24: given back if taken back)
+var array<int> TakenPointsSlots;      // host: the player of each (its slot)
+var array<string> TakenPointsNames;   // host: the points removed, their names joined by ","
 
 // Several players (see UR_Players). Parallel arrays indexed by slot (0 = host).
 var array<string> PlayerIds;
@@ -256,6 +260,8 @@ var int PendingRemoteHackOption;      // host: the client's choice, if it arrive
 var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
 var bool bClientTravelCancelled;       // client: a place picked on the geoscape, its flight blocked: the map's flight mode to undo
 var int TransferKind;                  // client: on the way with the host (1 to its mission, 2 back to its Avenger): UR_UITransfer over the main menu
+var string TransferImage;              // client: the image of the mission left for (UR_UITransfer, #22; "" if not known)
+var string TransferOpName, TransferDetails, TransferSquad; // client: its operation's name, details, squad (UR_UITransfer.RecordMission)
 var int IntroSent;                     // host: the new campaign's movie the players were told about (UR_IntroSync: 0 none, 1, 2)
 var int NumTransferScreens;            // client: transfer screens shown (tests)
 var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s) with the transfer screen up
@@ -2329,6 +2335,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_SoldierBonds'.static.OnReceiveNotice(RawParams);
 	}
+	else if (Command == class'UR_StrategyChanges'.const.CMD_CLASS_MOVIE)
+	{
+		if (GetRole() == "host")
+			class'UR_StrategyChanges'.static.OnClassMovieSeen(SenderSlot, RawParams);
+	}
 	else if (Command == class'UR_StrategyChanges'.const.CMD_DISMISS)
 	{
 		if (GetRole() == "host")
@@ -2423,6 +2434,13 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		Message = class'UR_Actions'.static.ExecuteOnHost(SenderSlot, RawParams);
 		Say("Action of " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": " $ Message);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
+		class'UR_Players'.static.SendToSlot(SenderSlot, class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
+	}
+	else if (Command == class'UR_TurnSync'.const.CMD_TAKE_BACK)
+	{
+		Message = class'UR_TurnSync'.static.TakeBack(SenderSlot);
+		Say("End turn taken back by " $ class'UR_Players'.static.SlotName(SenderSlot) $ ": " $ Message);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(Message, ReplyParams);
 		class'UR_Players'.static.SendToSlot(SenderSlot, class'UR_Actions'.const.CMD_ACTION_RESULT, ReplyParams);
 	}

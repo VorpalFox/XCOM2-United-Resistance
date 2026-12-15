@@ -15,6 +15,7 @@ const POLL_INTERVAL = 0.5;
 
 var localized string m_strWaitingFor;  // "%NAMES"
 var localized string m_strReady;       // "%NAMES"
+var localized string m_strTakeBack;    // after m_strWaitingFor: End turn again takes it back (#24)
 
 var string LastText;
 
@@ -101,7 +102,7 @@ function string GetText(UR_NetSpike Spike)
 			Waiting $= (Waiting == "" ? "" : ", ") $ SlotLabel;
 	}
 	if (class'UR_TurnSync'.static.IsReady(Spike.LocalSlot))
-		return Waiting != "" ? Repl(m_strWaitingFor, "%NAMES", Waiting) : "";
+		return Waiting != "" ? Repl(m_strWaitingFor, "%NAMES", Waiting) $ " " $ m_strTakeBack : "";
 	return Ready != "" ? Repl(m_strReady, "%NAMES", Ready) : "";
 }
 

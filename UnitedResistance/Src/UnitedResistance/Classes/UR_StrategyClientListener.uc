@@ -26,6 +26,7 @@ const START_DELAY = 5.0;  // seconds on the map before controls are touched (a c
 const MAX_DEPTH = 40;    // the panels' tree is walked through ChildPanels (only real children: ParentPanel; a walk without it crashed the game)
 
 var localized string m_strHostOnly;   // the warning after an action (banner), and the greyed entries' tooltip
+var localized string m_strOwnerOnly;  // the same on another player's soldier: "%N" its player (playtest of 2026-12-15)
 var localized string m_strGiveTo;     // host, soldier detail: "%PLAYER" (the soldier's player; a click gives it to the next)
 var localized string m_strLegend;     // soldier lists: the colours' legend title
 var localized string m_strOtherPlayer; // a soldier of another player (greyed in the picker)
@@ -210,7 +211,7 @@ function ApplyTo(UIScreen Screen)
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
-	DisableControls(Screen, 0);
+	DisableControls(Screen, 0, BlockedText(Screen));
 }
 
 /// A second geoscape screen opened over the first (playtest of 2026-12-11, the faction reveal: each entry makes a new
@@ -276,7 +277,7 @@ function HostApplyTo(UIScreen Screen)
 			RefreshArmoryScreen(Screen);
 		}
 		if (!IsOwnSoldier(UnitID))
-			DisableControls(Screen, 0);
+			DisableControls(Screen, 0, OwnerOnlyText(UnitID));
 		return;
 	}
 	if (UISquadSelect(Screen) != none)
@@ -312,7 +313,7 @@ function LockOthersInAfterAction(UIAfterAction AfterAction)
 	{
 		Item = UIAfterAction_ListItem(AfterAction.m_kSlotList.GetItem(Idx));
 		if (Item != none && Item.UnitReference.ObjectID > 0 && !IsOwnSoldier(Item.UnitReference.ObjectID))
-			DisableControls(Item, 0);
+			DisableControls(Item, 0, OwnerOnlyText(Item.UnitReference.ObjectID));
 	}
 }
 
@@ -632,6 +633,9 @@ function UpdateGiveButton(UIArmory_MainMenu Screen)
 	}
 	if (Entry.bDisabled == bOurs)
 		Entry.SetDisabled(!bOurs, default.m_strOtherPlayer);
+	// the list sized for the game's entries: ours made it scroll, room enough below (playtest of 2026-12-15)
+	if (Screen.List.TotalItemSize > Screen.List.Height)
+		Screen.List.SetHeight(Screen.List.TotalItemSize + 1);
 	// its click (the list's: the game's handler knows its own entries by their place, ours is past them)
 	if (bOurs && Screen.List.OnItemClicked != OnArmoryEntryClicked)
 		Screen.List.OnItemClicked = OnArmoryEntryClicked;
@@ -1206,7 +1210,8 @@ static function bool RefreshCustomization(XComHQPresentationLayer Pres)
 }
 
 /// Every control of the panel's tree (except the navigation) greyed, or mouse off and faded.
-function DisableControls(UIPanel Panel, int Depth)
+/// Reason: the greyed controls' tooltip ("" : reserved to the host).
+function DisableControls(UIPanel Panel, int Depth, optional string Reason)
 {
 	local UIPanel Child;
 	local UIListItemString Entry;
@@ -1243,20 +1248,20 @@ function DisableControls(UIPanel Panel, int Depth)
 				continue; // closing a window (cancel, back, ignore) stays possible
 			UIButton(Child).OnDisabledClickedDelegate = OnDisabledButtonClick;
 			if (!UIButton(Child).IsDisabled)
-				UIButton(Child).SetDisabled(true, m_strHostOnly);
+				UIButton(Child).SetDisabled(true, Reason != "" ? Reason : m_strHostOnly);
 			continue;
 		}
 		if (UIMechaListItem(Child) != none)
 		{
 			if (!UIMechaListItem(Child).bDisabled)
-				UIMechaListItem(Child).SetDisabled(true, m_strHostOnly);
+				UIMechaListItem(Child).SetDisabled(true, Reason != "" ? Reason : m_strHostOnly);
 			continue;
 		}
 		Entry = UIListItemString(Child);
 		if (Entry != none)
 		{
 			if (!Entry.bDisabled)
-				Entry.SetDisabled(true, m_strHostOnly);
+				Entry.SetDisabled(true, Reason != "" ? Reason : m_strHostOnly);
 			if (Entry.List != none)
 			{
 				Entry.List.OnItemClicked = OnBlockedClick;
@@ -1287,8 +1292,32 @@ function DisableControls(UIPanel Panel, int Depth)
 		}
 		if (UICovertActionSlotContainer(Child) != none)
 			UICovertActionSlotContainer(Child).DisableAllSlots(); // its slots ("+ add soldier") are drawn by the movie
-		DisableControls(Child, Depth + 1);
+		DisableControls(Child, Depth + 1, Reason);
 	}
+}
+
+/// What a greyed control of this screen is reserved to: another player's soldier's screens (armory, customization)
+/// are its player's ("reserved to <player>"); "" for the host's.
+static function string BlockedText(UIScreen Screen)
+{
+	if (UIArmory(Screen) != none)
+		return OwnerOnlyText(UIArmory(Screen).GetUnitRef().ObjectID);
+	if (UICustomize(Screen) != none)
+		return OwnerOnlyText(UICustomize(Screen).UnitRef.ObjectID);
+	return "";
+}
+
+/// "Reserved to <its player>" for another player's soldier, else "".
+static function string OwnerOnlyText(int UnitID)
+{
+	local int Slot;
+
+	if (UnitID <= 0 || IsOwnSoldier(UnitID))
+		return "";
+	Slot = class'UR_Ownership'.static.OwnerSlotOf(UnitID);
+	if (Slot < 0)
+		return "";
+	return Repl(default.m_strOwnerOnly, "%N", class'UR_Players'.static.SlotLabel(Slot));
 }
 
 /// #14: the black market open, the host's Avenger landed there, and the players allowed to buy or sell.
@@ -1367,15 +1396,33 @@ static function bool IsCloseButton(UIButton Button)
 
 function OnDisabledButtonClick(UIButton Button)
 {
-	ShowHostOnlyWarning(Button != none ? Button.Text : "");
+	ShowHostOnlyWarning(Button != none ? Button.Text : "", Button != none ? BlockedText(Button.Screen) : "");
 }
 
 function OnBlockedClick(UIList ContainerList, int ItemIndex)
 {
-	local UIPanel Item;
+	ShowHostOnlyWarning(ContainerList != none ? ListItemName(ContainerList.GetItem(ItemIndex)) : "", ContainerList != none ? BlockedText(ContainerList.Screen) : "");
+}
 
-	Item = ContainerList != none ? ContainerList.GetItem(ItemIndex) : none;
-	ShowHostOnlyWarning(UIListItemString(Item) != none ? UIListItemString(Item).Text : "");
+/// A list entry's name (#109): its text, or for the inventory's entries (UIInventory_ListItem: their text is drawn by
+/// the movie, their Text left empty) the item, commodity or database entry they show.
+static function string ListItemName(UIPanel Item)
+{
+	local UIInventory_ListItem Inventory;
+
+	Inventory = UIInventory_ListItem(Item);
+	if (Inventory != none && Inventory.Text == "")
+	{
+		if (Inventory.ItemTemplate != none)
+			return Inventory.ItemTemplate.GetItemFriendlyName();
+		if (Inventory.ItemComodity.Title != "")
+			return Inventory.ItemComodity.Title;
+		if (Inventory.ItemRef.ObjectID > 0)
+			return class'UR_Intents'.static.ObjectName(Inventory.ItemRef.ObjectID);
+		if (Inventory.XComDatabaseEntry != none)
+			return Inventory.XComDatabaseEntry.GetListTitle();
+	}
+	return UIListItemString(Item) != none ? UIListItemString(Item).Text : "";
 }
 
 /// 3.0: a screen whose confirmation goes to the host as an intent, if the host allows its category: research and the
@@ -1622,7 +1669,7 @@ function OnCancelConstruction(UIButton Button)
 	Project = (Room != none && Room.UnderConstruction) ? class'UIUtilities_Strategy'.static.GetXComHQ().GetFacilityProject(Room.GetReference()) : none;
 	if (Project == none && (Room == none || !Room.ClearingRoom))
 	{
-		ShowHostOnlyWarning();
+		ShowHostOnlyWarning(Button.Text);
 		return;
 	}
 	Facility = Project != none ? XComGameState_FacilityXCom(`XCOMHISTORY.GetGameStateForObjectID(Project.ProjectFocus.ObjectID)) : none;
@@ -1703,6 +1750,7 @@ function HookStaffList(UIStaffContainer Container)
 		return;
 	foreach Container.StaffSlots(SlotPanel)
 	{
+		ColorSoldierSlot(SlotPanel);
 		if (SlotPanel == none || SlotPanel.OnMouseEventDelegate == OnSoldierSlotClick)
 			continue;
 		Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotPanel.StaffSlotRef.ObjectID));
@@ -1718,6 +1766,34 @@ function HookStaffList(UIStaffContainer Container)
 		Container.m_kPersonnelDropDown.onSelectedDelegate = OnStaffPicked;
 	PendingStaffSlotID = Container.m_kPersonnelDropDown.SlotRef.ObjectID;
 	PendingStaffContainer = Container;
+}
+
+/// A facility's soldier slot taken: its soldier's name in its player's colour (every player may put its soldiers
+/// there; playtest of 2026-12-15). The game writes the slot again when it refreshes it: done again at each poll.
+function ColorSoldierSlot(UIStaffSlot SlotPanel)
+{
+	local XComGameState_StaffSlot Slot;
+	local string StaffName;
+
+	if (SlotPanel == none || !SlotPanel.bIsInited)
+		return;
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotPanel.StaffSlotRef.ObjectID));
+	if (Slot == none || !Slot.IsSoldierSlot() || !Slot.IsSlotFilled())
+		return;
+	StaffName = OwnerColoredStaffName(Slot.ObjectID, Slot.GetNameDisplayString());
+	if (StaffName != Slot.GetNameDisplayString())
+		SlotPanel.Update(StaffName, Caps(Slot.GetBonusDisplayString()), Slot.GetUnitTypeImage());
+}
+
+/// A slot's name, its soldier's player's colour on it in a co-op session (a soldier slot taken); else as it is.
+static function string OwnerColoredStaffName(int StaffSlotID, string Text)
+{
+	local XComGameState_StaffSlot Slot;
+
+	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(StaffSlotID));
+	if (Text == "" || Slot == none || !Slot.IsSoldierSlot() || !Slot.IsSlotFilled() || !class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession())
+		return Text;
+	return class'UR_Players'.static.ColorForSlot(Text, class'UR_Ownership'.static.OwnerSlotOf(Slot.GetAssignedStaffRef().ObjectID));
 }
 
 /// #104: a soldier slot clicked. Taken by another player's soldier: that player's (its name said). Ours, on a client: the
@@ -2179,7 +2255,7 @@ function OnQueueCancel(int ItemIndex)
 	Project = XComGameState_HeadquartersProjectProvingGround(`XCOMHISTORY.GetGameStateForObjectID(PendingIntentID));
 	if (Project == none || !class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_PROVING_CANCEL))
 	{
-		ShowHostOnlyWarning();
+		ShowHostOnlyWarning(Project != none ? class'UR_Intents'.static.ObjectName(Project.ProjectFocus.ObjectID) : class'UIFacility_ProvingGround'.default.m_strRemoveItem);
 		return;
 	}
 	LocTag = XGParamTag(`XEXPANDCONTEXT.FindTag("XGParam"));
@@ -2206,7 +2282,8 @@ function SendQueueIntent(string Category, string Verb, int ItemIndex)
 	ProjectID = QueuedProjectID(ItemIndex);
 	if (ProjectID <= 0 || !class'UR_Intents'.static.IsAllowed(Category))
 	{
-		ShowHostOnlyWarning();
+		ShowHostOnlyWarning(Verb == class'UR_Intents'.const.VERB_MOVE_UP ? class'UIFacility_ProvingGround'.default.m_strMoveItemUp
+			: class'UIFacility_ProvingGround'.default.m_strMoveItemDown);
 		return;
 	}
 	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuSelect");
@@ -2228,7 +2305,8 @@ static function int QueuedProjectID(int ItemIndex)
 /// explicit clicks warn: the game also submits changes by itself, e.g. while loading, blocked silently by
 /// UR_StrategyClientRuleset.)
 /// What: the action tried (its button's or entry's text), under the warning (playtest of 2026-12-14: which one was it?).
-static function ShowHostOnlyWarning(optional string What)
+/// Reason: the warning itself ("": reserved to the host; another player's soldier: reserved to its player).
+static function ShowHostOnlyWarning(optional string What, optional string Reason)
 {
 	local UR_NetSpike Spike;
 	local float Now;
@@ -2240,8 +2318,8 @@ static function ShowHostOnlyWarning(optional string What)
 		return;
 	Spike.StrategyWarningUntil = Now + WARNING_DURATION;
 	What = PlainText(What);
-	class'UR_Intents'.static.Banner(default.m_strHostOnly, What, eUIState_Bad);
-	class'UR_Log'.static.Add("StrategyClient: action reserved to the host (warning shown" $ (What != "" ? ": " $ What : "") $ ")");
+	class'UR_Intents'.static.Banner(Reason != "" ? Reason : default.m_strHostOnly, What, eUIState_Bad);
+	class'UR_Log'.static.Add("StrategyClient: action reserved to " $ (Reason != "" ? "the soldier's player" : "the host") $ " (warning shown" $ (What != "" ? ": " $ What : "") $ ")");
 }
 
 /// A control's text without its markup (tags, the gamepad icons' images), on one line.

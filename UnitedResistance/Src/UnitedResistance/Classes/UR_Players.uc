@@ -641,10 +641,10 @@ static function bool ReadIsForMe(out array<byte> Params)
 /// Commands sent by the clients (prefixed with the sender's slot).
 static function bool IsClientCommand(string Command)
 {
-	return Command == class'UR_Actions'.const.CMD_ACTION || Command == class'UR_Actions'.const.CMD_END_TURN
+	return Command == class'UR_Actions'.const.CMD_ACTION || Command == class'UR_Actions'.const.CMD_END_TURN || Command == class'UR_TurnSync'.const.CMD_TAKE_BACK
 		|| Command == class'UR_Actions'.const.CMD_HACK_CHOICE || Command == class'UR_Actions'.const.CMD_HACK_CANCEL
 		|| Command == class'UR_NetSpike'.const.CMD_CLIENT_READY || Command == class'UR_NetSpike'.const.CMD_MOVE_REQUEST
-		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER || Command == class'UR_SquadReady'.const.CMD_READY || Command == class'UR_SoldierBonds'.const.CMD_BOND || Command == class'UR_PlayerPlaces'.const.CMD_PLACE
+		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_CLASS_MOVIE || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER || Command == class'UR_SquadReady'.const.CMD_READY || Command == class'UR_SoldierBonds'.const.CMD_BOND || Command == class'UR_PlayerPlaces'.const.CMD_PLACE
 		|| Command == class'UR_HistorySender'.const.CMD_XFER_ACK || Command == class'UR_NetSpike'.const.CMD_HISTORY_BASE
 		|| Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER || Command == class'UR_Intents'.const.CMD_INTENT
 		|| Command == class'UR_CovertActions'.const.CMD_COVERT_VIEW;

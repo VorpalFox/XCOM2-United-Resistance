@@ -72,7 +72,7 @@ param(
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
     [string]$SandboxieStart = "C:\Program Files\Sandboxie-Plus\Start.exe",
-    [string]$GameArgs = "-allowconsole -log -review -noRedscreens",
+    [string]$GameArgs = "-allowconsole -log -review -noRedscreens -noStartUpMovies",
     [string]$ScreenshotDir = "",
     [int]$ScreenshotSeconds = 20
 )

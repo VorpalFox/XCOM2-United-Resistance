@@ -34,6 +34,9 @@ simulated function bool PerformEndTurn(EPlayerEndTurnType eEndTurnType)
 	if (eEndTurnType == ePlayerEndTurnType_PlayerInput && class'UR_ClientRuleset'.static.IsCoopClientActive())
 	{
 		XComPresentationLayer(Pres).PlayUISound(eSUISound_MenuSelect);
+		// #24: pressed again while waiting for the others, the End turn is taken back
+		if (class'UR_TurnSync'.static.IsReady(class'UR_TurnSync'.static.GetSpike().LocalSlot))
+			return class'UR_TurnSync'.static.RequestTakeBack();
 		return class'UR_Actions'.static.RequestEndTurn("end turn button");
 	}
 	return super.PerformEndTurn(eEndTurnType);

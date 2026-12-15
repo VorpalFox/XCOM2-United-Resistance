@@ -26,6 +26,7 @@ class UR_StrategyChanges extends Object;
 
 const CMD_GIVE_SOLDIER = "UR_Give";          // C -> H (slot): int soldier, int player: the player gives its soldier to that player (UR_UIGiveSoldier)
 const CMD_DISMISS = "UR_Dismiss";              // C -> H (slot): int soldier: the player dismisses its soldier (armory "Dismiss")
+const CMD_CLASS_MOVIE = "UR_ClassMovie";        // C -> H (slot): string soldier class: its intro cinematic seen by the player (#67)
 const CMD_SQUAD_SLOT = "UR_SquadSlot";          // C -> H (slot): int squad slot, int soldier (0: empty) (level 3, squad slots)
 const CMD_STRATEGY_RESULT = "UR_StrategyResult"; // H -> C (slot): int accepted (0/1), string reason
 const TAG_PREFIX = "UR|";                        // ChangeInfo of a forwarded state: UR|slot|base frame|new ObjectIDs (a,b)|original info
@@ -34,6 +35,56 @@ const MAX_ID_RESERVE = 10000;                    // ObjectIDs the host reserves 
 //---------------------------------------------------------------------------------------
 // Client
 //---------------------------------------------------------------------------------------
+
+/// Client: a soldier class's intro cinematic seen here (X2StrategyGameRulesetDataStructures.ShowClassMovie, at its
+/// first promotion). The campaign's list of the cinematics seen is the host's: it records it (OnClassMovieSeen), else
+/// the player would see it again at each first promotion of that class (#67). True if sent.
+static function bool TryForwardClassMovie(XComGameState NewState)
+{
+	local XComGameStateContext_ChangeContainer Context;
+	local XComGameState_HeadquartersXCom NewHQ, XComHQ;
+	local array<byte> Params;
+	local name ClassName;
+	local bool bSent;
+
+	Context = XComGameStateContext_ChangeContainer(NewState.GetContext());
+	if (Context == none || Context.ChangeInfo != "Soldier Class Movie")
+		return false;
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	foreach NewState.IterateByClassType(class'XComGameState_HeadquartersXCom', NewHQ)
+	{
+		foreach NewHQ.SeenClassMovies(ClassName)
+		{
+			if (XComHQ.SeenClassMovies.Find(ClassName) != INDEX_NONE)
+				continue;
+			Params.Length = 0;
+			class'UR_Players'.static.AddString(string(ClassName), Params);
+			class'UR_Players'.static.SendToHost(CMD_CLASS_MOVIE, Params);
+			class'UR_Log'.static.Add("StrategyChanges: the intro cinematic of the " $ ClassName $ " class seen here, sent to the host");
+			bSent = true;
+		}
+	}
+	return bSent;
+}
+
+/// Host: a player saw a soldier class's intro cinematic: the campaign records it (seen once for the whole game).
+static function OnClassMovieSeen(int PlayerSlot, array<byte> Params)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState NewGameState;
+	local name ClassName;
+
+	ClassName = name(class'UR_Players'.static.GetString(Params));
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (ClassName == '' || XComHQ == none || XComHQ.SeenClassMovies.Find(ClassName) != INDEX_NONE)
+		return;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("Soldier Class Movie");
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+	XComHQ.SeenClassMovies.AddItem(ClassName);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UR_Log'.static.Add("StrategyChanges: the intro cinematic of the " $ ClassName $ " class seen by the "
+		$ class'UR_Players'.static.SlotName(PlayerSlot) $ ", recorded in the campaign");
+}
 
 /// Client on the Avenger: the state goes to the host if it may (true); else it is blocked as before (false).
 /// Either way, the caller drops the local pending state: the change comes back from the host.
@@ -67,6 +118,7 @@ static function bool TryForward(XComGameState NewState)
 	Context.ChangeInfo = MakeTag(Spike.LocalSlot, BaseFrame, NewIDs) $ Context.ChangeInfo;
 	class'UR_NetSpike'.static.GetNetMgr().SendGameState(NewState, `XCOMHISTORY.GetCurrentHistoryIndex());
 	++Spike.NumStrategyForwarded;
+	Spike.StrategyForwardedWhat = ChangedSoldierName(NewState);
 	class'UR_Log'.static.Add("StrategyChanges: sent to the host (" $ DescribeObjects(NewState) $ "), frame " $ BaseFrame
 		$ (NewIDs.Length > 0 ? ", new objects " $ JoinInts(NewIDs) : ""));
 	return true;
@@ -96,7 +148,20 @@ static function ReceiveResult(array<byte> Params)
 	}
 	++Spike.NumStrategyRefused;
 	class'UR_Log'.static.Add("StrategyChanges: the host refused our change: " $ Reason);
-	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning();
+	class'UR_StrategyClientListener'.static.ShowHostOnlyWarning(Spike.StrategyForwardedWhat);
+}
+
+/// The name of the first soldier a change holds, empty if none (the refused action named, #109).
+static function string ChangedSoldierName(XComGameState NewState)
+{
+	local XComGameState_Unit Unit;
+
+	foreach NewState.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.IsSoldier())
+			return Unit.GetFullName();
+	}
+	return "";
 }
 
 /// Client, the armory's "Dismiss" confirmed for one of our soldiers: the game's order (XComGameStateContext_HeadquartersOrder,
