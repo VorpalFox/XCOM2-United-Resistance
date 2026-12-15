@@ -5,6 +5,9 @@
 //           The menu runs its entries by index (UIPauseMenu.OnChildClicked: m_optSave...): the game's indices after
 //           ours are moved down by one, so the keyboard and the clicks reach the right entry. The menu's clicks go
 //           through its list's OnItemClicked: ours is checked first, every other item goes to the game's function.
+//           Its keys (Enter, Space, A) run UIPauseMenu.OnChildClicked directly, which selects the entry first: that
+//           selection of ours opens the screen (OnSetSelectedIndex, #23; no class override: the game looks the menu up
+//           by its exact class).
 //  NOTE:    no reference to the menu or its panels is kept (listeners live for the whole game, see
 //           UR_ShellListener): CoopItemIndex is a plain int.
 //---------------------------------------------------------------------------------------
@@ -74,6 +77,7 @@ function AddCoopItem()
 	Menu.MAX_OPTIONS = Menu.List.ItemCount; // keyboard / pad navigation reaches it
 	Menu.List.OnItemClicked = OnItemClicked;
 	Menu.List.OnItemDoubleClicked = OnItemClicked;
+	Menu.List.OnSetSelectedIndex = OnSetSelectedIndex;
 	class'UR_Log'.static.Add("Pause menu: Co-op entry added (item " $ CoopItemIndex $ ")");
 }
 
@@ -141,6 +145,17 @@ function OnItemClicked(UIList ContainerList, int ItemIndex)
 	}
 	if (Menu != none)
 		Menu.OnChildClicked(ContainerList, ItemIndex);
+}
+
+/// The list's selection set (moved to, or by UIPauseMenu.OnChildClicked): our entry chosen with a key (#23) opens the
+/// Co-op screen. (A click goes through OnItemClicked, never to the game's function for our entry.)
+function OnSetSelectedIndex(UIList ContainerList, int ItemIndex)
+{
+	if (ContainerList.GetItem(ItemIndex) == none || ContainerList.GetItem(ItemIndex).MCName != 'UR_CoopItem')
+		return;
+	if (InStr(GetScriptTrace(), "OnChildClicked") == INDEX_NONE)
+		return;
+	class'UR_UICoopScreen'.static.Open();
 }
 
 /// Like UIPauseMenu.QuitGameDialogue (the host's game is never a ranked one).

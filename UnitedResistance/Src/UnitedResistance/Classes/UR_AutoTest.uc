@@ -1922,8 +1922,12 @@ function RunScenario()
 		if (WaitTime < 0.6)
 			break;
 		CoopStep = class'UR_PauseMenuListener'.static.FindCoopItemIndex();
+		// opened with Enter here (#23: the menu's keys run its own function), with a click on the host
 		if (Check(class'UR_PauseMenuListener'.static.FindMenu() != none && CoopStep >= 0, "client: the pause menu has a Co-op entry (item " $ CoopStep $ ")"))
-			class'UR_PauseMenuListener'.static.FindMenu().List.OnItemClicked(class'UR_PauseMenuListener'.static.FindMenu().List, CoopStep);
+		{
+			class'UR_PauseMenuListener'.static.FindMenu().SetSelected(class'UR_PauseMenuListener'.static.FindMenu().List, CoopStep);
+			class'UR_PauseMenuListener'.static.FindMenu().OnUnrealCommand(class'UIUtilities_Input'.const.FXS_KEY_ENTER, class'UIUtilities_Input'.const.FXS_ACTION_RELEASE);
+		}
 		GotoStep(62);
 		break;
 
@@ -2596,7 +2600,7 @@ function CheckClientCoopScreen()
 	local int Idx, NumWrong, NumButtons;
 
 	Screen = class'UR_UICoopScreen'.static.FindScreen();
-	if (!Check(Screen != none, "client: the Co-op entry opens the Co-op screen"))
+	if (!Check(Screen != none, "client: the Co-op entry opens the Co-op screen (Enter)"))
 		return;
 	Check(InStr(Screen.GetPlayersShown(), class'UR_Players'.static.SlotHtmlColor(GetSpike().LocalSlot)) >= 0
 		&& InStr(Screen.GetPlayersShown(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0, "client: the Co-op screen lists the players (" $ Screen.GetPlayersShown() $ ")");
