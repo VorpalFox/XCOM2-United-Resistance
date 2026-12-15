@@ -47,6 +47,7 @@ var localized string m_strClosed;
 var localized string m_strLeft;
 var localized string m_strSteamId;      // "%ID": the host's Steam id, to give to the players
 var localized string m_strCopyId;      // #108: copies the path of SteamServerId.bat (UR_SteamSession.GetScriptPath)
+var localized string m_strInvite;      // #108: the Steam overlay to invite a friend (UR_SteamSession.Invite)
 var localized string m_strScriptHelp;  // #108: under LEAVE, what to do with that path
 var localized string m_strCopied;
 var localized string m_strModeIP;
@@ -93,6 +94,7 @@ event OnInit(UIScreen Screen)
 	if (Spike.bHostingServer)
 		Spike.OnHostLeftMission();
 	CreateBox(Shell);
+	Spike.GetSteamSession().ListenInvites(); // #108: a friend's Steam invite accepted, joined here
 	// On the way with the host (its mission, or back to its Avenger): our main menu stays hidden.
 	if (Spike.TransferKind != 0 && Shell.Movie.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UITransfer') == none)
 	{
@@ -174,6 +176,7 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_JoinButton', m_strJoin, OnJoinClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_InviteButton', m_strInvite, OnInviteClicked);
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_ScriptText');
 	Text.SetWidth(BOX_WIDTH - 32);
 	// HOST's mode, tied to it (playtest of 2026-12-14: read as a setting of JOIN too): a line from HOST down to a frame
@@ -377,7 +380,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 {
 	local UIPanel CoopBox;
 	local UIText Text;
-	local UIButton HostButton, JoinButton, LeaveButton, CopyButton, ModeButton, NameButton;
+	local UIButton HostButton, JoinButton, LeaveButton, CopyButton, ModeButton, NameButton, Button;
 	local int Y;
 
 	CoopBox = FindBox();
@@ -395,6 +398,11 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	Text = UIText(CoopBox.GetChildByName('UR_ScriptText', false));
 	if (bInSession && GetSteamIdToShow() != "")
 	{
+		// first the Steam invite, then the script, its fallback (the id to type in JOIN)
+		Button = UIButton(CoopBox.GetChildByName('UR_InviteButton', false));
+		Button.SetPosition(16, Y);
+		Button.Show();
+		Y += 40;
 		CopyButton.SetText(m_strCopyId);
 		CopyButton.SetPosition(16, Y);
 		CopyButton.Show();
@@ -407,6 +415,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	else
 	{
 		CopyButton.Hide();
+		CoopBox.GetChildByName('UR_InviteButton', false).Hide();
 		Text.Hide();
 	}
 
@@ -654,6 +663,11 @@ function OnModeClicked(UIButton Button)
 	class'UR_Settings'.static.SetUseSteamSockets(!class'UR_Settings'.default.bUseSteamSockets);
 	class'UR_Log'.static.Add("Shell: host mode " $ (class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP"));
 	Poll();
+}
+
+function OnInviteClicked(UIButton Button)
+{
+	GetSpike().GetSteamSession().Invite();
 }
 
 function OnCopyIdClicked(UIButton Button)

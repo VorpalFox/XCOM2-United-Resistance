@@ -11,6 +11,9 @@
 //             (FindOnlineGames, the result whose owner is that account, JoinOnlineGame, GetResolvedConnectString:
 //             "steam.<game server>"), at each connection until known; it connects there (ServerFor, UR_NetSpike.Join).
 //             A game server's id typed directly is joined as typed.
+//           - Steam invites (as the game's multiplayer and the old Dragonpunk co-op mod): the host invites a friend
+//             (Invite, the Steam overlay); the friend's game, once accepted, joins the host's online session
+//             (AcceptGameInvite) and connects to the address it resolves to (OnInviteJoined), its game server's.
 //           Measured, not used: the game server's id is nowhere a mod can read it on the host (GetServerUniqueId is a
 //           placeholder, CurrentGameServerId and the session address empty); following a friend's session
 //           (JoinFriendGame) could not start; Steam knew no game server of the friend (GetFriendJoinURL); a bare lobby
@@ -31,6 +34,8 @@ var string FoundServer;   // client: the game server found for LookedUpHost ("" 
 var OnlineGameSearch Search; // client: the search running (none if none)
 var bool bJoiningSession; // client: JoinOnlineGame running
 var bool bLobbyRejoined;  // client: the host's lobby left and joined again once (see RejoinLobby)
+var bool bListeningInvites; // the accepted Steam invites come to us (ListenInvites)
+var string InviteHost;    // client: the account whose invite was accepted ("" none)
 
 //#region Host
 
@@ -55,7 +60,8 @@ function HostAdvertise()
 		}
 		Games.ClearDestroyOnlineGameCompleteDelegate(OnOldSessionDestroyed);
 	}
-	Settings = new class'OnlineGameSettings';
+	// the game's own settings class, as its multiplayer and Dragonpunk (a Steam invite carries it to the friend)
+	Settings = new class'XComOnlineGameSettingsDeathmatchUnranked';
 	Settings.bIsLanMatch = false;
 	Settings.bUsesStats = false;
 	Settings.bUsesArbitration = false;
@@ -65,7 +71,7 @@ function HostAdvertise()
 	Settings.bUsesPresence = true;
 	Settings.bAllowJoinViaPresence = true;
 	Settings.NumPublicConnections = MAX_PLAYERS;
-	Settings.NumPrivateConnections = MAX_PLAYERS;
+	Settings.NumPrivateConnections = 0;
 	Games.AddCreateOnlineGameCompleteDelegate(OnCreateComplete);
 	if (!Games.CreateOnlineGame(0, SESSION_NAME, Settings))
 	{
@@ -106,6 +112,18 @@ function HostRound()
 		class'UR_Log'.static.Add("SteamSession: game server published -> " $ Games.PublishSteamServer());
 }
 
+/// Host: the Steam overlay to invite a friend into the online session.
+function Invite()
+{
+	local OnlineSubsystem OnlineSub;
+
+	OnlineSub = class'GameEngine'.static.GetOnlineSubsystem();
+	if (OnlineSub == none || OnlineSub.PlayerInterfaceEx == none)
+		return;
+	class'UR_Log'.static.Add("SteamSession: invite overlay -> " $ OnlineSub.PlayerInterfaceEx.ShowInviteUI(0)
+		$ ", online session " $ (GameInterface().GetGameSettings(SESSION_NAME) != none ? "there" : "MISSING"));
+}
+
 /// Host, the co-op session over: its online session goes too.
 function HostStop()
 {
@@ -121,6 +139,78 @@ function HostStop()
 //#endregion
 
 //#region Client
+
+/// The accepted Steam invites come to us, not to the game's multiplayer (which would open its own lobby).
+function ListenInvites()
+{
+	local OnlineGameInterface Games;
+
+	Games = GameInterface();
+	if (bListeningInvites || Games == none)
+		return;
+	bListeningInvites = true;
+	Games.ClearGameInviteAcceptedDelegate(0, `ONLINEEVENTMGR.OnGameInviteAccepted);
+	Games.AddGameInviteAcceptedDelegate(0, OnInviteAccepted);
+}
+
+/// A Steam invite accepted: the host's online session joined, then its address (OnInviteJoined).
+function OnInviteAccepted(const out OnlineGameSearchResult InviteResult, bool bWasSuccessful)
+{
+	local OnlineGameInterface Games;
+	local UR_NetSpike Spike;
+
+	Games = GameInterface();
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	InviteHost = InviteResult.GameSettings != none
+		? OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem()).UniqueNetIdToInt64(InviteResult.GameSettings.OwningPlayerId) : "";
+	class'UR_Log'.static.Add("SteamSession: Steam invite accepted -> " $ (bWasSuccessful ? "OK" : "FAILED") $ ", host " $ InviteHost);
+	if (!bWasSuccessful || InviteHost == "" || Spike == none || Spike.bHostingServer)
+		return;
+	if (Spike.IsJoiningOrConnected())
+		Spike.LeaveSession();
+	if (Games.GetGameSettings(SESSION_NAME) != none)
+		Games.DestroyOnlineGame(SESSION_NAME);
+	Games.AddJoinOnlineGameCompleteDelegate(OnInviteJoined);
+	class'UR_SteamP2P'.static.GameInterface().AddLobbyJoinGameDelegate(OnLobbyJoinGame);
+	bJoiningSession = Games.AcceptGameInvite(0, SESSION_NAME);
+	if (!bJoiningSession)
+		bJoiningSession = Games.JoinOnlineGame(0, SESSION_NAME, InviteResult);
+	class'UR_Log'.static.Add("SteamSession: joining the inviting host's online session -> " $ (bJoiningSession ? "started" : "could not start"));
+	if (!bJoiningSession)
+	{
+		Games.ClearJoinOnlineGameCompleteDelegate(OnInviteJoined);
+		StartInviteJoin(""); // through the host's account: the search (ServerFor)
+	}
+}
+
+function OnInviteJoined(name SessionName, bool bWasSuccessful)
+{
+	local string Address;
+
+	bJoiningSession = false;
+	GameInterface().ClearJoinOnlineGameCompleteDelegate(OnInviteJoined);
+	GameInterface().GetResolvedConnectString(SESSION_NAME, Address);
+	class'UR_Log'.static.Add("SteamSession: inviting host's online session joined -> " $ (bWasSuccessful ? "OK" : "FAILED") $ ", address '" $ Address $ "'");
+	if (Left(Address, 6) ~= "steam.")
+		Address = Mid(Address, 6);
+	if (InStr(Address, ":") != INDEX_NONE)
+		Address = Left(Address, InStr(Address, ":"));
+	StartInviteJoin(Address);
+}
+
+/// The co-op join of the inviting host: to its game server if known, else through its account (ServerFor's search).
+function StartInviteJoin(string Server)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || InviteHost == "")
+		return;
+	LookedUpHost = InviteHost;
+	FoundServer = (class'UR_NetSpike'.static.IsSteamId(Server) && Server != InviteHost) ? Server : "";
+	class'UR_Log'.static.Add("SteamSession: joining the inviting host " $ InviteHost $ " -> " $ (FoundServer != "" ? "its game server " $ FoundServer : "game server unknown, through its account"));
+	Spike.StartJoin(InviteHost);
+}
 
 /// Client, the co-op session left: the host's online session joined is left too.
 function ClientStop()
