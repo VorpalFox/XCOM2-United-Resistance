@@ -64,9 +64,9 @@
 
 1. **Everyone** subscribes on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568) and enables the mod in the game's launcher. A **United Resistance** box then shows at the top right of the main menu.
 2. **Host**: with the small button under **HOST** (**DIRECT IP** or **STEAM**), choose how friends connect, then click **HOST**:
-   - **Steam** (experimental): they join with your Steam id (**COPY STEAM ID**);
+   - **Steam** (experimental): they join with your game's Steam server id, which only the mod's `SteamServerId.bat` can read: **COPY SCRIPT PATH**, paste it in the Explorer, the id is in the clipboard (it changes at each game launch);
    - **direct IP**: port 7777 must be reachable (same network, port forwarded, or a VPN such as Tailscale).
-3. **Friends**: click **JOIN** and paste the host's Steam id or IP address.
+3. **Friends**: click **JOIN** and paste the host's Steam server id or IP address.
 4. **Host**: load your campaign or start a skirmish as usual. Every mission is shared with your friends automatically.
 5. **Give soldiers to your friends**:
    - in a mission: from the pause menu, **Co-op** entry;

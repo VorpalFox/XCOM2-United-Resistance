@@ -19,6 +19,9 @@ class UR_ShellListener extends UIScreenListener;
 
 const POLL_INTERVAL = 0.5;
 const BOX_WIDTH = 400;
+const REPORT_Y = 8;            // the report button, on the top line, right
+const TITLE_Y = 32;            // the mod's name and version, under it (a gap of about a fifth of the title's size)
+const TOP_Y = 72;              // the rest, under the title
 const HOST_BUTTON_HEIGHT = 32; // (UIButton's)
 const MODE_ROW_HEIGHT = 30;   // the frame around HOST's mode (LayoutModeButton)
 const MODE_FRAME_INSET = 8;   // HOST's mode: this much narrower than HOST on each side
@@ -43,7 +46,8 @@ var localized string m_strHostFailed;    // "%ERROR"
 var localized string m_strClosed;
 var localized string m_strLeft;
 var localized string m_strSteamId;      // "%ID": the host's Steam id, to give to the players
-var localized string m_strCopyId;
+var localized string m_strCopyId;      // #108: copies the path of SteamServerId.bat (UR_SteamSession.GetScriptPath)
+var localized string m_strScriptHelp;  // #108: under LEAVE, what to do with that path
 var localized string m_strCopied;
 var localized string m_strModeIP;
 var localized string m_strModeSteam;
@@ -153,13 +157,13 @@ function CreateBox(UIShell Shell)
 	Background.SetAlpha(80);
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_ModName');
-	Text.SetPosition(16, 10);
+	Text.SetPosition(16, TITLE_Y);
 	Text.SetWidth(BOX_WIDTH - 32);
 	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(
-		Repl(m_strModName, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION), eUIState_Header, 22));
+		Repl(m_strModName, "%VERSION", class'X2DownloadableContentInfo_UnitedResistance'.const.MOD_VERSION), eUIState_Header, 26));
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_StatusText');
-	Text.SetPosition(16, 42);
+	Text.SetPosition(16, TOP_Y - 2);
 	Text.SetSize(BOX_WIDTH - 32, 120);
 
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_RosterText');
@@ -170,6 +174,8 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_JoinButton', m_strJoin, OnJoinClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_LeaveButton', m_strLeave, OnLeaveClicked);
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_CopyIdButton', m_strCopyId, OnCopyIdClicked);
+	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_ScriptText');
+	Text.SetWidth(BOX_WIDTH - 32);
 	// HOST's mode, tied to it (playtest of 2026-12-14: read as a setting of JOIN too): a line from HOST down to a frame
 	// around a small dark button, under it (LayoutModeButton)
 	Shell.Spawn(class'UIBGBox', CoopBox).InitBG('UR_ModeLink').SetOutline(false, class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR);
@@ -184,7 +190,7 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_RightsButton', m_strRights, OnRightsClicked);
 	// Bug reports: not one of the session's buttons, so smaller, in the warning colour, on the right (AlignReportButton).
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked)
-		.SetFontSize(16).SetWarning(true);
+		.SetFontSize(11).SetWarning(true);
 }
 
 /// The report button against the box's right edge, once Flash has given its width (UIButton.OnCommand "RealizeSize").
@@ -298,8 +304,6 @@ function Poll()
 	{
 		bInSession = true;
 		Status = Repl(m_strHosting, "%PORT", string(class'UR_NetSpike'.const.DEFAULT_PORT));
-		if (GetSteamIdToShow() != "")
-			Status $= "<br/>" $ Repl(m_strSteamId, "%ID", GetSteamIdToShow()); // its own short line
 	}
 	else if (JoinState == "loading")
 	{
@@ -379,12 +383,32 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	CoopBox = FindBox();
 	if (CoopBox == none)
 		return;
-	Y = 44;
+	Y = TOP_Y;
 	Text = UIText(CoopBox.GetChildByName('UR_StatusText', false));
 	Text.SetText(Status == "" ? "" : class'UIUtilities_Text'.static.GetColoredText(Status, StatusState, 20));
 	// In a session the status lines are short; out of one, a message (refusal...) may take up to three lines.
 	if (Status != "")
 		Y += (bInSession ? CountLines(Status) : Max(3, CountLines(Status))) * LINE_HEIGHT + 8;
+
+	// #108, hosting through Steam: the script giving the id to join, above the players
+	CopyButton = UIButton(CoopBox.GetChildByName('UR_CopyIdButton', false));
+	Text = UIText(CoopBox.GetChildByName('UR_ScriptText', false));
+	if (bInSession && GetSteamIdToShow() != "")
+	{
+		CopyButton.SetText(m_strCopyId);
+		CopyButton.SetPosition(16, Y);
+		CopyButton.Show();
+		Y += 36;
+		Text.SetPosition(16, Y);
+		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strScriptHelp, eUIState_Normal, 16));
+		Text.Show();
+		Y += 2 * LINE_HEIGHT;
+	}
+	else
+	{
+		CopyButton.Hide();
+		Text.Hide();
+	}
 
 	Text = UIText(CoopBox.GetChildByName('UR_RosterText', false));
 	if (Roster == "")
@@ -403,7 +427,6 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	HostButton = UIButton(CoopBox.GetChildByName('UR_HostButton', false));
 	JoinButton = UIButton(CoopBox.GetChildByName('UR_JoinButton', false));
 	LeaveButton = UIButton(CoopBox.GetChildByName('UR_LeaveButton', false));
-	CopyButton = UIButton(CoopBox.GetChildByName('UR_CopyIdButton', false));
 	ModeButton = UIButton(CoopBox.GetChildByName('UR_ModeButton', false));
 	NameButton = UIButton(CoopBox.GetChildByName('UR_NameButton', false));
 	if (bInSession)
@@ -413,23 +436,14 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 		CoopBox.GetChildByName('UR_NameText', false).Hide();
 		HostButton.Hide();
 		JoinButton.Hide();
+		// LEAVE last, under the host's rights
+		Y = ShowRights(CoopBox, GetSpike().bHostingServer, Y);
 		LeaveButton.SetPosition(16, Y);
 		LeaveButton.Show();
-		if (GetSteamIdToShow() != "")
-		{
-			CopyButton.SetText(m_strCopyId);
-			// against the box's right edge once Flash has given its width (#115: in the middle it ran over LEAVE)
-			CopyButton.SetPosition(CopyButton.Width > 0 ? BOX_WIDTH - 16 - CopyButton.Width : float(BOX_WIDTH / 2), Y);
-			CopyButton.Show();
-		}
-		else
-		{
-			CopyButton.Hide();
-		}
+		Y += 48;
 	}
 	else
 	{
-		CopyButton.Hide();
 		LeaveButton.Hide();
 		HostButton.SetPosition(16, Y);
 		HostButton.Show();
@@ -456,17 +470,22 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 			? class'UR_NetSpike'.static.GetLocalPlayerName() : m_strNoName), eUIState_Normal, 16)); // (the report button's size)
 		Text.Show();
 	}
-	Y = ShowRights(CoopBox, bInSession && GetSpike().bHostingServer, Y + 48);
-	// bug reports, always there, apart from the others
-	Y += bInSession ? 6 : -20; // (out of a session: right under our name's line, with its button)
-	CoopBox.GetChildByName('UR_ReportButton', false).SetY(Y);
+	if (!bInSession)
+		Y = ShowRights(CoopBox, false, Y + 48);
+	// bug reports, always there, apart from the others: top right, above the mod's name and version
+	CoopBox.GetChildByName('UR_ReportButton', false).SetY(REPORT_Y);
 	if (!bInSession)
 	{
+		Y -= 20; // right under our name's line
 		NameButton.SetPosition(16, Y);
 		NameButton.Show();
+		Y += 40;
+	}
+	else
+	{
+		Y += 8;
 	}
 	AlignReportButton();
-	Y += 40;
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
 }
 
@@ -620,12 +639,13 @@ function OnAddressEntered(string Text)
 	Poll();
 }
 
-/// Host: its Steam id, if the session also accepts players through Steam ("" otherwise). The joiner asks Steam for the
-/// game server it is in (#108, UR_SteamSession).
+/// Host, if the session also accepts players through Steam: the path of the script copying the id to join, its game
+/// server's (#108, UR_SteamSession) ("" otherwise).
 static function string GetSteamIdToShow()
 {
-	return (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHostingServer && class'UR_Settings'.default.bUseSteamSockets)
-		? class'UR_NetSpike'.static.GetLocalSteamId() : "";
+	return (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHostingServer && class'UR_Settings'.default.bUseSteamSockets
+		&& class'UR_NetSpike'.static.GetLocalSteamId() != "")
+		? class'UR_SteamSession'.static.GetScriptPath() : "";
 }
 
 /// Out of a session: HOST listens through the direct IP or through Steam (UR_Settings.bUseSteamSockets).
@@ -640,7 +660,7 @@ function OnCopyIdClicked(UIButton Button)
 {
 	Button.Movie.Pres.GetALocalPlayerController().CopyToClipboard(GetSteamIdToShow());
 	Button.SetText(m_strCopied);
-	class'UR_Log'.static.Add("Shell: Steam id copied to the clipboard");
+	class'UR_Log'.static.Add("Shell: script path copied to the clipboard: " $ GetSteamIdToShow());
 }
 
 function OnLeaveClicked(UIButton Button)

@@ -21,6 +21,8 @@ class UR_SteamSession extends Object;
 
 const SESSION_NAME = 'Game';
 const MAX_PLAYERS = 4;
+const SCRIPT_NAME = "SteamServerId.bat";
+const DEFAULT_BINARIES = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\XCOM 2\\XCom2-WarOfTheChosen\\Binaries\\Win64";
 const PUBLISH_ROUND = 2; // host: the UR_SteamP2P round publishing the game server (it runs a second or two after hosting)
 
 var int HostRounds;       // host: UR_SteamP2P rounds this hosting
@@ -273,6 +275,40 @@ function UseServer(string Address)
 //#endregion
 
 //#region Statics
+
+/// The path of SteamServerId.bat in the mod's folder (Workshop or local Mods), "" if not found.
+static function string GetScriptPath()
+{
+	local DownloadableContentEnumerator Mods;
+	local OnlineContent Content;
+
+	Mods = class'GameEngine'.static.GetDLCEnumerator();
+	if (Mods == none)
+		return "";
+	foreach Mods.DLCBundles(Content)
+	{
+		if (InStr(Content.Filename, "UnitedResistance") != INDEX_NONE || Content.FriendlyName == "UnitedResistance")
+			return Absolute(Repl(Content.ContentPath, "/", "\\") $ (Right(Content.ContentPath, 1) == "\\" ? "" : "\\") $ SCRIPT_NAME);
+	}
+	return "";
+}
+
+/// A path relative to the game's executable (measured: a local mod's folder, "..\..\XComGame\Mods\..."), made absolute
+/// from the default Steam install (no way to read the real one); an absolute path as it is.
+static function string Absolute(string Path)
+{
+	local string Base;
+
+	if (Left(Path, 2) != "..")
+		return Path;
+	Base = DEFAULT_BINARIES;
+	while (Left(Path, 3) == "..\\")
+	{
+		Path = Mid(Path, 3);
+		Base = Left(Base, InStr(Base, "\\", true));
+	}
+	return Base $ "\\" $ Path;
+}
 
 static function OnlineGameInterface GameInterface()
 {
