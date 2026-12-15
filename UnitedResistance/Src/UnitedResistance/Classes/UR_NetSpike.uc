@@ -319,6 +319,7 @@ function bool Host(int Port)
 		return false;
 	}
 	class'UR_Players'.static.ResetRoster();
+	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the joiners' Steam sessions accepted
 	if (`TACTICALRULES != none)
 		Say("Hosting: the players can join, this mission is shared with them as soon as they are connected");
 	return true;
@@ -344,6 +345,7 @@ function Join(string Address, int Port)
 	ClientURL.Port = Port;
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
 	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
+	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the host's Steam session accepted
 	bJoinAttemptClosed = false;
 	LastJoinTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	if (bOk)
