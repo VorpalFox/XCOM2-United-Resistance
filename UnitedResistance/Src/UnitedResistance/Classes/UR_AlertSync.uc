@@ -11,7 +11,8 @@
 //           G4, other screens of the geoscape opened by the game's functions with simple parameters (the end of the month:
 //           ADVENT operations, Chosen and faction events, resistance orders, rewards; a Chosen levelling up, a fragment
 //           recovered; a faction's popup): the host sends the class and the parameters, the client calls the same function
-//           (OpenHostScreen); their actions greyed (UR_StrategyClientListener); closed with the host's.
+//           (OpenHostScreen); their actions greyed (UR_StrategyClientListener); closed by each player, except the end of
+//           the month's resistance orders, shared: closed with the host's (#18, UR_UIStrategyPolicy).
 //---------------------------------------------------------------------------------------
 
 class UR_AlertSync extends Object;
@@ -84,6 +85,16 @@ static function HostTick(UR_NetSpike Spike)
 		Alert = UIAlert(Pres.ScreenStack.Screens[Idx]);
 		if (Alert == none || Alert.bIsRemoved || IsPersonalAlert(Alert.eAlertName))
 			continue;
+		// a unit put in a slot: the intent's notice says it to everyone, the game's window closed (playtest)
+		if (IsStaffAlert(Alert.eAlertName))
+		{
+			if (Alert.bIsInited)
+			{
+				class'UR_Log'.static.Add("AlertSync: the staff window " $ Alert.eAlertName $ " closed (the notice says it)");
+				Alert.CloseScreen();
+			}
+			continue;
+		}
 		Id = string(Alert.Name);
 		Open.AddItem(Id);
 		if (Spike.HostAlertIds.Find(Id) != INDEX_NONE)
@@ -135,11 +146,18 @@ static function bool HostScreenParams(UIScreen Screen, out int Object, out int F
 }
 
 /// A soldier's promotion (new class, rank, training done): it concerns the player who promoted it, not shared (playtest 3:
-/// each player sees its own, on its own soldiers).
+/// each player sees its own, on its own soldiers). A unit's staff info (the click on the "engineer unassigned" warning): the
+/// host's own look.
+/// The game's window after a unit is put in a slot (XComGameState_StaffSlot.FillSlot): not opened in a co-op session.
+static function bool IsStaffAlert(name AlertName)
+{
+	return AlertName == 'eAlert_StaffSlotFilled' || AlertName == 'eAlert_ClearRoomSlotFilled' || AlertName == 'eAlert_BuildSlotFilled';
+}
+
 static function bool IsPersonalAlert(name AlertName)
 {
 	return AlertName == 'eAlert_ClassEarned' || AlertName == 'eAlert_SoldierPromoted' || AlertName == 'eAlert_TrainingComplete'
-		|| AlertName == 'eAlert_PsiTrainingComplete' || AlertName == 'eAlert_PsiOperativeIntro';
+		|| AlertName == 'eAlert_PsiTrainingComplete' || AlertName == 'eAlert_PsiOperativeIntro' || AlertName == 'eAlert_StaffInfo';
 }
 
 /// The research done last (XComHQ.TechsResearched), 0 if none.
@@ -289,7 +307,8 @@ static function OnReceiveHostScreen(array<byte> Params)
 	case "UIAdventOperations": Pres.UIAdventOperations((Flags & 1) != 0, (Flags & 2) != 0); break;
 	case "UIResistanceReport_ChosenEvents": Pres.UIResistanceReport_ChosenEvents((Flags & 1) != 0); break;
 	case "UIResistanceReport_FactionEvents": Pres.UIResistanceReport_FactionEvents(); break;
-	case "UIStrategyPolicy": Pres.UIStrategyPolicy((Flags & 1) != 0, true); break;
+	case "UIStrategyPolicy":
+	case "UR_UIStrategyPolicy": Pres.UIStrategyPolicy((Flags & 1) != 0, true); break; // (#18: the host's class override)
 	case "UIRewardsRecap": Pres.UIRewardsRecap(true); break;
 	case "UIChosenLevelUp": Pres.UIChosenLevelUp(Ref); break;
 	case "UIResearchReport": if (Ref.ObjectID > 0) Pres.ResearchReportPopup(Ref, true); break;
@@ -321,6 +340,7 @@ static function UIScreen FindScreen(XComHQPresentationLayer Pres, string ScreenN
 static function OnReceiveClose(array<byte> Params)
 {
 	local UR_NetSpike Spike;
+	local UR_UIStrategyPolicy Policy;
 	local string Id, ScreenName;
 	local int Idx;
 
@@ -334,6 +354,13 @@ static function OnReceiveClose(array<byte> Params)
 	// a new window of the host opens a new one), still known as a host's window (its name kept).
 	ScreenName = Spike.ClientAlertScreenNames[Idx];
 	Spike.ClientAlertHostIds[Idx] = "";
+	// #18: the end of the month's orders, shared and blocking: closed with the host's
+	Policy = UR_UIStrategyPolicy(FindScreen(`HQPRES, ScreenName));
+	if (Policy != none && Policy.IsSharedClient())
+	{
+		Policy.HostClosed();
+		return;
+	}
 	class'UR_Log'.static.Add("AlertSync: the host closed its window, ours (" $ ScreenName $ ") stays until the player closes it");
 }
 

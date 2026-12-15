@@ -58,6 +58,10 @@ simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool b
 	// The dismissal of our own soldier: the host runs it (only its player may dismiss a soldier).
 	if (class'UR_StrategyChanges'.static.TryForwardDismiss(Context))
 		return false;
+	// #104: the game's "stop the training?" answered by the game itself (its window not taken in time): our soldier taken
+	// out of its slot by the host
+	if (class'UR_StrategyClientListener'.static.TryForwardSlotStop(Context))
+		return false;
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike != none)
 		++Spike.NumStrategyBlocked;

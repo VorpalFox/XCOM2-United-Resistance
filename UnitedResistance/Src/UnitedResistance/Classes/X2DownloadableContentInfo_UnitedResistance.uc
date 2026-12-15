@@ -8,7 +8,7 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
-const MOD_VERSION = "2.2"; // shown on the main menu (UR_ShellListener)
+const MOD_VERSION = "3.0"; // shown on the main menu (UR_ShellListener)
 
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
@@ -220,6 +220,26 @@ exec function URShare()
 exec function URClientGame(string GameClass)
 {
 	GetNetSpike().SetClientGameClass(GameClass);
+}
+
+/// (dev) Host on its Avenger: a campaign made ready to test the players' actions by hand: as the autotest does
+/// (PrepareIntentTargets) resources, a free room and one to clear, an upgrade, researches and a Shadow Chamber project to
+/// do again, the black market open (the Avenger stays where it is: the player flies there); then engineers and
+/// scientists, the researches and the power the early facilities need, a free room if none (PrepareEarlyCampaign: after,
+/// since the other undoes the last researches). Only the game in progress changes.
+exec function URTestSetup()
+{
+	local string Done;
+
+	if (`HQPRES == none || class'UIUtilities_Strategy'.static.GetXComHQ() == none || `TACTICALRULES != none)
+	{
+		class'UR_Log'.static.Add("URTestSetup: on the Avenger only");
+		return;
+	}
+	Done = class'UR_AutoTest'.static.PrepareIntentTargets(4, false);
+	Done = class'UR_AutoTest'.static.PrepareEarlyCampaign() $ "; " $ Done;
+	class'UR_Log'.static.Add("URTestSetup: " $ Done);
+	`HQPRES.NotifyBanner("URTestSetup", "", Done, "", eUIState_Good);
 }
 
 /// Client, in the shared mission: (re)start the replay mode by hand.

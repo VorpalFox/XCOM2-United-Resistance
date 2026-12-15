@@ -118,6 +118,32 @@ var int NumBondsFormed;               // host: bonds formed through UR_SoldierBo
 var int NumBondNotices;               // client: bond notices received from the host
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
+var string HostIntentRights;          // client: the host's rights per intent category (UR_Intents.ReceiveRights)
+struct UR_HeldNotice                 // client: a notice whose change is not here yet (UR_Intents.ReceiveNotice)
+{
+	var int Slot, ObjectID, ReplacedID;
+	var int Frame;                    // the host's history size once the change was made
+	var string Category, Verb, Detail;
+	var float Time;                   // RealTimeSeconds when received
+};
+var array<UR_HeldNotice> HeldNotices; // client: shown with the host's history that holds their change (playtest of 2026-12-14)
+var int PendingIntentFrame;           // client: our intent's change, the host's history size awaited (-1: its answer awaited)
+var float PendingIntentTime;          // client: RealTimeSeconds when it was sent (0: none in flight)
+var int NumIntentsSent, NumIntentsAccepted, NumIntentNotices; // client: intents sent, run by the host; notices received (UR_Intents)
+var int NumIntentsRefused, NumIntentsApplied; // client: our intents the host refused; host: intents of clients refused, run
+var string LastIntentRefusal;         // client: the reason key of the host's last refusal (automated test)
+var int LastIntentObjectID;           // host: the object of the last intent run (automated test: the last one wins)
+var int NumHostNotices;               // client: notices of the host's own actions received (automated test)
+var int NumHostNoticesSent;           // host: notices of its own actions sent (automated test)
+var array<int> CovertViewing;         // host: #17, the covert action each player's screen shows, by slot (0: none; UR_CovertActions)
+var int CovertViewSent;               // client: the covert action our screen showed last, told to the host
+var int CovertLaunchID, CovertLaunchSlot; // host: the covert action launched last, and by whom (its new soldier on a tie)
+var int CovertRewardedID;             // host: the covert action whose new soldiers were given last
+var int CovertStartedID, CovertCheckFrame; // host: the covert action seen running; the history read last (UR_CovertActions.HostTick)
+var bool bCovertRead;                 // host: the running covert action read once (none told at the start)
+var int NumCovertLeft;                // host: soldiers taken back from covert actions their players left (automated test)
+var UR_MarketShortcut MarketShortcut; // the black market in the Avenger's Command shortcuts (GetMarketShortcut)
+var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -1153,6 +1179,22 @@ const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged b
 
 /// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
 /// then UR_LoadStrategy); later changes go to the players on it as partial histories.
+/// The black market entry of the Avenger's shortcuts (created once).
+function UR_MarketShortcut GetMarketShortcut()
+{
+	if (MarketShortcut == none)
+		MarketShortcut = new class'UR_MarketShortcut';
+	return MarketShortcut;
+}
+
+/// Host: the notices of its own actions (created once).
+function UR_HostNotices GetHostNotices()
+{
+	if (HostNotices == none)
+		HostNotices = new class'UR_HostNotices';
+	return HostNotices;
+}
+
 function HostStrategyTick(float DeltaTime)
 {
 	local UR_ServerProbe Probe;
@@ -1162,6 +1204,7 @@ function HostStrategyTick(float DeltaTime)
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
 	class'UR_Latency'.static.HostTick(); // the players' latency
+	GetHostNotices().Tick(); // what the host does itself, told to the players
 	// (every frame: the actors walked only while a probe or a send may run, the counts set right by the walk, #86)
 	if (NumServerProbes > 0)
 	{
@@ -2295,6 +2338,28 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		if (GetRole() == "host")
 			class'UR_StrategyChanges'.static.OnSquadSlot(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT)
+	{
+		if (GetRole() == "host")
+			class'UR_Intents'.static.OnIntent(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_CovertActions'.const.CMD_COVERT_VIEW)
+	{
+		if (GetRole() == "host")
+			class'UR_CovertActions'.static.OnView(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT_RESULT)
+	{
+		class'UR_Intents'.static.ReceiveResult(RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT_NOTICE)
+	{
+		class'UR_Intents'.static.ReceiveNotice(RawParams);
+	}
+	else if (Command == class'UR_Intents'.const.CMD_INTENT_RIGHTS)
+	{
+		class'UR_Intents'.static.ReceiveRights(RawParams);
 	}
 	else if (Command == class'UR_HistorySender'.const.CMD_XFER_ACK)
 	{

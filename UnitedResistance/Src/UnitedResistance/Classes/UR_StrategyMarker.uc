@@ -12,6 +12,8 @@ event Tick(float DeltaTime)
 	super.Tick(DeltaTime);
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().HostStrategyTick(DeltaTime);
 	class'UR_PostMission'.static.ClientTick();
+	class'UR_Intents'.static.AgeNotices(DeltaTime);
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().GetMarketShortcut().Tick();
 }
 
 defaultproperties
