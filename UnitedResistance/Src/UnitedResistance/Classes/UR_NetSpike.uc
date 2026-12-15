@@ -260,6 +260,8 @@ var int PendingRemoteHackOption;      // host: the client's choice, if it arrive
 var int NumReshares;                  // host: number of times the mission was shared again to a reconnected client
 var bool bClientTravelCancelled;       // client: a place picked on the geoscape, its flight blocked: the map's flight mode to undo
 var int TransferKind;                  // client: on the way with the host (1 to its mission, 2 back to its Avenger): UR_UITransfer over the main menu
+var string TransferImage;              // client: the image of the mission left for (UR_UITransfer, #22; "" if not known)
+var string TransferOpName, TransferDetails, TransferSquad; // client: its operation's name, details, squad (UR_UITransfer.RecordMission)
 var int IntroSent;                     // host: the new campaign's movie the players were told about (UR_IntroSync: 0 none, 1, 2)
 var int NumTransferScreens;            // client: transfer screens shown (tests)
 var int TransferPolls;                 // client: UR_ShellListener polls (0.5 s) with the transfer screen up

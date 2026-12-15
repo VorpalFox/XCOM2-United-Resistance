@@ -149,6 +149,7 @@ simulated function DepartLikeHost()
 	local XComGameState_MissionSite MissionState;
 
 	MissionState = GetMissionState();
+	class'UR_UITransfer'.static.RecordMission(MissionState); // the transfer screen shows it, both ways (#22)
 	if (MissionState != none && !MissionState.GetMissionSource().bRequiresSkyrangerTravel)
 		`XCOMGRI.DoRemoteEvent('PreM_GoToAvengerDefense');
 	else
