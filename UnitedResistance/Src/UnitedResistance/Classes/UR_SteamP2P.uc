@@ -40,7 +40,7 @@ event Tick(float DeltaTime)
 	if (Spike.bHostingServer)
 	{
 		AcceptFriends();
-		Spike.GetSteamSession().PublishServer();
+		Spike.GetSteamSession().HostRound();
 	}
 	else
 		AcceptPeer(Spike.JoinAddress);

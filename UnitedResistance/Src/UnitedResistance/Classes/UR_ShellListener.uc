@@ -620,8 +620,8 @@ function OnAddressEntered(string Text)
 	Poll();
 }
 
-/// Host: its Steam id, if the session also accepts players through Steam ("" otherwise). The joiner finds the game
-/// server from it (#108, UR_SteamSession).
+/// Host: its Steam id, if the session also accepts players through Steam ("" otherwise). The joiner asks Steam for the
+/// game server it is in (#108, UR_SteamSession).
 static function string GetSteamIdToShow()
 {
 	return (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHostingServer && class'UR_Settings'.default.bUseSteamSockets)
