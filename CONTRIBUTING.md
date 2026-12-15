@@ -17,7 +17,7 @@ New to XCOM 2 modding? The r/xcom2mods guide [Making your first mod](https://www
 
 ## Running the game for development
 
-- **Two games on one PC**: the game refuses a second instance, so run it in a [Sandboxie-Plus](https://sandboxie-plus.com/) box. Each box has its own config, hence its own player id. Launch options: `-allowconsole -log -review -noRedscreens`.
+- **Two games on one PC**: the game refuses a second instance, so run it in a [Sandboxie-Plus](https://sandboxie-plus.com/) box. Each box has its own config, hence its own player id. Launch options: `-allowconsole -log -review -noRedscreens -noStartUpMovies`.
 - **Logs**: everything the mod does goes to the `UnitedResistance` channel of `Launch.log`, which is complete only after a normal quit. The game hides its own network logs. To see them, comment out the `Suppress=XCom_Net`, `XCom_NetDebug`, `XCom_Online`, `DevNet` and `DevOnline` lines in the `XComEngine.ini` of your `Documents\My Games\…\Config`.
 - **Console commands** (with `-allowconsole`):
   - `URHost [port]`, `URJoin "address" [port]`, `URLeave`;
@@ -63,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 
 The script's header (`tools/autotest.ps1`) describes every option, and `UR_AutoTest.uc` the steps and their checks.
 
-**The pre-release series**, `tools/autotest_all.ps1`, runs one scenario after the other (75 minutes for its 14 scenarios at version 2.1) and prints one report: each scenario's status, its counts, and its failures. It keeps, per scenario, the script's output and every game's whole `Launch.log` (`-OutDir`, a new folder in `%TEMP%` by default), and exits with 1 if anything failed. `-Only Standard,FromAvenger` runs some of them. It needs these saves in the host's `SaveData` folder (other names with `-Saves`):
+**The pre-release series**, `tools/autotest_all.ps1`, runs one scenario after the other (12 scenarios; 75 to 85 minutes for 14 up to version 3.1) and prints one report: each scenario's status, its counts, and its failures. It keeps, per scenario, the script's output and every game's whole `Launch.log` (`-OutDir`, a new folder in `%TEMP%` by default), and exits with 1 if anything failed. `-Only Standard,FromAvenger` runs some of them. Standard and FromAvenger run only with `-Only`: player 2 already plays their whole scenario in FourPlayers and ContentDiff, and in AvengerThreePlayers. `-Area Tactical` (the missions and the way to and from them) or `-Area Strategy` (the Avenger and the way to and from a mission) runs only the scenarios of one part of the game, to check a change that touches only that part; before a release, the whole series. It needs these saves in the host's `SaveData` folder (other names with `-Saves`):
 
 | Save | Scenarios |
 |---|---|
