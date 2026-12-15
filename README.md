@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-3.0-blue" alt="Version 3.0">
+  <img src="https://img.shields.io/badge/version-3.1-blue" alt="Version 3.1">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -21,7 +21,7 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-> 🎉 **Version 3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets. **Version 2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list). **Version 2.1**: a lighter Avenger and mission for the players. **Version 2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them. Found a bug? There is a button for that in the game.
+> 🎉 **Version 3.1**: polish from the playtests (take back End turn, clearer refusals naming the action and the soldier's player, players' colours on shared slots and selected rows, each player's own to-do notices, a class cinematic seen once per campaign, a richer transfer screen). **Version 3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets. **Version 2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list). **Version 2.1**: a lighter Avenger and mission for the players. **Version 2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them. Found a bug? There is a button for that in the game.
 
 ## ⚔️ What you get
 
