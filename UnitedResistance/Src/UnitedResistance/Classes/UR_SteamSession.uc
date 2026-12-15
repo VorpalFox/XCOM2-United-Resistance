@@ -18,7 +18,7 @@ class UR_SteamSession extends Object;
 const SESSION_NAME = 'Game';
 const MAX_PLAYERS = 4;
 
-var string FollowedId;   // client: the host's Steam id being followed ("" if none)
+var string FollowedId;   // client: the host's Steam id being followed ("" if none, or the last try failed: tried again)
 
 //#region Host
 
@@ -79,7 +79,8 @@ function HostStop()
 
 //#region Client
 
-/// Client, joining a Steam id: follows that friend's online session (once per join).
+/// Client, joining a Steam id: follows that friend's online session (at each connection until it works: measured,
+/// right after leaving our own hosted session JoinFriendGame could not start).
 function Follow(string SteamId)
 {
 	local OnlineSubsystemSteamworks Steam;
@@ -96,8 +97,15 @@ function Follow(string SteamId)
 		GameInterface().DestroyOnlineGame(SESSION_NAME);
 	Steam.AddJoinFriendGameCompleteDelegate(OnFollowComplete);
 	GameInterface().AddJoinOnlineGameCompleteDelegate(OnJoinSessionComplete);
-	class'UR_Log'.static.Add("SteamSession: following the host's online session (" $ SteamId $ ") -> "
-		$ (Steam.JoinFriendGame(0, HostId) ? "started" : "could not start"));
+	if (Steam.JoinFriendGame(0, HostId))
+	{
+		class'UR_Log'.static.Add("SteamSession: following the host's online session (" $ SteamId $ ")");
+		return;
+	}
+	FollowedId = "";
+	Steam.ClearJoinFriendGameCompleteDelegate(OnFollowComplete);
+	GameInterface().ClearJoinOnlineGameCompleteDelegate(OnJoinSessionComplete);
+	class'UR_Log'.static.Add("SteamSession: following the host's online session (" $ SteamId $ ") could not start (is the host in a Steam session? tried again at the next connection)");
 }
 
 function OnFollowComplete(bool bWasSuccessful)
@@ -106,6 +114,8 @@ function OnFollowComplete(bool bWasSuccessful)
 	class'UR_Log'.static.Add("SteamSession: the host's online session " $ (bWasSuccessful ? "found" : "NOT found (not hosting through Steam, or not a friend)"));
 	if (bWasSuccessful)
 		ReadAddress();
+	else
+		FollowedId = ""; // tried again at the next connection
 }
 
 function OnJoinSessionComplete(name SessionName, bool bWasSuccessful)
