@@ -210,6 +210,7 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `UR_Actions`, `UR_UIHackingScreen`, `UR_AbilityRules` | Client actions: network format, checks and execution on the host, hacking. |
 | `UR_Ownership`, `UR_TacticalController`, `UR_UIUnitFlag`, `UR_UICoopScreen` | Who plays which soldier: the table, the stored owner, the selection rules, the flags, the Co-op screen of the pause menu. |
 | `UR_TurnSync`, `UR_TurnStatusListener` | Simultaneous XCOM turn. |
+| `UR_SharedKills`, `X2EventListener_UnitedResistance` | Co-op extras (README): the host splits half a kill between the soldiers of the other players who damaged an enemy during the turn it died (`AssistKillShare`, `XComGame.ini`); the fractions are kept on the soldier until they make a whole kill. |
 | `UR_ShellListener`, `UR_HostTacticalListener`, `UR_PauseMenuListener`, `UR_UIWaitPlayers`, `UR_UITransfer` | Menus: the co-op box, automatic sharing, the pause menu's Co-op entry, waiting for the players, the transfer screen. |
 | `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | Host back on the Avenger: the end of the shared mission, and the server check. |
 | `UR_HQGame` and section 4 | The shared Avenger. |

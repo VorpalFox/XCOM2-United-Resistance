@@ -85,6 +85,10 @@
 
 </details>
 
+## ✨ Co-op extras
+
+- 🤝 **Shared kills**: you damaged an enemy this turn and a friend's soldier finished it off? Your soldier gets half a kill toward their promotion, split if several of your friends' soldiers helped. The killer keeps the kill.
+
 ## 🐞 Found a bug?
 
 Click **REPORT A BUG**, in the main menu box or in the pause menu's **Co-op** screen. Write a line if you like, then confirm. Still in the game where it happened? Tick the box: the report then carries this game's state, so we can reopen it, and a picture of the game's scene. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
