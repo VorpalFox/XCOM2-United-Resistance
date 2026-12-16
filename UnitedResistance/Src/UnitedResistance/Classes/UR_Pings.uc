@@ -1,6 +1,6 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_Pings.uc
-//  PURPOSE: Co-op extra (#25): Alt + left click in a mission marks the tile under the cursor (or the unit on it) for
+//  PURPOSE: #25: Alt (or the key chosen in the Co-op screen: UR_Settings.PingKey) + left click in a mission marks the tile under the cursor (or the unit on it) for
 //           every player, a few seconds, with the sender's name in its colour and a short sound. Without voice chat:
 //           "flank here", "shoot this one".
 //           The click comes from the controllers (UR_TacticalController on the host, UR_MPTacticalController on a
@@ -18,8 +18,13 @@ const CMD_PING_SHOW = "UR_PingShow";       // H -> C (all): int sender's slot, i
 const COOLDOWN = 2.0;       // seconds between two pings of a player
 const DISPLAY_TIME = 5.0;   // seconds a ping stays on screen
 const PING_SOUND = "TacticalUI_Tutorial_Popup";
+const KEY_OFF = "Off";
 
-var localized string m_strPing; // the marker's text, %NAME the player's
+var array<string> KEYS;            // the keys one may hold to ping (the first: the default), and Off
+
+var localized string m_strPing;    // the marker's text, %NAME the player's
+var localized string m_strPingKey; // the Co-op screen's button, %KEY: Alt, Ctrl, Shift
+var localized string m_strPingOff; // the same, pings off
 
 //---------------------------------------------------------------------------------------
 // The click (both sides)
@@ -36,7 +41,7 @@ static function bool TryPingAtCursor(XComTacticalController PC)
 	local int UnitID;
 	local float Now;
 
-	if (!IsAltDown(PC) || !class'UR_Session'.static.IsCoopSessionActive() || XComPresentationLayer(PC.Pres) == none)
+	if (!IsPingKeyDown(PC) || !class'UR_Session'.static.IsCoopSessionActive() || XComPresentationLayer(PC.Pres) == none)
 		return false;
 	HUD = XComHUD(PC.myHUD);
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
@@ -58,10 +63,40 @@ static function bool TryPingAtCursor(XComTacticalController PC)
 	return true;
 }
 
-static function bool IsAltDown(XComTacticalController PC)
+/// The ping's key (UR_Settings.PingKey) held, left or right one; never with Off.
+static function bool IsPingKeyDown(XComTacticalController PC)
 {
-	return PC.PlayerInput != none
-		&& (PC.PlayerInput.PressedKeys.Find('LeftAlt') != INDEX_NONE || PC.PlayerInput.PressedKeys.Find('RightAlt') != INDEX_NONE);
+	local string Key;
+
+	Key = GetPingKey();
+	if (PC.PlayerInput == none || Key == KEY_OFF)
+		return false;
+	if (Key == "Ctrl")
+		Key = "Control"; // (the engine's names: LeftControl, RightControl)
+	return PC.PlayerInput.PressedKeys.Find(name("Left" $ Key)) != INDEX_NONE || PC.PlayerInput.PressedKeys.Find(name("Right" $ Key)) != INDEX_NONE;
+}
+
+/// Alt, Ctrl, Shift or Off (KEYS), Alt by default.
+static function string GetPingKey()
+{
+	return default.KEYS.Find(class'UR_Settings'.default.PingKey) != INDEX_NONE ? class'UR_Settings'.default.PingKey : default.KEYS[0];
+}
+
+/// The next choice, saved (the Co-op screen's button).
+static function string CyclePingKey()
+{
+	local string Key;
+
+	Key = default.KEYS[(default.KEYS.Find(GetPingKey()) + 1) % default.KEYS.Length];
+	class'UR_Settings'.static.SetPingKey(Key);
+	class'UR_Log'.static.Add("Pings: key now " $ Key);
+	return Key;
+}
+
+/// The Co-op screen's button: "Ping: Alt + left click", "Ping: off".
+static function string KeyLabel()
+{
+	return GetPingKey() == KEY_OFF ? default.m_strPingOff : Repl(default.m_strPingKey, "%KEY", GetPingKey());
 }
 
 //---------------------------------------------------------------------------------------
@@ -168,4 +203,12 @@ static function int ReadPlace(out array<byte> Params, out vector Location)
 	Location.Y = class'UR_Players'.static.GetInt(Params);
 	Location.Z = class'UR_Players'.static.GetInt(Params);
 	return UnitID;
+}
+
+defaultproperties
+{
+	KEYS(0) = "Alt"
+	KEYS(1) = "Ctrl"
+	KEYS(2) = "Shift"
+	KEYS(3) = "Off"
 }

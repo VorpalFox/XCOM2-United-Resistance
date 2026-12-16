@@ -4,6 +4,7 @@
 //           in the session, and which player controls which soldier. On the host, a click on a soldier gives it to
 //           the next player (host, player 2, player 3... back to the host, UR_Ownership.CycleOwner): the players
 //           learn it at once. On a client, the same lists, read only.
+//           In a mission, under the soldiers: the key held with a left click to ping (UR_Pings, every player its own).
 //           Every soldier is the host's when a mission is shared (UR_Ownership.FinalizeAtShare).
 //           Rebuilt when what it shows changes (players arriving, leaving, soldiers given).
 //---------------------------------------------------------------------------------------
@@ -14,6 +15,7 @@ const PANEL_WIDTH = 640;
 const ROW_HEIGHT = 34;
 const NAME_WIDTH = 320;
 const POLL_INTERVAL = 0.5;
+const PING_ROW_HEIGHT = 44; // the ping key's button, in a mission
 
 var localized string m_strTitle;
 var localized string m_strPlayers;
@@ -125,7 +127,7 @@ function Rebuild()
 		if (Spike.PlayerStates[Idx] != class'UR_Players'.const.STATE_EMPTY)
 			++NumPlayers;
 	}
-	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60;
+	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + (IsPlanning() ? 0 : PING_ROW_HEIGHT);
 
 	Panel = Spawn(class'UIPanel', self).InitPanel('UR_CoopPanel');
 	Panel.AnchorCenter();
@@ -179,6 +181,13 @@ function Rebuild()
 		Text.SetText(OwnerText(Units[Idx].ObjectID));
 	}
 
+	// The ping's key (#25), in a mission: each click the next one (Alt, Ctrl, Shift, off), kept in the player's config
+	if (!IsPlanning())
+	{
+		Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopPingKey', class'UR_Pings'.static.KeyLabel(), OnPingKeyClicked);
+		Button.SetPosition(20, RowY + Units.Length * ROW_HEIGHT + 12);
+	}
+
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
 	Button.SetPosition(20, PanelHeight - 48);
 	// Same style as on the main menu (UR_ShellListener.CreateBox): smaller, warning colour, against the right edge.
@@ -225,6 +234,12 @@ function OnSoldierClicked(UIButton Button)
 	if (Text != none)
 		Text.SetText(OwnerText(UnitID));
 	LastSignature = ComputeSignature();
+}
+
+function OnPingKeyClicked(UIButton Button)
+{
+	class'UR_Pings'.static.CyclePingKey();
+	Button.SetText(class'UR_Pings'.static.KeyLabel());
 }
 
 function OnReportClicked(UIButton Button)
