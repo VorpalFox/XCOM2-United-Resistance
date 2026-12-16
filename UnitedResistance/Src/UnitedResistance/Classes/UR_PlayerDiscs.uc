@@ -52,6 +52,7 @@ function UpdateDiscs()
 {
 	local XComGameState_Unit UnitState;
 	local XComTacticalController PC;
+	local UR_Disc Disc;
 	local bool bOn;
 	local int Idx;
 
@@ -69,7 +70,11 @@ function UpdateDiscs()
 	}
 	// 2) Each disc: shown or not, its colour, its place
 	for (Idx = 0; Idx < Discs.Length; ++Idx)
-		UpdateDisc(Discs[Idx], bOn, PC);
+	{
+		Disc = Discs[Idx]; // (a dynamic array's element can't be an out parameter)
+		UpdateDisc(Disc, bOn, PC);
+		Discs[Idx] = Disc;
+	}
 }
 
 function AddDisc(int UnitID, XGUnit Unit)
