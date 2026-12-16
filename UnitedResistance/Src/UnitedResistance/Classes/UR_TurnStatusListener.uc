@@ -5,6 +5,7 @@
 //           Hidden when nobody is ready. Host and clients (UR_TurnSync: EndTurnReadySlots, copied to the
 //           clients with UR_TurnStatus; states of the players from the roster).
 //           On the host, it also polls UR_TurnSync.HostPoll (turn ended without the button).
+//           It also spawns the map's UR_EmitterPoolSweeper (#92).
 //  NOTE:    no reference to the HUD or its panels is kept (listeners live for the whole game, see
 //           UR_ShellListener): the HUD is looked up each time; LastText is a plain string.
 //---------------------------------------------------------------------------------------
@@ -33,6 +34,7 @@ event OnInit(UIScreen Screen)
 	LastText = "";
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
 	AddSkyrangerButton(UITacticalHUD(Screen));
+	class'UR_EmitterPoolSweeper'.static.SpawnIfNeeded(Screen); // #92: the projectiles' effects back to the pool
 	// (audit: what the game's network tests see in a session)
 	class'UR_Log'.static.Add("Audit: tactical HUD, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
 		$ ", single player game " $ `XENGINE.IsSinglePlayerGame());
