@@ -87,6 +87,8 @@
 
 ## ✨ Co-op extras
 
+- 📍 **Pings**: **Alt + left click** in a mission marks the spot or the unit under your cursor for everyone, for a few seconds, with your name in your colour. Handy to say "flank here" or "shoot this one" without voice chat.
+
 - 🤝 **Shared kills**: you damaged an enemy this turn and a friend's soldier finished it off? Your soldier gets half a kill toward their promotion, split if several of your friends' soldiers helped. The killer keeps the kill.
 
 ## 🐞 Found a bug?

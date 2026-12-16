@@ -250,6 +250,8 @@ var int StallGoalFrames;              // client: frames the host had sent while 
 var float StallSince;                 // client: RealTimeSeconds since we are behind them
 var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
 var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
+var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)
+var array<float> PlayerPingSent;      // host: RealTimeSeconds of each slot's last ping sent to everybody (UR_Pings)
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -2270,6 +2272,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER)
 	{
 		class'UR_Latency'.static.OnAnswer(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Pings'.const.CMD_PING_REQUEST)
+	{
+		class'UR_Pings'.static.OnRequest(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Pings'.const.CMD_PING_SHOW)
+	{
+		class'UR_Pings'.static.OnShow(RawParams);
 	}
 	else if (Command == CMD_HISTORY_BASE)
 	{
