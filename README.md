@@ -58,6 +58,14 @@
     <td align="center"><i>The squad leaves when every player is ready</i></td>
     <td align="center"><i>In a mission: the players, and who commands each soldier</i></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="media/screenshot_mission_allyping.png" alt="Pings in a mission, in each player's colour"></td>
+    <td width="50%"><img src="media/screenshot_mission_allyloading.png" alt="Friends joining a mission in progress"></td>
+  </tr>
+  <tr>
+    <td align="center"><i>Alt + click: point at a place or an enemy for everyone</i></td>
+    <td align="center"><i>Friends join a mission in progress</i></td>
+  </tr>
 </table>
 
 ## 🎮 How to play
