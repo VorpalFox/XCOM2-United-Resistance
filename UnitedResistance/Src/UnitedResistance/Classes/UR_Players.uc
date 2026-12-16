@@ -398,9 +398,11 @@ static function UpdatePresence()
 		{
 			PlayerState = Spike.PlayerStates[Slot];
 			// a player loading the map or coming back from the mission is checked by its own delay; a player whose
-			// state changed since the call (joined again meanwhile: the call went to its old connection) is there
+			// state changed since the call (joined again meanwhile: the call went to its old connection, or reached
+			// it before our welcome) is there. Same time included: the hello of a player back from the mission came
+			// in the frame of the call, right after a map load (playtest 3.3: player 4 removed, stuck on its menu).
 			if (Spike.RollCallAnswers.Find(Slot) != INDEX_NONE || PlayerState == STATE_LOADING || PlayerState == STATE_EMPTY || PlayerState == STATE_AWAY
-				|| PlayerState == STATE_ENDING || PlayerState == STATE_AVENGER || Spike.PlayerStateTimes[Slot] > Spike.RollCallStart)
+				|| PlayerState == STATE_ENDING || PlayerState == STATE_AVENGER || Spike.PlayerStateTimes[Slot] >= Spike.RollCallStart)
 				continue;
 			if (PlayerState == STATE_LOBBY || `TACTICALRULES == none)
 			{
