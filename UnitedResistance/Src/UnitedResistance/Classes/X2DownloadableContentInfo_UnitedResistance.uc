@@ -8,7 +8,7 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
-const MOD_VERSION = "3.3 beta 6"; // shown on the main menu (UR_ShellListener)
+const MOD_VERSION = "3.3 beta 7"; // shown on the main menu (UR_ShellListener)
 
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config

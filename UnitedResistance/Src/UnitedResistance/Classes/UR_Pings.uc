@@ -19,12 +19,14 @@ const COOLDOWN = 2.0;       // seconds between two pings of a player
 const DISPLAY_TIME = 5.0;   // seconds a ping stays on screen
 const PING_SOUND = "TacticalUI_Tutorial_Popup";
 const KEY_OFF = "Off";
+const DEFAULT_KEY = "Alt";
 
-var array<string> KEYS;            // the keys one may hold to ping (the first: the default), and Off
+var array<string> SIDED_KEYS;        // the keys saved without their side (LeftAlt, RightAlt: Alt)
 
-var localized string m_strPing;    // the marker's text, %NAME the player's
-var localized string m_strPingKey; // the Co-op screen's button, %KEY: Alt, Ctrl, Shift
-var localized string m_strPingOff; // the same, pings off
+var localized string m_strPing;      // the marker's text, %NAME the player's
+var localized string m_strPingKey;   // the Co-op screen's button, %KEY: Alt, Ctrl, Shift, G...
+var localized string m_strPingOff;   // the same, pings off
+var localized string m_strPingPress; // the same, waiting for a key
 
 //---------------------------------------------------------------------------------------
 // The click (both sides)
@@ -63,7 +65,8 @@ static function bool TryPingAtCursor(XComTacticalController PC)
 	return true;
 }
 
-/// The ping's key (UR_Settings.PingKey) held, left or right one; never with Off.
+/// The ping's key (UR_Settings.PingKey) held: Alt, Ctrl, Shift the left or right one, else the engine's key name
+/// (G, SpaceBar...); never with Off.
 static function bool IsPingKeyDown(XComTacticalController PC)
 {
 	local string Key;
@@ -71,26 +74,53 @@ static function bool IsPingKeyDown(XComTacticalController PC)
 	Key = GetPingKey();
 	if (PC.PlayerInput == none || Key == KEY_OFF)
 		return false;
+	if (default.SIDED_KEYS.Find(Key) == INDEX_NONE)
+		return PC.PlayerInput.PressedKeys.Find(name(Key)) != INDEX_NONE;
 	if (Key == "Ctrl")
 		Key = "Control"; // (the engine's names: LeftControl, RightControl)
 	return PC.PlayerInput.PressedKeys.Find(name("Left" $ Key)) != INDEX_NONE || PC.PlayerInput.PressedKeys.Find(name("Right" $ Key)) != INDEX_NONE;
 }
 
-/// Alt, Ctrl, Shift or Off (KEYS), Alt by default.
+/// The saved key, Alt by default (nothing saved yet).
 static function string GetPingKey()
 {
-	return default.KEYS.Find(class'UR_Settings'.default.PingKey) != INDEX_NONE ? class'UR_Settings'.default.PingKey : default.KEYS[0];
+	return class'UR_Settings'.default.PingKey != "" ? class'UR_Settings'.default.PingKey : DEFAULT_KEY;
 }
 
-/// The next choice, saved (the Co-op screen's button).
-static function string CyclePingKey()
+/// The Co-op screen's capture: the first key released after a click on its button becomes the ping's key (true);
+/// Backspace or Delete turn the pings off. Refused (false): Escape (the caller cancels, IsCancelKey), the mouse, a gamepad.
+static function bool TrySetPingKey(name EngineKey)
 {
 	local string Key;
 
-	Key = default.KEYS[(default.KEYS.Find(GetPingKey()) + 1) % default.KEYS.Length];
+	if (!IsBindable(EngineKey))
+		return false;
+	Key = string(EngineKey);
+	if (Key == "BackSpace" || Key == "Delete")
+		Key = KEY_OFF;
+	else if (Key == "LeftAlt" || Key == "RightAlt")
+		Key = "Alt";
+	else if (Key == "LeftControl" || Key == "RightControl")
+		Key = "Ctrl";
+	else if (Key == "LeftShift" || Key == "RightShift")
+		Key = "Shift";
 	class'UR_Settings'.static.SetPingKey(Key);
 	class'UR_Log'.static.Add("Pings: key now " $ Key);
-	return Key;
+	return true;
+}
+
+static function bool IsCancelKey(name EngineKey)
+{
+	return EngineKey == 'Escape';
+}
+
+/// Not the mouse (the click itself, the wheel, the camera), not a gamepad, not F11/F12 (as the game's key bindings).
+static function bool IsBindable(name EngineKey)
+{
+	local string Key;
+
+	Key = string(EngineKey);
+	return !IsCancelKey(EngineKey) && InStr(Key, "Mouse") == INDEX_NONE && Left(Key, 4) != "Xbox" && Key != "F11" && Key != "F12";
 }
 
 /// The Co-op screen's button: "Ping: Alt + left click", "Ping: off".
@@ -207,8 +237,7 @@ static function int ReadPlace(out array<byte> Params, out vector Location)
 
 defaultproperties
 {
-	KEYS(0) = "Alt"
-	KEYS(1) = "Ctrl"
-	KEYS(2) = "Shift"
-	KEYS(3) = "Off"
+	SIDED_KEYS(0) = "Alt"
+	SIDED_KEYS(1) = "Ctrl"
+	SIDED_KEYS(2) = "Shift"
 }
