@@ -10,6 +10,8 @@
 //           The measure also carries the frames the host sent in the shared mission (UR_HostSync): a synchronized
 //           client that stays behind them for STALL_DELAY joins the host again (#116, #118: the frames sent to it
 //           were lost, its replay waits for them forever while the host goes on).
+//           A synchronized client that gets no measure for SILENCE_DELAY joins again too: the host closed its
+//           connection (an overflow while it loaded the map, playtest 3.3) and the game did not tell this side.
 //---------------------------------------------------------------------------------------
 
 class UR_Latency extends Object;
@@ -19,6 +21,7 @@ const STALE_DELAY = 8.0;   // seconds without an answer before a player's value 
 const KEPT_SENDS = 16;     // the last measures' send times kept (a late answer still counts)
 const UNKNOWN = -1;
 const STALL_DELAY = 20.0;  // seconds a synchronized client may stay behind the frames sent before it joins again
+const SILENCE_DELAY = 30.0; // seconds a synchronized client may go without a measure before it joins again
 
 const CMD_LATENCY = "UR_Latency";              // H -> C (all): int measure id, int count, then int ms per slot (UNKNOWN: none),
                                                //   int frames sent in the shared mission (0: none)
@@ -139,6 +142,7 @@ static function OnMeasure(array<byte> Params)
 	if (Spike.LocalSlot > class'UR_Players'.const.HOST_SLOT)
 		class'UR_Players'.static.SendToHost(CMD_LATENCY_ANSWER, Answer);
 	Count = class'UR_Players'.static.GetInt(Params);
+	Spike.LastMeasureTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	Spike.PlayerPings.Length = Count;
 	for (Slot = 0; Slot < Count; ++Slot)
 		Spike.PlayerPings[Slot] = class'UR_Players'.static.GetInt(Params);
@@ -176,6 +180,29 @@ static function CheckStall(UR_NetSpike Spike, int HostFrames)
 	class'UR_Log'.static.Add("Latency: still " $ OurFrames $ " frames, the host had sent " $ Spike.StallGoalFrames
 		$ " " $ int(Now - Spike.StallSince) $ " s ago (now " $ HostFrames $ "): frames lost, joining again");
 	Spike.StallGoalFrames = 0;
+	Spike.RejoinStalled();
+}
+
+/// Client, regularly in a mission (UR_TurnStatusListener): no measure from the host for SILENCE_DELAY while synchronized?
+/// Its side of the connection is gone: join again (UR_NetSpike.RejoinStalled). The wait starts once synchronized.
+static function CheckHostSilence()
+{
+	local UR_NetSpike Spike;
+	local float Now;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || class'UR_NetSpike'.static.GetRole() != "client")
+		return;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (!IsSynchronized(Spike) || Now < Spike.LastMeasureTime) // (a new map: its clock restarts)
+	{
+		Spike.LastMeasureTime = Now;
+		return;
+	}
+	if (Now - Spike.LastMeasureTime < SILENCE_DELAY)
+		return;
+	class'UR_Log'.static.Add("Latency: no measure from the host for " $ int(Now - Spike.LastMeasureTime) $ " s: connection lost, joining again");
+	Spike.LastMeasureTime = Now;
 	Spike.RejoinStalled();
 }
 

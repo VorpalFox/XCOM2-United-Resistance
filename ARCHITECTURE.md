@@ -70,7 +70,7 @@ The co-op session is not tied to a mission. The players join it on the main menu
 - no player is loading: frames sent during a load would be lost;
 - the previous send has been acknowledged (`HistoryReceived`, sent by the game's multiplayer ruleset).
 
-An acknowledgement missing after 10 s no longer blocks the host: it sends the next frames, and the player who lost frames rejoins by itself. Each latency measure (`UR_Latency`) also carries the number of frames the host has sent. If a synchronized client is still behind that number 20 s later, it takes the lost-connection path: it goes back to the main menu, joins the host again, and the host shares the mission again with the full history. During a load or a paced transfer, the host sends no number, so a client behind for those reasons is not sent back. The host's log lists every connection when an acknowledgement is missing, and whenever there are more connections than connected players.
+An acknowledgement missing after 10 s no longer blocks the host: it sends the next frames, and the player who lost frames rejoins by itself. Each latency measure (`UR_Latency`) also carries the number of frames the host has sent. If a synchronized client is still behind that number 20 s later, it takes the lost-connection path: it goes back to the main menu, joins the host again, and the host shares the mission again with the full history. During a load or a paced transfer, the host sends no number, so a client behind for those reasons is not sent back. A synchronized client that gets no measure at all for 30 s takes the same path: the host closed its connection, and the game does not tell the client. The host's log lists every connection when an acknowledgement is missing, and whenever there are more connections than connected players.
 
 Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue little by little:
 
@@ -79,7 +79,9 @@ Big histories go out through `UR_HistorySender`. The game puts all the pieces of
 - the host keeps at most `AckWindow` pieces (128, about 78 KB) given and not yet acknowledged, by the slowest client. The transfer goes as fast as the link allows;
 - beyond the window, the pieces go on at 300 KB/s, the pace of version 1, up to 240 unacknowledged: slow acknowledgements never make a transfer slower than version 1;
 - one transfer at a time: the next starts once every client has the previous one;
-- without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1.
+- without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1;
+- a client loading a map reads nothing: a history sent to every connection would overflow its connection, which the game then closes. So the host shares the mission with newcomers only once nobody is loading;
+- one lost piece and the game drops all the next ones: the transfer never ends. A client on the main menu whose mission stops arriving for 30 s joins the host again, on a new connection.
 
 The window and a ceiling are set in `Config/XComGame.ini` (`[UnitedResistance.UR_HistorySender]`).
 

@@ -5,7 +5,8 @@
 //           Hidden when nobody is ready. Host and clients (UR_TurnSync: EndTurnReadySlots, copied to the
 //           clients with UR_TurnStatus; states of the players from the roster).
 //           On the host, it also polls UR_TurnSync.HostPoll (turn ended without the button).
-//           It also spawns the map's UR_EmitterPoolSweeper (#92) and UR_PlayerDiscs (#119).
+//           It also spawns the map's UR_EmitterPoolSweeper (#92) and UR_PlayerDiscs (#119), and on a client checks
+//           that the host still sends its measures (UR_Latency.CheckHostSilence).
 //  NOTE:    no reference to the HUD or its panels is kept (listeners live for the whole game, see
 //           UR_ShellListener): the HUD is looked up each time; LastText is a plain string.
 //---------------------------------------------------------------------------------------
@@ -69,6 +70,7 @@ function Poll()
 		class'UR_TurnSync'.static.HostPoll();
 	if (class'UR_Session'.static.IsCoopSessionActive())
 		class'UR_BugReport'.static.MarkSharedGame("mission"); // (bug reports: still set at launch = stopped in the middle)
+	class'UR_Latency'.static.CheckHostSilence(); // a client whose connection the host closed (playtest 3.3)
 	Text = class'UR_Session'.static.IsCoopSessionActive() ? GetText(Spike) : "";
 	if (Text == LastText)
 		return;

@@ -65,6 +65,7 @@ var string MyPlannedSoldiers;         // client: names of the soldiers planned f
 // (HostAutoShare); at the first share of a mission it waits for the players to load (bWaitForPlayers, UR_UIWaitPlayers).
 var bool bWaitForPlayers;             // host: the wait screen should be shown until nobody is loading
 var float AutoShareElapsed;           // host: seconds a player has been waiting for the mission
+var bool bShareWaitLogged;            // host: "a player is still loading" logged for the share waiting (HostAutoShare)
 var int NumLateJoins;                 // host: players who got the mission while it was already shared (automated test)
 var bool bMissionEnded;               // client: the host left the shared mission (UR_MissionEnd), back to the main menu
 var int HostPort;                     // host: port of the session (RestartServer)
@@ -249,6 +250,8 @@ var float LatencySendTimes[16];       // host: the last measures' send times, by
 var int StallGoalFrames;              // client: frames the host had sent while we were behind (0: not behind; UR_Latency.CheckStall)
 var float StallSince;                 // client: RealTimeSeconds since we are behind them
 var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
+var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
+var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
 var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
 var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)
 var array<float> PlayerPingSent;      // host: RealTimeSeconds of each slot's last ping sent to everybody (UR_Pings)
@@ -1037,6 +1040,17 @@ function HostAutoShare(float DeltaTime)
 		AutoShareElapsed = 0;
 		return;
 	}
+	// A player still loading the mission reads nothing from the network: the history sent to everybody would
+	// overflow its connection, which the game then closes (playtest 3.3: two players joining one after the other).
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0)
+	{
+		if (!bShareWaitLogged)
+			class'UR_Log'.static.Add("Share: waiting, a player is still loading the mission");
+		bShareWaitLogged = true;
+		AutoShareElapsed = 0;
+		return;
+	}
+	bShareWaitLogged = false;
 	AutoShareElapsed += DeltaTime;
 	if (AutoShareElapsed < AUTO_SHARE_DELAY || Rules.BuildingLatentGameState || Rules.GetStateName() != 'TurnPhase_UnitActions'
 		|| (class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && !IsHostReadingHelp()))
@@ -1835,6 +1849,22 @@ function RejoinStalled()
 	TransferKind = 2;
 	Say("Out of sync with the host: back to the main menu to join again");
 	UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
+}
+
+/// Client on the main menu, waiting for the mission's history (UR_HistoryReceiver.Tick): its transfer stopped. One
+/// lost piece and the game drops every next one, the transfer never ends (playtest 3.3): join the host again, it shares
+/// the mission again with a new connection.
+function RejoinLostHistory()
+{
+	if (GetRole() == "host" || bIsSharedMissionClient || !bLoadMissionRequested || bHistoryReceived)
+		return;
+	++NumLostHistoryRejoins;
+	LogStatus();
+	Say("The mission did not arrive: joining the host again");
+	bLoadMissionRequested = false;
+	LocalSlot = -1;
+	Leave();
+	JoinHostAgain();
 }
 
 /// Client: UR_MissionEnd, the host left the shared mission (main menu, another mission): back to the main menu,
