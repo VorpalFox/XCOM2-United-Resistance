@@ -8961,6 +8961,8 @@ function bool LoadThroughScreen()
 		for (Idx = 0; Idx < Screen.GetNumSaves() && Screen.GetSaveID(Idx) != SaveID; ++Idx) {}
 		if (!Check(Idx < Screen.GetNumSaves(), "load screen: '" $ SaveFile $ "' listed (" $ Screen.GetNumSaves() $ " saves)"))
 		{
+			for (Idx = 0; Idx < Screen.GetNumSaves(); ++Idx)
+				Info("load screen: listed '" $ Screen.m_arrSaveGames[Idx].Filename $ "'");
 			LoadScreenStep = 0;
 			Finish();
 			return false;
