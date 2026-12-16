@@ -99,6 +99,29 @@ function OnHistoryAcknowledged()
 	}
 }
 
+/// More connections than connected players (#116: two for one player after a mission, the frames sent then were
+/// lost): logged with each connection's state, once per change, to find where the extra one comes from.
+function CheckConnections()
+{
+	local UR_NetSpike Spike;
+	local int Slot, NumPlayers, NumExtra;
+
+	Spike = class'UR_Players'.static.GetSpike();
+	for (Slot = class'UR_Players'.const.HOST_SLOT + 1; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (class'UR_Latency'.static.IsConnected(Slot))
+			++NumPlayers;
+	}
+	NumExtra = Max(0, `XCOMNETMANAGER.Connections.Length - NumPlayers);
+	if (NumExtra == Spike.ExtraConnectionsLogged)
+		return;
+	Spike.ExtraConnectionsLogged = NumExtra;
+	class'UR_Log'.static.Add("HostSync: " $ `XCOMNETMANAGER.Connections.Length $ " connection(s) for " $ NumPlayers $ " connected player(s)"
+		$ (NumExtra > 0 ? ", " $ NumExtra $ " extra" : ", none extra any more"));
+	if (NumExtra > 0)
+		Spike.LogStatus();
+}
+
 event Tick(float DeltaTime)
 {
 	local int NumStates, QueuedBefore;
@@ -108,6 +131,7 @@ event Tick(float DeltaTime)
 	CheckSummaryShown();
 	class'UR_Effect_Suppression'.static.SyncDescriptionValue(); // (audit S3: the description's suppression penalty)
 	class'UR_Players'.static.UpdatePresence();
+	CheckConnections();
 	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == 0 || !`XCOMNETMANAGER.HasConnections())
 		return;
 	// A player is loading the mission: hold the frames (its map is built from the full history it received; the
@@ -126,7 +150,9 @@ event Tick(float DeltaTime)
 		AckWaitTime += DeltaTime;
 		if (AckWaitTime < ACK_TIMEOUT)
 			return;
-		class'UR_Log'.static.Add("HostSync: " $ AcksExpected $ " acknowledgement(s) missing after" @ int(ACK_TIMEOUT) $ "s, allowing a new send");
+		class'UR_Log'.static.Add("HostSync: " $ AcksExpected $ " acknowledgement(s) missing after" @ int(ACK_TIMEOUT) $ "s, allowing a new send"
+			$ " (the player behind joins again by itself: UR_Latency.CheckStall)");
+		class'UR_Players'.static.GetSpike().LogStatus(); // (#116: which connection stopped answering)
 		bAwaitingAck = false;
 		AcksExpected = 0;
 	}

@@ -246,6 +246,10 @@ var array<float> PlayerPingTimes;     // host: RealTimeSeconds of each slot's la
 var int LatencyId;                    // host: the last measure sent
 var float LatencySendTime;            // host: RealTimeSeconds of the last measure sent
 var float LatencySendTimes[16];       // host: the last measures' send times, by id % UR_Latency.KEPT_SENDS
+var int StallGoalFrames;              // client: frames the host had sent while we were behind (0: not behind; UR_Latency.CheckStall)
+var float StallSince;                 // client: RealTimeSeconds since we are behind them
+var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
+var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -1804,6 +1808,24 @@ function OnConnectionClosed(int ConnectionIdx)
 	}
 	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
 		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnConnectionClosed();
+}
+
+/// Client, in the shared mission, still connected: the host's frames stopped arriving (UR_Latency.CheckStall, #116).
+/// Same way back as a lost connection (OnConnectionClosed): the main menu, then the host shares the mission again
+/// with the full history (we come back as STATE_RETURNING once our connection closed).
+function RejoinStalled()
+{
+	if (UR_ClientRuleset(`TACTICALRULES) == none || bRejoinPending)
+		return;
+	++NumStallRejoins;
+	LogStatus();
+	if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
+		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+	bRejoinPending = true;
+	HostPlace = -1;
+	TransferKind = 2;
+	Say("Out of sync with the host: back to the main menu to join again");
+	UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
 }
 
 /// Client: UR_MissionEnd, the host left the shared mission (main menu, another mission): back to the main menu,

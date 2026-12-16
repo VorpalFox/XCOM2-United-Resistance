@@ -70,6 +70,8 @@ The co-op session is not tied to a mission. The players join it on the main menu
 - no player is loading: frames sent during a load would be lost;
 - the previous send has been acknowledged (`HistoryReceived`, sent by the game's multiplayer ruleset).
 
+An acknowledgement missing after 10 s no longer blocks the host: it sends the next frames, and the player who lost frames rejoins by itself. Each latency measure (`UR_Latency`) also carries the number of frames the host has sent. If a synchronized client is still behind that number 20 s later, it takes the lost-connection path: it goes back to the main menu, joins the host again, and the host shares the mission again with the full history. During a load or a paced transfer, the host sends no number, so a client behind for those reasons is not sent back. The host's log lists every connection when an acknowledgement is missing, and whenever there are more connections than connected players.
+
 Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue little by little:
 
 - it announces each big transfer to the clients (`UR_XferStart`: its number of pieces);
