@@ -21,6 +21,7 @@
 class UR_HistoryReceiver extends Actor;
 
 const GIVE_UP_SECONDS = 60.0; // a transfer that stopped moving: the host went on without us, stop counting
+const REJOIN_SECONDS = 30.0;  // the mission's history stopped moving while we wait for it: lost, join again
 
 var bool bTracking;
 var int XferId, XferTotal, XferKind;  // XferKind: 0 full history, 1 partial
@@ -146,11 +147,27 @@ event Tick(float DeltaTime)
 		LastSentCount = Count;
 		SendAck(false);
 	}
+	if (WorldInfo.RealTimeSeconds - ChangeTime > REJOIN_SECONDS && IsWaitedMission())
+	{
+		class'UR_Log'.static.Add("HistoryReceiver: transfer #" $ XferId $ " stopped at " $ Count $ "/" $ XferTotal $ " pieces for " $ int(REJOIN_SECONDS) $ " s, the mission is lost");
+		bTracking = false;
+		class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().RejoinLostHistory();
+		return;
+	}
 	if (WorldInfo.RealTimeSeconds - ChangeTime > GIVE_UP_SECONDS)
 	{
 		class'UR_Log'.static.Add("HistoryReceiver: transfer #" $ XferId $ " stopped at " $ Count $ "/" $ XferTotal $ " pieces for " $ int(GIVE_UP_SECONDS) $ " s, no longer counted");
 		bTracking = false;
 	}
+}
+
+/// The history we wait for to load the mission (on the main menu, asked to load it, not arrived yet).
+function bool IsWaitedMission()
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	return Spike != none && Spike.bLoadMissionRequested && !Spike.bHistoryReceived && !Spike.bIsSharedMissionClient;
 }
 
 function Finish()

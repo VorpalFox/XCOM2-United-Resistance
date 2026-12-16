@@ -16,6 +16,8 @@ var config bool bUseSteamSockets;      // host: listen through Steam instead of 
 var config bool bNoMapPreload;         // client: never open a mission's map in advance (2.0 #7, UR_MPTacticalGRI): as version 1, the main menu
 var config bool bNoHistoryDelta;       // host: always send the whole history to a player opening a map (2.0 #9, UR_NetSpike.SendHistoryTo)
 var config bool bAutoMissionPhoto;     // host: the mission summary's automatic squad poster (off: skipped, #93; UR_HostSync.SkipAutomaticPhoto)
+var config bool bNoPlayerDiscs;        // no disc in the players' colours under the soldiers in a mission (#119, UR_PlayerDiscs)
+var config string PingKey;             // the key held with a left click to ping (Alt, Ctrl, Shift either side, else an engine key name: G...; Off; "": Alt)
 var config bool bReportConsent;       // the player accepted what a bug report sends (UR_BugReport)
 var config string IntentRights;        // host: what the players may do on its Avenger, category:right, comma separated
                                        // (UR_Intents.RightOf; the co-op box's RIGHTS window); a category absent: everything
@@ -103,6 +105,17 @@ static function SetReportConsent(bool bConsent)
 	Settings.bReportConsent = bConsent;
 	Settings.SaveConfig();
 	class'UR_Settings'.default.bReportConsent = bConsent;
+}
+
+/// The ping's key, chosen in the Co-op screen (UR_UICoopScreen).
+static function SetPingKey(string Key)
+{
+	local UR_Settings Settings;
+
+	Settings = new class'UR_Settings';
+	Settings.PingKey = Key;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.PingKey = Key;
 }
 
 /// Where a co-op game is going on ("" when none); written only when it changes.

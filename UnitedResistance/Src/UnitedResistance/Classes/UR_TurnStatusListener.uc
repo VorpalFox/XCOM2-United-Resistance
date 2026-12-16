@@ -5,6 +5,8 @@
 //           Hidden when nobody is ready. Host and clients (UR_TurnSync: EndTurnReadySlots, copied to the
 //           clients with UR_TurnStatus; states of the players from the roster).
 //           On the host, it also polls UR_TurnSync.HostPoll (turn ended without the button).
+//           It also spawns the map's UR_EmitterPoolSweeper (#92) and UR_PlayerDiscs (#119), and on a client checks
+//           that the host still sends its measures (UR_Latency.CheckHostSilence).
 //  NOTE:    no reference to the HUD or its panels is kept (listeners live for the whole game, see
 //           UR_ShellListener): the HUD is looked up each time; LastText is a plain string.
 //---------------------------------------------------------------------------------------
@@ -33,6 +35,8 @@ event OnInit(UIScreen Screen)
 	LastText = "";
 	Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self); // the timer dies with the HUD
 	AddSkyrangerButton(UITacticalHUD(Screen));
+	class'UR_EmitterPoolSweeper'.static.SpawnIfNeeded(Screen); // #92: the projectiles' effects back to the pool
+	class'UR_PlayerDiscs'.static.SpawnIfNeeded(Screen); // #119: the discs in the players' colours
 	// (audit: what the game's network tests see in a session)
 	class'UR_Log'.static.Add("Audit: tactical HUD, NetMode " $ Screen.WorldInfo.NetMode $ ", multiplayer game " $ `XENGINE.IsMultiplayerGame()
 		$ ", single player game " $ `XENGINE.IsSinglePlayerGame());
@@ -66,6 +70,7 @@ function Poll()
 		class'UR_TurnSync'.static.HostPoll();
 	if (class'UR_Session'.static.IsCoopSessionActive())
 		class'UR_BugReport'.static.MarkSharedGame("mission"); // (bug reports: still set at launch = stopped in the middle)
+	class'UR_Latency'.static.CheckHostSilence(); // a client whose connection the host closed (playtest 3.3)
 	Text = class'UR_Session'.static.IsCoopSessionActive() ? GetText(Spike) : "";
 	if (Text == LastText)
 		return;

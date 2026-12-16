@@ -1,0 +1,313 @@
+//---------------------------------------------------------------------------------------
+//  FILE:    UR_Pings.uc
+//  PURPOSE: #25: Alt (or the key chosen in the Co-op screen: UR_Settings.PingKey) + left click in a mission marks the tile under the cursor (or the unit on it) for
+//           every player, a few seconds, with the sender's name in its colour and a short sound. Without voice chat:
+//           "flank here", "shoot this one".
+//           The click comes from the controllers (UR_TacticalController on the host, UR_MPTacticalController on a
+//           client: Left_Mouse_Button_Press, the press and its release swallowed). A client asks the host
+//           (CMD_PING_REQUEST), the host sends it to everybody (CMD_PING_SHOW) and shows it itself; at most one ping
+//           per player every COOLDOWN seconds. The marker is the game's world message (as its flyovers): it follows a
+//           unit, else stays on the tile. A steady world message ignores its display time: each player's marker has its
+//           own id (a new ping moves it) and a timer removes it after DISPLAY_TIME.
+//---------------------------------------------------------------------------------------
+
+class UR_Pings extends Object;
+
+const CMD_PING_REQUEST = "UR_PingRequest"; // C -> H: int unit id (0: none), int x, int y, int z (world location)
+const CMD_PING_SHOW = "UR_PingShow";       // H -> C (all): int sender's slot, int unit id, int x, int y, int z
+
+const COOLDOWN = 2.0;       // seconds between two pings of a player
+const DISPLAY_TIME = 10.0;  // seconds a ping stays on screen
+const PING_SOUND = "TacticalUI_Tutorial_Popup";
+const KEY_OFF = "Off";
+const DEFAULT_KEY = "Alt";
+const MARKER_ID = "UR_Ping";  // + the slot: the world message's id
+
+var array<string> SIDED_KEYS;        // the keys saved without their side (LeftAlt, RightAlt: Alt)
+
+var localized string m_strPing;      // the marker's text, %NAME the player's
+var localized string m_strPingKey;   // the Co-op screen's button, %KEY: Alt, Ctrl, Shift, G...
+var localized string m_strPingOff;   // the same, pings off
+var localized string m_strPingPress; // the same, waiting for a key
+
+//---------------------------------------------------------------------------------------
+// The click (both sides)
+//---------------------------------------------------------------------------------------
+
+/// The controllers' left button press: Alt held in a co-op mission? Ping under the cursor, and the click is ours
+/// (true: the press and its release are swallowed).
+static function bool TryPingAtCursor(XComTacticalController PC)
+{
+	local UR_NetSpike Spike;
+	local XComHUD HUD;
+	local XComUnitPawn Pawn;
+	local array<byte> Params;
+	local int UnitID;
+	local float Now;
+
+	if (!IsPingKeyDown(PC) || !class'UR_Session'.static.IsCoopSessionActive() || XComPresentationLayer(PC.Pres) == none)
+		return false;
+	HUD = XComHUD(PC.myHUD);
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (HUD == none || Spike == none || HUD.CachedMouseInteractionInterface == none)
+		return true; // (nothing under the cursor: the click stays ours all the same, no move by mistake)
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (Now - Spike.LastPingTime < COOLDOWN && Now >= Spike.LastPingTime)
+		return true;
+	Spike.LastPingTime = Now;
+	Pawn = XComUnitPawn(HUD.CachedMouseInteractionInterface);
+	UnitID = (Pawn != none && Pawn.GetGameUnit() != none) ? Pawn.GetGameUnit().ObjectID : 0;
+	if (class'UR_NetSpike'.static.GetRole() == "host")
+	{
+		Broadcast(class'UR_Players'.const.HOST_SLOT, UnitID, HUD.CachedHitLocation);
+		return true;
+	}
+	AddPlace(UnitID, HUD.CachedHitLocation, Params);
+	class'UR_Players'.static.SendToHost(CMD_PING_REQUEST, Params);
+	return true;
+}
+
+/// The ping's key (UR_Settings.PingKey) held: Alt, Ctrl, Shift the left or right one, else the engine's key name
+/// (G, SpaceBar...); never with Off.
+static function bool IsPingKeyDown(XComTacticalController PC)
+{
+	local string Key;
+
+	Key = GetPingKey();
+	if (PC.PlayerInput == none || Key == KEY_OFF)
+		return false;
+	if (default.SIDED_KEYS.Find(Key) == INDEX_NONE)
+		return PC.PlayerInput.PressedKeys.Find(name(Key)) != INDEX_NONE;
+	if (Key == "Ctrl")
+		Key = "Control"; // (the engine's names: LeftControl, RightControl)
+	return PC.PlayerInput.PressedKeys.Find(name("Left" $ Key)) != INDEX_NONE || PC.PlayerInput.PressedKeys.Find(name("Right" $ Key)) != INDEX_NONE;
+}
+
+/// The saved key, Alt by default (nothing saved yet).
+static function string GetPingKey()
+{
+	return class'UR_Settings'.default.PingKey != "" ? class'UR_Settings'.default.PingKey : DEFAULT_KEY;
+}
+
+/// The Co-op screen's capture: the first key released after a click on its button becomes the ping's key (true);
+/// Backspace or Delete turn the pings off. Refused (false): Escape (the caller cancels, IsCancelKey), the mouse, a gamepad.
+static function bool TrySetPingKey(name EngineKey)
+{
+	local string Key;
+
+	if (!IsBindable(EngineKey))
+		return false;
+	Key = string(EngineKey);
+	if (Key == "BackSpace" || Key == "Delete")
+		Key = KEY_OFF;
+	else if (Key == "LeftAlt" || Key == "RightAlt")
+		Key = "Alt";
+	else if (Key == "LeftControl" || Key == "RightControl")
+		Key = "Ctrl";
+	else if (Key == "LeftShift" || Key == "RightShift")
+		Key = "Shift";
+	class'UR_Settings'.static.SetPingKey(Key);
+	class'UR_Log'.static.Add("Pings: key now " $ Key);
+	return true;
+}
+
+static function bool IsCancelKey(name EngineKey)
+{
+	return EngineKey == 'Escape';
+}
+
+/// Not the mouse (the click itself, the wheel, the camera), not a gamepad, not F11/F12 (as the game's key bindings).
+static function bool IsBindable(name EngineKey)
+{
+	local string Key;
+
+	Key = string(EngineKey);
+	return !IsCancelKey(EngineKey) && InStr(Key, "Mouse") == INDEX_NONE && Left(Key, 4) != "Xbox" && Key != "F11" && Key != "F12";
+}
+
+/// The Co-op screen's button: "Ping: Alt + left click", "Ping: off".
+static function string KeyLabel()
+{
+	return GetPingKey() == KEY_OFF ? default.m_strPingOff : Repl(default.m_strPingKey, "%KEY", GetPingKey());
+}
+
+//---------------------------------------------------------------------------------------
+// Host
+//---------------------------------------------------------------------------------------
+
+/// Host: a player's ping (CMD_PING_REQUEST), at most one every COOLDOWN.
+static function OnRequest(int Slot, array<byte> Params)
+{
+	local UR_NetSpike Spike;
+	local vector Location;
+	local int UnitID;
+	local float Now;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	while (Spike.PlayerPingSent.Length <= Slot)
+		Spike.PlayerPingSent.AddItem(-COOLDOWN);
+	if (Now - Spike.PlayerPingSent[Slot] < COOLDOWN * 0.5 && Now >= Spike.PlayerPingSent[Slot])
+		return; // (half: the network may bring two of them closer)
+	Spike.PlayerPingSent[Slot] = Now;
+	UnitID = ReadPlace(Params, Location);
+	Broadcast(Slot, UnitID, Location);
+}
+
+/// Host: shown here, sent to everybody.
+static function Broadcast(int Slot, int UnitID, vector Location)
+{
+	local array<byte> Params;
+
+	class'UR_Players'.static.AddInt(Slot, Params);
+	AddPlace(UnitID, Location, Params);
+	if (`XCOMNETMANAGER.HasConnections())
+		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_PING_SHOW, Params);
+	Show(Slot, UnitID, Location);
+}
+
+//---------------------------------------------------------------------------------------
+// Client
+//---------------------------------------------------------------------------------------
+
+/// Client: a ping from the host (its slot already read).
+static function OnShow(array<byte> Params)
+{
+	local vector Location;
+	local int Slot, UnitID;
+
+	Slot = class'UR_Players'.static.GetInt(Params);
+	UnitID = ReadPlace(Params, Location);
+	Show(Slot, UnitID, Location);
+}
+
+//---------------------------------------------------------------------------------------
+// Both sides
+//---------------------------------------------------------------------------------------
+
+/// The marker: the player's name in its colour, on the unit (follows it) or on the tile, and the sound.
+static function Show(int Slot, int UnitID, vector Location)
+{
+	local UIWorldMessageMgr Messenger;
+	local StateObjectReference UnitRef;
+	local string Text;
+
+	Messenger = GetMessenger();
+	if (Messenger == none)
+		return; // (not in a mission any more)
+	if (UnitID > 0 && `XCOMHISTORY.GetVisualizer(UnitID) != none)
+		UnitRef.ObjectID = UnitID;
+	Text = Repl(default.m_strPing, "%NAME", class'UR_Players'.static.ColorForSlot(class'UR_Players'.static.SlotLabel(Slot), Slot));
+	Messenger.Message(Text, Location, UnitRef, ColorOf(Slot), class'UIWorldMessageMgr'.const.FXS_MSG_BEHAVIOR_STEADY,
+		MARKER_ID $ Slot, eTeam_None, false, , DISPLAY_TIME);
+	ArmExpiry(Messenger, Slot);
+	`SOUNDMGR.PlaySoundEvent(PING_SOUND);
+	class'UR_Log'.static.Add("Pings: " $ class'UR_Players'.static.SlotName(Slot) $ " pinged " $ (UnitRef.ObjectID > 0 ? "unit " $ UnitID : "a tile")
+		$ " (" $ int(Location.X) $ "," $ int(Location.Y) $ "," $ int(Location.Z) $ ")");
+}
+
+/// The marker goes away after DISPLAY_TIME (ExpireMarkers), a new ping of the same player postponing it.
+static function ArmExpiry(UIWorldMessageMgr Messenger, int Slot)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none)
+		return;
+	while (Spike.PingMarkerEnds.Length <= Slot)
+		Spike.PingMarkerEnds.AddItem(0);
+	Spike.PingMarkerEnds[Slot] = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds + DISPLAY_TIME;
+	ArmNextExpiry(Messenger, Spike);
+}
+
+/// Timer (UR_NetSpike.ExpirePingMarkers): the markers whose time is up are removed, the timer set for the next one.
+static function ExpireMarkers()
+{
+	local UR_NetSpike Spike;
+	local UIWorldMessageMgr Messenger;
+	local float Now;
+	local int Slot;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	Messenger = GetMessenger();
+	if (Spike == none)
+		return;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	for (Slot = 0; Slot < Spike.PingMarkerEnds.Length; Slot++)
+	{
+		if (Spike.PingMarkerEnds[Slot] <= 0 || Spike.PingMarkerEnds[Slot] > Now)
+			continue;
+		Spike.PingMarkerEnds[Slot] = 0;
+		if (Messenger != none)
+			Messenger.RemoveMessage(MARKER_ID $ Slot);
+	}
+	if (Messenger != none)
+		ArmNextExpiry(Messenger, Spike);
+}
+
+/// The timer on the world messenger (gone with the mission, as its markers), for the nearest marker's end.
+static function ArmNextExpiry(UIWorldMessageMgr Messenger, UR_NetSpike Spike)
+{
+	local float Now, Next;
+	local int Slot;
+
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	Next = 0;
+	for (Slot = 0; Slot < Spike.PingMarkerEnds.Length; Slot++)
+	{
+		if (Spike.PingMarkerEnds[Slot] > 0 && (Next == 0 || Spike.PingMarkerEnds[Slot] < Next))
+			Next = Spike.PingMarkerEnds[Slot];
+	}
+	if (Next == 0)
+		return;
+	Messenger.SetTimer(FMax(Next - Now, 0.1), false, 'ExpirePingMarkers', Spike);
+}
+
+static function UIWorldMessageMgr GetMessenger()
+{
+	local XComPlayerController PC;
+	local XComPresentationLayer Pres;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	Pres = PC != none ? XComPresentationLayer(PC.Pres) : none;
+	return Pres != none ? Pres.GetWorldMessenger() : none;
+}
+
+/// The game's world message colour nearest each player's (UR_Players.SlotHtmlColor: blue, orange yellow, green, violet).
+static function int ColorOf(int Slot)
+{
+	switch (Slot)
+	{
+	case 0: return eColor_Xcom;
+	case 1: return eColor_Orange;
+	case 2: return eColor_Green;
+	default: return eColor_Purple;
+	}
+}
+
+static function AddPlace(int UnitID, vector Location, out array<byte> Params)
+{
+	class'UR_Players'.static.AddInt(UnitID, Params);
+	class'UR_Players'.static.AddInt(int(Location.X), Params);
+	class'UR_Players'.static.AddInt(int(Location.Y), Params);
+	class'UR_Players'.static.AddInt(int(Location.Z), Params);
+}
+
+/// The unit id (0: none), the location in Location.
+static function int ReadPlace(out array<byte> Params, out vector Location)
+{
+	local int UnitID;
+
+	UnitID = class'UR_Players'.static.GetInt(Params);
+	Location.X = class'UR_Players'.static.GetInt(Params);
+	Location.Y = class'UR_Players'.static.GetInt(Params);
+	Location.Z = class'UR_Players'.static.GetInt(Params);
+	return UnitID;
+}
+
+defaultproperties
+{
+	SIDED_KEYS(0) = "Alt"
+	SIDED_KEYS(1) = "Ctrl"
+	SIDED_KEYS(2) = "Shift"
+}

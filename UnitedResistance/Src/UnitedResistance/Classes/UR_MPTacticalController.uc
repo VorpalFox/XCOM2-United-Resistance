@@ -15,9 +15,29 @@
 //           - Visualizer_SelectUnit: if the selection changes while an ability is being aimed
 //             (e.g. the host's action moved the focus), cancel the targeting first. A move's start does not
 //             select the moving unit (the replay does it, the solo game does not).
+//           - Left_Mouse_Button_Press/Release: Alt + left click pings the place under the cursor (UR_Pings, #25).
 //---------------------------------------------------------------------------------------
 
 class UR_MPTacticalController extends XComMPTacticalController;
+
+var bool bPingClick; // the left button's press was a ping: its release is ours too
+
+exec function Left_Mouse_Button_Press()
+{
+	bPingClick = class'UR_Pings'.static.TryPingAtCursor(self);
+	if (!bPingClick)
+		super.Left_Mouse_Button_Press();
+}
+
+exec function Left_Mouse_Button_Release()
+{
+	if (bPingClick)
+	{
+		bPingClick = false;
+		return;
+	}
+	super.Left_Mouse_Button_Release();
+}
 
 simulated function SetInputState(name nStateName, optional bool bForce)
 {

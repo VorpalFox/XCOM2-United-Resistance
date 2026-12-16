@@ -70,6 +70,8 @@ The co-op session is not tied to a mission. The players join it on the main menu
 - no player is loading: frames sent during a load would be lost;
 - the previous send has been acknowledged (`HistoryReceived`, sent by the game's multiplayer ruleset).
 
+An acknowledgement missing after 10 s no longer blocks the host: it sends the next frames, and the player who lost frames rejoins by itself. Each latency measure (`UR_Latency`) also carries the number of frames the host has sent. If a synchronized client is still behind that number 20 s later, it takes the lost-connection path: it goes back to the main menu, joins the host again, and the host shares the mission again with the full history. During a load or a paced transfer, the host sends no number, so a client behind for those reasons is not sent back. A synchronized client that gets no measure at all for 30 s takes the same path: the host closed its connection, and the game does not tell the client. The host's log lists every connection when an acknowledgement is missing, and whenever there are more connections than connected players.
+
 Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue little by little:
 
 - it announces each big transfer to the clients (`UR_XferStart`: its number of pieces);
@@ -77,7 +79,9 @@ Big histories go out through `UR_HistorySender`. The game puts all the pieces of
 - the host keeps at most `AckWindow` pieces (128, about 78 KB) given and not yet acknowledged, by the slowest client. The transfer goes as fast as the link allows;
 - beyond the window, the pieces go on at 300 KB/s, the pace of version 1, up to 240 unacknowledged: slow acknowledgements never make a transfer slower than version 1;
 - one transfer at a time: the next starts once every client has the previous one;
-- without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1.
+- without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1;
+- a client loading a map reads nothing: a history sent to every connection would overflow its connection, which the game then closes. So the host shares the mission with newcomers only once nobody is loading;
+- one lost piece and the game drops all the next ones: the transfer never ends. A client on the main menu whose mission stops arriving for 30 s joins the host again, on a new connection.
 
 The window and a ceiling are set in `Config/XComGame.ini` (`[UnitedResistance.UR_HistorySender]`).
 
@@ -176,7 +180,7 @@ The mod restores the solo behaviour during a co-op session only (`UR_Session.IsC
 | Rules | flank crits, Stasis Lance, suppression, Shadowbind (`UR_AbilityToHitCalc_*`, `UR_Effect_*`). Abilities of units that appear during a mission (`UR_HostRuleset`). |
 | Visuals | camera following a unit, flyovers, exit cover (`UR_Action_*`). Overwatch camera, sync visualizations of rare enemies, framing of hidden abilities on the client (`UR_Visualizations`). |
 | Saving | F5 quicksave on the host (`UR_AutosaveMgr`). The clients never save, and F9 stays blocked: it would desync the clients. |
-| Other | first-time tutorial windows (`UR_TacticalController`), the controller's EVAC button, the achievements (`UR_Achievements`: shared with the players). |
+| Other | first-time tutorial windows (`UR_TacticalController`), the controller's EVAC button, the achievements (`UR_Achievements`: shared with the players). A base game leak fixed: the projectiles' particle effects given back to the emitter pool, as the Highlander does (`UR_EmitterPoolSweeper`, off with the Highlander). |
 
 Kept as in multiplayer, by choice: no pause during a session; free camera scrolling during the enemy turn on the client.
 
@@ -208,6 +212,9 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `UR_Actions`, `UR_UIHackingScreen`, `UR_AbilityRules` | Client actions: network format, checks and execution on the host, hacking. |
 | `UR_Ownership`, `UR_TacticalController`, `UR_UIUnitFlag`, `UR_UICoopScreen` | Who plays which soldier: the table, the stored owner, the selection rules, the flags, the Co-op screen of the pause menu. |
 | `UR_TurnSync`, `UR_TurnStatusListener` | Simultaneous XCOM turn. |
+| `UR_PlayerDiscs` | Player colours in a mission: a disc under every XCOM soldier in its player's colour, the game's disc mesh with a copy of its gold material recoloured; local and visual only. |
+| `UR_Pings` | Pings: Alt (or any key: a button of the Co-op screen, then the key pressed, caught with `SetRawInputHandler` as the game's key bindings screen; `UR_Settings.PingKey`) + left click marks the place or unit under the cursor; the click is caught in the controllers, the host sends it to everybody, shown as the game's world message (as its flyovers). |
+| `UR_SharedKills`, `X2EventListener_UnitedResistance` | Co-op extras (README): the host splits half a kill between the soldiers of the other players who damaged an enemy during the turn it died (`AssistKillShare`, `XComGame.ini`); the fractions are kept on the soldier until they make a whole kill. |
 | `UR_ShellListener`, `UR_HostTacticalListener`, `UR_PauseMenuListener`, `UR_UIWaitPlayers`, `UR_UITransfer` | Menus: the co-op box, automatic sharing, the pause menu's Co-op entry, waiting for the players, the transfer screen. |
 | `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | Host back on the Avenger: the end of the shared mission, and the server check. |
 | `UR_HQGame` and section 4 | The shared Avenger. |

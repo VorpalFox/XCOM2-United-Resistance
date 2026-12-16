@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-3.1-blue" alt="Version 3.1">
+  <img src="https://img.shields.io/badge/version-3.3-blue" alt="Version 3.3">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -21,7 +21,7 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-> 🎉 **Version 3.1**: polish from the playtests (take back End turn, clearer refusals naming the action and the soldier's player, players' colours on shared slots and selected rows, each player's own to-do notices, a class cinematic seen once per campaign, a richer transfer screen). **Version 3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets. **Version 2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list). **Version 2.1**: a lighter Avenger and mission for the players. **Version 2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them. Found a bug? There is a button for that in the game.
+> 🎉 **Version 3.3**: in missions, a disc in each player's colour under their soldiers, shared kills, and steadier games (a player who falls out of sync, or whose mission gets lost on the way, joins again by themselves; long missions with many shots stay smooth). **Version 3.1**: polish from the playtests (take back End turn, clearer refusals naming the action and the soldier's player, players' colours on shared slots and selected rows, each player's own to-do notices, a class cinematic seen once per campaign, a richer transfer screen). **Version 3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets. **Version 2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list). **Version 2.1**: a lighter Avenger and mission for the players. **Version 2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them. Found a bug? There is a button for that in the game.
 
 ## ⚔️ What you get
 
@@ -31,7 +31,7 @@
 | 🛸 **A shared campaign** | The whole team is on the host's Avenger. Each player equips, promotes and customizes their own soldiers. |
 | 🤝 **Shared campaign decisions** | Every player starts research and projects, builds, trades, staffs rooms, recruits and prepares covert actions. The host runs them with the game's own rules, and decides who may do what. |
 | ✅ **A shared squad screen** | Fill your slots with your soldiers and press **READY**. The Skyranger leaves when everyone is ready. |
-| 🎨 **Player colours** | Every soldier shows who commands them, in missions and in the soldier lists. |
+| 🎨 **Player colours** | Every soldier shows who commands them, in missions (a disc in their player's colour at their feet) and in the soldier lists. |
 | 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. |
 | 🔌 **Drop in, drop out** | A player who loses the connection rejoins by themselves and gets their soldiers back. |
 | 🎲 **The real game** | The host runs XCOM 2's own rules, AI and randomness. Nothing is simplified. |
@@ -58,15 +58,23 @@
     <td align="center"><i>The squad leaves when every player is ready</i></td>
     <td align="center"><i>In a mission: the players, and who commands each soldier</i></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="media/screenshot_mission_allyping.png" alt="Pings in a mission, in each player's colour"></td>
+    <td width="50%"><img src="media/screenshot_mission_allyloading.png" alt="Friends joining a mission in progress"></td>
+  </tr>
+  <tr>
+    <td align="center"><i>Alt + click: point at a place or an enemy for everyone</i></td>
+    <td align="center"><i>Friends join a mission in progress</i></td>
+  </tr>
 </table>
 
 ## 🎮 How to play
 
 1. **Everyone** subscribes on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568) and enables the mod in the game's launcher. A **United Resistance** box then shows at the top right of the main menu.
 2. **Host**: with the small button under **HOST** (**DIRECT IP** or **STEAM**), choose how friends connect, then click **HOST**:
-   - **Steam** (experimental): they join with your Steam id (**COPY STEAM ID**);
+   - **Steam** (experimental): they join with your game's Steam server id, which only the mod's `SteamServerId.bat` can read: **COPY SCRIPT PATH**, paste it in the Explorer, the id is in the clipboard (it changes at each game launch);
    - **direct IP**: port 7777 must be reachable (same network, port forwarded, or a VPN such as Tailscale).
-3. **Friends**: click **JOIN** and paste the host's Steam id or IP address.
+3. **Friends**: click **JOIN** and paste the host's Steam server id or IP address.
 4. **Host**: load your campaign or start a skirmish as usual. Every mission is shared with your friends automatically.
 5. **Give soldiers to your friends**:
    - in a mission: from the pause menu, **Co-op** entry;
@@ -84,6 +92,10 @@
 - **No pause** during a co-op session.
 
 </details>
+
+## ✨ Co-op extras
+
+- 🤝 **Shared kills**: you damaged an enemy this turn and a friend's soldier finished it off? Your soldier gets half a kill toward their promotion, split if several of your friends' soldiers helped. The killer keeps the kill.
 
 ## 🐞 Found a bug?
 

@@ -13,6 +13,8 @@
 //           A player who pressed End turn is done for this turn: the host removes the action points of the
 //           soldiers it controls (ConsumeActionPoints; overwatch, a reserve point, stays).
 //           #24: End turn pressed again while waiting takes it back (TakeBack): the points removed are given back.
+//           A player none of whose soldiers can act any more is made ready by itself (AutoReady), for good this turn
+//           (playtest of 2026-12-15: one player out of actions and the other pressing End turn did not end it).
 //---------------------------------------------------------------------------------------
 
 class UR_TurnSync extends Object;
@@ -99,6 +101,12 @@ static function string TakeBack(int Slot)
 	if (!IsReadyThisTurn(Slot))
 		return "refused: not ready this turn";
 	Spike = GetSpike();
+	if (Spike.EndTurnLockedSlots.Find(Slot) != INDEX_NONE)
+	{
+		if (Slot == class'UR_Players'.const.HOST_SLOT)
+			class'UR_NetSpike'.static.Say("Your soldiers cannot act any more: your End turn stays");
+		return "refused: none of your soldiers can act any more";
+	}
 	Spike.EndTurnReadySlots.RemoveItem(Slot);
 	for (Idx = Spike.TakenPointsUnits.Length - 1; Idx >= 0; --Idx)
 	{
@@ -270,6 +278,59 @@ static function ResetIfNewTurn()
 		Reset();
 		Spike.ReadyTurnIndex = TurnIndex;
 	}
+	if (CheckXComTurn() == "" && class'XComGameStateVisualizationMgr'.static.VisualizerIdleAndUpToDateWithHistory())
+		AutoReady();
+}
+
+/// Host: the players none of whose soldiers can act any more are ready (and stay so: TakeBack refused); the turn
+/// ends if every player is.
+static function AutoReady()
+{
+	local UR_NetSpike Spike;
+	local bool bChanged;
+	local int Slot;
+
+	Spike = GetSpike();
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if ((Slot != class'UR_Players'.const.HOST_SLOT && Spike.PlayerStates[Slot] != class'UR_Players'.const.STATE_SYNCED)
+			|| IsReady(Slot) || CanAct(Slot))
+			continue;
+		SetReady(Slot);
+		Spike.EndTurnLockedSlots.AddItem(Slot);
+		bChanged = true;
+		class'UR_Log'.static.Add("TurnSync: " $ class'UR_Players'.static.SlotName(Slot) $ " ready by itself: none of its soldiers can act");
+		if (Slot == class'UR_Players'.const.HOST_SLOT)
+			class'UR_NetSpike'.static.Say("Your soldiers cannot act any more: you are ready to end the turn");
+	}
+	if (!bChanged)
+		return;
+	if (AllReady())
+	{
+		class'UR_NetSpike'.static.Say("End of the XCOM turn: every player is ready");
+		Reset();
+		SendStatus();
+		class'UR_Actions'.static.EndTurnOnHost();
+		return;
+	}
+	SendStatus();
+}
+
+/// Host: one of the soldiers the player controls (the host: its own and those of absent players) has action points.
+static function bool CanAct(int Slot)
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx, UnitOwner;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		UnitOwner = class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID);
+		if (Units[Idx].ActionPoints.Length > 0 && Units[Idx].IsAbleToAct()
+			&& (UnitOwner == Slot || (Slot == class'UR_Players'.const.HOST_SLOT && !class'UR_Players'.static.IsPresent(UnitOwner))))
+			return true;
+	}
+	return false;
 }
 
 /// History index of the latest turn begin (XCOM or not) after AfterIndex, or -1.
@@ -298,6 +359,7 @@ static function Reset()
 
 	Spike = GetSpike();
 	Spike.EndTurnReadySlots.Length = 0;
+	Spike.EndTurnLockedSlots.Length = 0;
 	Spike.TakenPointsUnits.Length = 0;
 	Spike.TakenPointsSlots.Length = 0;
 	Spike.TakenPointsNames.Length = 0;

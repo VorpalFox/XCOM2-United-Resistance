@@ -65,6 +65,7 @@ var string MyPlannedSoldiers;         // client: names of the soldiers planned f
 // (HostAutoShare); at the first share of a mission it waits for the players to load (bWaitForPlayers, UR_UIWaitPlayers).
 var bool bWaitForPlayers;             // host: the wait screen should be shown until nobody is loading
 var float AutoShareElapsed;           // host: seconds a player has been waiting for the mission
+var bool bShareWaitLogged;            // host: "a player is still loading" logged for the share waiting (HostAutoShare)
 var int NumLateJoins;                 // host: players who got the mission while it was already shared (automated test)
 var bool bMissionEnded;               // client: the host left the shared mission (UR_MissionEnd), back to the main menu
 var int HostPort;                     // host: port of the session (RestartServer)
@@ -145,6 +146,7 @@ var bool bCovertRead;                 // host: the running covert action read on
 var int NumCovertLeft;                // host: soldiers taken back from covert actions their players left (automated test)
 var UR_MarketShortcut MarketShortcut; // the black market in the Avenger's Command shortcuts (GetMarketShortcut)
 var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
+var UR_SteamSession SteamSession;     // #108: the Steam online session, the game's own way (GetSteamSession)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
@@ -161,6 +163,7 @@ var float JoinElapsed, JoinRetryElapsed;
 var array<int> EndTurnReadySlots;     // slots of the players who pressed End turn this XCOM turn (host; copy on the clients)
 var int ReadyTurnIndex;               // host: history index of the XCOM turn begin these flags belong to
 var array<int> TakenPointsUnits;      // host: soldiers whose action points a player's End turn removed (#24: given back if taken back)
+var array<int> EndTurnLockedSlots;    // host: of EndTurnReadySlots, the players made ready because none of their soldiers could act (UR_TurnSync.AutoReady)
 var array<int> TakenPointsSlots;      // host: the player of each (its slot)
 var array<string> TakenPointsNames;   // host: the points removed, their names joined by ","
 
@@ -244,6 +247,15 @@ var array<float> PlayerPingTimes;     // host: RealTimeSeconds of each slot's la
 var int LatencyId;                    // host: the last measure sent
 var float LatencySendTime;            // host: RealTimeSeconds of the last measure sent
 var float LatencySendTimes[16];       // host: the last measures' send times, by id % UR_Latency.KEPT_SENDS
+var int StallGoalFrames;              // client: frames the host had sent while we were behind (0: not behind; UR_Latency.CheckStall)
+var float StallSince;                 // client: RealTimeSeconds since we are behind them
+var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
+var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
+var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
+var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
+var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)
+var array<float> PlayerPingSent;      // host: RealTimeSeconds of each slot's last ping sent to everybody (UR_Pings)
+var array<float> PingMarkerEnds;      // RealTimeSeconds when each slot's ping marker goes away (0: none shown; UR_Pings)
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -319,6 +331,9 @@ function bool Host(int Port)
 		return false;
 	}
 	class'UR_Players'.static.ResetRoster();
+	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the joiners' Steam sessions accepted
+	if (ServerURL.Op.Length > 0)
+		GetSteamSession().HostAdvertise(); // #108: the game's Steam game server, which the joiners reach
 	if (`TACTICALRULES != none)
 		Say("Hosting: the players can join, this mission is shared with them as soon as they are connected");
 	return true;
@@ -340,10 +355,12 @@ function Join(string Address, int Port)
 	bHelloSent = false;
 	HelloElapsed = 0;
 	HelloToken = Right("0000" $ ToHex(Rand(65536)), 4) $ Right("0000" $ ToHex(Rand(65536)), 4);
-	ClientURL.Host = IsSteamId(Address) ? "steam." $ Address : Address; // a Steam id: through Steam (P2P, see AddSteamSockets)
+	// a Steam id: through Steam (P2P, see AddSteamSockets), to the host's game server (#108, UR_SteamSession)
+	ClientURL.Host = IsSteamId(Address) ? "steam." $ GetSteamSession().ServerFor(Address) : Address;
 	ClientURL.Port = Port;
 	bOk = GetNetMgr().CreateClient(ClientURL, Error);
-	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
+	class'UR_Log'.static.Add("Join: CreateClient" @ Address $ ":" $ Port @ (ClientURL.Host != Address ? "(" $ ClientURL.Host $ ")" : "") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
+	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the host's Steam session accepted
 	bJoinAttemptClosed = false;
 	LastJoinTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	if (bOk)
@@ -728,6 +745,7 @@ function Leave()
 	if (bHostingServer)
 	{
 		// the host ends the session: nobody is in it any more
+		GetSteamSession().HostStop();
 		bHostingServer = false;
 		bWaitForPlayers = false;
 		PlayerIds.Length = 0;
@@ -913,6 +931,8 @@ function LeaveSession()
 	local bool bWasClient;
 
 	bWasClient = !bHostingServer;
+	if (bWasClient)
+		GetSteamSession().ClientStop(); // #108: the host's Steam lobby left
 	if (bHostingServer && !bServerSuspended)
 	{
 		Params.Length = 0;
@@ -958,6 +978,12 @@ static function QuitGameTellingPlayers(Actor Holder)
 		return;
 	}
 	Spike.QuitGameNow();
+}
+
+/// Timer (UR_Pings.ArmExpiry): the ping markers whose time is up go away.
+function ExpirePingMarkers()
+{
+	class'UR_Pings'.static.ExpireMarkers();
 }
 
 function QuitGameNow()
@@ -1014,6 +1040,17 @@ function HostAutoShare(float DeltaTime)
 		AutoShareElapsed = 0;
 		return;
 	}
+	// A player still loading the mission reads nothing from the network: the history sent to everybody would
+	// overflow its connection, which the game then closes (playtest 3.3: two players joining one after the other).
+	if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0)
+	{
+		if (!bShareWaitLogged)
+			class'UR_Log'.static.Add("Share: waiting, a player is still loading the mission");
+		bShareWaitLogged = true;
+		AutoShareElapsed = 0;
+		return;
+	}
+	bShareWaitLogged = false;
 	AutoShareElapsed += DeltaTime;
 	if (AutoShareElapsed < AUTO_SHARE_DELAY || Rules.BuildingLatentGameState || Rules.GetStateName() != 'TurnPhase_UnitActions'
 		|| (class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && !IsHostReadingHelp()))
@@ -1194,6 +1231,13 @@ function UR_MarketShortcut GetMarketShortcut()
 }
 
 /// Host: the notices of its own actions (created once).
+function UR_SteamSession GetSteamSession()
+{
+	if (SteamSession == none)
+		SteamSession = new class'UR_SteamSession';
+	return SteamSession;
+}
+
 function UR_HostNotices GetHostNotices()
 {
 	if (HostNotices == none)
@@ -1789,6 +1833,40 @@ function OnConnectionClosed(int ConnectionIdx)
 		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnConnectionClosed();
 }
 
+/// Client, in the shared mission, still connected: the host's frames stopped arriving (UR_Latency.CheckStall, #116).
+/// Same way back as a lost connection (OnConnectionClosed): the main menu, then the host shares the mission again
+/// with the full history (we come back as STATE_RETURNING once our connection closed).
+function RejoinStalled()
+{
+	if (UR_ClientRuleset(`TACTICALRULES) == none || bRejoinPending)
+		return;
+	++NumStallRejoins;
+	LogStatus();
+	if (UR_ClientRuleset(`TACTICALRULES).bInteractive)
+		UR_ClientRuleset(`TACTICALRULES).SetInteractive(false);
+	bRejoinPending = true;
+	HostPlace = -1;
+	TransferKind = 2;
+	Say("Out of sync with the host: back to the main menu to join again");
+	UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
+}
+
+/// Client on the main menu, waiting for the mission's history (UR_HistoryReceiver.Tick): its transfer stopped. One
+/// lost piece and the game drops every next one, the transfer never ends (playtest 3.3): join the host again, it shares
+/// the mission again with a new connection.
+function RejoinLostHistory()
+{
+	if (GetRole() == "host" || bIsSharedMissionClient || !bLoadMissionRequested || bHistoryReceived)
+		return;
+	++NumLostHistoryRejoins;
+	LogStatus();
+	Say("The mission did not arrive: joining the host again");
+	bLoadMissionRequested = false;
+	LocalSlot = -1;
+	Leave();
+	JoinHostAgain();
+}
+
 /// Client: UR_MissionEnd, the host left the shared mission (main menu, another mission): back to the main menu,
 /// still in the session (OnBackToMainMenu).
 function OnMissionEnd()
@@ -2231,6 +2309,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER)
 	{
 		class'UR_Latency'.static.OnAnswer(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Pings'.const.CMD_PING_REQUEST)
+	{
+		class'UR_Pings'.static.OnRequest(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Pings'.const.CMD_PING_SHOW)
+	{
+		class'UR_Pings'.static.OnShow(RawParams);
 	}
 	else if (Command == CMD_HISTORY_BASE)
 	{

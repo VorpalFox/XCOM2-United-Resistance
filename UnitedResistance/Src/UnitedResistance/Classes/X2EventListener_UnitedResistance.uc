@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    X2EventListener_UnitedResistance.uc
 //  PURPOSE: The mod's event listeners, registered by the game like its own (X2EventListenerTemplate): in a mission,
-//           the achievements of a co-op session (UR_Achievements, audit S5).
+//           the achievements of a co-op session (UR_Achievements, audit S5), the shared kills (UR_SharedKills, #113).
 //---------------------------------------------------------------------------------------
 
 class X2EventListener_UnitedResistance extends X2EventListener;
@@ -11,7 +11,19 @@ static function array<X2DataTemplate> CreateTemplates()
 	local array<X2DataTemplate> Templates;
 
 	Templates.AddItem(CreateCoopAchievements());
+	Templates.AddItem(CreateSharedKills());
 	return Templates;
+}
+
+/// #113: a kill shared with the soldiers of the other players who damaged the enemy this turn (UR_SharedKills).
+static function X2EventListenerTemplate CreateSharedKills()
+{
+	local X2EventListenerTemplate Template;
+
+	`CREATE_X2TEMPLATE(class'X2EventListenerTemplate', Template, 'UR_SharedKills');
+	Template.RegisterInTactical = true;
+	Template.AddEvent('UnitDied', class'UR_SharedKills'.static.OnUnitDied);
+	return Template;
 }
 
 static function X2EventListenerTemplate CreateCoopAchievements()

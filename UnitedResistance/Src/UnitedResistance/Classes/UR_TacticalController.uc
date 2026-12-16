@@ -10,10 +10,30 @@
 //             dazed, bonds...) of the solo game, kept in a session (the game shows them in solo only: audit S1). A
 //             copy of the game's function, its test widened. The host also checks every XCOM soldier every 2 s (a
 //             client's soldier is selected on the client): the window goes through the history, the players see it.
+//           - Left_Mouse_Button_Press/Release: Alt + left click pings the place under the cursor (UR_Pings, #25).
 //           The client's controller is UR_MPTacticalController (the MP game creates that subclass).
 //---------------------------------------------------------------------------------------
 
 class UR_TacticalController extends XComTacticalController;
+
+var bool bPingClick; // the left button's press was a ping: its release is ours too
+
+exec function Left_Mouse_Button_Press()
+{
+	bPingClick = class'UR_Pings'.static.TryPingAtCursor(self);
+	if (!bPingClick)
+		super.Left_Mouse_Button_Press();
+}
+
+exec function Left_Mouse_Button_Release()
+{
+	if (bPingClick)
+	{
+		bPingClick = false;
+		return;
+	}
+	super.Left_Mouse_Button_Release();
+}
 
 simulated function bool Visualizer_SelectUnit(XComGameState_Unit SelectedUnit)
 {

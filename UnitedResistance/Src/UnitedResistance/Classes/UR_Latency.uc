@@ -7,6 +7,11 @@
 //           carries the latest values, so every client knows everyone's. A player who stops answering for
 //           STALE_DELAY has no value any more (shown as none). Measured on the game's frames (both sides): what the
 //           players feel, not a network tool's ping.
+//           The measure also carries the frames the host sent in the shared mission (UR_HostSync): a synchronized
+//           client that stays behind them for STALL_DELAY joins the host again (#116, #118: the frames sent to it
+//           were lost, its replay waits for them forever while the host goes on).
+//           A synchronized client that gets no measure for SILENCE_DELAY joins again too: the host closed its
+//           connection (an overflow while it loaded the map, playtest 3.3) and the game did not tell this side.
 //---------------------------------------------------------------------------------------
 
 class UR_Latency extends Object;
@@ -15,8 +20,11 @@ const INTERVAL = 2.0;      // seconds between two measures
 const STALE_DELAY = 8.0;   // seconds without an answer before a player's value is dropped
 const KEPT_SENDS = 16;     // the last measures' send times kept (a late answer still counts)
 const UNKNOWN = -1;
+const STALL_DELAY = 20.0;  // seconds a synchronized client may stay behind the frames sent before it joins again
+const SILENCE_DELAY = 30.0; // seconds a synchronized client may go without a measure before it joins again
 
-const CMD_LATENCY = "UR_Latency";              // H -> C (all): int measure id, int count, then int ms per slot (UNKNOWN: none)
+const CMD_LATENCY = "UR_Latency";              // H -> C (all): int measure id, int count, then int ms per slot (UNKNOWN: none),
+                                               //   int frames sent in the shared mission (0: none)
 const CMD_LATENCY_ANSWER = "UR_LatencyAnswer"; // C -> H: int measure id
 
 var localized string m_strMs; // "%N ms"
@@ -56,7 +64,24 @@ static function HostTick()
 	class'UR_Players'.static.AddInt(Spike.PlayerStates.Length, Params);
 	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
 		class'UR_Players'.static.AddInt(GetPing(Slot), Params);
+	class'UR_Players'.static.AddInt(FramesSent(), Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_LATENCY, Params);
+}
+
+/// Host: the frames sent to the synchronized players of the shared mission (UR_HostSync), 0 outside one.
+/// Also 0 while a player loads the mission (live sync on hold) or a history is still on its way (paced): the
+/// players may be behind for a while then, not lost.
+static function int FramesSent()
+{
+	local UR_HostSync HostSync;
+	local UR_HistorySender Sender;
+
+	HostSync = class'UR_NetSpike'.static.FindHostSync();
+	Sender = class'UR_NetSpike'.static.FindHistorySender();
+	if (HostSync == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0
+		|| (Sender != none && Sender.IsSending()))
+		return 0;
+	return HostSync.LastSentNumStates;
 }
 
 /// Host: a client answered a measure.
@@ -117,9 +142,78 @@ static function OnMeasure(array<byte> Params)
 	if (Spike.LocalSlot > class'UR_Players'.const.HOST_SLOT)
 		class'UR_Players'.static.SendToHost(CMD_LATENCY_ANSWER, Answer);
 	Count = class'UR_Players'.static.GetInt(Params);
+	Spike.LastMeasureTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	Spike.PlayerPings.Length = Count;
 	for (Slot = 0; Slot < Count; ++Slot)
 		Spike.PlayerPings[Slot] = class'UR_Players'.static.GetInt(Params);
+	CheckStall(Spike, class'UR_Players'.static.GetInt(Params));
+}
+
+/// Client, at each measure: still behind the frames the host had sent STALL_DELAY ago? They were lost: join again
+/// (UR_NetSpike.RejoinStalled; the host shares the mission again with the full history).
+/// The goal is kept until reached (the host goes on sending meanwhile: a moving goal would never be reached).
+static function CheckStall(UR_NetSpike Spike, int HostFrames)
+{
+	local int OurFrames;
+	local float Now;
+
+	if (!IsSynchronized(Spike) || HostFrames <= 0)
+	{
+		Spike.StallGoalFrames = 0;
+		return;
+	}
+	OurFrames = `XCOMHISTORY.GetNumGameStates();
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (Spike.StallGoalFrames > 0 && OurFrames >= Spike.StallGoalFrames)
+		Spike.StallGoalFrames = 0; // reached
+	if (Spike.StallGoalFrames == 0 || Now < Spike.StallSince) // (a new map: its clock restarts)
+	{
+		Spike.StallGoalFrames = 0;
+		if (OurFrames >= HostFrames)
+			return;
+		Spike.StallGoalFrames = HostFrames;
+		Spike.StallSince = Now;
+		return;
+	}
+	if (Now - Spike.StallSince < STALL_DELAY)
+		return;
+	class'UR_Log'.static.Add("Latency: still " $ OurFrames $ " frames, the host had sent " $ Spike.StallGoalFrames
+		$ " " $ int(Now - Spike.StallSince) $ " s ago (now " $ HostFrames $ "): frames lost, joining again");
+	Spike.StallGoalFrames = 0;
+	Spike.RejoinStalled();
+}
+
+/// Client, regularly in a mission (UR_TurnStatusListener): no measure from the host for SILENCE_DELAY while synchronized?
+/// Its side of the connection is gone: join again (UR_NetSpike.RejoinStalled). The wait starts once synchronized.
+static function CheckHostSilence()
+{
+	local UR_NetSpike Spike;
+	local float Now;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || class'UR_NetSpike'.static.GetRole() != "client")
+		return;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (!IsSynchronized(Spike) || Now < Spike.LastMeasureTime) // (a new map: its clock restarts)
+	{
+		Spike.LastMeasureTime = Now;
+		return;
+	}
+	if (Now - Spike.LastMeasureTime < SILENCE_DELAY)
+		return;
+	class'UR_Log'.static.Add("Latency: no measure from the host for " $ int(Now - Spike.LastMeasureTime) $ " s: connection lost, joining again");
+	Spike.LastMeasureTime = Now;
+	Spike.RejoinStalled();
+}
+
+/// Client: in the shared mission, replay running (UR_NetSpike.StartClientReplay), mission not over.
+static function bool IsSynchronized(UR_NetSpike Spike)
+{
+	local UR_ClientRuleset Ruleset;
+
+	Ruleset = UR_ClientRuleset(`TACTICALRULES);
+	return Ruleset != none && Ruleset.bInteractive && !Ruleset.bMissionEndSeen
+		&& Spike.bIsSharedMissionClient && !Spike.bMissionEnded && !Spike.bRejoinPending;
 }
 
 //---------------------------------------------------------------------------------------

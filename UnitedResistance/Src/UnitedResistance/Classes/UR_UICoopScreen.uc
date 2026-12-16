@@ -4,6 +4,7 @@
 //           in the session, and which player controls which soldier. On the host, a click on a soldier gives it to
 //           the next player (host, player 2, player 3... back to the host, UR_Ownership.CycleOwner): the players
 //           learn it at once. On a client, the same lists, read only.
+//           In a mission, under the soldiers: the key held with a left click to ping (UR_Pings, every player its own).
 //           Every soldier is the host's when a mission is shared (UR_Ownership.FinalizeAtShare).
 //           Rebuilt when what it shows changes (players arriving, leaving, soldiers given).
 //---------------------------------------------------------------------------------------
@@ -14,6 +15,7 @@ const PANEL_WIDTH = 640;
 const ROW_HEIGHT = 34;
 const NAME_WIDTH = 320;
 const POLL_INTERVAL = 0.5;
+const PING_ROW_HEIGHT = 44; // the ping key's button, in a mission
 
 var localized string m_strTitle;
 var localized string m_strPlayers;
@@ -24,6 +26,7 @@ var localized string m_strClientHelp;
 var localized string m_strBack;
 
 var string LastSignature;
+var bool bAwaitingPingKey; // the ping key's button clicked: the next key is the ping's (OnRawPingKey)
 
 simulated function InitScreen(XComPlayerController InitController, UIMovie InitMovie, optional name InitName)
 {
@@ -125,7 +128,7 @@ function Rebuild()
 		if (Spike.PlayerStates[Idx] != class'UR_Players'.const.STATE_EMPTY)
 			++NumPlayers;
 	}
-	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60;
+	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + (IsPlanning() ? 0 : PING_ROW_HEIGHT);
 
 	Panel = Spawn(class'UIPanel', self).InitPanel('UR_CoopPanel');
 	Panel.AnchorCenter();
@@ -179,6 +182,13 @@ function Rebuild()
 		Text.SetText(OwnerText(Units[Idx].ObjectID));
 	}
 
+	// The ping's key (#25), in a mission: a click, then the key (OnPingKeyClicked), kept in the player's config
+	if (!IsPlanning())
+	{
+		Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopPingKey', bAwaitingPingKey ? class'UR_Pings'.default.m_strPingPress : class'UR_Pings'.static.KeyLabel(), OnPingKeyClicked);
+		Button.SetPosition(20, RowY + Units.Length * ROW_HEIGHT + 12);
+	}
+
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
 	Button.SetPosition(20, PanelHeight - 48);
 	// Same style as on the main menu (UR_ShellListener.CreateBox): smaller, warning colour, against the right edge.
@@ -227,6 +237,68 @@ function OnSoldierClicked(UIButton Button)
 	LastSignature = ComputeSignature();
 }
 
+//---------------------------------------------------------------------------------------
+// The ping's key (#25): a click on the button, then the first key released (as the game's key bindings screen)
+//---------------------------------------------------------------------------------------
+
+function OnPingKeyClicked(UIButton Button)
+{
+	local XComInputBase Input;
+
+	Input = XComInputBase(PC.PlayerInput);
+	if (bAwaitingPingKey || Input == none)
+		return;
+	bAwaitingPingKey = true;
+	Input.SetRawInputHandler(OnRawPingKey);
+	Button.SetText(class'UR_Pings'.default.m_strPingPress);
+}
+
+/// The input's first look at every key: the release of the first accepted one is the ping's key, Escape cancels.
+/// true: the key is ours (the screen's Escape and the game's binds don't see it).
+function bool OnRawPingKey(name Key, int ActionMask, bool bCtrl, bool bAlt, bool bShift)
+{
+	if (!bAwaitingPingKey)
+		return false;
+	if (!class'UR_Pings'.static.IsCancelKey(Key) && !class'UR_Pings'.static.IsBindable(Key))
+		return false; // (the mouse, a gamepad: still waiting)
+	if (ActionMask != class'UIUtilities_Input'.const.FXS_ACTION_RELEASE)
+		return true;
+	class'UR_Pings'.static.TrySetPingKey(Key); // (refuses Escape: the key stays)
+	StopPingKeyCapture();
+	return true;
+}
+
+/// Back to the button's label, the handler taken off the input (also when the screen closes while waiting).
+function StopPingKeyCapture()
+{
+	local XComInputBase Input;
+	local UIPanel Panel;
+	local UIButton Button;
+
+	if (!bAwaitingPingKey)
+		return;
+	bAwaitingPingKey = false;
+	Input = XComInputBase(PC.PlayerInput);
+	if (Input != none)
+	{
+		// (RemoveRawInputHandler pops an error dialog when ours isn't on top: another one came meanwhile, the chat...)
+		if (Input.ListenersArray.Length > 0 && Input.ListenersArray[Input.ListenersArray.Length - 1] == OnRawPingKey)
+			Input.RemoveRawInputHandler(OnRawPingKey);
+		else
+			Input.ListenersArray.RemoveItem(OnRawPingKey);
+	}
+	Panel = GetChildByName('UR_CoopPanel', false);
+	Button = Panel != none ? UIButton(Panel.GetChildByName('UR_CoopPingKey', false)) : none;
+	if (Button != none)
+		Button.SetText(class'UR_Pings'.static.KeyLabel());
+}
+
+simulated function OnRemoved()
+{
+	StopPingKeyCapture();
+	super.OnRemoved();
+}
+
 function OnReportClicked(UIButton Button)
 {
 	class'UR_BugReport'.static.Open();
@@ -241,6 +313,8 @@ simulated function bool OnUnrealCommand(int cmd, int arg)
 {
 	if (!CheckInputIsReleaseOrDirectionRepeat(cmd, arg))
 		return true;
+	if (bAwaitingPingKey)
+		return true; // (the key goes to OnRawPingKey: Escape cancels the wait, doesn't close the screen)
 	switch (cmd)
 	{
 	case class'UIUtilities_Input'.const.FXS_BUTTON_B:
