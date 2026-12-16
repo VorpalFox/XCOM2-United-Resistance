@@ -31,7 +31,7 @@
 | 🛸 **A shared campaign** | The whole team is on the host's Avenger. Each player equips, promotes and customizes their own soldiers. |
 | 🤝 **Shared campaign decisions** | Every player starts research and projects, builds, trades, staffs rooms, recruits and prepares covert actions. The host runs them with the game's own rules, and decides who may do what. |
 | ✅ **A shared squad screen** | Fill your slots with your soldiers and press **READY**. The Skyranger leaves when everyone is ready. |
-| 🎨 **Player colours** | Every soldier shows who commands them, in missions and in the soldier lists. |
+| 🎨 **Player colours** | Every soldier shows who commands them, in missions (a disc in their player's colour at their feet) and in the soldier lists. |
 | 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. |
 | 🔌 **Drop in, drop out** | A player who loses the connection rejoins by themselves and gets their soldiers back. |
 | 🎲 **The real game** | The host runs XCOM 2's own rules, AI and randomness. Nothing is simplified. |
@@ -88,7 +88,6 @@
 ## ✨ Co-op extras
 
 - 📍 **Pings**: **Alt + left click** in a mission marks the spot or the unit under your cursor for everyone, for a few seconds, with your name in your colour. Handy to say "flank here" or "shoot this one" without voice chat.
-
 - 🤝 **Shared kills**: you damaged an enemy this turn and a friend's soldier finished it off? Your soldier gets half a kill toward their promotion, split if several of your friends' soldiers helped. The killer keeps the kill.
 
 ## 🐞 Found a bug?
