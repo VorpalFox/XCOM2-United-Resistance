@@ -1,7 +1,8 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    X2EventListener_UnitedResistance.uc
 //  PURPOSE: The mod's event listeners, registered by the game like its own (X2EventListenerTemplate): in a mission,
-//           the achievements of a co-op session (UR_Achievements, audit S5), the shared kills (UR_SharedKills, #113).
+//           the achievements of a co-op session (UR_Achievements, audit S5), the shared kills (UR_SharedKills, #113), the
+//           mind-controlled units' groups on the host (UR_MindControl, #127).
 //---------------------------------------------------------------------------------------
 
 class X2EventListener_UnitedResistance extends X2EventListener;
@@ -12,6 +13,7 @@ static function array<X2DataTemplate> CreateTemplates()
 
 	Templates.AddItem(CreateCoopAchievements());
 	Templates.AddItem(CreateSharedKills());
+	Templates.AddItem(CreateMindControl());
 	return Templates;
 }
 
@@ -23,6 +25,17 @@ static function X2EventListenerTemplate CreateSharedKills()
 	`CREATE_X2TEMPLATE(class'X2EventListenerTemplate', Template, 'UR_SharedKills');
 	Template.RegisterInTactical = true;
 	Template.AddEvent('UnitDied', class'UR_SharedKills'.static.OnUnitDied);
+	return Template;
+}
+
+/// #127: a mind-controlled unit moved to its controller's group, in the effect's own game state (UR_MindControl).
+static function X2EventListenerTemplate CreateMindControl()
+{
+	local UR_ImmediateEventListenerTemplate Template;
+
+	`CREATE_X2TEMPLATE(class'UR_ImmediateEventListenerTemplate', Template, 'UR_MindControl');
+	Template.RegisterInTactical = true;
+	Template.AddEvent('MindControlled', class'UR_MindControl'.static.OnMindControlled);
 	return Template;
 }
 
