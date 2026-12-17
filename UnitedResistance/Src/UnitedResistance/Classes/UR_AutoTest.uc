@@ -2292,9 +2292,10 @@ function RunScenario()
 	case 10: // the host ends the turn
 		if (Spike.NumActionResults > ResultsAtStart)
 		{
-			if (bTookBackTurn && IsTurnOverRefusal())
+			// (#120: also the first press, when none of our soldiers could act: ready by itself, the host may end the turn first)
+			if (IsTurnOverRefusal() && (bTookBackTurn || UnitsWithPointsAtEndTurn == 0))
 			{
-				SkipToEnemyTurn("pressed again");
+				SkipToEnemyTurn(bTookBackTurn ? "pressed again" : "pressed with no soldier able to act");
 				break;
 			}
 			// Work item 3: the client is ready first, the turn waits for the host (the host's test presses End turn then).
@@ -8526,6 +8527,14 @@ function HostMindControlTick()
 		}
 		Check(CountXComSkips(MCNewTurnIndex) == 0 && class'UR_TurnSync'.static.CheckXComTurn() == "",
 			"mind control: the next XCOM turn is not skipped, 8 s after it began (" $ CountXComSkips(MCNewTurnIndex) $ " end(s) since)");
+		MCStep = 5;
+		return;
+	case 5:
+		// The release once player 2's turn steps are over (it leaves to reconnect): it may be shooting at the soldier,
+		// an enemy until then (a target no longer valid after it)
+		if (Player2Losses == 0 && Elapsed - MCTime < 90)
+			return;
+		Unit = GetUnitState(MCUnitID);
 		if (!RemoveTestMindControl(Unit))
 			Info("mind control: the control already ended by itself");
 		Unit = GetUnitState(MCUnitID);
