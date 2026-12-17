@@ -101,3 +101,8 @@ function string CurrentScreenName()
 	Screen = (PC != none && PC.Pres != none) ? PC.Pres.ScreenStack.GetCurrentScreen() : none;
 	return Screen != none ? string(Screen.Class.Name) : "no screen";
 }
+
+defaultproperties
+{
+	bAlwaysTick=true // (paused: still ticked, or the pause would count as one long frame)
+}
