@@ -89,17 +89,22 @@ static function ShowNotice(int Kind, int UnitID1, int UnitID2, int OtherSlot)
 		break; // (no Avenger here, or a confirmation already open: told instead)
 	case NOTICE_FORMED:
 	case NOTICE_REFUSED:
+		// (a confirmation we opened ourselves for this pair too: nothing left to confirm)
+		CloseConfirmation(UnitID1, UnitID2, true);
+		class'UR_UIBondWaitScreen'.static.CloseFor(UnitID1, UnitID2);
+		break;
 	case NOTICE_DECLINED:
 		class'UR_UIBondWaitScreen'.static.CloseFor(UnitID1, UnitID2);
 		break;
 	case NOTICE_WITHDRAWN:
-		CloseConfirmation(UnitID1, UnitID2);
+		CloseConfirmation(UnitID1, UnitID2, false);
 		break;
 	}
 	RaiseNotice(Kind, UnitID1, UnitID2, OtherSlot);
 }
 
 /// #117: the other player's bond, our confirmation opened for it (its CANCEL declines it); false if it cannot open.
+/// Our own confirmation of this pair already open: that one stands for it (not a second one on top).
 static function bool OpenConfirmation(int UnitID1, int UnitID2, int OtherSlot)
 {
 	local XComHQPresentationLayer HQPres;
@@ -109,7 +114,18 @@ static function bool OpenConfirmation(int UnitID1, int UnitID2, int OtherSlot)
 	HQPres = XComHQPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres);
 	Unit1 = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID1));
 	Unit2 = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID2));
-	if (HQPres == none || Unit1 == none || Unit2 == none || !HQPres.ScreenStack.IsNotInStack(class'UISoldierBondConfirmScreen'))
+	if (HQPres == none || Unit1 == none || Unit2 == none)
+		return false;
+	ConfirmScreen = FindConfirmation(UnitID1, UnitID2);
+	if (ConfirmScreen != none && ConfirmScreen.UnitSlotState == none)
+	{
+		ConfirmScreen.bAskedBy = true;
+		`XSTRATEGYSOUNDMGR.PlaySoundEvent("StrategyUI_Staff_Assign");
+		class'UR_Log'.static.Add("SoldierBonds: the " $ class'UR_Players'.static.SlotName(OtherSlot) $ "'s bond " $ UnitID1 $ " - " $ UnitID2 $ " awaits our confirmation, already open");
+		return true;
+	}
+	// (the screen stack holds our subclass: GetFirstInstanceOf, not IsNotInStack)
+	if (HQPres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen') != none)
 		return false;
 	// (our soldier first: the screen shows it on the left)
 	if (class'UR_StrategyClientListener'.static.IsOwnSoldier(UnitID1))
@@ -125,18 +141,30 @@ static function bool OpenConfirmation(int UnitID1, int UnitID2, int OtherSlot)
 	return true;
 }
 
-/// #117: the confirmation the other player's bond opened here, closed (they withdrew it).
-static function CloseConfirmation(int UnitID1, int UnitID2)
+/// #117: our confirmation of this pair closed: the one the other player's bond opened here (they withdrew it), or
+/// any (bAny: the bond formed, or no longer possible).
+static function CloseConfirmation(int UnitID1, int UnitID2, bool bAny)
+{
+	local UR_UISoldierBondConfirmScreen ConfirmScreen;
+
+	ConfirmScreen = FindConfirmation(UnitID1, UnitID2);
+	if (ConfirmScreen != none && ConfirmScreen.UnitSlotState == none && (bAny || ConfirmScreen.bAskedBy))
+		ConfirmScreen.CloseScreen();
+}
+
+/// The first bond confirmation open here for this pair (none if another pair's).
+static function UR_UISoldierBondConfirmScreen FindConfirmation(int UnitID1, int UnitID2)
 {
 	local XComPlayerController PC;
 	local UR_UISoldierBondConfirmScreen ConfirmScreen;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none || PC.Pres == none)
-		return;
+		return none;
 	ConfirmScreen = UR_UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen'));
-	if (ConfirmScreen != none && ConfirmScreen.bAskedBy && PairKey(ConfirmScreen.Soldier1State.ObjectID, ConfirmScreen.Soldier2State.ObjectID) == PairKey(UnitID1, UnitID2))
-		ConfirmScreen.CloseScreen();
+	if (ConfirmScreen == none || PairKey(ConfirmScreen.Soldier1State.ObjectID, ConfirmScreen.Soldier2State.ObjectID) != PairKey(UnitID1, UnitID2))
+		return none;
+	return ConfirmScreen;
 }
 
 static function RaiseNotice(int Kind, int UnitID1, int UnitID2, int OtherSlot)
