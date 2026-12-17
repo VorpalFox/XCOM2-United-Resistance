@@ -241,6 +241,7 @@ var bool bTookBackTurn; // #24: the End turn taken back once (steps 85-86)
 var int UnitsWithPointsAtEndTurn; // #24: our soldiers with action points when End turn was pressed
 var bool bCheckedTurnText;  // client, step 11: "waiting for the host" on screen  // client, step 11: action points removed and "waiting for" shown
 var int NumClientLosses;                        // host: connections closed (clients and latecomers)
+var bool bReadyAtTakeBack, bReadyChecked; // client step 85: ready here when End turn was pressed again (checked in 86)
 var int Player2Losses;                          // host: times player 2 was marked away (roll call)
 var int MCStep;          // -MindControl, host (HostMindControlTick)
 var int MCUnitID, MCAlienID, MCIndex, MCTurnIndex, MCNewTurnIndex;
@@ -2359,7 +2360,9 @@ function RunScenario()
 			break;
 		bTookBackTurn = true;
 		ResultsAtStart = Spike.NumActionResults;
-		Check(class'UR_TurnSync'.static.IsReady(Spike.LocalSlot), "end turn: we are ready here (the host's status)");
+		// checked with the host's answer: the host may have ended the turn meanwhile, the ready flags gone with it (#120)
+		bReadyAtTakeBack = class'UR_TurnSync'.static.IsReady(Spike.LocalSlot);
+		bReadyChecked = false;
 		PC.PerformEndTurn(ePlayerEndTurnType_PlayerInput);
 		GotoStep(86);
 		break;
@@ -2371,6 +2374,11 @@ function RunScenario()
 		{
 			SkipToEnemyTurn("taken back");
 			break;
+		}
+		if (!bReadyChecked)
+		{
+			bReadyChecked = true;
+			Check(bReadyAtTakeBack, "end turn: we were ready here before taking it back (the host's status)");
 		}
 		if (CountLocalUnitsWithActionPoints() < UnitsWithPointsAtEndTurn && WaitTime < 10)
 			break;
@@ -7706,6 +7714,8 @@ function HostInstantTick(XComPlayerController PC)
 			return;
 		}
 		HostInstantNotices = GetSpike().NumHostNoticesSent;
+		Info("avenger: experimental ammo bought, instant: " $ Tech.IsInstant() $ " (order flag " $ class'UIUtilities_Strategy'.static.GetXComHQ().bInstantRandomAmmo
+			$ ", paused project: " $ class'UIUtilities_Strategy'.static.GetXComHQ().HasPausedProject(Screen.m_arrRefs[Idx]) $ ", affordable: " $ Screen.CanAffordItem(Idx) $ ")");
 		Screen.OnPurchaseClicked(Screen.List, Idx);
 		HostInstantStep = 1;
 		HostInstantTime = Elapsed;
