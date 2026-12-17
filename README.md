@@ -35,8 +35,8 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 | 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. In missions, a disc in their player's colour sits under every soldier. |
 
 <p align="center">
-  <img src="media/screenshot_mission_allyping.png" alt="A mission: each player's soldiers in their colour, and a ping" width="100%">
-  <br><i>In a mission: each player's soldiers in their colour, and Alt + click to point at a place or an enemy</i>
+  <img src="media/screenshot_mission_allyloading.png" alt="Friends joining a mission in progress" width="100%">
+  <br><i>In a mission: friends join while it is in progress, each player's soldiers in their colour</i>
 </p>
 
 <details>
@@ -45,11 +45,11 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 <table>
   <tr>
     <td width="50%"><img src="media/screenshot_avenger_main.png" alt="The Avenger: each player's room in their colour, and the players' list"></td>
-    <td width="50%"><img src="media/screenshot_mission_allyloading.png" alt="Friends joining a mission in progress"></td>
+    <td width="50%"><img src="media/screenshot_mission_allyping.png" alt="Pings in a mission, in each player's colour"></td>
   </tr>
   <tr>
     <td align="center"><i>The Avenger: each player's room in their colour, and who is doing what</i></td>
-    <td align="center"><i>Friends join a mission in progress</i></td>
+    <td align="center"><i>Alt + click: point at a place or an enemy for everyone</i></td>
   </tr>
   <tr>
     <td width="50%"><img src="media/screenshot_avenger_squad.png" alt="The shared squad screen"></td>
