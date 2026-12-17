@@ -38,7 +38,7 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 ## 🗺️ Roadmap
 
 - 🚧 **3.4 — Strategy** (bonds between players, Avenger performance)
-- 📋 **3.5 — Full Steam integration** (invitations from Steam)
+- 📋 **Full Steam integration** (invitations from Steam), when a second tester is available
 - 📋 **3.X — Side features**
 - 📋 **4.X — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
 
