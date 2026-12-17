@@ -42,6 +42,7 @@ function ConfirmClicked(UIButton Button)
 		super.ConfirmClicked(Button);
 		return;
 	}
-	class'UR_SoldierBonds'.static.Confirm(Soldier1State.ObjectID, Soldier2State.ObjectID);
+	// (closed first: the bond formed at once closes the pair's confirmation, UR_SoldierBonds.CloseConfirmation)
 	CloseScreen();
+	class'UR_SoldierBonds'.static.Confirm(Soldier1State.ObjectID, Soldier2State.ObjectID);
 }

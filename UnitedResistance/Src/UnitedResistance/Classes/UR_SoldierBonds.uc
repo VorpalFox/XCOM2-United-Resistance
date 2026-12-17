@@ -162,7 +162,7 @@ static function UR_UISoldierBondConfirmScreen FindConfirmation(int UnitID1, int 
 	if (PC == none || PC.Pres == none)
 		return none;
 	ConfirmScreen = UR_UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen'));
-	if (ConfirmScreen == none || PairKey(ConfirmScreen.Soldier1State.ObjectID, ConfirmScreen.Soldier2State.ObjectID) != PairKey(UnitID1, UnitID2))
+	if (ConfirmScreen == none || ConfirmScreen.bIsRemoved || PairKey(ConfirmScreen.Soldier1State.ObjectID, ConfirmScreen.Soldier2State.ObjectID) != PairKey(UnitID1, UnitID2))
 		return none;
 	return ConfirmScreen;
 }
