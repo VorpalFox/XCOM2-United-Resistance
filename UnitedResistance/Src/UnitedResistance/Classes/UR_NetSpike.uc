@@ -2417,6 +2417,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		if (GetRole() == "host")
 			class'UR_SoldierBonds'.static.OnReceiveConfirm(SenderSlot, RawParams);
 	}
+	else if (Command == class'UR_SoldierBonds'.const.CMD_BOND_NO)
+	{
+		if (GetRole() == "host")
+			class'UR_SoldierBonds'.static.OnReceiveNo(SenderSlot, RawParams);
+	}
 	else if (Command == class'UR_SoldierBonds'.const.CMD_BOND_NOTICE)
 	{
 		class'UR_SoldierBonds'.static.OnReceiveNotice(RawParams);

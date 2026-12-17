@@ -5,9 +5,22 @@
 //           the next bond levels, trained in a slot of the training center: in a co-op session, as each player's own
 //           soldiers in a slot (#104, UR_Intents.SoldierSlotAction: a client's intent; two players' soldiers, both ask).
 //           Elsewhere, the game's confirmation.
+//           #117: opened by itself for another player's bond (UR_SoldierBonds.OpenConfirmation): its cancel declines it.
 //---------------------------------------------------------------------------------------
 
 class UR_UISoldierBondConfirmScreen extends UISoldierBondConfirmScreen;
+
+var bool bAskedBy; // #117: opened for another player's bond, not by our click
+
+simulated function Cancel()
+{
+	if (bAskedBy && UnitSlotState == none)
+	{
+		class'UR_Log'.static.Add("SoldierBonds: we decline the bond " $ Soldier1State.ObjectID $ " - " $ Soldier2State.ObjectID);
+		class'UR_SoldierBonds'.static.SayNo(Soldier1State.ObjectID, Soldier2State.ObjectID);
+	}
+	super.Cancel();
+}
 
 function ConfirmClicked(UIButton Button)
 {
