@@ -122,6 +122,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 ## 🧩 Side features
 
 - 🤝 **Assists**: XP is shared among the soldiers who took part in the kill that turn (half a kill, split between the helpers; the killer keeps the kill).
+- 💞 **Cross-player bonds**: soldiers of different players bond 20% faster. A soldier given to another player loses their bond progress with that player's soldiers.
 
 ## 🐞 Found a bug?
 
