@@ -40,7 +40,7 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 - 🚧 **3.4 — Strategy** (bonds between players, Avenger performance)
 - 📋 **Full Steam integration** (invitations from Steam), when a second tester is available
 - 📋 **3.5 — Co-op extras** (Specialists helping hacks, text chat, each player's mission debrief)
-- 📋 **3.6 — Bigger missions** (an option for a bigger squad and more enemies)
+- 📋 **3.6 — Bigger missions** (Squad Size III and IV in the Guerrilla Tactics School: up to 8 soldiers, tougher enemies)
 - 📋 **4.X — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
 
 The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
