@@ -21,7 +21,7 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-## ⚔️ What you get
+## ⚔️ Features
 
 Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls their own soldiers, everybody plays at the same time, and the whole squad shares one Avenger.
 
@@ -34,13 +34,35 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 | 🔌 **Drop in, drop out** | Players can join at any time during the game session. A player who loses the connection rejoins by themselves and gets their soldiers back. Meanwhile the host plays them. |
 | 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. In missions, a disc in their player's colour sits under every soldier. |
 
+## 🗺️ Roadmap
+
+- 🚧 **3.2 — Full Steam integration** (invitations from Steam)
+- 📋 **3.X — Side features**
+- 📋 **4.0 — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
+
+The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
+
+<details>
+<summary><b>📜 Changelog</b></summary>
+
+- **3.3**: in missions, a disc in each player's colour under their soldiers, pings, shared kills, and steadier games (a player who falls out of sync, or whose mission gets lost on the way, joins again by themselves; long missions with many shots stay smooth).
+- **3.1**: polish from the playtests (take back End turn, clearer refusals naming the action and the soldier's player, players' colours on shared slots and selected rows, each player's own to-do notices, a class cinematic seen once per campaign, a richer transfer screen).
+- **3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets.
+- **2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list).
+- **2.1**: a lighter Avenger and mission for the players.
+- **2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them.
+
+</details>
+
+## 🖼️ Screenshots
+
 <p align="center">
   <img src="media/screenshot_mission_allyloading.png" alt="Friends joining a mission in progress" width="100%">
   <br><i>In a mission: friends join while it is in progress, each player's soldiers in their colour</i>
 </p>
 
 <details>
-<summary><b>🖼️ More screenshots</b></summary>
+<summary><b>More screenshots</b></summary>
 
 <table>
   <tr>
@@ -102,25 +124,6 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 
 Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
-## 🗺️ Roadmap
-
-- 🚧 **3.2 — Full Steam integration** (invitations from Steam)
-- 📋 **3.X — Side features**
-- 📋 **4.0 — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
-
-The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
-
-<details>
-<summary><b>📜 Changelog</b></summary>
-
-- **3.3**: in missions, a disc in each player's colour under their soldiers, pings, shared kills, and steadier games (a player who falls out of sync, or whose mission gets lost on the way, joins again by themselves; long missions with many shots stay smooth).
-- **3.1**: polish from the playtests (take back End turn, clearer refusals naming the action and the soldier's player, players' colours on shared slots and selected rows, each player's own to-do notices, a class cinematic seen once per campaign, a richer transfer screen).
-- **3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets.
-- **2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list).
-- **2.1**: a lighter Avenger and mission for the players.
-- **2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them.
-
-</details>
 
 ## ⚙️ How it works
 
