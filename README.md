@@ -18,6 +18,7 @@
   <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568"><b>🎮 Steam Workshop</b></a> ·
   <a href="#-how-to-play"><b>How to play</b></a> ·
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/issues"><b>Issues</b></a> ·
+  <a href="ARCHITECTURE.md"><b>Architecture</b></a> /
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
@@ -126,9 +127,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
 
-## 🛠️ Contributing
-
-Help is welcome: how the mod works in **[ARCHITECTURE.md](ARCHITECTURE.md)**, how to build and help in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+If you want to help: how the mod works in **[ARCHITECTURE.md](ARCHITECTURE.md)**, how to build and help in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## 🙏 Credits
 
