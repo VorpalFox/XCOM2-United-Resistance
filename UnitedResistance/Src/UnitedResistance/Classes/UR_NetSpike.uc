@@ -118,6 +118,7 @@ var string LastReportPicture;         // (automated test) the last report's pict
 var array<string> BondConfirms;      // host: first-bond confirmations, "soldier|soldier|player slot" (UR_SoldierBonds)
 var int NumBondsFormed;               // host: bonds formed through UR_SoldierBonds
 var int NumBondNotices;               // client: bond notices received from the host
+var float CohesionScanWait;           // host: seconds before the next look at two players' bonds (UR_CrossPlayerBonds, #112)
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
 var string HostIntentRights;          // client: the host's rights per intent category (UR_Intents.ReceiveRights)
