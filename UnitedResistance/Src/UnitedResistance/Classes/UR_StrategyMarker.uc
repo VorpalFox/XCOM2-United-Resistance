@@ -14,6 +14,7 @@ event Tick(float DeltaTime)
 	class'UR_PostMission'.static.ClientTick();
 	class'UR_Intents'.static.AgeNotices(DeltaTime);
 	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().GetMarketShortcut().Tick();
+	class'UR_CrossPlayerBonds'.static.Tick(DeltaTime); // #112: host, two players' soldiers bond faster
 }
 
 defaultproperties

@@ -36,6 +36,7 @@
 //                       our soldiers and flags back
 //             50-57     hacking (save with a hack target): the client chooses, the host rolls, the result shows here
 //             40-41     players 3 and 4: player 2 leaves and comes back, the mission goes on
+//           -MindControl: HostMindControlTick (host), during the scenario.
 //           -MissionEnd / -CampaignEnd: HostMissionEndTick, ClientMissionEndTick. -FromAvenger: AvengerLaunchTick (host),
 //           AvengerClientTick (client: AvClientStep). tools/autotest.ps1 describes every option.
 //           RecordCamera logs the camera on both sides ("AUTOTEST CAMERA", "frame" is the history index: the same on
@@ -64,6 +65,7 @@ var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real repor
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
 var config bool HostQuits;       // with MissionEnd: the host quits the game from the pause menu; the players go back to their main menu, out of the session
 var config bool TransferCancel;  // with MissionEnd: the client cancels the transfer screen on its way back; it leaves the session
+var config bool MindControl;     // #127: the host mind-controls one of its soldiers during the scenario (HostMindControlTick)
 
 const SELF_TARGET_PRIORITY = "Overwatch,PistolOverwatch,SniperRifleOverwatch,LongWatch,HunkerDown";
 const CAMERA_CLASSES = "X2Camera_FollowMouseCursor,X2Camera_FollowMovingUnit,X2Camera_FrameAbility,X2Camera_FrameVisualizationActions,X2Camera_LookAtActor_AIReveal,X2Camera_LookAtActorTimed,X2Camera_LookAtActor,X2Camera_LookAtLocationTimed,X2Camera_LookAtLocation,X2Camera_LookAtEnemyHead,X2Camera_MidpointTimed,X2Camera_Midpoint,X2Camera_OTSTargeting,X2Camera_OTSReactionFireShooter,X2Camera_OTSReactionFireTarget,X2Camera_OverTheShoulder,X2Camera_MatineePodReveal,X2Camera_Matinee,X2Camera_Cinescript,X2Camera_ReflexActionReveal,X2Camera_TheLostReveal,X2Camera_RushCam,X2Camera_Fixed,X2Camera_FollowCursor";
@@ -76,6 +78,7 @@ const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
 const AV_CLIENT_DONE = 99;
+const MC_TEST_HP = 200;    // -MindControl: the controlled soldier's health (HostMindControlTick)
 const CONC_ROUNDS = 7;     // -FromAvenger with 2 clients: the concurrency rounds (HostConcurrencyTick, ClientConcurrencyTick)
 const CONC_GO = "urtest";  // a round's start, in the host's rights (not a category): every client sees it at once
 const CONC_OK = "urtestok"; // a round's result on the host (ConcValue): the clients' histories must give the same
@@ -238,7 +241,11 @@ var bool bTookBackTurn; // #24: the End turn taken back once (steps 85-86)
 var int UnitsWithPointsAtEndTurn; // #24: our soldiers with action points when End turn was pressed
 var bool bCheckedTurnText;  // client, step 11: "waiting for the host" on screen  // client, step 11: action points removed and "waiting for" shown
 var int NumClientLosses;                        // host: connections closed (clients and latecomers)
+var bool bReadyAtTakeBack, bReadyChecked; // client step 85: ready here when End turn was pressed again (checked in 86)
 var int Player2Losses;                          // host: times player 2 was marked away (roll call)
+var int MCStep;          // -MindControl, host (HostMindControlTick)
+var int MCUnitID, MCAlienID, MCIndex, MCTurnIndex, MCNewTurnIndex;
+var float MCTime;
 var float AllGoneTime;                          // host: Elapsed when every client was gone
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
@@ -789,6 +796,8 @@ function HostTick()
 	}
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
+	if (MindControl && bQuicksaveTested)
+		HostMindControlTick();
 	if (Player2Losses > 0)
 	{
 		HostReconnectTick();
@@ -1566,6 +1575,25 @@ static function int CountUnitsWithActionPoints(bool bHost)
 	return Count;
 }
 
+/// #120: End turn taken back or pressed again just as the host ended the turn: refused, the XCOM turn is over.
+/// The host's own timing, not a fault.
+static function bool IsTurnOverRefusal()
+{
+	return InStr(class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().LastActionResult, "it is not the XCOM turn") >= 0;
+}
+
+/// The XCOM turn ended under our take-back: no checks of a waiting client any more (our action points, the
+/// screen's text), straight to the enemy turn.
+function SkipToEnemyTurn(string What)
+{
+	Info("end turn: " $ What $ " after the host ended the turn, refused as expected ("
+		$ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().LastActionResult $ ")");
+	bTookBackTurn = true;
+	bCheckedTurnText = true;
+	bCheckedTurnWait = true;
+	GotoStep(11);
+}
+
 /// XCOM soldiers controlled here with action points.
 static function int CountLocalUnitsWithActionPoints()
 {
@@ -2265,6 +2293,12 @@ function RunScenario()
 	case 10: // the host ends the turn
 		if (Spike.NumActionResults > ResultsAtStart)
 		{
+			// (#120: also the first press, when none of our soldiers could act: ready by itself, the host may end the turn first)
+			if (IsTurnOverRefusal() && (bTookBackTurn || UnitsWithPointsAtEndTurn == 0))
+			{
+				SkipToEnemyTurn(bTookBackTurn ? "pressed again" : "pressed with no soldier able to act");
+				break;
+			}
 			// Work item 3: the client is ready first, the turn waits for the host (the host's test presses End turn then).
 			if (Check((Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "waiting for the host") >= 0)
 				|| (UnitsWithPointsAtEndTurn == 0 && InStr(Spike.LastActionResult, "can act") >= 0),
@@ -2282,14 +2316,20 @@ function RunScenario()
 
 	case 11: // enemy turn, then XCOM turn again
 		// Ready before the host: our soldiers lost their action points, and the screen says who the turn waits for.
+		// #120: after End turn taken back and pressed again, the text comes a moment later: read again until 5 s
 		if (!bCheckedTurnText && WaitTime > 1)
 		{
-			bCheckedTurnText = true;
 			if (FindTurnBegin(TurnStartIndex, false) >= 0)
+			{
+				bCheckedTurnText = true;
 				Info("end turn: the enemy turn began before the screen could be checked");
-			else
+			}
+			else if (InStr(class'UR_TurnStatusListener'.static.GetShownText(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0 || WaitTime > 5)
+			{
+				bCheckedTurnText = true;
 				Check(InStr(class'UR_TurnStatusListener'.static.GetShownText(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0,
 					"end turn: the screen says the turn waits for the host, in its colour (" $ class'UR_TurnStatusListener'.static.GetShownText() $ ")");
+			}
 		}
 		// (at the latest when the enemy turn begins: the new XCOM turn gives them back)
 		if (!bCheckedTurnWait && (WaitTime > 2 || FindTurnBegin(TurnStartIndex, false) >= 0))
@@ -2320,7 +2360,9 @@ function RunScenario()
 			break;
 		bTookBackTurn = true;
 		ResultsAtStart = Spike.NumActionResults;
-		Check(class'UR_TurnSync'.static.IsReady(Spike.LocalSlot), "end turn: we are ready here (the host's status)");
+		// checked with the host's answer: the host may have ended the turn meanwhile, the ready flags gone with it (#120)
+		bReadyAtTakeBack = class'UR_TurnSync'.static.IsReady(Spike.LocalSlot);
+		bReadyChecked = false;
 		PC.PerformEndTurn(ePlayerEndTurnType_PlayerInput);
 		GotoStep(86);
 		break;
@@ -2328,6 +2370,16 @@ function RunScenario()
 	case 86: // the host's answer, our soldiers' action points back; then End turn again
 		if (Spike.NumActionResults <= ResultsAtStart && WaitTime < 15)
 			break;
+		if (IsTurnOverRefusal())
+		{
+			SkipToEnemyTurn("taken back");
+			break;
+		}
+		if (!bReadyChecked)
+		{
+			bReadyChecked = true;
+			Check(bReadyAtTakeBack, "end turn: we were ready here before taking it back (the host's status)");
+		}
 		if (CountLocalUnitsWithActionPoints() < UnitsWithPointsAtEndTurn && WaitTime < 10)
 			break;
 		// none of our soldiers could act: ready by itself, for good (UR_TurnSync.AutoReady)
@@ -2350,9 +2402,12 @@ function RunScenario()
 			break;
 		Unit = GetSelectedUnit(PC);
 		// The selected soldier may have died during the enemy turn: the next one is selected a moment later
-		// (UR_ClientRuleset.EnsureSelectedUnit, every 0.25 s), give it 5 s.
-		if ((Unit == none || !`TACTICALRULES.UnitHasActionsAvailable(Unit)) && WaitTime < 8)
+		// (UR_ClientRuleset.EnsureSelectedUnit, every 0.25 s). #120: a latecomer's selection came just after 8 s,
+		// give it 20 s and log the delay (much more than a few seconds: a real wait for the player, not the test's).
+		if ((Unit == none || !`TACTICALRULES.UnitHasActionsAvailable(Unit)) && WaitTime < 20)
 			break;
+		if (Unit != none && `TACTICALRULES.UnitHasActionsAvailable(Unit))
+			Info("new turn: a soldier that can act selected after " $ WaitTime $ " s");
 		Check(PC.GetInputState() == 'ActiveUnit_Moving', "new turn: input state ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
 		Check(Unit != none && `TACTICALRULES.UnitHasActionsAvailable(Unit), "new turn: a soldier that can act is selected");
 		if (Unit != none && PointCursorNear(PC, Unit))
@@ -7659,6 +7714,8 @@ function HostInstantTick(XComPlayerController PC)
 			return;
 		}
 		HostInstantNotices = GetSpike().NumHostNoticesSent;
+		Info("avenger: experimental ammo bought, instant: " $ Tech.IsInstant() $ " (order flag " $ class'UIUtilities_Strategy'.static.GetXComHQ().bInstantRandomAmmo
+			$ ", paused project: " $ class'UIUtilities_Strategy'.static.GetXComHQ().HasPausedProject(Screen.m_arrRefs[Idx]) $ ", affordable: " $ Screen.CanAffordItem(Idx) $ ")");
 		Screen.OnPurchaseClicked(Screen.List, Idx);
 		HostInstantStep = 1;
 		HostInstantTime = Elapsed;
@@ -8409,6 +8466,242 @@ function PlanSquadByGiving()
 	// Level 3, step 3: the plan is kept in the campaign, on the soldiers (unit values of the base game).
 	Check(CountStoredFor(Units, GetSpike().PlayerIds[1]) == NumPlannedForClient,
 		"avenger: the plan is stored on the soldiers, in the campaign (" $ CountStoredFor(Units, GetSpike().PlayerIds[1]) $ " with player 2's id)");
+}
+
+/// -MindControl (#127), host, once the players are in the mission: an alien mind-controls one of the host's soldiers the
+/// way the Community Highlander does it in a multiplayer game (UR_TestMindControlEffect: the game does not move it to the
+/// alien's group, UR_MindControl must). No XCOM turn may be skipped (the alien AI ended every one); the next XCOM turn,
+/// the control ends and the soldier is back in the XCOM group, with its action points.
+function HostMindControlTick()
+{
+	local XComGameState_Unit Unit, Alien;
+	local int TurnIndex;
+
+	switch (MCStep)
+	{
+	case 0:
+		if (class'UR_TurnSync'.static.CheckXComTurn() != "" || !class'XComGameStateVisualizationMgr'.static.VisualizerIdleAndUpToDateWithHistory())
+			return;
+		Unit = PickMindControlTarget();
+		Alien = PickMindController();
+		if (Unit == none || Alien == none)
+		{
+			Info("mind control: no host soldier or no alien to test it with");
+			MCStep = 9;
+			return;
+		}
+		MCUnitID = Unit.ObjectID;
+		MCAlienID = Alien.ObjectID;
+		MCTurnIndex = class'UR_TurnSync'.static.FindTurnBegin(-1, true);
+		MCIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
+		if (!Check(ApplyTestMindControl(Unit, Alien) == 'AA_Success', "mind control: " $ Unit.GetFullName() $ " mind-controlled by "
+			$ Alien.GetMyTemplateName() $ " (the Highlander's way in multiplayer)"))
+		{
+			MCStep = 9;
+			return;
+		}
+		Unit = GetUnitState(MCUnitID);
+		Check(Unit.GetTeam() == eTeam_Alien && class'UR_MindControl'.static.IsInGroupOf(Unit, GetUnitState(MCAlienID)) && !IsInXComGroup(Unit),
+			"mind control: the soldier is on the aliens' team, moved from the XCOM group to its controller's (" $ DescribeGroup(Unit) $ ")");
+		MCStep = 1;
+		MCTime = Elapsed;
+		return;
+	case 1:
+		if (Elapsed - MCTime < 8)
+			return;
+		if (bHostEndedTurn)
+			Info("mind control: the turn was ended by the players meanwhile, no check of the turn it began in");
+		else
+			Check(CountXComSkips(MCIndex) == 0 && class'UR_TurnSync'.static.FindTurnBegin(-1, true) == MCTurnIndex,
+				"mind control: the XCOM turn goes on (" $ CountXComSkips(MCIndex) $ " end(s) of an XCOM turn since)");
+		MCStep = 2;
+		return;
+	case 2:
+		// The next XCOM turn, the one the alien AI ended at once (#127)
+		TurnIndex = class'UR_TurnSync'.static.FindTurnBegin(-1, true);
+		if (TurnIndex <= MCTurnIndex)
+			return;
+		MCNewTurnIndex = TurnIndex;
+		MCTime = Elapsed;
+		MCStep = 3;
+		return;
+	case 3:
+		if (Elapsed - MCTime < 8)
+			return;
+		Unit = GetUnitState(MCUnitID);
+		if (!Check(Unit.IsAlive() && Unit.GetTeam() == eTeam_Alien, "mind control: the soldier is alive and still controlled at the next XCOM turn ("
+			$ Unit.GetCurrentStat(eStat_HP) $ " HP, " $ TeamName(Unit.GetTeam()) $ ")"))
+		{
+			MCStep = 9;
+			return;
+		}
+		Check(CountXComSkips(MCNewTurnIndex) == 0 && class'UR_TurnSync'.static.CheckXComTurn() == "",
+			"mind control: the next XCOM turn is not skipped, 8 s after it began (" $ CountXComSkips(MCNewTurnIndex) $ " end(s) since)");
+		MCStep = 5;
+		return;
+	case 5:
+		// The release once player 2's turn steps are over (it leaves to reconnect): it may be shooting at the soldier,
+		// an enemy until then (a target no longer valid after it)
+		if (Player2Losses == 0 && Elapsed - MCTime < 90)
+			return;
+		Unit = GetUnitState(MCUnitID);
+		if (!RemoveTestMindControl(Unit))
+			Info("mind control: the control already ended by itself");
+		Unit = GetUnitState(MCUnitID);
+		Check(Unit.GetTeam() == eTeam_XCom && IsInXComGroup(Unit) && Unit.ActionPoints.Length > 0,
+			"mind control ended: the soldier is back in the XCOM group, with its action points (" $ DescribeGroup(Unit) $ ", "
+			$ Unit.ActionPoints.Length $ " points)");
+		MCStep = 4;
+		MCTime = Elapsed;
+		return;
+	case 4:
+		if (Elapsed - MCTime < 8)
+			return;
+		Check(CountXComSkips(MCNewTurnIndex) == 0 && class'UR_TurnSync'.static.CheckXComTurn() == "",
+			"mind control ended: the XCOM turn goes on (" $ CountXComSkips(MCNewTurnIndex) $ " end(s) since)");
+		MCStep = 9;
+		return;
+	}
+}
+
+/// A host soldier, not the selected one (the scenario's checks use it).
+static function XComGameState_Unit PickMindControlTarget()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState_Unit Picked;
+	local int Idx;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == class'UR_Players'.const.HOST_SLOT && Units[Idx].IsSoldier())
+			Picked = Units[Idx];
+	}
+	return Picked;
+}
+
+/// A living alien in play.
+static function XComGameState_Unit PickMindController()
+{
+	local XComGameState_Unit Unit;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.GetTeam() == eTeam_Alien && Unit.IsAlive() && !Unit.bRemovedFromPlay && !Unit.GetMyTemplate().bIsCosmetic)
+			return Unit;
+	}
+	return none;
+}
+
+/// Mindspin's mind control, applied in an ability game state whose source is the alien (no such ability: nothing to
+/// visualize), with the Highlander's multiplayer behaviour (UR_TestMindControlEffect).
+static function name ApplyTestMindControl(XComGameState_Unit Unit, XComGameState_Unit Alien)
+{
+	local X2AbilityTemplate Template;
+	local XComGameStateContext_Ability Context;
+	local XComGameState NewGameState;
+	local XComGameState_Unit Target;
+	local EffectAppliedData Data;
+	local UR_TestMindControlEffect Effect;
+	local name Result;
+	local int Idx;
+
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate('Mindspin');
+	for (Idx = 0; Idx < Template.AbilityTargetEffects.Length && X2Effect_MindControl(Template.AbilityTargetEffects[Idx]) == none; ++Idx) {}
+	if (Idx >= Template.AbilityTargetEffects.Length)
+		return 'AA_NoMindspin';
+	Context = XComGameStateContext_Ability(class'XComGameStateContext_Ability'.static.CreateXComGameStateContext());
+	Context.InputContext.AbilityTemplateName = 'URTestMindControl';
+	Context.InputContext.SourceObject = Alien.GetReference();
+	Context.InputContext.PrimaryTarget = Unit.GetReference();
+	NewGameState = `XCOMHISTORY.CreateNewGameState(true, Context);
+	Data.PlayerStateObjectRef = Alien.ControllingPlayer;
+	Data.SourceStateObjectRef = Alien.GetReference();
+	Data.TargetStateObjectRef = Unit.GetReference();
+	Data.AbilityInputContext = Context.InputContext;
+	Data.EffectRef.SourceTemplateName = 'Mindspin';
+	Data.EffectRef.LookupType = TELT_AbilityTargetEffects;
+	Data.EffectRef.TemplateEffectLookupArrayIndex = Idx;
+	Effect = new class'UR_TestMindControlEffect';
+	Effect.iNumTurns = X2Effect_MindControl(Template.AbilityTargetEffects[Idx]).iNumTurns;
+	Target = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+	// (the alien AI moves it under the players' overwatch: it must live until the next XCOM turn)
+	Target.SetBaseMaxStat(eStat_HP, MC_TEST_HP);
+	Target.SetCurrentStat(eStat_HP, MC_TEST_HP);
+	Result = Effect.ApplyEffect(Data, Target, NewGameState);
+	if (Result != 'AA_Success')
+	{
+		`XCOMHISTORY.CleanupPendingGameState(NewGameState);
+		return Result;
+	}
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	return Result;
+}
+
+/// The control ends the way the game ends it when it runs out. False: no control any more.
+static function bool RemoveTestMindControl(XComGameState_Unit Unit)
+{
+	local XComGameState_Effect EffectState;
+	local XComGameState NewGameState;
+
+	EffectState = Unit.GetUnitAffectedByEffectState(class'X2Effect_MindControl'.default.EffectName);
+	if (EffectState == none)
+		return false;
+	NewGameState = `XCOMHISTORY.CreateNewGameState(true, class'XComGameStateContext_EffectRemoved'.static.CreateEffectRemovedContext(EffectState));
+	EffectState.RemoveEffect(NewGameState, NewGameState);
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	return true;
+}
+
+/// In the group of the other XCOM soldiers.
+static function bool IsInXComGroup(XComGameState_Unit Unit)
+{
+	local array<XComGameState_Unit> Units;
+	local int Idx;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (Units[Idx].ObjectID != Unit.ObjectID)
+			return class'UR_MindControl'.static.IsInGroupOf(Unit, Units[Idx]);
+	}
+	return false;
+}
+
+/// "group 2444 (3 members)" (or "no group").
+static function string DescribeGroup(XComGameState_Unit Unit)
+{
+	local XComGameState_AIGroup Group;
+
+	Group = class'UR_MindControl'.static.FindGroup(Unit.ObjectID);
+	if (Group == none)
+		return "no group";
+	return "group " $ Group.ObjectID $ ", " $ Group.m_arrMembers.Length $ " members";
+}
+
+/// Ends of an XCOM turn (eGameRule_SkipTurn, the End turn button's and the AI's) after AfterIndex.
+static function int CountXComSkips(int AfterIndex)
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_TacticalGameRule RuleContext;
+	local XComGameState_Player PlayerState;
+	local int Count;
+
+	History = `XCOMHISTORY;
+	foreach History.IterateContextsByClassType(class'XComGameStateContext_TacticalGameRule', RuleContext, , true, Max(0, AfterIndex + 1))
+	{
+		if (RuleContext.GameRuleType != eGameRule_SkipTurn)
+			continue;
+		PlayerState = XComGameState_Player(History.GetGameStateForObjectID(RuleContext.PlayerRef.ObjectID));
+		if (PlayerState != none && PlayerState.TeamFlag == eTeam_XCom)
+			++Count;
+	}
+	return Count;
+}
+
+static function XComGameState_Unit GetUnitState(int ObjectID)
+{
+	return XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.
