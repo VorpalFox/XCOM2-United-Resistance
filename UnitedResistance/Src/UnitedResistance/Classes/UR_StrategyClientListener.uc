@@ -1036,7 +1036,27 @@ static function bool IsRefreshable(UIScreen Screen)
 }
 
 /// One open screen redrawn from the latest history (the other side's change); false if it is not one we redraw.
+/// #98, measure first: its time logged (Actor.Clock, in ms; 0 every time: the timer is off in this build).
 static function bool RefreshScreen(UIScreen Screen)
+{
+	local float Milliseconds;
+	local bool bRefreshed;
+
+	Screen.Clock(Milliseconds);
+	bRefreshed = RedrawScreen(Screen);
+	Screen.UnClock(Milliseconds);
+	if (bRefreshed)
+		class'UR_Log'.static.Add("Perf: " $ Screen.Class.Name $ " redrawn in " $ Milliseconds $ " ms" $ RowsText(Screen));
+	return bRefreshed;
+}
+
+/// " (25 rows)" for a soldier list, else nothing.
+static function string RowsText(UIScreen Screen)
+{
+	return (UIPersonnel(Screen) != none && UIPersonnel(Screen).m_kList != none) ? " (" $ UIPersonnel(Screen).m_kList.ItemCount $ " rows)" : "";
+}
+
+static function bool RedrawScreen(UIScreen Screen)
 {
 	local UIList List;
 	local int Selected;
