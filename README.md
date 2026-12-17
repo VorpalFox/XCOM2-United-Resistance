@@ -21,34 +21,35 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-> 🎉 **Version 3.3**: in missions, a disc in each player's colour under their soldiers, shared kills, and steadier games (a player who falls out of sync, or whose mission gets lost on the way, joins again by themselves; long missions with many shots stay smooth). **Version 3.1**: polish from the playtests (take back End turn, clearer refusals naming the action and the soldier's player, players' colours on shared slots and selected rows, each player's own to-do notices, a class cinematic seen once per campaign, a richer transfer screen). **Version 3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets. **Version 2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list). **Version 2.1**: a lighter Avenger and mission for the players. **Version 2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them. Found a bug? There is a button for that in the game.
-
 ## ⚔️ What you get
+
+Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls their own soldiers, everybody plays at the same time, and the whole squad shares one Avenger.
 
 | | |
 |---|---|
-| 🪖 **Real co-op missions** | Each player commands their own soldiers with the normal interface. Everyone plays the XCOM turn at the same time. |
+| 🪖 **Co-op missions** | Each player commands their own soldiers with the normal interface. The XCOM turn ends when everyone has pressed End turn. |
 | 🛸 **A shared campaign** | The whole team is on the host's Avenger. Each player equips, promotes and customizes their own soldiers. |
-| 🤝 **Shared campaign decisions** | Every player starts research and projects, builds, trades, staffs rooms, recruits and prepares covert actions. The host runs them with the game's own rules, and decides who may do what. |
-| ✅ **A shared squad screen** | Fill your slots with your soldiers and press **READY**. The Skyranger leaves when everyone is ready. |
-| 🎨 **Player colours** | Every soldier shows who commands them, in missions (a disc in their player's colour at their feet) and in the soldier lists. |
-| 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. |
-| 🔌 **Drop in, drop out** | A player who loses the connection rejoins by themselves and gets their soldiers back. |
-| 🎲 **The real game** | The host runs XCOM 2's own rules, AI and randomness. Nothing is simplified. |
+| 🤝 **Shared campaign decisions** | Every player starts research and proving ground projects, builds, trades at the black market, staffs rooms, recruits, prepares covert actions and moves resistance orders. |
+| ✅ **A shared squad screen** | Fill your slots with your soldiers, press **READY**, and the Skyranger leaves when everyone is ready. |
+| 🔌 **Drop in, drop out** | Players can join at any time during the game session. A player who loses the connection rejoins by themselves and gets their soldiers back. Meanwhile the host plays them. |
+| 🧭 **See where everyone is** | On the Avenger, each player's room glows in their colour, and a list shows who is where, doing what. In missions, a disc in their player's colour sits under every soldier. |
 
 <p align="center">
-  <img src="media/screenshot_avenger_main.png" alt="The Avenger: each player's room in their colour, and the players' list" width="100%">
-  <br><i>The Avenger: each player's room in their colour, and who is doing what</i>
+  <img src="media/screenshot_mission_allyping.png" alt="A mission: each player's soldiers in their colour, and a ping" width="100%">
+  <br><i>In a mission: each player's soldiers in their colour, and Alt + click to point at a place or an enemy</i>
 </p>
+
+<details>
+<summary><b>🖼️ More screenshots</b></summary>
 
 <table>
   <tr>
-    <td width="50%"><img src="media/screenshot_menu_box.png" alt="The co-op box on the main menu"></td>
-    <td width="50%"><img src="media/screenshot_soldier_list.png" alt="Soldier list in the players' colours"></td>
+    <td width="50%"><img src="media/screenshot_avenger_main.png" alt="The Avenger: each player's room in their colour, and the players' list"></td>
+    <td width="50%"><img src="media/screenshot_mission_allyloading.png" alt="Friends joining a mission in progress"></td>
   </tr>
   <tr>
-    <td align="center"><i>Host, join, see who is in the session</i></td>
-    <td align="center"><i>Everyone's soldiers, in their player's colour</i></td>
+    <td align="center"><i>The Avenger: each player's room in their colour, and who is doing what</i></td>
+    <td align="center"><i>Friends join a mission in progress</i></td>
   </tr>
   <tr>
     <td width="50%"><img src="media/screenshot_avenger_squad.png" alt="The shared squad screen"></td>
@@ -59,58 +60,67 @@
     <td align="center"><i>In a mission: the players, and who commands each soldier</i></td>
   </tr>
   <tr>
-    <td width="50%"><img src="media/screenshot_mission_allyping.png" alt="Pings in a mission, in each player's colour"></td>
-    <td width="50%"><img src="media/screenshot_mission_allyloading.png" alt="Friends joining a mission in progress"></td>
+    <td width="50%"><img src="media/screenshot_menu_box.png" alt="The co-op box on the main menu"></td>
+    <td width="50%"><img src="media/screenshot_soldier_list.png" alt="Soldier list in the players' colours"></td>
   </tr>
   <tr>
-    <td align="center"><i>Alt + click: point at a place or an enemy for everyone</i></td>
-    <td align="center"><i>Friends join a mission in progress</i></td>
+    <td align="center"><i>Host, join, see who is in the session</i></td>
+    <td align="center"><i>Everyone's soldiers, in their player's colour</i></td>
   </tr>
 </table>
 
+</details>
+
 ## 🎮 How to play
 
-1. **Everyone** subscribes on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568) and enables the mod in the game's launcher. A **United Resistance** box then shows at the top right of the main menu.
-2. **Host**: with the small button under **HOST** (**DIRECT IP** or **STEAM**), choose how friends connect, then click **HOST**:
-   - **Steam** (experimental): they join with your game's Steam server id, which only the mod's `SteamServerId.bat` can read: **COPY SCRIPT PATH**, paste it in the Explorer, the id is in the clipboard (it changes at each game launch);
-   - **direct IP**: port 7777 must be reachable (same network, port forwarded, or a VPN such as Tailscale).
-3. **Friends**: click **JOIN** and paste the host's Steam server id or IP address.
-4. **Host**: load your campaign or start a skirmish as usual. Every mission is shared with your friends automatically.
-5. **Give soldiers to your friends**:
-   - in a mission: from the pause menu, **Co-op** entry;
-   - on the Avenger: each player from their soldier's page, **PLAYER** entry.
-6. **End turn**: the XCOM turn ends when every player has pressed it. Pressed again while waiting for the others, it is taken back and your soldiers get their actions back.
+1. Everyone subscribes on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568) and enables the mod in the **Mod Launcher**.
+2. On the main menu, the **United Resistance** box sits at the top right.
+   - **Host**: with the small button under **HOST**, pick **STEAM** (experimental, see below) or **DIRECT IP** (port 7777 open, or a VPN like Tailscale), then click **HOST**.
+   - **Friends**: click **JOIN** and paste the host's Steam id or IP.
+3. **Host**: load your campaign or start a skirmish as usual. Every mission is shared automatically.
+4. Give soldiers to your friends: in a mission from the pause menu (**Co-op**), on the Avenger from a soldier's page (**PLAYER**).
+
+> **Steam (experimental)**: friends join with your game's Steam server id, which only the mod's `SteamServerId.bat` can read: **COPY SCRIPT PATH**, paste it in the Explorer, the id is in the clipboard (it changes at each game launch).
 
 <details>
-<summary><b>📋 Requirements and things to know</b></summary>
+<summary><b>📋 Requirements and good to know</b></summary>
 
-- **Everybody needs the same version of the mod** (shown in the box).
-- **Everybody needs the same gameplay DLCs**: Alien Hunters, Shen's Last Gift, Tactical Legacy Pack. Cosmetic DLCs may differ.
-- **Other mods**: use the same ones on every side. A window lists the differences when someone joins.
-- **The campaign belongs to the host.** The host saves it and decides on building, the geoscape and missions. Every player may start research and proving ground projects, reorder or cancel the proving ground's queue, build items, buy and sell at the black market, build, upgrade and remove facilities, clear rooms or cancel a construction or a clearing, assign, move and unassign engineers and scientists, recruit soldiers (who then belong to them); the others are told. Flying the Avenger and scanning stay the host's. The host chooses what they may do with **PLAYERS' RIGHTS**, in the co-op box once hosting.
-- **A player who leaves mid-mission**: the host plays their soldiers until they come back.
+- XCOM 2: **War of the Chosen**.
+- Every player needs the **same version of the mod** and the **same gameplay DLCs** (Alien Hunters, Shen's Last Gift, Tactical Legacy Pack). Cosmetic DLCs may differ.
+- Other mods: use the same ones on every side. A window lists the differences when a player joins. Not tested with big overhauls yet.
+- **Campaign rules, not multiplayer rules**: the host runs XCOM 2's own rules, AI and randomness. Nothing is simplified.
+- **The campaign belongs to the host**: the host saves it, flies the Avenger on the geoscape and launches the missions. Anything that spends time stays the host's. What the others may do is set with **PLAYERS' RIGHTS**, in the co-op box once hosting.
 - **No pause** during a co-op session.
 
 </details>
 
-## ✨ Co-op extras
+## 🧩 Side features
 
-- 🤝 **Shared kills**: you damaged an enemy this turn and a friend's soldier finished it off? Your soldier gets half a kill toward their promotion, split if several of your friends' soldiers helped. The killer keeps the kill.
+- 🤝 **Assists**: XP is shared among the soldiers who took part in the kill that turn (half a kill, split between the helpers; the killer keeps the kill).
 
 ## 🐞 Found a bug?
 
-Click **REPORT A BUG**, in the main menu box or in the pause menu's **Co-op** screen. Write a line if you like, then confirm. Still in the game where it happened? Tick the box: the report then carries this game's state, so we can reopen it, and a picture of the game's scene. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
+Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
-## 🗺️ Coming next
+## 🗺️ Roadmap
 
-| | |
-|---|---|
-| ⏩ **Smoother transitions** | Friends load at the same time as the host between the Avenger and a mission, instead of after them. |
-| 📨 **Steam invitations** | Invite a friend from Steam. |
-| ✨ **Polish** | The small details noticed in playtests. |
-| 🧩 **Other mods** | Not tested yet with big mods (Community Highlander, Long War of the Chosen, class or weapon mods). |
+- 🚧 **3.2 — Full Steam integration** (invitations from Steam)
+- 📋 **3.X — Side features**
+- 📋 **4.0 — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
 
 The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
+
+<details>
+<summary><b>📜 Changelog</b></summary>
+
+- **3.3**: in missions, a disc in each player's colour under their soldiers, pings, shared kills, and steadier games (a player who falls out of sync, or whose mission gets lost on the way, joins again by themselves; long missions with many shots stay smooth).
+- **3.1**: polish from the playtests (take back End turn, clearer refusals naming the action and the soldier's player, players' colours on shared slots and selected rows, each player's own to-do notices, a class cinematic seen once per campaign, a richer transfer screen).
+- **3.0**: the players act on the Avenger. Research, proving ground, engineering, black market, facilities, staff, recruitment, soldier slots, covert actions and resistance orders, for everyone, under rights the host sets.
+- **2.2**: fixes from the playtests (READY locks the squad, no automatic squad photo, the geoscape and the players' list).
+- **2.1**: a lighter Avenger and mission for the players.
+- **2.0**: parallel loading. Friends load each mission and the Avenger at the same time as the host, and only what changed is sent to them.
+
+</details>
 
 ## ⚙️ How it works
 
