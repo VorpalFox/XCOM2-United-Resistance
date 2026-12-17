@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -41,6 +41,9 @@
 #                    With -Clients 2, first concurrency rounds: both players send conflicting intents at the same
 #                    moment (two researches, the host's and a player's, one engineer or one slot, one black market
 #                    item, one free room); the host's rules hold and every history ends the same.
+#   -MindControl     during the scenario, the host mind-controls one of its soldiers the way the Community Highlander does
+#                    it in multiplayer (#127): the soldier leaves the XCOM group, no XCOM turn is skipped, the next XCOM turn
+#                    the control ends and the soldier is back in the XCOM group with its action points.
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
@@ -66,6 +69,7 @@ param(
     [switch]$CampaignEnd,
     [switch]$FromAvenger,
     [switch]$ContentDiff,
+    [switch]$MindControl,
     [switch]$ReportSpike,
     [switch]$ReportToWorker,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
@@ -133,6 +137,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
         "CampaignEnd=$(if ($CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "FromAvenger=$(if ($FromAvenger) { 'True' } else { 'False' })",
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
+        "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII

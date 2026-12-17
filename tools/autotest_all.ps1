@@ -56,7 +56,8 @@ $scenarios = @(
     @{ Name = "CampaignEndFinal"; Args = @("-SaveFile", $saveNames.FinalMission, "-CampaignEnd");  Games = 2; Areas = @("Tactical", "Strategy") },
     @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2; Areas = @("Strategy"); Extra = $true },
     @{ Name = "AvengerThreePlayers"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-TimeoutMinutes", "20"); Games = 3; Areas = @("Strategy") },
-    @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff");         Games = 2; Areas = @("Tactical") }
+    @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff");         Games = 2; Areas = @("Tactical") },
+    @{ Name = "MindControl";   Args = @("-SaveFile", $saveNames.Skirmish, "-MindControl");         Games = 2; Areas = @("Tactical") }
 )
 if ($Only.Count -gt 0) {
     $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ -ne "" }) # "-Only A,B" through powershell -File: one string
