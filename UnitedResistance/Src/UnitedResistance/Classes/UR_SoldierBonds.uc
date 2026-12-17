@@ -132,7 +132,9 @@ static function CloseConfirmation(int UnitID1, int UnitID2)
 	local UR_UISoldierBondConfirmScreen ConfirmScreen;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
-	ConfirmScreen = PC != none && PC.Pres != none ? UR_UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen')) : none;
+	if (PC == none || PC.Pres == none)
+		return;
+	ConfirmScreen = UR_UISoldierBondConfirmScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISoldierBondConfirmScreen'));
 	if (ConfirmScreen != none && ConfirmScreen.bAskedBy && PairKey(ConfirmScreen.Soldier1State.ObjectID, ConfirmScreen.Soldier2State.ObjectID) == PairKey(UnitID1, UnitID2))
 		ConfirmScreen.CloseScreen();
 }
