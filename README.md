@@ -37,9 +37,10 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 
 ## 🗺️ Roadmap
 
-- 🚧 **3.2 — Full Steam integration** (invitations from Steam)
+- 🚧 **3.4 — Strategy** (bonds between players, Avenger performance)
+- 📋 **3.5 — Full Steam integration** (invitations from Steam)
 - 📋 **3.X — Side features**
-- 📋 **4.0 — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
+- 📋 **4.X — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
 
 The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
 
