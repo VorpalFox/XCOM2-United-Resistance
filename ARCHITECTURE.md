@@ -180,7 +180,7 @@ The mod restores the solo behaviour during a co-op session only (`UR_Session.IsC
 | Rules | flank crits, Stasis Lance, suppression, Shadowbind (`UR_AbilityToHitCalc_*`, `UR_Effect_*`). Abilities of units that appear during a mission (`UR_HostRuleset`). |
 | Visuals | camera following a unit, flyovers, exit cover (`UR_Action_*`). Overwatch camera, sync visualizations of rare enemies, framing of hidden abilities on the client (`UR_Visualizations`). |
 | Saving | F5 quicksave on the host (`UR_AutosaveMgr`). The clients never save, and F9 stays blocked: it would desync the clients. |
-| Other | first-time tutorial windows (`UR_TacticalController`), the controller's EVAC button, the achievements (`UR_Achievements`: shared with the players). A base game leak fixed: the projectiles' particle effects given back to the emitter pool, as the Highlander does (`UR_EmitterPoolSweeper`, off with the Highlander). |
+| Other | first-time tutorial windows (`UR_TacticalController`), the controller's EVAC button, the achievements (`UR_Achievements`: shared with the players). A base game leak fixed: the projectiles' particle effects given back to the emitter pool, as the Highlander does (`UR_EmitterPoolSweeper`, off with the Highlander). Measures: the Avenger's slow frames with the screen they follow, solo included (`UR_HitchLogger`, `UR_HitchListener`), our own screen redraws timed (`UR_StrategyClientListener.RefreshScreen`). |
 
 Kept as in multiplayer, by choice: no pause during a session; free camera scrolling during the enemy turn on the client.
 
