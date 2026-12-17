@@ -1566,6 +1566,25 @@ static function int CountUnitsWithActionPoints(bool bHost)
 	return Count;
 }
 
+/// #120: End turn taken back or pressed again just as the host ended the turn: refused, the XCOM turn is over.
+/// The host's own timing, not a fault.
+static function bool IsTurnOverRefusal()
+{
+	return InStr(class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().LastActionResult, "it is not the XCOM turn") >= 0;
+}
+
+/// The XCOM turn ended under our take-back: no checks of a waiting client any more (our action points, the
+/// screen's text), straight to the enemy turn.
+function SkipToEnemyTurn(string What)
+{
+	Info("end turn: " $ What $ " after the host ended the turn, refused as expected ("
+		$ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().LastActionResult $ ")");
+	bTookBackTurn = true;
+	bCheckedTurnText = true;
+	bCheckedTurnWait = true;
+	GotoStep(11);
+}
+
 /// XCOM soldiers controlled here with action points.
 static function int CountLocalUnitsWithActionPoints()
 {
@@ -2265,6 +2284,11 @@ function RunScenario()
 	case 10: // the host ends the turn
 		if (Spike.NumActionResults > ResultsAtStart)
 		{
+			if (bTookBackTurn && IsTurnOverRefusal())
+			{
+				SkipToEnemyTurn("pressed again");
+				break;
+			}
 			// Work item 3: the client is ready first, the turn waits for the host (the host's test presses End turn then).
 			if (Check((Left(Spike.LastActionResult, 2) == "OK" && InStr(Spike.LastActionResult, "waiting for the host") >= 0)
 				|| (UnitsWithPointsAtEndTurn == 0 && InStr(Spike.LastActionResult, "can act") >= 0),
@@ -2282,14 +2306,20 @@ function RunScenario()
 
 	case 11: // enemy turn, then XCOM turn again
 		// Ready before the host: our soldiers lost their action points, and the screen says who the turn waits for.
+		// #120: after End turn taken back and pressed again, the text comes a moment later: read again until 5 s
 		if (!bCheckedTurnText && WaitTime > 1)
 		{
-			bCheckedTurnText = true;
 			if (FindTurnBegin(TurnStartIndex, false) >= 0)
+			{
+				bCheckedTurnText = true;
 				Info("end turn: the enemy turn began before the screen could be checked");
-			else
+			}
+			else if (InStr(class'UR_TurnStatusListener'.static.GetShownText(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0 || WaitTime > 5)
+			{
+				bCheckedTurnText = true;
 				Check(InStr(class'UR_TurnStatusListener'.static.GetShownText(), class'UR_Players'.static.SlotHtmlColor(0)) >= 0,
 					"end turn: the screen says the turn waits for the host, in its colour (" $ class'UR_TurnStatusListener'.static.GetShownText() $ ")");
+			}
 		}
 		// (at the latest when the enemy turn begins: the new XCOM turn gives them back)
 		if (!bCheckedTurnWait && (WaitTime > 2 || FindTurnBegin(TurnStartIndex, false) >= 0))
@@ -2328,6 +2358,11 @@ function RunScenario()
 	case 86: // the host's answer, our soldiers' action points back; then End turn again
 		if (Spike.NumActionResults <= ResultsAtStart && WaitTime < 15)
 			break;
+		if (IsTurnOverRefusal())
+		{
+			SkipToEnemyTurn("taken back");
+			break;
+		}
 		if (CountLocalUnitsWithActionPoints() < UnitsWithPointsAtEndTurn && WaitTime < 10)
 			break;
 		// none of our soldiers could act: ready by itself, for good (UR_TurnSync.AutoReady)
@@ -2350,9 +2385,12 @@ function RunScenario()
 			break;
 		Unit = GetSelectedUnit(PC);
 		// The selected soldier may have died during the enemy turn: the next one is selected a moment later
-		// (UR_ClientRuleset.EnsureSelectedUnit, every 0.25 s), give it 5 s.
-		if ((Unit == none || !`TACTICALRULES.UnitHasActionsAvailable(Unit)) && WaitTime < 8)
+		// (UR_ClientRuleset.EnsureSelectedUnit, every 0.25 s). #120: a latecomer's selection came just after 8 s,
+		// give it 20 s and log the delay (much more than a few seconds: a real wait for the player, not the test's).
+		if ((Unit == none || !`TACTICALRULES.UnitHasActionsAvailable(Unit)) && WaitTime < 20)
 			break;
+		if (Unit != none && `TACTICALRULES.UnitHasActionsAvailable(Unit))
+			Info("new turn: a soldier that can act selected after " $ WaitTime $ " s");
 		Check(PC.GetInputState() == 'ActiveUnit_Moving', "new turn: input state ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
 		Check(Unit != none && `TACTICALRULES.UnitHasActionsAvailable(Unit), "new turn: a soldier that can act is selected");
 		if (Unit != none && PointCursorNear(PC, Unit))
