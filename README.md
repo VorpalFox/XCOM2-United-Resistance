@@ -109,6 +109,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 
 - XCOM 2: **War of the Chosen**.
 - Every player needs the **same version of the mod** and the **same gameplay DLCs** (Alien Hunters, Shen's Last Gift, Tactical Legacy Pack). Cosmetic DLCs may differ.
+- **No Highlander or other mod needed.**
 - Other mods: use the same ones on every side. A window lists the differences when a player joins. Not tested with big overhauls yet.
 - **Campaign rules, not multiplayer rules**: the host runs XCOM 2's own rules, AI and randomness. Nothing is simplified.
 - **The campaign belongs to the host**: the host saves it, flies the Avenger on the geoscape and launches the missions. Anything that spends time stays the host's. What the others may do is set with **PLAYERS' RIGHTS**, in the co-op box once hosting.
@@ -125,11 +126,9 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
 
-## ⚙️ How it works
+## 🛠️ Contributing
 
-The host is authoritative: only its game runs the rules. A friend joins like loading a save: they receive the host's game history, then every new change, live. A friend's actions go to the host, which checks them and runs them. UnrealScript only, on top of the game's own multiplayer layer: no native code, no Highlander, no other mod needed.
-
-Details: **[ARCHITECTURE.md](ARCHITECTURE.md)** · How to help: **[CONTRIBUTING.md](CONTRIBUTING.md)**
+Help is welcome: how the mod works in **[ARCHITECTURE.md](ARCHITECTURE.md)**, how to build and help in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## 🙏 Credits
 
