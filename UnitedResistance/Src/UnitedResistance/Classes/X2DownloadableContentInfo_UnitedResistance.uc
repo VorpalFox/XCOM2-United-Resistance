@@ -8,7 +8,7 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
-const MOD_VERSION = "3.5 beta 3"; // shown on the main menu (UR_ShellListener)
+const MOD_VERSION = "3.5 beta 4"; // shown on the main menu (UR_ShellListener)
 
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
@@ -51,6 +51,24 @@ static event OnPostTemplatesCreated()
 	PatchStandardAimTemplates();
 	PatchVisualizationTemplates();
 	PatchAbilityRules();
+	AddAcademyUnlocks();
+}
+
+/// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template.
+static function AddAcademyUnlocks()
+{
+	local array<X2DataTemplate> Templates;
+	local X2DataTemplate Template;
+	local X2FacilityTemplate Facility;
+
+	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
+	foreach Templates(Template)
+	{
+		Facility = X2FacilityTemplate(Template);
+		if (Facility != none && Facility.SoldierUnlockTemplates.Find('PairProgrammingUnlock') == INDEX_NONE)
+			Facility.SoldierUnlockTemplates.AddItem('PairProgrammingUnlock');
+	}
+	`log("GTS: Pair Programming added to " $ Templates.Length $ " template(s)",, 'UnitedResistance');
 }
 
 /// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).
