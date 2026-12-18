@@ -162,6 +162,7 @@ var float MissionWindowGoneTime; // client: when a mission window seen went away
 var bool bAvHostScreenShown, bAvHostScreenClosed; // -FromAvenger, host: the ADVENT operations on the geoscape (G4)
 var bool bCheckedHostScreenShown, bCheckedHostScreenClosed; // client: they came, then closed
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
+var bool bCheckedClientPoster;    // -CampaignEnd, client: the co-op poster taken on our summary (#125)
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
@@ -2763,6 +2764,7 @@ function HostMissionEndTick()
 			if (SummarySkipReason != "MissionSource_Final" && SummarySkipReason != "MissionSource_LostAndAbandoned")
 				SummarySkipReason = "";
 			class'UR_PauseMenuListener'.static.FindMenu().OnUCancel();
+			GiveSoldiersForPoster();
 			`TACTICALRULES.EndBattle(XGBattle_SP(`BATTLE).GetHumanPlayer());
 			MEStep = 20;
 			NextPhase();
@@ -2816,6 +2818,10 @@ function HostMissionEndTick()
 		}
 		if (WaitTime < 5)
 			return;
+		// #125: the co-op poster taken here and by every player first (the host's Continue waits for it)
+		if (FindPoster() != none && FindPoster().bStarted && !FindPoster().IsEveryoneDone(GetSpike()) && WaitTime < 40)
+			return;
+		CheckHostPoster();
 		Pass("mission end: the end-of-mission screen is shown");
 		// #93: no automatic photo (unless bAutoMissionPhoto), the poster button left for a photo by hand
 		Check(MissionSummaryScreen().bUserPhotoTaken != class'UR_Settings'.default.bAutoMissionPhoto,
@@ -8879,6 +8885,12 @@ function ClientMissionEndTick()
 				Check(UR_ClientRuleset(`TACTICALRULES).bHostSummaryShown, "mission end: the summary shown here when the host's came on screen");
 				ClientSummaryTime = Elapsed;
 			}
+			// #125: the host's co-op poster taken here too, on our summary
+			if (CampaignEnd && !bCheckedClientPoster && FindPoster() != none && FindPoster().bTaken)
+			{
+				bCheckedClientPoster = true;
+				Pass("poster: the host's co-op poster taken here (" $ Spike.PosterUnitIDs.Length $ " soldier(s), " $ Spike.PosterFormation $ ", \"" $ Spike.PosterNames $ "\")");
+			}
 			if (ClientSummaryTime > 0 && Elapsed - ClientSummaryTime > 3)
 			{
 				ClientSummaryTime = 0;
@@ -8891,6 +8903,8 @@ function ClientMissionEndTick()
 			}
 			return;
 		}
+		if (CampaignEnd && !bCheckedClientPoster && SummarySkipReason != "MissionSource_Final" && SummarySkipReason != "MissionSource_LostAndAbandoned")
+			Fail("poster: no co-op poster taken here before the Avenger (" $ Spike.PosterUnitIDs.Length $ " soldier(s) received)");
 		// 2.0 #8: back with the host to its Avenger opened in advance, without the main menu
 		MEStep = HostQuits ? 40 : ((CampaignEnd && !class'UR_Settings'.default.bNoMapPreload) ? 5 : 2);
 		NextPhase();
@@ -9202,6 +9216,67 @@ function CheckDebrief()
 	Spike = GetSpike();
 	Check(Spike.bDebriefReady && Spike.DebriefIDs.Length > 0, "debrief: the mission's numbers are here (" $ Spike.DebriefIDs.Length $ " soldier(s))");
 	Check(AfterActionScreen() != none && AfterActionScreen().GetChildByName('UR_Debrief', false) != none, "debrief: shown on the after-action screen");
+}
+
+/// #125, host, -CampaignEnd: one soldier to each client that has none before the victory, so that the poster has at
+/// least 2 players (the host keeps one).
+function GiveSoldiersForPoster()
+{
+	local array<XComGameState_Unit> Units;
+	local int Slot, Idx, HostLeft;
+	local bool bHasOne;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == class'UR_Players'.const.HOST_SLOT && Units[Idx].UnitIsValidForPhotobooth())
+			++HostLeft;
+	}
+	for (Slot = 1; Slot <= NumClients; ++Slot)
+	{
+		bHasOne = false;
+		for (Idx = 0; Idx < Units.Length; ++Idx)
+		{
+			if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == Slot && Units[Idx].UnitIsValidForPhotobooth())
+				bHasOne = true;
+		}
+		for (Idx = 0; Idx < Units.Length && !bHasOne && HostLeft > 1; ++Idx)
+		{
+			if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) != class'UR_Players'.const.HOST_SLOT || !Units[Idx].UnitIsValidForPhotobooth())
+				continue;
+			class'UR_Ownership'.static.GiveTo(Units[Idx].ObjectID, Slot);
+			Info("poster: " $ Units[Idx].GetFullName() $ " given to player " $ (Slot + 1) $ " for the co-op poster");
+			bHasOne = true;
+			--HostLeft;
+		}
+	}
+}
+
+static function UR_CoopPoster FindPoster()
+{
+	local UR_CoopPoster Poster;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_CoopPoster', Poster)
+	{
+		return Poster;
+	}
+	return none;
+}
+
+/// #125, host, on the summary: the co-op poster chosen, taken here and by every player, Continue given back.
+function CheckHostPoster()
+{
+	local UR_CoopPoster Poster;
+	local UIMissionSummary Summary;
+
+	Poster = FindPoster();
+	if (!Check(Poster != none && GetSpike().PosterUnitIDs.Length >= 2, "poster: the host chose a co-op poster (" $ GetSpike().PosterUnitIDs.Length $ " soldier(s), "
+		$ GetSpike().PosterFormation $ ", \"" $ GetSpike().PosterNames $ "\")"))
+		return;
+	Check(Poster.bTaken, "poster: taken on the host's summary");
+	Check(Poster.IsEveryoneDone(GetSpike()), "poster: every player's poster taken (" $ GetSpike().PosterDoneSlots.Length $ "/" $ Poster.AwaitedSlots.Length $ ")");
+	Summary = MissionSummaryScreen();
+	Check(Summary.NavHelp == none || Summary.NavHelp.ContinueButton == none || !Summary.NavHelp.ContinueButton.IsDisabled, "poster: the host's Continue given back");
 }
 
 /// #99, client: a message typed in the chat, as the input's Enter does (UR_Chat.OnTyped).

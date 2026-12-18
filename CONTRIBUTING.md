@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-LoadInMission` | Like `-MissionEnd`, but the host loads the save again from the mission; the clients open its map from theirs. The host's loads of these scenarios go through the load screen, like a player. |
 | `-HostQuits` | The host quits the game from its pause menu during the mission; the clients go back to the main menu, out of the session, told why, and do not join again. |
 | `-TransferCancel` | Like `-MissionEnd`, but the client presses Cancel on its transfer screen on the way back: it leaves the session, the host still hosts it. |
-| `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission save (`-SaveFile`; `save_UR_Test` is a skirmish): the host wins it and goes back to the Avenger, and the clients follow. |
+| `-CampaignEnd` | Like `-MissionEnd`, with a campaign mission save (`-SaveFile`; `save_UR_Test` is a skirmish): the host wins it and goes back to the Avenger, and the clients follow. Before the victory, the host gives a soldier to each client that has none, for the co-op poster; the poster, the debrief and a client's chat message are checked on both sides. |
 | `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, research and proving ground intents, the squad screen, a mission, the way back. |
 | `-MindControl` | During the scenario, the host mind-controls one of its soldiers the way the Community Highlander does in multiplayer (#127): no XCOM turn may be skipped, and the soldier is back in the XCOM group once the control ends. |
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
