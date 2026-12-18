@@ -12,6 +12,8 @@
 //           button); the host's Continue stays greyed ("waiting for the other squads") until every player still in the
 //           game is there, then MinShowSeconds more, so that everyone sees the debrief (MaxWaitSeconds at most: a game
 //           stuck elsewhere). Its keys (Escape, B, right click) are held meanwhile.
+//           The campaign records beaten this mission at the end of the left side ("New record!", UR_CampaignRecords),
+//           written in the campaign by the host here.
 //           One per after-action screen (UR_DebriefListener), it goes with it.
 //---------------------------------------------------------------------------------------
 
@@ -58,7 +60,7 @@ const LEFT_WIDTH = 820;
 const TABLE_X = 860;
 const TABLE_LABEL_WIDTH = 220;
 const TABLE_COLUMN_WIDTH = 100;
-const MAX_LEFT_LINES = 24;
+const MAX_LEFT_LINES = 30;
 const BACKGROUND_ALPHA = 55;
 const FONT_SIZE = 18;
 const OTHER_VALUE_COLOR = "BFBFBF";
@@ -136,6 +138,7 @@ event Tick(float DeltaTime)
 	}
 	else if (class'UR_AutosaveMgr'.static.IsHostingSession() && Spike.bDebriefReady)
 	{
+		class'UR_CampaignRecords'.static.WritePending(Spike); // (once: nothing left to write after)
 		HostWait(Screen, Spike);
 	}
 	if (Spike.bDebriefReady && !bDrawn)
@@ -438,12 +441,12 @@ static function string Sized(string Html)
 	return "<font size='" $ FONT_SIZE $ "'>" $ Html $ "</font>";
 }
 
-/// The feats' lines, the funny ones, then the titles: in their players' colours.
+/// The feats' lines, the funny ones, the titles, then the records beaten: in their players' colours.
 static function array<string> LeftLines(UR_NetSpike Spike)
 {
-	local array<string> Lines;
+	local array<string> Lines, RecordLines;
 	local string Line;
-	local int Feat, Title, Row, Score;
+	local int Feat, Title, Row, Score, Idx;
 	local bool bHeader;
 
 	for (Feat = 0; Feat < NUM_FEATS; ++Feat)
@@ -468,6 +471,9 @@ static function array<string> LeftLines(UR_NetSpike Spike)
 			Lines.AddItem(class'UR_Players'.static.ColorForSlot(Line, Spike.DebriefSlots[Row]));
 		}
 	}
+	RecordLines = class'UR_CampaignRecords'.static.FlagLines(Spike);
+	for (Idx = 0; Idx < RecordLines.Length; ++Idx)
+		Lines.AddItem(RecordLines[Idx]);
 	if (Lines.Length > MAX_LEFT_LINES)
 		Lines.Length = MAX_LEFT_LINES;
 	return Lines;

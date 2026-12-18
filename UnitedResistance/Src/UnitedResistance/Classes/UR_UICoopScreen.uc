@@ -6,6 +6,8 @@
 //           learn it at once. On a client, the same lists, read only.
 //           In a mission, under the soldiers: the key held with a left click to ping (UR_Pings, every player its own);
 //           next to it, everywhere, the chat's key (#99, UR_Chat).
+//           Its other page (#95): the campaign records of the players in the session (UR_CampaignRecords), a column
+//           each, read in the campaign (the players' copy of the host's history).
 //           Every soldier is the host's when a mission is shared (UR_Ownership.FinalizeAtShare).
 //           Rebuilt when what it shows changes (players arriving, leaving, soldiers given).
 //---------------------------------------------------------------------------------------
@@ -18,6 +20,12 @@ const NAME_WIDTH = 320;
 const POLL_INTERVAL = 0.5;
 const PING_ROW_HEIGHT = 44; // the keys' buttons (the ping's in a mission, the chat's)
 const CHAT_KEY_X = 330;
+const RECORD_ROW_HEIGHT = 26;
+const RECORD_LABEL_WIDTH = 250;
+const RECORD_COLUMN_WIDTH = 85;
+const RECORD_FONT_SIZE = 18;
+const RECORD_OTHER_COLOR = "BFBFBF";
+const PAGE_BUTTON_X = 180;
 
 var localized string m_strTitle;
 var localized string m_strPlayers;
@@ -26,10 +34,14 @@ var localized string m_strSquad;
 var localized string m_strHostHelp;
 var localized string m_strClientHelp;
 var localized string m_strBack;
+var localized string m_strRecordsButton;
+var localized string m_strSoldiersButton;
+var localized string m_strRecordsTitle;
 
 var string LastSignature;
 var bool bAwaitingPingKey; // the ping key's button clicked: the next key is the ping's (OnRawPingKey)
 var bool bAwaitingChatKey; // the same for the chat's key
+var bool bShowRecords;     // the records' page instead of the soldiers
 
 simulated function InitScreen(XComPlayerController InitController, UIMovie InitMovie, optional name InitName)
 {
@@ -131,7 +143,10 @@ function Rebuild()
 		if (Spike.PlayerStates[Idx] != class'UR_Players'.const.STATE_EMPTY)
 			++NumPlayers;
 	}
-	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + PING_ROW_HEIGHT;
+	if (bShowRecords)
+		PanelHeight = 150 + NumPlayers * 28 + 40 + (class'UR_CampaignRecords'.const.NUM_RECORDS + 1) * RECORD_ROW_HEIGHT + 40;
+	else
+		PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + PING_ROW_HEIGHT;
 
 	Panel = Spawn(class'UIPanel', self).InitPanel('UR_CoopPanel');
 	Panel.AnchorCenter();
@@ -157,6 +172,13 @@ function Rebuild()
 	Text.SetSize(PANEL_WIDTH - 56, NumPlayers * 28 + 8);
 	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(class'UR_Players'.static.RosterLines(Spike.LocalSlot), eUIState_Normal, 22));
 	RowY += NumPlayers * 28 + 20;
+
+	if (bShowRecords)
+	{
+		DrawRecords(Panel, RowY);
+		DrawBottomButtons(Panel, PanelHeight);
+		return;
+	}
 
 	// Soldiers
 	Text = Spawn(class'UIText', Panel).InitText('UR_CoopSoldiersTitle');
@@ -193,9 +215,18 @@ function Rebuild()
 	}
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopChatKey', bAwaitingChatKey ? class'UR_Chat'.default.m_strChatPress : class'UR_Chat'.static.KeyLabel(), OnChatKeyClicked);
 	Button.SetPosition(IsPlanning() ? 20 : CHAT_KEY_X, RowY + Units.Length * ROW_HEIGHT + 12);
+	DrawBottomButtons(Panel, PanelHeight);
+}
+
+/// Back, the other page, the bug report.
+function DrawBottomButtons(UIPanel Panel, int PanelHeight)
+{
+	local UIButton Button;
 
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
 	Button.SetPosition(20, PanelHeight - 48);
+	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopPage', bShowRecords ? m_strSoldiersButton : m_strRecordsButton, OnPageClicked);
+	Button.SetPosition(PAGE_BUTTON_X, PanelHeight - 48);
 	// Same style as on the main menu (UR_ShellListener.CreateBox): smaller, warning colour, against the right edge.
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopReport', class'UR_BugReport'.default.m_strButton, OnReportClicked);
 	Button.SetFontSize(16).SetWarning(true);
@@ -214,6 +245,82 @@ function AlignReportButton()
 		ClearTimer(nameof(AlignReportButton));
 	if (Button != none && Button.Width > 0)
 		Button.SetX(PANEL_WIDTH - 20 - Button.Width);
+}
+
+//---------------------------------------------------------------------------------------
+// The records' page (#95)
+//---------------------------------------------------------------------------------------
+
+/// A row per record, a column per player of the session (its records in the campaign), the best of each row in its
+/// player's colour.
+function DrawRecords(UIPanel Panel, int RowY)
+{
+	local UR_NetSpike Spike;
+	local UIText Text;
+	local array<int> Slots;
+	local array<int> Values;
+	local int Slot, Record, Col, Best, X;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Spike.PlayerStates[Slot] != class'UR_Players'.const.STATE_EMPTY && class'UR_CampaignRecords'.static.SlotPlayerId(Spike, Slot) != "")
+			Slots.AddItem(Slot);
+	}
+	Text = Spawn(class'UIText', Panel).InitText('UR_CoopRecordsTitle');
+	Text.SetPosition(20, RowY);
+	Text.SetWidth(PANEL_WIDTH - 40);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strRecordsTitle, eUIState_Normal, 20));
+	RowY += 32;
+	for (Col = 0; Col < Slots.Length; ++Col)
+	{
+		X = 20 + RECORD_LABEL_WIDTH + Col * RECORD_COLUMN_WIDTH;
+		Text = Spawn(class'UIText', Panel).InitText(name("UR_CoopRecordHead" $ Col));
+		Text.SetPosition(X, RowY);
+		Text.SetWidth(RECORD_COLUMN_WIDTH);
+		Text.SetHtmlText(RecordSized(class'UR_Players'.static.ColoredSlotLabel(Slots[Col])));
+	}
+	for (Record = 0; Record < class'UR_CampaignRecords'.const.NUM_RECORDS; ++Record)
+	{
+		RowY += RECORD_ROW_HEIGHT;
+		Text = Spawn(class'UIText', Panel).InitText(name("UR_CoopRecordRow" $ Record));
+		Text.SetPosition(20, RowY);
+		Text.SetWidth(RECORD_LABEL_WIDTH);
+		Text.SetHtmlText(RecordSized(class'UR_CampaignRecords'.static.RecordLabel(Record)));
+		Values.Length = 0;
+		Best = INDEX_NONE;
+		for (Col = 0; Col < Slots.Length; ++Col)
+		{
+			Values.AddItem(class'UR_CampaignRecords'.static.GetRecord(class'UR_CampaignRecords'.static.SlotPlayerId(Spike, Slots[Col]), Record));
+			if (Values[Col] > 0 && (Best == INDEX_NONE || Values[Col] > Values[Best]))
+				Best = Col;
+		}
+		for (Col = 0; Col < Slots.Length; ++Col)
+		{
+			Text = Spawn(class'UIText', Panel).InitText(name("UR_CoopRecordCell" $ Record $ "_" $ Col));
+			Text.SetPosition(20 + RECORD_LABEL_WIDTH + Col * RECORD_COLUMN_WIDTH, RowY);
+			Text.SetWidth(RECORD_COLUMN_WIDTH);
+			if (Values[Col] <= 0)
+				Text.SetHtmlText(RecordSized("<font color='#" $ RECORD_OTHER_COLOR $ "'>-</font>"));
+			else if (Col == Best)
+				Text.SetHtmlText(RecordSized(class'UR_Players'.static.ColorForSlot(class'UR_CampaignRecords'.static.RecordValueText(Record, Values[Col]), Slots[Col])));
+			else
+				Text.SetHtmlText(RecordSized("<font color='#" $ RECORD_OTHER_COLOR $ "'>" $ class'UR_CampaignRecords'.static.RecordValueText(Record, Values[Col]) $ "</font>"));
+		}
+	}
+}
+
+static function string RecordSized(string Html)
+{
+	return "<font size='" $ RECORD_FONT_SIZE $ "'>" $ Html $ "</font>";
+}
+
+/// The other page; rebuilt a moment later (removing the clicked button from its own click would be unsafe).
+function OnPageClicked(UIButton Button)
+{
+	StopPingKeyCapture();
+	bShowRecords = !bShowRecords;
+	SetTimer(0.01, false, nameof(Rebuild));
 }
 
 static function string OwnerText(int UnitID)

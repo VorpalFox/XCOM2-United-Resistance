@@ -665,7 +665,8 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_HistorySender'.const.CMD_XFER_START || Command == class'UR_Latency'.const.CMD_LATENCY
 		|| Command == class'UR_Intents'.const.CMD_INTENT_RESULT || Command == class'UR_Intents'.const.CMD_INTENT_NOTICE || Command == class'UR_Intents'.const.CMD_INTENT_RIGHTS
 		|| Command == class'UR_Pings'.const.CMD_PING_SHOW || Command == class'UR_Chat'.const.CMD_CHAT_SHOW
-		|| Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER || Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END;
+		|| Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER || Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END
+		|| Command == class'UR_CampaignRecords'.const.CMD_DEBRIEF_RECORD;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then orange yellow, green, violet.

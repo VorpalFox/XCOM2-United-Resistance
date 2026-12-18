@@ -274,6 +274,11 @@ var array<int> DebriefDamageIDs;      // host: the units whose damage results ar
 var array<int> DebriefDamageSeen;     // ...up to this many
 var array<int> DebriefArrived;        // host: the players on their after-action screen
 var bool bDebriefReady;               // the numbers are final (host: the mission ended; client: all received)
+var array<int> DebriefRecordSlots;    // #95: the campaign records beaten this mission (UR_CampaignRecords): their player...
+var array<int> DebriefRecordKeys;     // ...the record (REC_...)
+var array<int> DebriefRecordValues;   // ...its new value
+var array<string> RecordMetrics;      // host: the records' values to write in the campaign (UR_CampaignRecords.WritePending)
+var array<int> RecordValues;
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -2351,6 +2356,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER)
 	{
 		class'UR_DebriefStats'.static.OnSoldier(RawParams);
+	}
+	else if (Command == class'UR_CampaignRecords'.const.CMD_DEBRIEF_RECORD)
+	{
+		class'UR_CampaignRecords'.static.OnFlag(RawParams);
 	}
 	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END)
 	{

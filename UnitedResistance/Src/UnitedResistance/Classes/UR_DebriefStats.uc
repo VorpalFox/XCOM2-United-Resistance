@@ -18,6 +18,7 @@
 //           The values are kept in UR_NetSpike (flat arrays: a soldier's NUM_STATS values in a row), fixed at the end
 //           of the mission (names, players), then sent to each player on its after-action screen (UR_Debrief: the
 //           client says it is there, CMD_DEBRIEF_HERE). Host of a co-op mission only; the clients receive.
+//           With them, the campaign records they beat (UR_CampaignRecords).
 //---------------------------------------------------------------------------------------
 
 class UR_DebriefStats extends Object;
@@ -152,6 +153,11 @@ static function ClearDebrief(UR_NetSpike Spike)
 	Spike.DebriefDamageSeen.Length = 0;
 	Spike.DebriefArrived.Length = 0;
 	Spike.bDebriefReady = false;
+	Spike.DebriefRecordSlots.Length = 0;
+	Spike.DebriefRecordKeys.Length = 0;
+	Spike.DebriefRecordValues.Length = 0;
+	Spike.RecordMetrics.Length = 0; // (a mission left without its after-action screen: not written)
+	Spike.RecordValues.Length = 0;
 }
 
 /// Shots, moves, heals, objective interactions.
@@ -368,6 +374,8 @@ static function EventListenerReturn OnTacticalGameEnd(Object EventData, Object E
 	}
 	Spike.bDebriefReady = Spike.DebriefIDs.Length > 0;
 	Spike.DebriefArrived.Length = 0;
+	if (Spike.bDebriefReady)
+		class'UR_CampaignRecords'.static.PrepareRecords(Spike);
 	class'UR_Log'.static.Add("Debrief: " $ Spike.DebriefIDs.Length $ " soldier(s) counted");
 	return ELR_NoInterrupt;
 }
@@ -398,7 +406,7 @@ static function OnHere(int Slot)
 		SendTo(Spike, Slot);
 }
 
-/// Host: every soldier's row (one command each: they stay small), then the count.
+/// Host: every soldier's row (one command each: they stay small), the records beaten, then the count.
 static function SendTo(UR_NetSpike Spike, int Slot)
 {
 	local array<byte> Params;
@@ -415,6 +423,7 @@ static function SendTo(UR_NetSpike Spike, int Slot)
 			class'UR_Players'.static.AddInt(StatOf(Spike, Row, Stat), Params);
 		class'UR_Players'.static.SendToSlot(Slot, CMD_DEBRIEF_SOLDIER, Params);
 	}
+	class'UR_CampaignRecords'.static.SendFlags(Spike, Slot);
 	Params.Length = 0;
 	class'UR_Players'.static.AddInt(Spike.DebriefIDs.Length, Params);
 	class'UR_Players'.static.SendToSlot(Slot, CMD_DEBRIEF_END, Params);
