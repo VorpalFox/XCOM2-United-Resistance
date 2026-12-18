@@ -1,0 +1,873 @@
+﻿[0007.13] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0009.33] Log: Checking DLC installation for ../../XComGame/Mods/UnitedResistance ...
+[0010.73] Log: LoadAnIniFile was unable to find FilenameToLoad: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen\Binaries\Win64\..\..\XComGame\Config\DefaultUnitedResistanceUser.ini 
+[0017.98] UnitedResistance: Mod loaded - templates created.
+[0017.98] UnitedResistance: StandardAim hit calcs replaced in 13 ability templates (4 distinct objects)
+[0017.98] UnitedResistance: Overwatch visualization replaced in 5 ability templates
+[0017.98] UnitedResistance: NetSpike created
+[0017.98] UnitedResistance: Framing: visualization wrapped in 386 ability templates
+[0017.98] UnitedResistance: FinalizeHack rule replaced in 8 ability templates
+[0017.98] UnitedResistance: GTS: Pair Programming added to 5 template(s)
+[0026.60] Log: NVAPI Error Couldn't initialize or not an Nvidia card: 
+[0027.90] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0029.74] UnitedResistance: AUTOTEST config: role=host save=save_UR_Test_Geoscape validUntil=202612181755 now=202612181735 -> ACTIVE
+[0029.74] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0029.88] UnitedResistance: Shell: co-op box: no session, 
+[0034.75] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame before hosting = False
+[0034.75] UnitedResistance: AUTOTEST PASS: host: the main menu box has HOST and JOIN, no LEAVE
+[0034.75] UnitedResistance: Host: CreateServer on port 7777 (no Steam) -> OK 
+[0034.75] UnitedResistance: Shell: hosting a co-op session
+[0034.75] UnitedResistance: Shell: co-op box: in a session, Session h�berg�e (port 7777), players: Joueurs :<br/><font color='#3A6EE8'>Vorpal Tanuki</font> (vous)
+[0034.75] UnitedResistance: AUTOTEST PASS: host: HOST opens the session, the box shows LEAVE
+[0034.75] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame after CreateServer = True
+[0056.57] UnitedResistance: Player 2 (Faith Connors) joined
+[0056.60] UnitedResistance: History: player 2 kept -1 frames (our last send: 0)
+[0056.75] UnitedResistance: Shell: co-op box: in a session, Session h�berg�e (port 7777), players: Joueurs :<br/><font color='#3A6EE8'>Vorpal Tanuki</font> (vous)<br/><font color='#F59E1B'>Faith Connors</font>
+[0058.58] UnitedResistance: AUTOTEST PASS: host: the 1 client(s) joined the session on the main menu, players 2 to 2 (1 joined)
+[0058.58] UnitedResistance: AUTOTEST PASS: host: the box lists the players, each in its colour (<font size='20' color='#9acbcb'>Joueurs :<br/><font color='#3A6EE8'>Vorpal Tanuki</font> (vous)<br/><font color='#F59E1B'>Faith Connors</font> 0 ms</font>)
+[0058.58] UnitedResistance: AUTOTEST PASS: host: every client's latency measured and shown in the box (player 2: 0 ms)
+[0058.58] UnitedResistance: AUTOTEST PASS: host: the box has a RIGHTS button once hosting
+[0058.59] UnitedResistance: AUTOTEST PASS: host: RIGHTS opens the players' rights window
+[0058.59] UnitedResistance: AUTOTEST PASS: host: a line per category, everything allowed (research=TOUT, shadow=TOUT, provingground=TOUT, facilitybuild=TOUT, staffassign=TOUT, covertlaunch=AUTORIS�, spendsupplies=AUTORIS�, spendmaterials=AUTORIS�, spendintel=AUTORIS�, marketsell=AUTORIS�)
+[0058.59] UnitedResistance: AUTOTEST PASS: host: the lines in three groups, each under its title
+[0058.59] UnitedResistance: AUTOTEST PASS: host: construction is one line (removing a facility is its last level)
+[0058.59] UnitedResistance: Intents: the players' right on facilitybuild now 1 ('facilitybuild:1')
+[0058.60] UnitedResistance: AUTOTEST PASS: host: construction: one click, build, clear and cancel, not remove (CONSTRUIRE, D�BLAYER)
+[0058.60] UnitedResistance: Intents: the players' right on facilitybuild now 0 ('facilitybuild:0')
+[0058.60] UnitedResistance: AUTOTEST PASS: host: construction: two clicks, not allowed (INTERDIT)
+[0058.60] UnitedResistance: Intents: the players' right on facilitybuild now 2 ('')
+[0058.60] UnitedResistance: AUTOTEST PASS: host: construction: three clicks, everything again
+[0058.61] UnitedResistance: Intents: the players' right on research now 1 ('research:1')
+[0058.61] UnitedResistance: AUTOTEST PASS: host: research: one click, start only (kept: 'research:1', shown 'LANCER SEULEMENT')
+[0058.61] UnitedResistance: Intents: the players' right on research now 0 ('research:0')
+[0058.61] UnitedResistance: AUTOTEST PASS: host: research: two clicks, not allowed (INTERDIT)
+[0058.61] UnitedResistance: Intents: the players' right on research now 2 ('')
+[0058.61] UnitedResistance: AUTOTEST PASS: host: research: three clicks, everything again
+[0058.62] UnitedResistance: Intents: the players' right on provingground now 1 ('provingground:1')
+[0058.62] UnitedResistance: AUTOTEST PASS: host: proving ground: one click, start and reorder, not cancel (LANCER, R�ORDONNER)
+[0058.62] UnitedResistance: Intents: the players' right on provingground now 0 ('provingground:0')
+[0058.62] UnitedResistance: AUTOTEST PASS: host: proving ground: two clicks, not allowed (INTERDIT)
+[0058.63] UnitedResistance: Intents: the players' right on provingground now 2 ('')
+[0058.63] UnitedResistance: AUTOTEST PASS: host: proving ground: three clicks, everything again
+[0058.63] UnitedResistance: Intents: the players' right on spendsupplies now 0 ('spendsupplies:0')
+[0058.64] UnitedResistance: Intents: the players' right on spendintel now 0 ('spendsupplies:0,spendintel:0')
+[0058.64] UnitedResistance: AUTOTEST PASS: host: without supplies nor intel, no recruiting nor black market purchase; engineering left to materials
+[0058.64] UnitedResistance: Intents: the players' right on spendsupplies now 2 ('spendintel:0')
+[0058.65] UnitedResistance: Intents: the players' right on spendintel now 2 ('')
+[0058.65] UnitedResistance: AUTOTEST PASS: host: everything allowed again, nothing kept ('')
+[0058.65] UnitedResistance: AUTOTEST host: loading 'save_UR_Test_Geoscape' (id 67)
+[0065.79] UnitedResistance: AUTOTEST host: save read OK
+[0065.80] UnitedResistance: Host: loading save 67, its map 'Avenger_Root' told to the players
+[0065.81] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0072.18] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0072.18] UnitedResistance: Players: connection closed, roll call
+[0072.63] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0072.63] UnitedResistance: Perf: Avenger hitches logged (frames of 100 ms or more, wall clock)
+[0072.63] UnitedResistance: Strategy: the host is on the Avenger (screen UIMessageMgr)
+[0072.63] UnitedResistance: Players: connection closed, roll call
+[0072.63] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0073.22] UnitedResistance: PlayerPlaces: 0:0,
+[0074.07] UnitedResistance: Perf: frame of 831 ms on UIEventNotices, 730 ms after: opened UIWorldMessageMgr
+[0078.54] UnitedResistance: Players: player 2 reconnected
+[0078.56] UnitedResistance: History: player 2 kept -1 frames (our last send: 0)
+[0078.56] UnitedResistance: History: player 2 kept -1 frames (our last send: 0)
+[0079.99] UnitedResistance: Audit: Avenger, NetMode NM_Standalone, multiplayer game True, single player game False
+[0080.02] UnitedResistance: Perf: frame of 428 ms on UIFacilityGrid, 5 ms after: opened UIPosterScreen
+[0080.18] UnitedResistance: Perf: frame of 101 ms on UIFacilityGrid, 171 ms after: opened UIPosterScreen
+[0080.32] UnitedResistance: Perf: frame of 138 ms on UIFacilityGrid, 309 ms after: opened UIPosterScreen
+[0080.55] UnitedResistance: Perf: frame of 186 ms on UIFacilityGrid, 539 ms after: opened UIPosterScreen
+[0080.65] UnitedResistance: Perf: frame of 103 ms on UIFacilityGrid, 642 ms after: opened UIPosterScreen
+[0080.83] UnitedResistance: Perf: frame of 172 ms on UIFacilityGrid, 814 ms after: opened UIPosterScreen
+[0080.95] UnitedResistance: Perf: frame of 123 ms on UIFacilityGrid, 937 ms after: opened UIPosterScreen
+[0082.51] UnitedResistance: AUTOTEST INFO: avenger: set up for the players' intents: 2 facility(ies) removed, room to clear 369, Shadow Chamber project again PsiGate, upgrade taken back PowerRelay_PowerConduit (buildable: True), black market open here True, research(es) available 0 (0 done again)
+[0082.51] UnitedResistance: AUTOTEST PASS: avenger: the training center is in the facilities to build (or built)
+[0082.51] UnitedResistance: Host: a player answered, the server survived the map change
+[0084.78] UnitedResistance: Strategy: sending the campaign (435777 frames) to 1 player(s), they open the Avenger
+[0084.78] UnitedResistance: History: the whole history (435777 frames) for 1 player(s) (their common base: -1 frames, not among our last sends)
+[0085.43] UnitedResistance: HistorySender: 7312 history pieces taken over in 1 series (7312 waiting), acknowledged window of 128 pieces
+[0085.43] UnitedResistance: HistorySender: transfer #1: 7312 pieces, one series for every connection, 1 connection(s), acknowledged
+[0085.43] UnitedResistance: HistorySender: 137/7312 pieces given (transfer #1: 137 given, 0 acknowledged)
+[0087.37] UnitedResistance: AUTOTEST PASS: avenger: the staff info opens on top
+[0089.38] UnitedResistance: AUTOTEST PASS: avenger: Escape closes the staff info, the Avenger's grid has the input again (UIFacilityGrid)
+[0089.38] UnitedResistance: AUTOTEST PASS: avenger: the staff info stays the host's, not sent to the players
+[0091.55] UnitedResistance: HistorySender: transfer #1 (7312 pieces, 4340 KB) received by every client in 6.30 s (688 KB/s)
+[0091.55] UnitedResistance: AUTOTEST INFO: history transfer #1 (7312 pieces, 4340 KB) received by every client in 6.30 s (688 KB/s)
+[0091.55] UnitedResistance: HistorySender: all 7312 pieces given to the network in 6 s
+[0094.25] UnitedResistance: AUTOTEST PASS: avenger: the player got our Avenger (1 share(s))
+[0094.25] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0094.25] UnitedResistance: AUTOTEST INFO: avenger: Jeremy Wells ranked up (rank 7) for the player's promotion
+[0094.26] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0094.26] UnitedResistance: AUTOTEST INFO: avenger: 153 pair(s) of soldiers can bond, for the player's test
+[0094.26] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0094.27] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0094.27] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0094.27] UnitedResistance: AUTOTEST INFO: avenger: 3 more soldier(s) for the player, for its bond test
+[0094.76] UnitedResistance: Strategy: partial history 435777 -> 435785
+[0095.46] UnitedResistance: HistorySender: 764 history pieces taken over in 1 series (764 waiting), acknowledged window of 128 pieces
+[0095.46] UnitedResistance: HistorySender: transfer #2: 764 pieces, one series for every connection, 1 connection(s), acknowledged
+[0095.46] UnitedResistance: HistorySender: 7455/8076 pieces given (transfer #2: 143 given, 0 acknowledged)
+[0096.28] UnitedResistance: PlayerPlaces: 0:0,0:0,
+[0096.79] UnitedResistance: PlayerPlaces: 404:0,0:0,
+[0097.85] UnitedResistance: GeoscapeSync: player 2 left the geoscape
+[0100.11] UnitedResistance: HistorySender: transfer #2 (764 pieces, 453 KB) received by every client in 4.83 s (93 KB/s)
+[0100.11] UnitedResistance: AUTOTEST INFO: history transfer #2 (764 pieces, 453 KB) received by every client in 4.83 s (93 KB/s)
+[0100.11] UnitedResistance: HistorySender: all 8076 pieces given to the network in 4 s
+[0100.62] UnitedResistance: Strategy: partial history 435785 -> 435786
+[0101.34] UnitedResistance: HistorySender: 749 history pieces taken over in 1 series (749 waiting), acknowledged window of 128 pieces
+[0101.34] UnitedResistance: HistorySender: transfer #3: 749 pieces, one series for every connection, 1 connection(s), acknowledged
+[0101.34] UnitedResistance: HistorySender: 8213/8825 pieces given (transfer #3: 137 given, 0 acknowledged)
+[0101.36] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0103.31] UnitedResistance: AUTOTEST PASS: avenger: the end of the month's resistance orders open, ours, shared
+[0103.31] UnitedResistance: AlertSync: the host's screen UR_UIStrategyPolicy to the players
+[0103.44] UnitedResistance: Perf: frame of 109 ms on UIAlert, 92 ms after: opened UR_UIStrategyPolicy
+[0103.44] UnitedResistance: AlertSync: the host's alert eAlert_StrategyCardReceived (UIAlert_1) to the players
+[0103.44] UnitedResistance: AlertSync: the host's alert eAlert_StrategyCardReceived (UIAlert_2) to the players
+[0103.53] UnitedResistance: NarrativeSync: our narrative XPACK_NarrativeMoments.X2_XP_S_KAL_Covert_Action_Order_Gain_C|XPACK_SoundSpeechStrategyKalu.Play_X2_XP_S_KAL_Covert_Action_Order_Gain_C_Cue sent to the players
+[0104.56] UnitedResistance: HistorySender: transfer #3 (749 pieces, 444 KB) received by every client in 3.41 s (130 KB/s)
+[0104.56] UnitedResistance: AUTOTEST INFO: history transfer #3 (749 pieces, 444 KB) received by every client in 3.41 s (130 KB/s)
+[0104.56] UnitedResistance: HistorySender: all 8825 pieces given to the network in 3 s
+[0105.08] UnitedResistance: Strategy: partial history 435786 -> 435792
+[0105.78] UnitedResistance: HistorySender: 760 history pieces taken over in 1 series (760 waiting), acknowledged window of 128 pieces
+[0105.79] UnitedResistance: HistorySender: transfer #4: 760 pieces, one series for every connection, 1 connection(s), acknowledged
+[0106.67] UnitedResistance: HistorySender: 9417/9585 pieces given (transfer #4: 592 given, 352 acknowledged)
+[0109.11] UnitedResistance: HistorySender: transfer #4 (760 pieces, 451 KB) received by every client in 3.51 s (128 KB/s)
+[0109.11] UnitedResistance: AUTOTEST INFO: history transfer #4 (760 pieces, 451 KB) received by every client in 3.51 s (128 KB/s)
+[0109.11] UnitedResistance: HistorySender: all 9585 pieces given to the network in 3 s
+[0125.81] UnitedResistance: AUTOTEST PASS: avenger: we play a narrative moment (X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop)
+[0125.81] UnitedResistance: NarrativeSync: our narrative X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop|SoundSpeechStrategyShen.S_Support_Thanks_Workshop_Shen_01_Cue sent to the players
+[0132.64] UnitedResistance: Perf: 18 frame(s) of 100 ms or more in the last 60 s, the worst 4480 ms on UIEventNotices
+[0178.83] UnitedResistance: AUTOTEST INFO: avenger: 0 move(s) of the players' orders run here
+[0178.83] UnitedResistance: AUTOTEST PASS: avenger: our orders screen shows the players' moves
+[0186.83] UnitedResistance: AUTOTEST INFO: avenger: an alert left open before the instant project, closed (eAlert_StrategyCardReceived)
+[0186.85] UnitedResistance: AUTOTEST INFO: avenger: an alert left open before the instant project, closed (eAlert_StrategyCardReceived)
+[0186.89] UnitedResistance: AUTOTEST INFO: avenger: experimental ammo bought, instant: True (order flag True, paused project: False, affordable: True)
+[0186.95] UnitedResistance: NarrativeSync: our narrative XPACK_NarrativeMoments.X2_XP_S_VLK_Covert_Action_Order_Gain_C|XPACK_SoundSpeechStrategyVolk.Play_X2_XP_S_VLK_Covert_Action_Order_Gain_C_Cue sent to the players
+[0186.95] UnitedResistance: PlayerPlaces: 2679:6,0:0,
+[0186.95] UnitedResistance: Intents: the host's own provingground start ExperimentalAmmo (223), told to the players
+[0187.38] UnitedResistance: Strategy: partial history 435792 -> 435812
+[0188.12] UnitedResistance: HistorySender: 838 history pieces taken over in 1 series (838 waiting), acknowledged window of 128 pieces
+[0188.13] UnitedResistance: HistorySender: transfer #5: 838 pieces, one series for every connection, 1 connection(s), acknowledged
+[0188.13] UnitedResistance: HistorySender: 9722/10423 pieces given (transfer #5: 137 given, 0 acknowledged)
+[0189.44] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0191.63] UnitedResistance: HistorySender: transfer #5 (838 pieces, 497 KB) received by every client in 3.69 s (134 KB/s)
+[0191.63] UnitedResistance: AUTOTEST INFO: history transfer #5 (838 pieces, 497 KB) received by every client in 3.69 s (134 KB/s)
+[0191.63] UnitedResistance: HistorySender: all 10423 pieces given to the network in 3 s
+[0192.64] UnitedResistance: Perf: 1 frame(s) of 100 ms or more in the last 60 s, the worst 757 ms on UIChooseProject
+[0195.43] UnitedResistance: AUTOTEST FAIL: avenger: an instant experimental ammo started on the game's screen shows the item received on top once its screen is left (no window, screens: UICustomize_Menu, UIMouseGuard_RotatePawn, UIArmory_MainMenu, UIMouseGuard_RotatePawn, UIFacilityGrid, UIAvengerHUD, UIEventNotices, alerts: , queued: )
+[0195.43] UnitedResistance: AUTOTEST PASS: avenger: the players are told of the instant project
+[0195.94] UnitedResistance: Strategy: partial history 435812 -> 435813
+[0196.67] UnitedResistance: HistorySender: 728 history pieces taken over in 1 series (728 waiting), acknowledged window of 128 pieces
+[0196.68] UnitedResistance: HistorySender: transfer #6: 728 pieces, one series for every connection, 1 connection(s), acknowledged
+[0196.68] UnitedResistance: HistorySender: 10561/11151 pieces given (transfer #6: 138 given, 0 acknowledged)
+[0200.04] UnitedResistance: HistorySender: transfer #6 (728 pieces, 431 KB) received by every client in 3.55 s (121 KB/s)
+[0200.04] UnitedResistance: AUTOTEST INFO: history transfer #6 (728 pieces, 431 KB) received by every client in 3.55 s (121 KB/s)
+[0200.04] UnitedResistance: HistorySender: all 11151 pieces given to the network in 3 s
+[0201.91] UnitedResistance: PlayerPlaces: 404:8,403:4,
+[0203.94] UnitedResistance: Intents: research start Tech_AdventDatapad (194) by the player 2 done, replaces Tech_AlienDatapad (195)
+[0203.94] UnitedResistance: Intents: notice 'Faith Connors a lanc� une recherche': 'D�cryptage tablette ADVENT' (remplace D�cryptage donn�es extraterrestres)
+[0203.94] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0203.95] UnitedResistance: NarrativeSync: our narrative X2NarrativeMoments.Strategy.Tygan_Support_Tech_Changed_01|SoundSpeechStrategyTygan.S_Support_Tech_Changed_Tygan_01_Cue sent to the players
+[0204.45] UnitedResistance: Strategy: partial history 435813 -> 435819
+[0205.16] UnitedResistance: HistorySender: 768 history pieces taken over in 1 series (768 waiting), acknowledged window of 128 pieces
+[0205.16] UnitedResistance: HistorySender: transfer #7: 768 pieces, one series for every connection, 1 connection(s), acknowledged
+[0205.16] UnitedResistance: HistorySender: 11288/11919 pieces given (transfer #7: 137 given, 0 acknowledged)
+[0208.37] UnitedResistance: HistorySender: transfer #7 (768 pieces, 455 KB) received by every client in 3.40 s (133 KB/s)
+[0208.37] UnitedResistance: AUTOTEST INFO: history transfer #7 (768 pieces, 455 KB) received by every client in 3.40 s (133 KB/s)
+[0208.37] UnitedResistance: HistorySender: all 11919 pieces given to the network in 3 s
+[0208.39] UnitedResistance: Intents: research start Tech_AdventDatapad (194) by the player 2 refused: AlreadyCurrent (D�cryptage tablette ADVENT)
+[0209.41] UnitedResistance: PlayerPlaces: 404:8,403:4,
+[0211.43] UnitedResistance: Intents: shadow start PsiGate (220) by the player 2 done
+[0211.43] UnitedResistance: Intents: notice 'Faith Connors a lanc� un projet de la salle de d�cryptage': 'Porte psionique'
+[0211.43] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0211.94] UnitedResistance: Strategy: partial history 435819 -> 435821
+[0212.67] UnitedResistance: HistorySender: 613 history pieces taken over in 1 series (613 waiting), acknowledged window of 128 pieces
+[0212.68] UnitedResistance: HistorySender: transfer #8: 613 pieces, one series for every connection, 1 connection(s), acknowledged
+[0212.68] UnitedResistance: HistorySender: 12055/12532 pieces given (transfer #8: 136 given, 0 acknowledged)
+[0216.14] UnitedResistance: HistorySender: transfer #8 (613 pieces, 363 KB) received by every client in 3.64 s (99 KB/s)
+[0216.14] UnitedResistance: AUTOTEST INFO: history transfer #8 (613 pieces, 363 KB) received by every client in 3.64 s (99 KB/s)
+[0216.14] UnitedResistance: HistorySender: all 12532 pieces given to the network in 3 s
+[0217.15] UnitedResistance: PlayerPlaces: 404:8,2679:6,
+[0219.19] UnitedResistance: Intents: provingground start EXOSuit (186) by the player 2 done
+[0219.19] UnitedResistance: Intents: notice 'Faith Connors a lanc� un projet du terrain d'essai': 'Armure E.X.O.'
+[0219.20] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_ItemReceivedProvingGround), closed
+[0219.65] UnitedResistance: Strategy: partial history 435821 -> 435839
+[0220.37] UnitedResistance: HistorySender: 764 history pieces taken over in 1 series (764 waiting), acknowledged window of 128 pieces
+[0220.37] UnitedResistance: HistorySender: transfer #9: 764 pieces, one series for every connection, 1 connection(s), acknowledged
+[0220.37] UnitedResistance: HistorySender: 12669/13296 pieces given (transfer #9: 137 given, 0 acknowledged)
+[0223.95] UnitedResistance: HistorySender: transfer #9 (764 pieces, 453 KB) received by every client in 3.77 s (120 KB/s)
+[0223.95] UnitedResistance: AUTOTEST INFO: history transfer #9 (764 pieces, 453 KB) received by every client in 3.77 s (120 KB/s)
+[0223.95] UnitedResistance: HistorySender: all 13296 pieces given to the network in 3 s
+[0223.97] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0226.02] UnitedResistance: Intents: provingground start SKULLJACK (222) by the player 2 done
+[0226.03] UnitedResistance: Intents: notice 'Faith Connors a lanc� un projet du terrain d'essai': 'Jack'
+[0226.04] UnitedResistance: NarrativeSync: our narrative X2NarrativeMoments.Strategy.Shens_Support_VO_Proving_Ground_Project_Selected_03|SoundSpeechStrategyShen.S_Support_Proving_Grounds_Project_Selected_Shen_03_Cue sent to the players
+[0226.52] UnitedResistance: Strategy: partial history 435839 -> 435843
+[0227.26] UnitedResistance: HistorySender: 760 history pieces taken over in 1 series (760 waiting), acknowledged window of 128 pieces
+[0227.26] UnitedResistance: HistorySender: transfer #10: 760 pieces, one series for every connection, 1 connection(s), acknowledged
+[0227.26] UnitedResistance: HistorySender: 13433/14056 pieces given (transfer #10: 137 given, 0 acknowledged)
+[0230.78] UnitedResistance: HistorySender: transfer #10 (760 pieces, 451 KB) received by every client in 3.71 s (121 KB/s)
+[0230.78] UnitedResistance: AUTOTEST INFO: history transfer #10 (760 pieces, 451 KB) received by every client in 3.71 s (121 KB/s)
+[0230.78] UnitedResistance: HistorySender: all 14056 pieces given to the network in 3 s
+[0232.16] UnitedResistance: NarrativeSync: our narrative X2NarrativeMoments.Strategy.Avenger_Ambient_Quick1_Central|SoundSpeechStrategyCentral.S_Avenger_Ambient_Central_Quick_01_Cue sent to the players
+[0232.67] UnitedResistance: Strategy: partial history 435843 -> 435844
+[0233.40] UnitedResistance: HistorySender: 759 history pieces taken over in 1 series (759 waiting), acknowledged window of 128 pieces
+[0233.40] UnitedResistance: HistorySender: transfer #11: 759 pieces, one series for every connection, 1 connection(s), acknowledged
+[0233.40] UnitedResistance: HistorySender: 14192/14815 pieces given (transfer #11: 136 given, 0 acknowledged)
+[0236.27] UnitedResistance: HistorySender: transfer #11 (759 pieces, 450 KB) received by every client in 3.05 s (147 KB/s)
+[0236.27] UnitedResistance: AUTOTEST INFO: history transfer #11 (759 pieces, 450 KB) received by every client in 3.05 s (147 KB/s)
+[0236.27] UnitedResistance: HistorySender: all 14815 pieces given to the network in 3 s
+[0244.24] UnitedResistance: PlayerPlaces: 404:8,2679:0,
+[0246.26] UnitedResistance: Intents: provingcancel cancel SKULLJACK (222) by the player 2 done
+[0246.27] UnitedResistance: Intents: notice 'Faith Connors a annul� un projet du terrain d'essai': 'Jack'
+[0246.76] UnitedResistance: Strategy: partial history 435844 -> 435845
+[0247.53] UnitedResistance: HistorySender: 772 history pieces taken over in 1 series (772 waiting), acknowledged window of 128 pieces
+[0247.53] UnitedResistance: HistorySender: transfer #12: 772 pieces, one series for every connection, 1 connection(s), acknowledged
+[0247.53] UnitedResistance: HistorySender: 14951/15587 pieces given (transfer #12: 136 given, 0 acknowledged)
+[0250.97] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0250.97] UnitedResistance: HistorySender: transfer #12 (772 pieces, 457 KB) received by every client in 3.63 s (125 KB/s)
+[0250.97] UnitedResistance: AUTOTEST INFO: history transfer #12 (772 pieces, 457 KB) received by every client in 3.63 s (125 KB/s)
+[0250.97] UnitedResistance: HistorySender: all 15587 pieces given to the network in 3 s
+[0251.02] UnitedResistance: PlayerPlaces: 404:8,407:5,
+[0252.66] UnitedResistance: Perf: 7 frame(s) of 100 ms or more in the last 60 s, the worst 777 ms on UICustomize_Menu
+[0253.02] UnitedResistance: Intents: build start 0 by the player 2 done
+[0253.02] UnitedResistance: Intents: notice 'Faith Connors a fabriqu� un objet': 'D�tecteur'
+[0253.52] UnitedResistance: Strategy: partial history 435845 -> 435848
+[0254.26] UnitedResistance: HistorySender: 766 history pieces taken over in 1 series (766 waiting), acknowledged window of 128 pieces
+[0254.26] UnitedResistance: HistorySender: transfer #13: 766 pieces, one series for every connection, 1 connection(s), acknowledged
+[0254.26] UnitedResistance: HistorySender: 15724/16353 pieces given (transfer #13: 137 given, 0 acknowledged)
+[0257.76] UnitedResistance: HistorySender: transfer #13 (766 pieces, 454 KB) received by every client in 3.68 s (123 KB/s)
+[0257.76] UnitedResistance: AUTOTEST INFO: history transfer #13 (766 pieces, 454 KB) received by every client in 3.68 s (123 KB/s)
+[0257.76] UnitedResistance: HistorySender: all 16353 pieces given to the network in 3 s
+[0257.79] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0264.86] UnitedResistance: Intents: marketbuy start 141885 by the player 2 done
+[0264.86] UnitedResistance: Intents: notice 'Faith Connors a achet� au march� noir': 'Alliages extraterrestres' 40 Renseignements
+[0264.86] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_ItemReceived), closed
+[0265.37] UnitedResistance: Strategy: partial history 435848 -> 435850
+[0266.10] UnitedResistance: HistorySender: 727 history pieces taken over in 1 series (727 waiting), acknowledged window of 128 pieces
+[0266.10] UnitedResistance: HistorySender: transfer #14: 727 pieces, one series for every connection, 1 connection(s), acknowledged
+[0266.10] UnitedResistance: HistorySender: 16490/17080 pieces given (transfer #14: 137 given, 0 acknowledged)
+[0269.57] UnitedResistance: HistorySender: transfer #14 (727 pieces, 431 KB) received by every client in 3.65 s (117 KB/s)
+[0269.57] UnitedResistance: AUTOTEST INFO: history transfer #14 (727 pieces, 431 KB) received by every client in 3.65 s (117 KB/s)
+[0269.57] UnitedResistance: HistorySender: all 17080 pieces given to the network in 3 s
+[0270.59] UnitedResistance: Intents: marketsell start 0 by the player 2 done
+[0270.59] UnitedResistance: Intents: notice 'Faith Connors a vendu au march� noir': '+3 ressources'
+[0271.10] UnitedResistance: Strategy: partial history 435850 -> 435852
+[0271.83] UnitedResistance: HistorySender: 746 history pieces taken over in 1 series (746 waiting), acknowledged window of 128 pieces
+[0271.84] UnitedResistance: HistorySender: transfer #15: 746 pieces, one series for every connection, 1 connection(s), acknowledged
+[0271.84] UnitedResistance: HistorySender: 17217/17826 pieces given (transfer #15: 137 given, 0 acknowledged)
+[0274.97] UnitedResistance: HistorySender: transfer #15 (746 pieces, 442 KB) received by every client in 3.32 s (133 KB/s)
+[0274.97] UnitedResistance: AUTOTEST INFO: history transfer #15 (746 pieces, 442 KB) received by every client in 3.32 s (133 KB/s)
+[0274.97] UnitedResistance: HistorySender: all 17826 pieces given to the network in 3 s
+[0278.01] UnitedResistance: Intents: facilitybuild start 0 by the player 2 done
+[0278.01] UnitedResistance: Intents: notice 'Faith Connors a lanc� une construction': 'Cercle de la r�sistance'
+[0278.01] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_BuildSlotOpen), closed
+[0278.52] UnitedResistance: Strategy: partial history 435852 -> 435854
+[0279.24] UnitedResistance: HistorySender: 715 history pieces taken over in 1 series (715 waiting), acknowledged window of 128 pieces
+[0279.24] UnitedResistance: HistorySender: transfer #16: 715 pieces, one series for every connection, 1 connection(s), acknowledged
+[0279.24] UnitedResistance: HistorySender: 17963/18541 pieces given (transfer #16: 137 given, 0 acknowledged)
+[0282.77] UnitedResistance: Intents: facilitycancel cancel 0 by the player 2 done
+[0282.77] UnitedResistance: Intents: notice 'Faith Connors a annul� une construction': 'Cercle de la r�sistance'
+[0282.77] UnitedResistance: HistorySender: transfer #16 (715 pieces, 424 KB) received by every client in 3.71 s (114 KB/s)
+[0282.77] UnitedResistance: AUTOTEST INFO: history transfer #16 (715 pieces, 424 KB) received by every client in 3.71 s (114 KB/s)
+[0282.77] UnitedResistance: HistorySender: all 18541 pieces given to the network in 3 s
+[0283.31] UnitedResistance: Strategy: partial history 435854 -> 435857
+[0284.05] UnitedResistance: HistorySender: 732 history pieces taken over in 1 series (732 waiting), acknowledged window of 128 pieces
+[0284.05] UnitedResistance: HistorySender: transfer #17: 732 pieces, one series for every connection, 1 connection(s), acknowledged
+[0284.60] UnitedResistance: HistorySender: 19057/19273 pieces given (transfer #17: 516 given, 301 acknowledged)
+[0287.48] UnitedResistance: HistorySender: transfer #17 (732 pieces, 434 KB) received by every client in 3.61 s (119 KB/s)
+[0287.48] UnitedResistance: AUTOTEST INFO: history transfer #17 (732 pieces, 434 KB) received by every client in 3.61 s (119 KB/s)
+[0287.48] UnitedResistance: HistorySender: all 19273 pieces given to the network in 3 s
+[0287.51] UnitedResistance: Intents: facilitybuild start 363 by the player 2 refused: RoomTaken (Laboratoire)
+[0290.55] UnitedResistance: Intents: staffassign assign 15286 by the player 2 done
+[0290.55] UnitedResistance: Intents: notice 'Faith Connors a affect� du personnel': 'Pyotr Ignatyev'
+[0291.05] UnitedResistance: Strategy: partial history 435857 -> 435859
+[0291.76] UnitedResistance: HistorySender: 709 history pieces taken over in 1 series (709 waiting), acknowledged window of 128 pieces
+[0291.76] UnitedResistance: HistorySender: transfer #18: 709 pieces, one series for every connection, 1 connection(s), acknowledged
+[0291.76] UnitedResistance: HistorySender: 19410/19982 pieces given (transfer #18: 137 given, 0 acknowledged)
+[0295.32] UnitedResistance: Intents: facilitybuild clear 0 by the player 2 done
+[0295.32] UnitedResistance: Intents: notice 'Faith Connors a lanc� le d�blaiement d'une salle': 'D�bris extraterrestres'
+[0295.32] UnitedResistance: HistorySender: transfer #18 (709 pieces, 420 KB) received by every client in 3.74 s (112 KB/s)
+[0295.32] UnitedResistance: AUTOTEST INFO: history transfer #18 (709 pieces, 420 KB) received by every client in 3.74 s (112 KB/s)
+[0295.32] UnitedResistance: HistorySender: all 19982 pieces given to the network in 3 s
+[0295.86] UnitedResistance: Strategy: partial history 435859 -> 435861
+[0296.57] UnitedResistance: HistorySender: 729 history pieces taken over in 1 series (729 waiting), acknowledged window of 128 pieces
+[0296.58] UnitedResistance: HistorySender: transfer #19: 729 pieces, one series for every connection, 1 connection(s), acknowledged
+[0297.11] UnitedResistance: HistorySender: 20501/20711 pieces given (transfer #19: 519 given, 279 acknowledged)
+[0300.17] UnitedResistance: Intents: facilitycancel cancel 0 by the player 2 done
+[0300.17] UnitedResistance: Intents: notice 'Faith Connors a annul� une construction': 'D�bris extraterrestres'
+[0300.17] UnitedResistance: HistorySender: transfer #19 (729 pieces, 432 KB) received by every client in 3.77 s (114 KB/s)
+[0300.17] UnitedResistance: AUTOTEST INFO: history transfer #19 (729 pieces, 432 KB) received by every client in 3.77 s (114 KB/s)
+[0300.17] UnitedResistance: HistorySender: all 20711 pieces given to the network in 3 s
+[0300.73] UnitedResistance: Strategy: partial history 435861 -> 435864
+[0301.53] UnitedResistance: HistorySender: 752 history pieces taken over in 1 series (752 waiting), acknowledged window of 128 pieces
+[0301.53] UnitedResistance: HistorySender: transfer #20: 752 pieces, one series for every connection, 1 connection(s), acknowledged
+[0304.84] UnitedResistance: HistorySender: transfer #20 (752 pieces, 446 KB) received by every client in 3.50 s (127 KB/s)
+[0304.84] UnitedResistance: AUTOTEST INFO: history transfer #20 (752 pieces, 446 KB) received by every client in 3.50 s (127 KB/s)
+[0304.84] UnitedResistance: HistorySender: all 21463 pieces given to the network in 3 s
+[0304.87] UnitedResistance: Intents: facilityremove remove 401 by the player 2 refused: NotAvailable (Quartiers du commandant)
+[0307.94] UnitedResistance: Intents: facilityupgrade start 0 by the player 2 done
+[0307.94] UnitedResistance: Intents: notice 'Faith Connors a am�lior� une installation': 'Conduite d'�nergie'
+[0307.94] UnitedResistance: NarrativeSync: our narrative X2NarrativeMoments.Avenger_Power_Relay_upgraded|SoundSpeechStrategyAvengerAI.S_AvengerAI_Power_Relay_upgraded_Cue sent to the players
+[0308.44] UnitedResistance: Strategy: partial history 435864 -> 435866
+[0309.17] UnitedResistance: HistorySender: 705 history pieces taken over in 1 series (705 waiting), acknowledged window of 128 pieces
+[0309.17] UnitedResistance: HistorySender: transfer #21: 705 pieces, one series for every connection, 1 connection(s), acknowledged
+[0309.17] UnitedResistance: HistorySender: 21598/22168 pieces given (transfer #21: 135 given, 0 acknowledged)
+[0312.67] UnitedResistance: Perf: 9 frame(s) of 100 ms or more in the last 60 s, the worst 814 ms on UICustomize_Menu
+[0312.79] UnitedResistance: HistorySender: transfer #21 (705 pieces, 418 KB) received by every client in 3.80 s (109 KB/s)
+[0312.79] UnitedResistance: AUTOTEST INFO: history transfer #21 (705 pieces, 418 KB) received by every client in 3.80 s (109 KB/s)
+[0312.79] UnitedResistance: HistorySender: all 22168 pieces given to the network in 3 s
+[0312.82] UnitedResistance: PlayerPlaces: 404:8,2679:0,
+[0316.83] UnitedResistance: Intents: staffmove unassign 43269 by the player 2 done
+[0316.83] UnitedResistance: Intents: notice 'Faith Connors a retir� du personnel': 'Vanya Vinogradov'
+[0317.34] UnitedResistance: Strategy: partial history 435866 -> 435867
+[0318.06] UnitedResistance: HistorySender: 794 history pieces taken over in 1 series (794 waiting), acknowledged window of 128 pieces
+[0318.06] UnitedResistance: HistorySender: transfer #22: 794 pieces, one series for every connection, 1 connection(s), acknowledged
+[0318.06] UnitedResistance: HistorySender: 22305/22962 pieces given (transfer #22: 137 given, 0 acknowledged)
+[0321.45] UnitedResistance: HistorySender: transfer #22 (794 pieces, 471 KB) received by every client in 3.58 s (131 KB/s)
+[0321.45] UnitedResistance: AUTOTEST INFO: history transfer #22 (794 pieces, 471 KB) received by every client in 3.58 s (131 KB/s)
+[0321.45] UnitedResistance: HistorySender: all 22962 pieces given to the network in 3 s
+[0323.47] UnitedResistance: Intents: staffassign assign 43269 by the player 2 done
+[0323.48] UnitedResistance: Intents: notice 'Faith Connors a affect� du personnel': 'Vanya Vinogradov'
+[0323.48] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_StaffSlotFilled), closed
+[0323.97] UnitedResistance: Strategy: partial history 435867 -> 435869
+[0324.70] UnitedResistance: HistorySender: 716 history pieces taken over in 1 series (716 waiting), acknowledged window of 128 pieces
+[0324.70] UnitedResistance: HistorySender: transfer #23: 716 pieces, one series for every connection, 1 connection(s), acknowledged
+[0324.70] UnitedResistance: HistorySender: 23099/23678 pieces given (transfer #23: 137 given, 0 acknowledged)
+[0328.34] UnitedResistance: HistorySender: transfer #23 (716 pieces, 425 KB) received by every client in 3.82 s (111 KB/s)
+[0328.34] UnitedResistance: AUTOTEST INFO: history transfer #23 (716 pieces, 425 KB) received by every client in 3.82 s (111 KB/s)
+[0328.34] UnitedResistance: HistorySender: all 23678 pieces given to the network in 3 s
+[0328.37] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0329.38] UnitedResistance: PlayerPlaces: 404:8,23015:0,
+[0333.40] UnitedResistance: Intents: soldierslot assign 409 by the player 2 done
+[0333.41] UnitedResistance: Reactivity: customization of Jane Kelly shown again (changed by its player)
+[0333.41] UnitedResistance: Reactivity: 1 open screen(s) refreshed
+[0333.41] UnitedResistance: Intents: notice 'Faith Connors a plac� un soldat en formation': 'Jane Kelly'
+[0333.92] UnitedResistance: Strategy: partial history 435869 -> 435870
+[0334.63] UnitedResistance: HistorySender: 697 history pieces taken over in 1 series (697 waiting), acknowledged window of 128 pieces
+[0334.64] UnitedResistance: HistorySender: transfer #24: 697 pieces, one series for every connection, 1 connection(s), acknowledged
+[0334.64] UnitedResistance: HistorySender: 23814/24375 pieces given (transfer #24: 136 given, 0 acknowledged)
+[0337.63] UnitedResistance: HistorySender: transfer #24 (697 pieces, 413 KB) received by every client in 3.18 s (129 KB/s)
+[0337.63] UnitedResistance: AUTOTEST INFO: history transfer #24 (697 pieces, 413 KB) received by every client in 3.18 s (129 KB/s)
+[0337.63] UnitedResistance: HistorySender: all 24375 pieces given to the network in 3 s
+[0341.18] UnitedResistance: Intents: soldierslot unassign 409 by the player 2 done
+[0341.19] UnitedResistance: Reactivity: customization of Jane Kelly shown again (changed by its player)
+[0341.19] UnitedResistance: Reactivity: 1 open screen(s) refreshed
+[0341.19] UnitedResistance: Intents: notice 'Faith Connors a retir� un soldat de sa formation': 'Jane Kelly'
+[0341.68] UnitedResistance: Strategy: partial history 435870 -> 435872
+[0342.39] UnitedResistance: HistorySender: 692 history pieces taken over in 1 series (692 waiting), acknowledged window of 128 pieces
+[0342.39] UnitedResistance: HistorySender: transfer #25: 692 pieces, one series for every connection, 1 connection(s), acknowledged
+[0342.40] UnitedResistance: HistorySender: 24512/25067 pieces given (transfer #25: 137 given, 0 acknowledged)
+[0345.20] UnitedResistance: Intents: soldierslot assign 23017 by the player 2 refused: OtherPlayer (Vorpal Tanuki)
+[0345.20] UnitedResistance: HistorySender: transfer #25 (692 pieces, 410 KB) received by every client in 2.99 s (137 KB/s)
+[0345.20] UnitedResistance: AUTOTEST INFO: history transfer #25 (692 pieces, 410 KB) received by every client in 2.99 s (137 KB/s)
+[0345.20] UnitedResistance: HistorySender: all 25067 pieces given to the network in 2 s
+[0347.23] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0348.28] UnitedResistance: CovertActions: the player 2 looks at CovertAction_SuperiorPCS (141894)
+[0351.28] UnitedResistance: PlayerPlaces: 404:8,404:12,
+[0353.26] UnitedResistance: Intents: covertslot assign 409 by the player 2 done
+[0353.27] UnitedResistance: Reactivity: customization of Jane Kelly shown again (changed by its player)
+[0353.27] UnitedResistance: Reactivity: 1 open screen(s) refreshed
+[0353.27] UnitedResistance: Intents: notice 'Faith Connors a plac� une unit� sur une op�ration clandestine': 'Jane Kelly'
+[0353.27] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0353.78] UnitedResistance: Strategy: partial history 435872 -> 435874
+[0354.50] UnitedResistance: HistorySender: 721 history pieces taken over in 1 series (721 waiting), acknowledged window of 128 pieces
+[0354.51] UnitedResistance: HistorySender: transfer #26: 721 pieces, one series for every connection, 1 connection(s), acknowledged
+[0354.51] UnitedResistance: HistorySender: 25204/25788 pieces given (transfer #26: 137 given, 0 acknowledged)
+[0354.69] UnitedResistance: AUTOTEST PASS: avenger: a player's soldier on a covert action the player looks at
+[0354.69] UnitedResistance: CovertActions: the host looks at CovertAction_SuperiorPCS (141894)
+[0354.69] UnitedResistance: AUTOTEST PASS: avenger: the host may not take a player's soldier off a covert action (OtherPlayer, Faith Connors)
+[0354.69] UnitedResistance: CovertActions: the host looks at 0, left CovertAction_SuperiorPCS (141894)
+[0354.69] UnitedResistance: AUTOTEST PASS: avenger: the host leaving the covert action leaves the player's soldier there (the player still on it)
+[0357.94] UnitedResistance: HistorySender: transfer #26 (721 pieces, 428 KB) received by every client in 3.62 s (117 KB/s)
+[0357.94] UnitedResistance: AUTOTEST INFO: history transfer #26 (721 pieces, 428 KB) received by every client in 3.62 s (117 KB/s)
+[0357.94] UnitedResistance: HistorySender: all 25788 pieces given to the network in 3 s
+[0361.96] UnitedResistance: Intents: covertslot assign 141895 by the player 2 refused: OtherPlayer (Vorpal Tanuki)
+[0364.01] UnitedResistance: Intents: covertlaunch start 141894 by the player 2 refused: NotAvailable (Fabriquer une SPC)
+[0364.04] UnitedResistance: CovertActions: the player 2 looks at 0, left CovertAction_SuperiorPCS (141894)
+[0364.04] UnitedResistance: CovertActions: CovertAction_SuperiorPCS (141894) left by the player 2, 1 unit(s) taken off, nobody on it: emptied
+[0364.05] UnitedResistance: Reactivity: customization of Jane Kelly shown again (changed by its player)
+[0364.05] UnitedResistance: Reactivity: 1 open screen(s) refreshed
+[0364.56] UnitedResistance: Strategy: partial history 435874 -> 435875
+[0365.27] UnitedResistance: HistorySender: 756 history pieces taken over in 1 series (756 waiting), acknowledged window of 128 pieces
+[0365.27] UnitedResistance: HistorySender: transfer #27: 756 pieces, one series for every connection, 1 connection(s), acknowledged
+[0365.27] UnitedResistance: HistorySender: 25924/26544 pieces given (transfer #27: 136 given, 0 acknowledged)
+[0368.64] UnitedResistance: HistorySender: transfer #27 (756 pieces, 448 KB) received by every client in 3.55 s (126 KB/s)
+[0368.64] UnitedResistance: AUTOTEST INFO: history transfer #27 (756 pieces, 448 KB) received by every client in 3.55 s (126 KB/s)
+[0368.64] UnitedResistance: HistorySender: all 26544 pieces given to the network in 3 s
+[0370.72] UnitedResistance: PlayerPlaces: 404:8,404:0,
+[0372.65] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0372.67] UnitedResistance: Perf: 6 frame(s) of 100 ms or more in the last 60 s, the worst 740 ms on UICustomize_Menu
+[0373.67] UnitedResistance: PlayerPlaces: 404:8,407:1,
+[0376.68] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0377.68] UnitedResistance: PlayerPlaces: 404:8,407:5,
+[0380.69] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0381.70] UnitedResistance: PlayerPlaces: 404:8,407:11,
+[0384.70] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0385.76] UnitedResistance: CovertActions: the player 2 looks at CovertAction_SuperiorPCS (141894)
+[0388.71] UnitedResistance: CovertActions: the player 2 looks at 0, left CovertAction_SuperiorPCS (141894)
+[0388.72] UnitedResistance: CovertActions: CovertAction_SuperiorPCS (141894) left by the player 2, 0 unit(s) taken off, nobody on it: emptied
+[0389.23] UnitedResistance: Strategy: partial history 435875 -> 435876
+[0389.97] UnitedResistance: HistorySender: 706 history pieces taken over in 1 series (706 waiting), acknowledged window of 128 pieces
+[0389.97] UnitedResistance: HistorySender: transfer #28: 706 pieces, one series for every connection, 1 connection(s), acknowledged
+[0389.97] UnitedResistance: HistorySender: 26681/27250 pieces given (transfer #28: 137 given, 0 acknowledged)
+[0393.56] UnitedResistance: HistorySender: transfer #28 (706 pieces, 418 KB) received by every client in 3.78 s (110 KB/s)
+[0393.56] UnitedResistance: AUTOTEST INFO: history transfer #28 (706 pieces, 418 KB) received by every client in 3.78 s (110 KB/s)
+[0393.56] UnitedResistance: HistorySender: all 27250 pieces given to the network in 3 s
+[0395.61] UnitedResistance: GeoscapeSync: player 2 is on the geoscape
+[0395.61] UnitedResistance: PlayerPlaces: 404:8,-1:0,
+[0401.53] UnitedResistance: GeoscapeSync: player 2 left the geoscape
+[0401.53] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0401.56] UnitedResistance: AUTOTEST INFO: net: in 18, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/18 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/18 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/18 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/18 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0401.57] UnitedResistance: Reactivity: customization of Jane Kelly shown again (changed by its player)
+[0401.57] UnitedResistance: Reactivity: 1 open screen(s) refreshed
+[0401.57] UnitedResistance: StrategyChanges: change of the player 2 applied (AUTOTEST: rename a soldier: XComGameState_Unit 409), frames now 435877
+[0401.58] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0402.09] UnitedResistance: Strategy: partial history 435876 -> 435877
+[0402.83] UnitedResistance: HistorySender: 955 history pieces taken over in 1 series (955 waiting), acknowledged window of 128 pieces
+[0402.83] UnitedResistance: HistorySender: transfer #29: 955 pieces, one series for every connection, 1 connection(s), acknowledged
+[0402.83] UnitedResistance: HistorySender: 27386/28205 pieces given (transfer #29: 136 given, 0 acknowledged)
+[0406.28] UnitedResistance: AUTOTEST INFO: net: in 15, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/15 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/15 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/15 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/15 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0406.28] UnitedResistance: HistorySender: transfer #29 (955 pieces, 566 KB) received by every client in 3.63 s (155 KB/s)
+[0406.28] UnitedResistance: AUTOTEST INFO: history transfer #29 (955 pieces, 566 KB) received by every client in 3.63 s (155 KB/s)
+[0406.28] UnitedResistance: HistorySender: all 28205 pieces given to the network in 3 s
+[0406.28] UnitedResistance: StrategyChanges: change of the player 2 refused (AUTOTEST: forced rename): soldier Karl Vogel is not the player's
+[0406.29] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0406.49] UnitedResistance: PlayerPlaces: 404:8,404:9,
+[0409.46] UnitedResistance: AUTOTEST INFO: net: in 127, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/131 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/131 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/131 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/131 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0409.50] UnitedResistance: StrategyChanges: new objects 146719, host's next ObjectID 146719
+[0409.50] UnitedResistance: Reactivity: customization of Jane Kelly shown again (changed by its player)
+[0409.51] UnitedResistance: Reactivity: 1 open screen(s) refreshed
+[0409.51] UnitedResistance: StrategyChanges: change of the player 2 applied (Equip Item: XComGameState_Unit 409, XComGameState_Item 90923, XComGameState_HeadquartersXCom 362, XComGameState_Item 146719), frames now 435878, ObjectIDs reserved up to 146720
+[0409.51] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0410.03] UnitedResistance: Strategy: partial history 435877 -> 435878
+[0410.75] UnitedResistance: HistorySender: 726 history pieces taken over in 1 series (726 waiting), acknowledged window of 128 pieces
+[0410.75] UnitedResistance: HistorySender: transfer #30: 726 pieces, one series for every connection, 1 connection(s), acknowledged
+[0410.75] UnitedResistance: HistorySender: 28342/28931 pieces given (transfer #30: 137 given, 0 acknowledged)
+[0414.41] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0414.41] UnitedResistance: HistorySender: transfer #30 (726 pieces, 430 KB) received by every client in 3.84 s (111 KB/s)
+[0414.41] UnitedResistance: AUTOTEST INFO: history transfer #30 (726 pieces, 430 KB) received by every client in 3.84 s (111 KB/s)
+[0414.41] UnitedResistance: HistorySender: all 28931 pieces given to the network in 3 s
+[0416.39] UnitedResistance: AUTOTEST INFO: net: in 18, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/18 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/18 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/18 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/18 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0416.40] UnitedResistance: StrategyChanges: change of the player 2 refused (AUTOTEST: forced rename): XComGameState_Unit 409 changed meanwhile on the host (frame 435877, change built on 435877)
+[0416.41] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0416.42] UnitedResistance: PlayerPlaces: 404:8,404:0,
+[0419.44] UnitedResistance: PlayerPlaces: 404:8,404:8,
+[0422.47] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0424.47] UnitedResistance: PlayerPlaces: 404:8,404:12,
+[0426.47] UnitedResistance: AUTOTEST INFO: net: in 16, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/16 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/16 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/16 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/16 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0426.48] UnitedResistance: StrategyChanges: change of the player 2 applied (AUTOTEST: soldier promotion: XComGameState_Unit 445), frames now 435879
+[0426.49] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0427.00] UnitedResistance: Strategy: partial history 435878 -> 435879
+[0427.72] UnitedResistance: HistorySender: 816 history pieces taken over in 1 series (816 waiting), acknowledged window of 128 pieces
+[0427.72] UnitedResistance: HistorySender: transfer #31: 816 pieces, one series for every connection, 1 connection(s), acknowledged
+[0427.72] UnitedResistance: HistorySender: 29068/29747 pieces given (transfer #31: 137 given, 0 acknowledged)
+[0431.63] UnitedResistance: HistorySender: transfer #31 (816 pieces, 484 KB) received by every client in 4.10 s (117 KB/s)
+[0431.64] UnitedResistance: AUTOTEST INFO: history transfer #31 (816 pieces, 484 KB) received by every client in 4.10 s (117 KB/s)
+[0431.64] UnitedResistance: HistorySender: all 29747 pieces given to the network in 4 s
+[0432.69] UnitedResistance: Perf: 4 frame(s) of 100 ms or more in the last 60 s, the worst 747 ms on UICustomize_Menu
+[0441.66] UnitedResistance: PlayerPlaces: 404:8,0:0,
+[0443.68] UnitedResistance: StrategyChanges: Jeremy Wells dismissed by the player 2
+[0443.68] UnitedResistance: Reactivity: customization of Jane Kelly shown again (changed by its player)
+[0443.68] UnitedResistance: Reactivity: 1 open screen(s) refreshed
+[0444.16] UnitedResistance: Strategy: partial history 435879 -> 435880
+[0444.89] UnitedResistance: HistorySender: 817 history pieces taken over in 1 series (817 waiting), acknowledged window of 128 pieces
+[0444.89] UnitedResistance: HistorySender: transfer #32: 817 pieces, one series for every connection, 1 connection(s), acknowledged
+[0444.89] UnitedResistance: HistorySender: 29884/30564 pieces given (transfer #32: 137 given, 0 acknowledged)
+[0448.35] UnitedResistance: HistorySender: transfer #32 (817 pieces, 484 KB) received by every client in 3.64 s (132 KB/s)
+[0448.35] UnitedResistance: AUTOTEST INFO: history transfer #32 (817 pieces, 484 KB) received by every client in 3.64 s (132 KB/s)
+[0448.35] UnitedResistance: HistorySender: all 30564 pieces given to the network in 3 s
+[0450.38] UnitedResistance: PlayerPlaces: 404:8,404:0,
+[0453.36] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0453.36] UnitedResistance: Ownership: soldier 409 given to the host
+[0453.73] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier's customization is open here
+[0453.73] UnitedResistance: AUTOTEST PASS: avenger: it shows the player's renaming without leaving it (URTest)
+[0453.75] UnitedResistance: Perf: UIArmory_MainMenu redrawn in 2 ms
+[0453.75] UnitedResistance: Reactivity: UIArmory_MainMenu refreshed as it came back (changed while hidden)
+[0453.75] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier's armory shows its pawn
+[0453.76] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0453.76] UnitedResistance: Reactivity: the look of Jane Kelly shown again on 1 armory screen(s) (changed by its player)
+[0453.77] UnitedResistance: Perf: UIArmory_MainMenu redrawn in 2 ms
+[0453.77] UnitedResistance: Reactivity: 2 open screen(s) refreshed
+[0453.77] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier's armory shows its new look at once (armor colour 1)
+[0453.77] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0453.79] UnitedResistance: Perf: UIFacilityGrid redrawn in 4 ms
+[0453.79] UnitedResistance: Reactivity: UIFacilityGrid refreshed as it came back (changed while hidden)
+[0453.79] UnitedResistance: AUTOTEST PASS: avenger: the player's change of its soldier was applied (5), the one of our soldier refused (2)
+[0453.79] UnitedResistance: AUTOTEST INFO: avenger: the players' intents run here: 19, refused: 6 (current research Tech_AdventDatapad (194), 0 research(es) available)
+[0453.79] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0453.79] UnitedResistance: AUTOTEST INFO: avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)
+[0453.80] UnitedResistance: PlayerPlaces: 0:0,404:0,
+[0454.24] UnitedResistance: Strategy: partial history 435880 -> 435885
+[0454.99] UnitedResistance: HistorySender: 784 history pieces taken over in 1 series (784 waiting), acknowledged window of 128 pieces
+[0455.00] UnitedResistance: HistorySender: transfer #33: 784 pieces, one series for every connection, 1 connection(s), acknowledged
+[0455.00] UnitedResistance: HistorySender: 30702/31348 pieces given (transfer #33: 138 given, 0 acknowledged)
+[0455.01] UnitedResistance: Perf: frame of 768 ms on UIFacilityGrid, 787 ms after: closed UIPosterScreen
+[0458.45] UnitedResistance: PlayerPlaces: 0:0,0:0,
+[0458.45] UnitedResistance: HistorySender: transfer #33 (784 pieces, 465 KB) received by every client in 3.64 s (127 KB/s)
+[0458.45] UnitedResistance: AUTOTEST INFO: history transfer #33 (784 pieces, 465 KB) received by every client in 3.64 s (127 KB/s)
+[0458.45] UnitedResistance: HistorySender: all 31348 pieces given to the network in 3 s
+[0458.96] UnitedResistance: Strategy: partial history 435885 -> 435886
+[0459.68] UnitedResistance: HistorySender: 769 history pieces taken over in 1 series (769 waiting), acknowledged window of 128 pieces
+[0459.68] UnitedResistance: HistorySender: transfer #34: 769 pieces, one series for every connection, 1 connection(s), acknowledged
+[0459.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0459.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_Sewer_PsiTrans_01
+[0459.83] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
+[0459.83] UnitedResistance: AUTOTEST INFO: avenger: the host goes to the geoscape and lets the time run
+[0460.00] UnitedResistance: AlertSync: the host's mission window UR_UIMission_GoldenPath (mission 862) to the players
+[0460.00] UnitedResistance: PlayerPlaces: -1:0,0:0,
+[0460.00] UnitedResistance: PostMission: the host's stage 0 -> 4
+[0460.10] UnitedResistance: Perf: frame of 103 ms on UR_UIMission_GoldenPath, 13 ms after: opened UIPosterScreen
+[0460.43] UnitedResistance: Perf: frame of 238 ms on UR_UIMission_GoldenPath, 337 ms after: opened UIPosterScreen
+[0460.56] UnitedResistance: SoldierBonds: the player 2 confirms the bond 74181 - 451, the host has not yet
+[0460.56] UnitedResistance: SoldierBonds: notice 2 (74181 - 451, player slot 1)
+[0460.56] UnitedResistance: SoldierBonds: the player 2's bond 74181 - 451 opened for our confirmation
+[0460.56] UnitedResistance: AUTOTEST PASS: avenger: the bond the player confirmed waits for ours (451 - 74181)
+[0460.57] UnitedResistance: SoldierBonds: bond formed between Lena Werner and Ben Wilson
+[0460.58] UnitedResistance: SoldierBonds: notice 3 (451 - 74181, player slot 1)
+[0460.58] UnitedResistance: AUTOTEST PASS: avenger: the bond formed at our confirmation, the player's second
+[0460.58] UnitedResistance: Perf: frame of 152 ms on UR_UIMission_GoldenPath, 0 ms after: back on top UR_UIMission_GoldenPath
+[0460.58] UnitedResistance: HistorySender: 31712/32117 pieces given (transfer #34: 364 given, 124 acknowledged)
+[0463.54] UnitedResistance: HistorySender: transfer #34 (769 pieces, 456 KB) received by every client in 3.93 s (115 KB/s)
+[0463.54] UnitedResistance: AUTOTEST INFO: history transfer #34 (769 pieces, 456 KB) received by every client in 3.93 s (115 KB/s)
+[0463.54] UnitedResistance: HistorySender: all 32117 pieces given to the network in 3 s
+[0463.95] UnitedResistance: AUTOTEST PASS: avenger: on the geoscape, the time does not wait for the players
+[0464.07] UnitedResistance: Strategy: partial history 435886 -> 435895
+[0464.80] UnitedResistance: HistorySender: 895 history pieces taken over in 1 series (895 waiting), acknowledged window of 128 pieces
+[0464.81] UnitedResistance: HistorySender: transfer #35: 895 pieces, one series for every connection, 1 connection(s), acknowledged
+[0466.12] UnitedResistance: HistorySender: 32959/33012 pieces given (transfer #35: 842 given, 602 acknowledged)
+[0469.00] UnitedResistance: HistorySender: transfer #35 (895 pieces, 531 KB) received by every client in 4.38 s (121 KB/s)
+[0469.00] UnitedResistance: AUTOTEST INFO: history transfer #35 (895 pieces, 531 KB) received by every client in 4.38 s (121 KB/s)
+[0469.00] UnitedResistance: HistorySender: all 33012 pieces given to the network in 4 s
+[0471.03] UnitedResistance: SoldierBonds: bond formed between Emily Martin and James Green
+[0471.53] UnitedResistance: Strategy: partial history 435895 -> 435897
+[0472.26] UnitedResistance: HistorySender: 729 history pieces taken over in 1 series (729 waiting), acknowledged window of 128 pieces
+[0472.26] UnitedResistance: HistorySender: transfer #36: 729 pieces, one series for every connection, 1 connection(s), acknowledged
+[0472.26] UnitedResistance: HistorySender: 33149/33741 pieces given (transfer #36: 137 given, 0 acknowledged)
+[0475.78] UnitedResistance: HistorySender: transfer #36 (729 pieces, 432 KB) received by every client in 3.70 s (116 KB/s)
+[0475.78] UnitedResistance: AUTOTEST INFO: history transfer #36 (729 pieces, 432 KB) received by every client in 3.70 s (116 KB/s)
+[0475.78] UnitedResistance: HistorySender: all 33741 pieces given to the network in 3 s
+[0476.30] UnitedResistance: Strategy: partial history 435897 -> 435898
+[0477.02] UnitedResistance: HistorySender: 712 history pieces taken over in 1 series (712 waiting), acknowledged window of 128 pieces
+[0477.02] UnitedResistance: HistorySender: transfer #37: 712 pieces, one series for every connection, 1 connection(s), acknowledged
+[0477.03] UnitedResistance: PlayerPlaces: -1:0,404:2,
+[0477.62] UnitedResistance: HistorySender: 34260/34453 pieces given (transfer #37: 519 given, 279 acknowledged)
+[0478.05] UnitedResistance: GeoscapeSync: player 2 is on the geoscape
+[0478.05] UnitedResistance: AUTOTEST PASS: avenger: the player came to the geoscape by itself (16 s)
+[0478.05] UnitedResistance: PlayerPlaces: -1:0,-1:0,
+[0480.06] UnitedResistance: AUTOTEST INFO: avenger: the host gets an alert (force understrength)
+[0480.07] UnitedResistance: AlertSync: the host's alert eAlert_ForceUnderstrength (UIAlert_7) to the players
+[0481.00] UnitedResistance: HistorySender: transfer #37 (712 pieces, 422 KB) received by every client in 4.16 s (101 KB/s)
+[0481.00] UnitedResistance: AUTOTEST INFO: history transfer #37 (712 pieces, 422 KB) received by every client in 4.16 s (101 KB/s)
+[0481.00] UnitedResistance: HistorySender: all 34453 pieces given to the network in 4 s
+[0492.06] UnitedResistance: AUTOTEST INFO: avenger: the host closes its alert
+[0492.69] UnitedResistance: Perf: 10 frame(s) of 100 ms or more in the last 60 s, the worst 768 ms on UIFacilityGrid
+[0495.06] UnitedResistance: AUTOTEST INFO: avenger: the host opens the mission's window
+[0495.09] UnitedResistance: AlertSync: the host's mission window UIMission_GOps (mission 146722) to the players
+[0495.56] UnitedResistance: Strategy: partial history 435898 -> 435907
+[0496.30] UnitedResistance: HistorySender: 866 history pieces taken over in 1 series (866 waiting), acknowledged window of 128 pieces
+[0496.30] UnitedResistance: HistorySender: transfer #38: 866 pieces, one series for every connection, 1 connection(s), acknowledged
+[0496.30] UnitedResistance: HistorySender: 34590/35319 pieces given (transfer #38: 137 given, 0 acknowledged)
+[0500.58] UnitedResistance: HistorySender: transfer #38 (866 pieces, 513 KB) received by every client in 4.46 s (114 KB/s)
+[0500.58] UnitedResistance: AUTOTEST INFO: history transfer #38 (866 pieces, 513 KB) received by every client in 4.46 s (114 KB/s)
+[0500.58] UnitedResistance: HistorySender: all 35319 pieces given to the network in 4 s
+[0508.61] UnitedResistance: AUTOTEST INFO: avenger: the host closes the mission's window
+[0509.12] UnitedResistance: Strategy: partial history 435907 -> 435908
+[0509.85] UnitedResistance: HistorySender: 780 history pieces taken over in 1 series (780 waiting), acknowledged window of 128 pieces
+[0509.85] UnitedResistance: HistorySender: transfer #39: 780 pieces, one series for every connection, 1 connection(s), acknowledged
+[0509.85] UnitedResistance: HistorySender: 35456/36099 pieces given (transfer #39: 137 given, 0 acknowledged)
+[0511.16] UnitedResistance: AUTOTEST INFO: avenger: the host opens the ADVENT operations
+[0511.16] UnitedResistance: AlertSync: the host's screen UIAdventOperations to the players
+[0513.42] UnitedResistance: HistorySender: transfer #39 (780 pieces, 462 KB) received by every client in 3.75 s (122 KB/s)
+[0513.42] UnitedResistance: AUTOTEST INFO: history transfer #39 (780 pieces, 462 KB) received by every client in 3.75 s (122 KB/s)
+[0513.42] UnitedResistance: HistorySender: all 36099 pieces given to the network in 3 s
+[0513.94] UnitedResistance: Strategy: partial history 435908 -> 435909
+[0514.68] UnitedResistance: HistorySender: 767 history pieces taken over in 1 series (767 waiting), acknowledged window of 128 pieces
+[0514.69] UnitedResistance: HistorySender: transfer #40: 767 pieces, one series for every connection, 1 connection(s), acknowledged
+[0515.22] UnitedResistance: HistorySender: 36603/36866 pieces given (transfer #40: 504 given, 301 acknowledged)
+[0518.05] UnitedResistance: HistorySender: transfer #40 (767 pieces, 455 KB) received by every client in 3.55 s (127 KB/s)
+[0518.05] UnitedResistance: AUTOTEST INFO: history transfer #40 (767 pieces, 455 KB) received by every client in 3.55 s (127 KB/s)
+[0518.05] UnitedResistance: HistorySender: all 36866 pieces given to the network in 3 s
+[0523.70] UnitedResistance: AUTOTEST INFO: avenger: the host closes the ADVENT operations
+[0528.70] UnitedResistance: AUTOTEST PASS: avenger: the staff info opens on the geoscape (UIAlert on top)
+[0531.70] UnitedResistance: AUTOTEST PASS: avenger: Escape closes the staff info, the screen under it has the input again, shown (UR_UIMission_GoldenPath / UR_UIMission_GoldenPath, focused True, visible True)
+[0533.72] UnitedResistance: PlayerPlaces: 0:0,-1:0,
+[0533.72] UnitedResistance: PostMission: the host's stage 4 -> 0
+[0534.20] UnitedResistance: Strategy: partial history 435909 -> 435912
+[0534.94] UnitedResistance: HistorySender: 788 history pieces taken over in 1 series (788 waiting), acknowledged window of 128 pieces
+[0534.94] UnitedResistance: HistorySender: transfer #41: 788 pieces, one series for every connection, 1 connection(s), acknowledged
+[0534.94] UnitedResistance: HistorySender: 37003/37654 pieces given (transfer #41: 137 given, 0 acknowledged)
+[0538.51] UnitedResistance: HistorySender: transfer #41 (788 pieces, 467 KB) received by every client in 3.75 s (124 KB/s)
+[0538.51] UnitedResistance: AUTOTEST INFO: history transfer #41 (788 pieces, 467 KB) received by every client in 3.75 s (124 KB/s)
+[0538.51] UnitedResistance: HistorySender: all 37654 pieces given to the network in 3 s
+[0539.02] UnitedResistance: Strategy: partial history 435912 -> 435913
+[0539.75] UnitedResistance: HistorySender: 720 history pieces taken over in 1 series (720 waiting), acknowledged window of 128 pieces
+[0539.75] UnitedResistance: HistorySender: transfer #42: 720 pieces, one series for every connection, 1 connection(s), acknowledged
+[0540.31] UnitedResistance: HistorySender: 38167/38374 pieces given (transfer #42: 513 given, 301 acknowledged)
+[0540.57] UnitedResistance: GeoscapeSync: player 2 left the geoscape
+[0540.57] UnitedResistance: PlayerPlaces: 0:0,0:0,
+[0543.34] UnitedResistance: HistorySender: transfer #42 (720 pieces, 426 KB) received by every client in 3.77 s (112 KB/s)
+[0543.34] UnitedResistance: AUTOTEST INFO: history transfer #42 (720 pieces, 426 KB) received by every client in 3.77 s (112 KB/s)
+[0543.34] UnitedResistance: HistorySender: all 38374 pieces given to the network in 3 s
+[0544.81] UnitedResistance: AUTOTEST PASS: avenger: the player has a soldier
+[0544.83] UnitedResistance: PlayerPlaces: 404:0,0:0,
+[0548.81] UnitedResistance: AUTOTEST PASS: avenger: the detail of the player's soldier opens
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier is greyed here (0 entries not)
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the soldier detail has the player entry, last in its list (JOUEUR : <font color='#F59E1B'>Faith Connors</font>)
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the player entry is greyed on the player's soldier here
+[0548.82] UnitedResistance: StrategyClient: action reserved to the soldier's player (warning shown: JOUEUR : Faith Connors)
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the host cannot give the player's soldier
+[0548.82] UnitedResistance: PlayerPlaces: 0:0,0:0,
+[0548.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0548.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_Sewer_PsiTrans_01
+[0548.83] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
+[0548.83] UnitedResistance: AUTOTEST INFO: avenger: launching MissionSource_GuerillaOp (Plot_TUN_Sewer_PsiTrans_01)
+[0548.97] UnitedResistance: Perf: frame of 152 ms on UISquadSelect, 152 ms after: back on top UR_UIMission_GoldenPath
+[0548.97] UnitedResistance: NarrativeSync: our narrative XPACK_NarrativeMoments.X2_XP_SHN_S_SITREP_High_Explosives|XPACK_SoundSpeechStrategyShen.Play_X2_XP_SHN_S_SITREP_High_Explosives_Cue sent to the players
+[0548.97] UnitedResistance: PostMission: the host's squad: 141831,139751,132368,55820,409,108050
+[0548.97] UnitedResistance: PostMission: the host's stage 0 -> 3
+[0549.00] UnitedResistance: SquadSelect: slot 3 (player 2) had Tareq Hashim, now Emily Martin
+[0549.00] UnitedResistance: SquadSelect: slot 4 (player 2) had Jane Kelly, now Ben Wilson
+[0549.01] UnitedResistance: SquadSelect: slot 5 (player 2) had David Walker, now James Green
+[0549.07] UnitedResistance: PostMission: the host's squad: 141831,139751,132368,59071,74181,29423
+[0549.58] UnitedResistance: Strategy: partial history 435913 -> 435927
+[0550.33] UnitedResistance: HistorySender: 913 history pieces taken over in 1 series (913 waiting), acknowledged window of 128 pieces
+[0550.34] UnitedResistance: HistorySender: transfer #43: 913 pieces, one series for every connection, 1 connection(s), acknowledged
+[0550.34] UnitedResistance: HistorySender: 38511/39287 pieces given (transfer #43: 137 given, 0 acknowledged)
+[0552.70] UnitedResistance: Perf: 7 frame(s) of 100 ms or more in the last 60 s, the worst 767 ms on UISquadSelect
+[0554.45] UnitedResistance: AUTOTEST PASS: avenger: the squad screen can launch the mission
+[0554.45] UnitedResistance: AUTOTEST PASS: avenger: no CO-OP SOLDIERS button on the squad screen any more
+[0554.48] UnitedResistance: HistorySender: transfer #43 (913 pieces, 542 KB) received by every client in 4.33 s (125 KB/s)
+[0554.48] UnitedResistance: AUTOTEST INFO: history transfer #43 (913 pieces, 542 KB) received by every client in 4.33 s (125 KB/s)
+[0554.48] UnitedResistance: HistorySender: all 39287 pieces given to the network in 4 s
+[0555.45] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0555.45] UnitedResistance: Ownership: soldier 141831 given to the player 2
+[0555.46] UnitedResistance: CrossPlayerBonds: Spark-003 given to the player 2, bond progress reset with 1 of their soldiers
+[0555.46] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0555.46] UnitedResistance: Ownership: soldier 132368 given to the player 2
+[0555.46] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0555.46] UnitedResistance: Ownership: soldier 59071 given to the host
+[0555.46] UnitedResistance: Ownership: players of 1 soldier(s) stored in the campaign
+[0555.46] UnitedResistance: Ownership: soldier 29423 given to the host
+[0555.46] UnitedResistance: AUTOTEST PASS: avenger: the squad's 6 soldier(s) shared between the 2 players (3 to player 2)
+[0555.46] UnitedResistance: AUTOTEST PASS: avenger: the plan is stored on the soldiers, in the campaign (3 with player 2's id)
+[0555.97] UnitedResistance: Strategy: partial history 435927 -> 435932
+[0556.73] UnitedResistance: HistorySender: 837 history pieces taken over in 1 series (837 waiting), acknowledged window of 128 pieces
+[0556.73] UnitedResistance: HistorySender: transfer #44: 837 pieces, one series for every connection, 1 connection(s), acknowledged
+[0556.73] UnitedResistance: HistorySender: 39424/40124 pieces given (transfer #44: 137 given, 0 acknowledged)
+[0561.03] UnitedResistance: HistorySender: transfer #44 (837 pieces, 496 KB) received by every client in 4.48 s (110 KB/s)
+[0561.03] UnitedResistance: AUTOTEST INFO: history transfer #44 (837 pieces, 496 KB) received by every client in 4.48 s (110 KB/s)
+[0561.03] UnitedResistance: HistorySender: all 40124 pieces given to the network in 4 s
+[0561.55] UnitedResistance: Strategy: partial history 435932 -> 435933
+[0562.30] UnitedResistance: HistorySender: 801 history pieces taken over in 1 series (801 waiting), acknowledged window of 128 pieces
+[0562.30] UnitedResistance: HistorySender: transfer #45: 801 pieces, one series for every connection, 1 connection(s), acknowledged
+[0562.31] UnitedResistance: HistorySender: 40261/40925 pieces given (transfer #45: 137 given, 0 acknowledged)
+[0566.46] UnitedResistance: HistorySender: transfer #45 (801 pieces, 475 KB) received by every client in 4.34 s (109 KB/s)
+[0566.46] UnitedResistance: AUTOTEST INFO: history transfer #45 (801 pieces, 475 KB) received by every client in 4.34 s (109 KB/s)
+[0566.46] UnitedResistance: HistorySender: all 40925 pieces given to the network in 4 s
+[0575.33] UnitedResistance: SquadReady: the player 2 is ready
+[0576.84] UnitedResistance: SquadReady: the player 2 is not ready any more
+[0578.36] UnitedResistance: SquadReady: the player 2 is ready
+[0606.60] UnitedResistance: AUTOTEST PASS: avenger: the squad screen has a READY button instead of the launch
+[0606.60] UnitedResistance: SquadReady: the host is ready
+[0606.78] UnitedResistance: SquadReady: everyone is ready, the mission leaves
+[0606.79] UnitedResistance: AUTOTEST PASS: avenger: READY locks our own slots
+[0606.79] UnitedResistance: AUTOTEST PASS: avenger: everyone ready, the mission left by itself
+[0606.79] UnitedResistance: PostMission: the host's stage 3 -> 5
+[0607.29] UnitedResistance: Strategy: partial history 435933 -> 435934
+[0608.03] UnitedResistance: HistorySender: 812 history pieces taken over in 1 series (812 waiting), acknowledged window of 128 pieces
+[0608.04] UnitedResistance: HistorySender: transfer #46: 812 pieces, one series for every connection, 1 connection(s), acknowledged
+[0608.04] UnitedResistance: HistorySender: 41062/41737 pieces given (transfer #46: 137 given, 0 acknowledged)
+[0611.92] UnitedResistance: HistorySender: transfer #46 (812 pieces, 481 KB) received by every client in 4.07 s (118 KB/s)
+[0611.92] UnitedResistance: AUTOTEST INFO: history transfer #46 (812 pieces, 481 KB) received by every client in 4.07 s (118 KB/s)
+[0611.92] UnitedResistance: HistorySender: all 41737 pieces given to the network in 4 s
+[0612.70] UnitedResistance: Perf: 3 frame(s) of 100 ms or more in the last 60 s, the worst 776 ms on UISquadSelect
+[0618.45] UnitedResistance: PostMission: the host's stage 5 -> 0
+[0618.94] UnitedResistance: Strategy: partial history 435934 -> 435938
+[0619.68] UnitedResistance: HistorySender: 794 history pieces taken over in 1 series (794 waiting), acknowledged window of 128 pieces
+[0619.68] UnitedResistance: HistorySender: transfer #47: 794 pieces, one series for every connection, 1 connection(s), acknowledged
+[0619.68] UnitedResistance: HistorySender: 41873/42531 pieces given (transfer #47: 136 given, 0 acknowledged)
+[0623.29] UnitedResistance: HistorySender: transfer #47 (794 pieces, 471 KB) received by every client in 3.80 s (123 KB/s)
+[0623.29] UnitedResistance: AUTOTEST INFO: history transfer #47 (794 pieces, 471 KB) received by every client in 3.80 s (123 KB/s)
+[0623.29] UnitedResistance: HistorySender: all 42531 pieces given to the network in 3 s
+[0627.89] UnitedResistance: AUTOTEST INFO: avenger: no Skyranger arrival screen after 20 s, confirming the mission directly
+[0642.23] UnitedResistance: AUTOTEST runner started on the host's ruleset (role host)
+[0642.27] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0642.27] UnitedResistance: Players: connection closed, roll call
+[0642.27] UnitedResistance: Host: server closed while the mission is created (single player game now: True)
+[0642.34] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state CreateTacticalGame, continue flag True, paused False, movie True (loading movie False)
+[0643.96] UnitedResistance: AUTOTEST CAMERA t=553 frame=435947 vis=-1 turn= cams=[] focus=(-886,70) near=nobody ctx=none
+[0648.30] UnitedResistance: AUTOTEST CAMERA t=554 frame=435947 vis=-1 turn= cams=[] focus=(-1137,91) near=nobody ctx=none
+[0649.34] UnitedResistance: AUTOTEST CAMERA t=555 frame=435947 vis=-1 turn= cams=[] focus=(-1400,123) near=nobody ctx=none
+[0650.38] UnitedResistance: AUTOTEST CAMERA t=556 frame=435947 vis=-1 turn= cams=[] focus=(-1739,169) near=nobody ctx=none
+[0651.52] UnitedResistance: AUTOTEST INFO: host: end of the loading screen, a key pressed to start the mission
+[0652.55] UnitedResistance: EmitterPool: sweeper on
+[0652.55] UnitedResistance: Audit: tactical HUD, NetMode NM_Standalone, multiplayer game False, single player game True
+[0653.35] UnitedResistance: AUTOTEST CAMERA t=557 frame=435947 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=none near=nobody ctx=none
+[0653.69] UnitedResistance: AUTOTEST CAMERA t=558 frame=435947 vis=-1 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+Matinee] focus=none near=nobody ctx=none
+[0658.30] UnitedResistance: AUTOTEST CAMERA t=562 frame=436419 vis=435947 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-33,-11) near=Spark-005 [XCom] ctx=eGameRule_TacticalGameStart
+[0658.54] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state PostCreateTacticalGame, continue flag True, paused False, movie False (loading movie False)
+[0658.65] UnitedResistance: AUTOTEST CAMERA t=562 frame=436419 vis=436254 turn= cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+Matinee] focus=(-33,-11) near=Spark-005 [XCom] ctx=Kismet: SeqAct_XComKVP_Set_1
+[0658.67] UnitedResistance: Host: the mission is created, opening the server again
+[0658.67] UnitedResistance: Host: server restarted after the mission on port 7777 -> OK 
+[0658.68] UnitedResistance: PlayerDiscs: host, 1 colour parameter(s) set on a copy of UnitCursor.Materials.MInst_UnitSelect_Gold (its vector parameters: Color)
+[0658.91] UnitedResistance: AUTOTEST CAMERA t=563 frame=436457 vis=436292 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor+LookAtLocationTimed+LookAtLocation] focus=(-33,-11) near=Spark-005 [XCom] ctx=Kismet: SeqCond_IsZipModeEnabled_3
+[0659.23] UnitedResistance: Players: player 2 is back on the main menu after the mission
+[0659.25] UnitedResistance: History: player 2 kept 435938 frames (our last send: 435938)
+[0661.22] UnitedResistance: AUTOTEST CAMERA t=565 frame=436457 vis=436292 turn=XCom cams=[FollowMouseCursor+LookAtLocationTimed+LookAtLocation] focus=(-32,-11) near=Spark-005 [XCom] ctx=Kismet: SeqCond_IsZipModeEnabled_3
+[0662.23] UnitedResistance: AUTOTEST CAMERA t=566 frame=436457 vis=436292 turn=XCom cams=[FollowMouseCursor+LookAtLocationTimed+LookAtLocation] focus=(-3,-8) near=nobody ctx=Kismet: SeqCond_IsZipModeEnabled_3
+[0663.28] UnitedResistance: AUTOTEST CAMERA t=567 frame=436457 vis=436292 turn=XCom cams=[FollowMouseCursor+LookAtLocationTimed+LookAtLocation] focus=(28,-4) near=Gardien [Alien] ctx=Kismet: SeqCond_IsZipModeEnabled_3
+[0665.38] UnitedResistance: AUTOTEST CAMERA t=569 frame=436457 vis=436412 turn=XCom cams=[FollowMouseCursor] focus=(29,-4) near=Gardien [Alien] ctx=Kismet: SeqAct_ActivateRemoteEvent_60
+[0665.64] UnitedResistance: AUTOTEST CAMERA t=569 frame=436457 vis=436412 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(26,-4) near=Archon [Alien] ctx=Kismet: SeqAct_ActivateRemoteEvent_60
+[0666.69] UnitedResistance: AUTOTEST CAMERA t=570 frame=436457 vis=436412 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-7,-8) near=nobody ctx=Kismet: SeqAct_ActivateRemoteEvent_60
+[0667.60] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-005 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0667.74] UnitedResistance: AUTOTEST CAMERA t=571 frame=436457 vis=436412 turn=XCom cams=[FollowMouseCursor+LookAtActorTimed+LookAtActor] focus=(-33,-11) near=Spark-005 [XCom] ctx=Kismet: SeqAct_ActivateRemoteEvent_60
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-004 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-003 message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Emily Martin message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Ben Wilson message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=James Green message='Dissimul�(e)' lookAt=0.0000 play=True coopSession=True
+[0668.25] UnitedResistance: AUTOTEST CAMERA t=572 frame=436457 vis=436413 turn=XCom cams=[FollowMouseCursor+FrameAbility] focus=(-34,-11) near=Spark-003 [XCom] ctx=CC Set Squad Concealment True
+[0668.47] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0678.47] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0679.01] UnitedResistance: AUTOTEST host: mission ready (hosting since the main menu)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: StandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback, effect X2Effect_Persistent)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: SniperStandardFire uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PistolStandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: ThrowGrenade uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: Suppression uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect UR_Effect_Suppression, effect X2Effect_HoloTarget)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: SKULLJACKAbility uses the mod's classes (hit calc UR_AbilityToHitCalc_StasisLance, effect X2Effect_ApplyWeaponDamage, effect X2Effect_RemoveEffects)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: Shadowbind uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect X2Effect_RemoveEffects, effect X2Effect_OverrideDeathAction, effect X2Effect_Persistent, effect UR_Effect_SpawnShadowbindUnit)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: overwatch uses the mod's overwatch visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PistolOverwatch uses the mod's overwatch visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: BlazingPinionsStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PsiBombStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PsiDimensionalRiftStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: CocoonGestationTimeStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: ability visualizations wrapped for the client's framing (386 templates, StandardShot included)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: FinalizeHack uses the mod's hack reward rule
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: FinalizeIntrusion uses the mod's hack reward rule
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: the host's ruleset is UR_HostRuleset (UR_HostRuleset)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: our mod entry found in the event manager's list (FindNetSpike without a copy, 2.0 #78)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: co-op session active in the mission (solo rules restored)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: the server was closed while the new mission was created, then opened again (1)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: the new mission has enemies (11; units by team: 8 10, 16 11)
+[0679.03] UnitedResistance: AUTOTEST CAMERA t=583 frame=436458 vis=436457 turn=XCom cams=[FollowMouseCursor] focus=(-34,-12) near=Spark-004 [XCom] ctx=XComGameStateContext_TickEffect
+[0679.16] UnitedResistance: Ownership (first share of the mission): James Green=host, Emily Martin=host, Ben Wilson=player 2, Spark-003=player 2, Spark-004=host, Spark-005=player 2
+[0679.16] UnitedResistance: Ownership: table sent (6 units)
+[0679.16] UnitedResistance: Share: sending full history (436459 frames, map 'Plot_TUN_Sewer_PsiTrans_01') for 1 player(s)
+[0680.00] UnitedResistance: History: only the changes, frames 435938 -> 436459, for 1 player(s) (1967 piece(s) instead of the whole history)
+[0680.01] UnitedResistance: HistorySender: 1967 history pieces taken over in 1 series (1967 waiting), acknowledged window of 128 pieces
+[0680.01] UnitedResistance: HostSync spawned
+[0680.01] UnitedResistance: HostSync: full history sent (436459 frames), waiting for the players to be ready
+[0680.01] UnitedResistance: Share: load request sent (first share of this mission)
+[0680.01] UnitedResistance: Host: wait screen opened (players loading the mission)
+[0680.01] UnitedResistance: PlayerDiscs: player 2, 1 colour parameter(s) set on a copy of UnitCursor.Materials.MInst_UnitSelect_Gold (its vector parameters: Color)
+[0680.01] UnitedResistance: HistorySender: transfer #1: 1967 pieces, one series for every connection, 1 connection(s), acknowledged
+[0680.01] UnitedResistance: HistorySender: 138/1967 pieces given (transfer #1: 138 given, 0 acknowledged)
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the players of the session are loading the mission (1)
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the mission was shared automatically after 0 s (connections: 1)
+[0680.10] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame with a client connected = True, NetMode=NM_Standalone
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the mission starts with the split planned on the squad screen (3 soldier(s) to player 2, 3 planned)
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the host waits for the players at the first share
+[0681.87] UnitedResistance: HistorySender: transfer #1 (1967 pieces, 1167 KB) received by every client in 1.96 s (593 KB/s)
+[0681.87] UnitedResistance: AUTOTEST INFO: history transfer #1 (1967 pieces, 1167 KB) received by every client in 1.96 s (593 KB/s)
+[0681.87] UnitedResistance: HistorySender: all 1967 pieces given to the network in 1 s
+[0698.19] UnitedResistance: Received ready from player 2
+[0698.19] UnitedResistance: Ownership: table sent (6 units)
+[0698.19] UnitedResistance: HostSync: player 2 ready, live sync (history=436459 frames, 1 player(s) synchronized)
+[0698.19] UnitedResistance: AUTOTEST PASS: mission end: every client synchronized in the first mission (slot 0 raw=3 get=3 present=True slot 1 raw=3 get=3 present=True)
+[0698.29] UnitedResistance: Pause menu: Co-op entry added (item 1)
+[0699.69] UnitedResistance: AUTOTEST PASS: mission end: the host's pause menu is open
+[0699.69] UnitedResistance: AUTOTEST INFO: mission end: the host wins the campaign mission (EndBattle, MissionSource_GuerillaOp)
+[0699.80] UnitedResistance: HostSync: the summary's automatic photo skipped (bAutoMissionPhoto off)
+[0699.80] UnitedResistance: HostSync: our mission summary is shown, told the players
+[0700.04] UnitedResistance: HostSync: send #1: frames 436459 -> 436466 (7 new), ruleset state=EndTacticalGame, network manager: 0 contexts, 0 in, 0 out
+[0700.79] UnitedResistance: HistorySender: 739 history pieces taken over in 1 series (739 waiting), acknowledged window of 128 pieces
+[0700.80] UnitedResistance: HistorySender: transfer #2: 739 pieces, one series for every connection, 1 connection(s), acknowledged
+[0700.80] UnitedResistance: HistorySender: 2194/2706 pieces given (transfer #2: 227 given, 0 acknowledged)
+[0703.92] UnitedResistance: HostSync: send #1 acknowledged after 3300 ms
+[0703.97] UnitedResistance: HistorySender: transfer #2 (739 pieces, 438 KB) received by every client in 3.17 s (138 KB/s)
+[0703.97] UnitedResistance: AUTOTEST INFO: history transfer #2 (739 pieces, 438 KB) received by every client in 3.17 s (138 KB/s)
+[0703.98] UnitedResistance: HistorySender: all 2706 pieces given to the network in 3 s
+[0705.27] UnitedResistance: AUTOTEST PASS: mission end: the end-of-mission screen is shown
+[0705.27] UnitedResistance: AUTOTEST PASS: mission end: the automatic photo skipped
+[0705.27] UnitedResistance: AUTOTEST PASS: mission end: the host's summary has its poster button (photo by hand)
+[0705.30] UnitedResistance: AUTOTEST INFO: mission end: the summary's photo took 15 ms (Continue to the summary closed)
+[0705.54] UnitedResistance: HostSync: send #2: frames 436466 -> 436468 (2 new), ruleset state=EndTacticalGame, network manager: 0 contexts, 0 in, 0 out
+[0706.21] UnitedResistance: HistorySender: 694 history pieces taken over in 1 series (694 waiting), acknowledged window of 128 pieces
+[0706.22] UnitedResistance: HistorySender: transfer #3: 694 pieces, one series for every connection, 1 connection(s), acknowledged
+[0706.29] UnitedResistance: HistorySender: 2969/3400 pieces given (transfer #3: 263 given, 51 acknowledged)
+[0707.76] UnitedResistance: HostRuleset: leaving the map, the network manager kept 0 contexts from the mission
+[0712.09] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0712.09] UnitedResistance: Perf: Avenger hitches logged (frames of 100 ms or more, wall clock)
+[0712.09] UnitedResistance: Strategy: the host is on the Avenger (screen UIMessageMgr)
+[0712.09] UnitedResistance: Co-op: the shared mission is over, the players go back to the main menu
+[0712.09] UnitedResistance: Players: connection closed, roll call
+[0712.10] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0712.14] UnitedResistance: AUTOTEST PASS: mission end: the host is back on the Avenger after 0 s
+[0712.14] UnitedResistance: AUTOTEST PASS: mission end: on the Avenger, the host still hosts the session, the soldiers forgotten
+[0712.14] UnitedResistance: AUTOTEST PASS: mission end: back on the Avenger, the campaign still has the plan (3 soldier(s) with player 2's id, 3 planned before the mission)
+[0712.14] UnitedResistance: PlayerPlaces: 0:0,-3:0,
+[0712.33] UnitedResistance: Perf: frame of 153 ms on UIEventNotices, 151 ms after: opened UIDebugInfo
+[0712.63] UnitedResistance: Content: the mission's perk effects cache cleared
+[0713.22] UnitedResistance: Perf: frame of 900 ms on UIDropShipBriefing_MissionEnd, 558 ms after: opened UIDropShipBriefing_MissionEnd
+[0713.22] UnitedResistance: NarrativeSync: our narrative XPACK_NarrativeMoments.X2_XP_S_PROP_Sabotage_Failure_B|XPACK_SoundSpeechStrategyAnnouncer.Play_X2_XP_S_PROP_Sabotage_Failure_B_Cue sent to the players
+[0717.11] UnitedResistance: Perf: frame of 354 ms on UIDropShipBriefing_MissionEnd, 3 ms after: opened UIPosterScreen
+[0718.33] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0718.34] UnitedResistance: Players: connection closed, roll call
+[0718.34] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (1)
+[0720.26] UnitedResistance: Host: a player answered, the server survived the map change
+[0723.06] UnitedResistance: Players: player 2 is back on the main menu after the mission
+[0723.06] UnitedResistance: AUTOTEST PASS: mission end: every client is back on the main menu, still in the session, 4 s after the host reached the Avenger
+[0723.06] UnitedResistance: AUTOTEST INFO: mission end: the return to the Avenger kept the host's server (players answered the roll call)
+[0723.07] UnitedResistance: History: player 2 kept 436466 frames (our last send: 436468)
+[0723.07] UnitedResistance: AUTOTEST INFO: mission end: waiting for the share, host screens: UIDropShipBriefing_MissionEnd, UIEventNotices
+[0728.07] UnitedResistance: AUTOTEST INFO: mission end: end of the Skyranger's screen, a key pressed
+[0728.55] UnitedResistance: Audit: Avenger, NetMode NM_Standalone, multiplayer game True, single player game False
+[0728.59] UnitedResistance: Perf: frame of 416 ms on UIAfterAction, 18 ms after: opened UIAfterAction
+[0728.59] UnitedResistance: PostMission: the host's stage 0 -> 1
+[0728.69] UnitedResistance: Perf: frame of 102 ms on UIAfterAction, 120 ms after: opened UIAfterAction
+[0730.39] UnitedResistance: Strategy: sending the campaign (436485 frames) to 1 player(s), they open the Avenger
+[0731.12] UnitedResistance: History: only the changes, frames 436466 -> 436485, for 1 player(s) (1752 piece(s) instead of the whole history)
+[0731.12] UnitedResistance: HistorySender: 1752 history pieces taken over in 1 series (1752 waiting), acknowledged window of 128 pieces
+[0731.13] UnitedResistance: HistorySender: transfer #1: 1752 pieces, one series for every connection, 1 connection(s), acknowledged
+[0731.13] UnitedResistance: HistorySender: 136/1752 pieces given (transfer #1: 136 given, 0 acknowledged)
+[0733.41] UnitedResistance: HistorySender: transfer #1 (1752 pieces, 1040 KB) received by every client in 2.46 s (421 KB/s)
+[0733.41] UnitedResistance: AUTOTEST INFO: history transfer #1 (1752 pieces, 1040 KB) received by every client in 2.46 s (421 KB/s)
+[0733.41] UnitedResistance: HistorySender: all 1752 pieces given to the network in 2 s
+[0734.36] UnitedResistance: PlayerPlaces: 0:0,0:0,
+[0737.82] UnitedResistance: Strategy: partial history 436485 -> 436486
+[0738.52] UnitedResistance: HistorySender: 684 history pieces taken over in 1 series (684 waiting), acknowledged window of 128 pieces
+[0738.52] UnitedResistance: HistorySender: transfer #2: 684 pieces, one series for every connection, 1 connection(s), acknowledged
+[0738.52] UnitedResistance: HistorySender: 1889/2436 pieces given (transfer #2: 137 given, 0 acknowledged)
+[0739.26] UnitedResistance: Perf: frame of 101 ms on UIAfterAction, 4 ms after: opened UIPosterScreen
+[0739.51] UnitedResistance: GeoscapeSync: player 2 left the geoscape
+[0743.91] UnitedResistance: HistorySender: transfer #2 (684 pieces, 405 KB) received by every client in 5.57 s (72 KB/s)
+[0743.91] UnitedResistance: AUTOTEST INFO: history transfer #2 (684 pieces, 405 KB) received by every client in 5.57 s (72 KB/s)
+[0743.91] UnitedResistance: HistorySender: all 2436 pieces given to the network in 5 s
+[0772.11] UnitedResistance: Perf: 10 frame(s) of 100 ms or more in the last 60 s, the worst 3534 ms on UIDropShipBriefing_MissionEnd
+[0791.65] UnitedResistance: AUTOTEST INFO: mission end: the host validates the after-action screen
+[0791.69] UnitedResistance: PostMission: the host's stage 1 -> 2
+[0792.16] UnitedResistance: Strategy: partial history 436486 -> 436489
+[0792.85] UnitedResistance: HistorySender: 710 history pieces taken over in 1 series (710 waiting), acknowledged window of 128 pieces
+[0792.86] UnitedResistance: HistorySender: transfer #3: 710 pieces, one series for every connection, 1 connection(s), acknowledged
+[0792.86] UnitedResistance: HistorySender: 2573/3146 pieces given (transfer #3: 137 given, 0 acknowledged)
+[0796.15] UnitedResistance: HistorySender: transfer #3 (710 pieces, 421 KB) received by every client in 3.48 s (120 KB/s)
+[0796.15] UnitedResistance: AUTOTEST INFO: history transfer #3 (710 pieces, 421 KB) received by every client in 3.48 s (120 KB/s)
+[0796.15] UnitedResistance: HistorySender: all 3146 pieces given to the network in 3 s
+[0807.17] UnitedResistance: AUTOTEST INFO: mission end: the host closes the loot screen (0 recovered, 0 entries)
+[0807.20] UnitedResistance: AlertSync: the host's screen UIRewardsRecap to the players
+[0807.21] UnitedResistance: PostMission: the host's stage 2 -> 0
+[0807.24] UnitedResistance: AUTOTEST PASS: mission end: the campaign was shared with every client after the after-action screen (0 s)
+[0807.68] UnitedResistance: Strategy: partial history 436489 -> 436498
+[0808.35] UnitedResistance: HistorySender: 808 history pieces taken over in 1 series (808 waiting), acknowledged window of 128 pieces
+[0808.36] UnitedResistance: HistorySender: transfer #4: 808 pieces, one series for every connection, 1 connection(s), acknowledged
+[0808.36] UnitedResistance: HistorySender: 3284/3954 pieces given (transfer #4: 138 given, 0 acknowledged)
+[0811.59] UnitedResistance: HistorySender: transfer #4 (808 pieces, 479 KB) received by every client in 3.42 s (139 KB/s)
+[0811.59] UnitedResistance: AUTOTEST INFO: history transfer #4 (808 pieces, 479 KB) received by every client in 3.42 s (139 KB/s)
+[0811.59] UnitedResistance: HistorySender: all 3954 pieces given to the network in 3 s
+[0832.11] UnitedResistance: Perf: 2 frame(s) of 100 ms or more in the last 60 s, the worst 710 ms on UIInventory_LootRecovered
+[0851.67] UnitedResistance: Connection closed (index 0), role now=host, connections=1
+[0851.67] UnitedResistance: Players: connection closed, roll call
+[0851.67] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (2)
+[0896.65] UnitedResistance: AUTOTEST PASS: mission end: every client is still on the Avenger 45 s later (slot 0 raw=3 get=3 present=True slot 1 raw=7 get=7 present=False)

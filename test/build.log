@@ -1,7 +1,7 @@
 Sourcing C:\Users\Fx\Documents\My Projects\XCOM_Multi\.scripts\X2ModBuildCommon\build_common.ps1
 Build Common Loading
 Sourcing C:\Users\Fx\Documents\My Projects\XCOM_Multi\.scripts\X2ModBuildCommon\clean_cooker_output.ps1
-Build id: 5b83aaa
+Build id: ce64a9f
 SDK Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK
 Game Path: C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen
 Preparing content options
@@ -10,7 +10,7 @@ No packages to make SF
 No umaps to cook
 No collection maps to cook
 Cleaning additional mods...
-Cleaned additional mods in 0.01s
+Cleaned additional mods in 0.02s
 Mirroring mod to SDK...
 Copying mod project to staging...
 Copied project to staging.
@@ -18,9 +18,9 @@ Reading mod metadata from C:\Users\Fx\Documents\My Projects\XCOM_Multi\.\UnitedR
 Read.
 Writing mod metadata...
 Written.
-Mirrored mod to SDK in 0.14s
+Mirrored mod to SDK in 0.08s
 Converting Localization UTF-8 -> UTF-16...
-Converted Localization UTF-8 -> UTF-16 in 0.07s
+Converted Localization UTF-8 -> UTF-16 in 0.06s
 Populating Development\Src folder...
 Mirroring SrcOrig to Src...
 Mirrored SrcOrig to Src.
@@ -28,7 +28,7 @@ Copying dependency sources to Src...
 Copied dependency sources to Src.
 Copying the mod's sources to Src...
 Copied mod sources to Src.
-Populated Development\Src folder in 0.40s
+Populated Development\Src folder in 0.39s
 Running Pre-Make hooks...
 Ran Pre-Make hooks in 0.00s
 Verifying compiled script packages...
@@ -68,8 +68,8 @@ Scripts successfully compiled - saving package 'C:\Program Files (x86)\Steam\ste
 Analyzing...
 Scripts successfully compiled - saving package 'C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\binaries\Win64\..\..\XComGame\Script\TLE.u'
 
-Warning/Error Summary
 ---------------------
+Warning/Error Summary
 Warning, Can't find files matching C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\binaries\Win64\..\..\Development\Src\XCom_DLC_Day0\Classes\*.uc
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\X2Character_DLC_Day60Characters.uc(379) : Warning, Unresolved reference to XComNarrativeMoment 'DLC_60_NarrativeMoments.DLC2_T_Neophytes_Spotted'
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\X2Character_DLC_Day60Characters.uc(183) : Warning, Unresolved reference to XComNarrativeMoment 'DLC_60_NarrativeMoments.DLC2_T_Archon_King_Reveal'
@@ -80,11 +80,11 @@ C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Devel
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_3\Classes\XComGameState_PointOfInterestLostTowers.uc(63) : Warning, Unresolved reference to StaticMesh 'Materials_DLC3.3DUI.ShenLastGift'
 
 Success - 0 error(s), 8 warning(s) (0 Unique Errors, 8 Unique Warnings)
+Execution of commandlet took:  7.42 seconds
 
-Execution of commandlet took:  7.47 seconds
 
 
-Compiled base-game script packages in 10.77s
+Compiled base-game script packages in 10.66s
 Compiling mod script packages...
 Log: Executing Class UnrealEd.MakeCommandlet
 --------------------Core - Release--------------------
@@ -124,14 +124,10 @@ Analyzing...
 C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_PlayerDiscs.uc(146) : Warning, Variable declaration: 'Base' conflicts with previously defined field in 'Actor'
 C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_PlayerDiscs.uc(147) : Warning, Variable declaration: 'Color' conflicts with struct defined in 'Object'
 C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_PlayerDiscs.uc(187) : Warning, Variable declaration: 'Color' conflicts with struct defined in 'Object'
-C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_HackAssist.uc(97) : Error, Cast from 'XComGameState_Unit' to 'Helpers' will always fail
-C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_HackAssist.uc(79) : Error, Cast from 'XComGameState_Unit' to 'Helpers' will always fail
-Compile aborted due to errors.
+Scripts successfully compiled - saving package 'C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\binaries\Win64\..\..\XComGame\Script\UnitedResistance.u'
 
 Warning/Error Summary
 ---------------------
-C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_HackAssist.uc(79) : Error, Cast from 'XComGameState_Unit' to 'Helpers' will always fail
-C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_HackAssist.uc(97) : Error, Cast from 'XComGameState_Unit' to 'Helpers' will always fail
 Warning, Can't find files matching C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\binaries\Win64\..\..\Development\Src\XCom_DLC_Day0\Classes\*.uc
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\X2Character_DLC_Day60Characters.uc(379) : Warning, Unresolved reference to XComNarrativeMoment 'DLC_60_NarrativeMoments.DLC2_T_Neophytes_Spotted'
 C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\Development\SrcOrig\DLC_2\Classes\X2Character_DLC_Day60Characters.uc(183) : Warning, Unresolved reference to XComNarrativeMoment 'DLC_60_NarrativeMoments.DLC2_T_Archon_King_Reveal'
@@ -144,15 +140,26 @@ C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistan
 C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_PlayerDiscs.uc(147) : Warning, Variable declaration: 'Color' conflicts with struct defined in 'Object'
 C:\Users\Fx\Documents\My Projects\XCOM_Multi\UnitedResistance\Src\UnitedResistance\Classes\UR_PlayerDiscs.uc(187) : Warning, Variable declaration: 'Color' conflicts with struct defined in 'Object'
 
-Failure - 2 error(s), 11 warning(s) (2 Unique Errors, 11 Unique Warnings)
+Success - 0 error(s), 11 warning(s) (0 Unique Errors, 11 Unique Warnings)
+Execution of commandlet took:  11.53 seconds
 
-Execution of commandlet took:  11.28 seconds
 
 
-Failed compiling mod scripts
-Au caractäre C:\Users\Fx\Documents\My Projects\XCOM_Multi\.scripts\X2ModBuildCommon\build_common.ps1:1546 : 2
-+     throw $message
-+     ~~~~~~~~~~~~~~
-    + CategoryInfo          : OperationStopped: (Failed compiling mod scripts:String) [], RuntimeException
-    + FullyQualifiedErrorId : Failed compiling mod scripts
- 
+Compiled mod script packages in 15.01s
+Copying compiled script packages...
+C:\Program Files (x86)\Steam\steamapps\common\XCOM 2 War of the Chosen SDK\XComGame\Script\UnitedResistance.u
+Copied compiled script packages in 0.01s
+Precompiling shaders...
+Checking the need to PrecompileShaders
+No content files, skipping PrecompileShaders.
+Precompiled shaders in 0.02s
+Cooking mod assets...
+No asset cooking is requested, skipping
+Cooked mod assets in 0.02s
+Copying requested uncooked packages...
+Skipping Missing Uncooked logic
+Copied requested uncooked packages in 0.02s
+Copying built mod to game directory...
+Copied built mod to game directory in 0.05s
+*** SUCCESS! (26.71s) ***
+UnitedResistance ready to run.

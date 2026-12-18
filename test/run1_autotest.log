@@ -1,0 +1,996 @@
+Starting the host...
+Starting a client in the 'XCOM' sandbox...
+TIMEOUT: killing the games.
+
+===== HOST (C:\Users\Fx\Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log) =====
+[0007.13] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0007.14] Warning: Warning, Not a Portcullis build
+[0007.14] Warning: Warning, Using TBB Allocator
+[0025.90] Warning: Warning, The Outer object (Package SulzDevXPACK.Cubes) for 'SulzDevXPACK.Cubes.PlayaSunriseFixed' couldn't be loaded [while loading package SulzDevXPACK]: Invalid linker index [couldn't load Package SulzDevXPACK.Cubes]?
+[0025.90] Warning: Warning, Failed to load 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed': Failed to find object 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed'
+[0027.90] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0029.43] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0029.43] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0029.46] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0029.48] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0029.74] UnitedResistance: AUTOTEST config: role=host save=save_UR_Test_Geoscape validUntil=202612181755 now=202612181735 -> ACTIVE
+[0029.74] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0034.75] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame before hosting = False
+[0034.75] UnitedResistance: AUTOTEST PASS: host: the main menu box has HOST and JOIN, no LEAVE
+[0034.75] UnitedResistance: Host: CreateServer on port 7777 (no Steam) -> OK 
+[0034.75] UnitedResistance: AUTOTEST PASS: host: HOST opens the session, the box shows LEAVE
+[0034.75] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame after CreateServer = True
+[0036.06] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_Stronghold.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
+[0058.58] UnitedResistance: AUTOTEST PASS: host: the 1 client(s) joined the session on the main menu, players 2 to 2 (1 joined)
+[0058.58] UnitedResistance: AUTOTEST PASS: host: the box lists the players, each in its colour (<font size='20' color='#9acbcb'>Joueurs :<br/><font color='#3A6EE8'>Vorpal Tanuki</font> (vous)<br/><font color='#F59E1B'>Faith Connors</font> 0 ms</font>)
+[0058.58] UnitedResistance: AUTOTEST PASS: host: every client's latency measured and shown in the box (player 2: 0 ms)
+[0058.58] UnitedResistance: AUTOTEST PASS: host: the box has a RIGHTS button once hosting
+[0058.59] UnitedResistance: AUTOTEST PASS: host: RIGHTS opens the players' rights window
+[0058.59] UnitedResistance: AUTOTEST PASS: host: a line per category, everything allowed (research=TOUT, shadow=TOUT, provingground=TOUT, facilitybuild=TOUT, staffassign=TOUT, covertlaunch=AUTORISê, spendsupplies=AUTORISê, spendmaterials=AUTORISê, spendintel=AUTORISê, marketsell=AUTORISê)
+[0058.59] UnitedResistance: AUTOTEST PASS: host: the lines in three groups, each under its title
+[0058.59] UnitedResistance: AUTOTEST PASS: host: construction is one line (removing a facility is its last level)
+[0058.60] UnitedResistance: AUTOTEST PASS: host: construction: one click, build, clear and cancel, not remove (CONSTRUIRE, DêBLAYER)
+[0058.60] UnitedResistance: AUTOTEST PASS: host: construction: two clicks, not allowed (INTERDIT)
+[0058.60] UnitedResistance: AUTOTEST PASS: host: construction: three clicks, everything again
+[0058.61] UnitedResistance: AUTOTEST PASS: host: research: one click, start only (kept: 'research:1', shown 'LANCER SEULEMENT')
+[0058.61] UnitedResistance: AUTOTEST PASS: host: research: two clicks, not allowed (INTERDIT)
+[0058.61] UnitedResistance: AUTOTEST PASS: host: research: three clicks, everything again
+[0058.62] UnitedResistance: AUTOTEST PASS: host: proving ground: one click, start and reorder, not cancel (LANCER, RêORDONNER)
+[0058.62] UnitedResistance: AUTOTEST PASS: host: proving ground: two clicks, not allowed (INTERDIT)
+[0058.63] UnitedResistance: AUTOTEST PASS: host: proving ground: three clicks, everything again
+[0058.64] UnitedResistance: AUTOTEST PASS: host: without supplies nor intel, no recruiting nor black market purchase; engineering left to materials
+[0058.65] UnitedResistance: AUTOTEST PASS: host: everything allowed again, nothing kept ('')
+[0058.65] UnitedResistance: AUTOTEST host: loading 'save_UR_Test_Geoscape' (id 67)
+[0065.79] UnitedResistance: AUTOTEST host: save read OK
+[0065.80] UnitedResistance: Host: loading save 67, its map 'Avenger_Root' told to the players
+[0065.81] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0071.20] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0071.20] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0071.20] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0072.61] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0072.63] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0072.63] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0072.64] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0073.20] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0073.21] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0082.51] UnitedResistance: AUTOTEST INFO: avenger: set up for the players' intents: 2 facility(ies) removed, room to clear 369, Shadow Chamber project again PsiGate, upgrade taken back PowerRelay_PowerConduit (buildable: True), black market open here True, research(es) available 0 (0 done again)
+[0082.51] UnitedResistance: AUTOTEST PASS: avenger: the training center is in the facilities to build (or built)
+[0082.51] UnitedResistance: Host: a player answered, the server survived the map change
+[0087.37] UnitedResistance: AUTOTEST PASS: avenger: the staff info opens on top
+[0089.38] UnitedResistance: AUTOTEST PASS: avenger: Escape closes the staff info, the Avenger's grid has the input again (UIFacilityGrid)
+[0089.38] UnitedResistance: AUTOTEST PASS: avenger: the staff info stays the host's, not sent to the players
+[0091.55] UnitedResistance: AUTOTEST INFO: history transfer #1 (7312 pieces, 4340 KB) received by every client in 6.30 s (688 KB/s)
+[0094.25] UnitedResistance: AUTOTEST PASS: avenger: the player got our Avenger (1 share(s))
+[0094.25] UnitedResistance: AUTOTEST INFO: avenger: Jeremy Wells ranked up (rank 7) for the player's promotion
+[0094.26] UnitedResistance: AUTOTEST INFO: avenger: 153 pair(s) of soldiers can bond, for the player's test
+[0094.27] UnitedResistance: AUTOTEST INFO: avenger: 3 more soldier(s) for the player, for its bond test
+[0096.79] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0096.79] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0100.11] UnitedResistance: AUTOTEST INFO: history transfer #2 (764 pieces, 453 KB) received by every client in 4.83 s (93 KB/s)
+[0101.35] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0101.36] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0103.31] UnitedResistance: AUTOTEST PASS: avenger: the end of the month's resistance orders open, ours, shared
+[0104.56] UnitedResistance: AUTOTEST INFO: history transfer #3 (749 pieces, 444 KB) received by every client in 3.41 s (130 KB/s)
+[0108.60] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
+[0108.60] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
+[0108.60] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
+[0108.60] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
+[0108.60] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_54.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
+[0109.11] UnitedResistance: AUTOTEST INFO: history transfer #4 (760 pieces, 451 KB) received by every client in 3.51 s (128 KB/s)
+[0125.81] UnitedResistance: AUTOTEST PASS: avenger: we play a narrative moment (X2NarrativeMoments.Strategy.Shen_Support_Thanks_Workshop)
+[0178.83] UnitedResistance: AUTOTEST INFO: avenger: 0 move(s) of the players' orders run here
+[0178.83] UnitedResistance: AUTOTEST PASS: avenger: our orders screen shows the players' moves
+[0186.83] UnitedResistance: AUTOTEST INFO: avenger: an alert left open before the instant project, closed (eAlert_StrategyCardReceived)
+[0186.85] UnitedResistance: AUTOTEST INFO: avenger: an alert left open before the instant project, closed (eAlert_StrategyCardReceived)
+[0186.89] UnitedResistance: AUTOTEST INFO: avenger: experimental ammo bought, instant: True (order flag True, paused project: False, affordable: True)
+[0191.63] UnitedResistance: AUTOTEST INFO: history transfer #5 (838 pieces, 497 KB) received by every client in 3.69 s (134 KB/s)
+[0195.43] UnitedResistance: AUTOTEST FAIL: avenger: an instant experimental ammo started on the game's screen shows the item received on top once its screen is left (no window, screens: UICustomize_Menu, UIMouseGuard_RotatePawn, UIArmory_MainMenu, UIMouseGuard_RotatePawn, UIFacilityGrid, UIAvengerHUD, UIEventNotices, alerts: , queued: )
+[0195.43] UnitedResistance: AUTOTEST PASS: avenger: the players are told of the instant project
+[0200.04] UnitedResistance: AUTOTEST INFO: history transfer #6 (728 pieces, 431 KB) received by every client in 3.55 s (121 KB/s)
+[0208.37] UnitedResistance: AUTOTEST INFO: history transfer #7 (768 pieces, 455 KB) received by every client in 3.40 s (133 KB/s)
+[0216.14] UnitedResistance: AUTOTEST INFO: history transfer #8 (613 pieces, 363 KB) received by every client in 3.64 s (99 KB/s)
+[0219.20] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_ItemReceivedProvingGround), closed
+[0223.95] UnitedResistance: AUTOTEST INFO: history transfer #9 (764 pieces, 453 KB) received by every client in 3.77 s (120 KB/s)
+[0230.78] UnitedResistance: AUTOTEST INFO: history transfer #10 (760 pieces, 451 KB) received by every client in 3.71 s (121 KB/s)
+[0236.27] UnitedResistance: AUTOTEST INFO: history transfer #11 (759 pieces, 450 KB) received by every client in 3.05 s (147 KB/s)
+[0250.97] UnitedResistance: AUTOTEST INFO: history transfer #12 (772 pieces, 457 KB) received by every client in 3.63 s (125 KB/s)
+[0257.76] UnitedResistance: AUTOTEST INFO: history transfer #13 (766 pieces, 454 KB) received by every client in 3.68 s (123 KB/s)
+[0264.86] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_ItemReceived), closed
+[0269.57] UnitedResistance: AUTOTEST INFO: history transfer #14 (727 pieces, 431 KB) received by every client in 3.65 s (117 KB/s)
+[0274.97] UnitedResistance: AUTOTEST INFO: history transfer #15 (746 pieces, 442 KB) received by every client in 3.32 s (133 KB/s)
+[0278.01] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_BuildSlotOpen), closed
+[0282.77] UnitedResistance: AUTOTEST INFO: history transfer #16 (715 pieces, 424 KB) received by every client in 3.71 s (114 KB/s)
+[0287.48] UnitedResistance: AUTOTEST INFO: history transfer #17 (732 pieces, 434 KB) received by every client in 3.61 s (119 KB/s)
+[0295.32] UnitedResistance: AUTOTEST INFO: history transfer #18 (709 pieces, 420 KB) received by every client in 3.74 s (112 KB/s)
+[0300.17] UnitedResistance: AUTOTEST INFO: history transfer #19 (729 pieces, 432 KB) received by every client in 3.77 s (114 KB/s)
+[0304.84] UnitedResistance: AUTOTEST INFO: history transfer #20 (752 pieces, 446 KB) received by every client in 3.50 s (127 KB/s)
+[0312.79] UnitedResistance: AUTOTEST INFO: history transfer #21 (705 pieces, 418 KB) received by every client in 3.80 s (109 KB/s)
+[0321.45] UnitedResistance: AUTOTEST INFO: history transfer #22 (794 pieces, 471 KB) received by every client in 3.58 s (131 KB/s)
+[0323.48] UnitedResistance: AUTOTEST INFO: avenger: the pop-up of a player's project shown here (eAlert_StaffSlotFilled), closed
+[0328.34] UnitedResistance: AUTOTEST INFO: history transfer #23 (716 pieces, 425 KB) received by every client in 3.82 s (111 KB/s)
+[0333.43] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0333.43] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0337.63] UnitedResistance: AUTOTEST INFO: history transfer #24 (697 pieces, 413 KB) received by every client in 3.18 s (129 KB/s)
+[0341.20] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0341.20] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0345.20] UnitedResistance: AUTOTEST INFO: history transfer #25 (692 pieces, 410 KB) received by every client in 2.99 s (137 KB/s)
+[0353.29] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0353.29] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0354.69] UnitedResistance: AUTOTEST PASS: avenger: a player's soldier on a covert action the player looks at
+[0354.69] UnitedResistance: AUTOTEST PASS: avenger: the host may not take a player's soldier off a covert action (OtherPlayer, Faith Connors)
+[0354.69] UnitedResistance: AUTOTEST PASS: avenger: the host leaving the covert action leaves the player's soldier there (the player still on it)
+[0357.94] UnitedResistance: AUTOTEST INFO: history transfer #26 (721 pieces, 428 KB) received by every client in 3.62 s (117 KB/s)
+[0364.06] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0364.06] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0368.64] UnitedResistance: AUTOTEST INFO: history transfer #27 (756 pieces, 448 KB) received by every client in 3.55 s (126 KB/s)
+[0393.56] UnitedResistance: AUTOTEST INFO: history transfer #28 (706 pieces, 418 KB) received by every client in 3.78 s (110 KB/s)
+[0401.56] UnitedResistance: AUTOTEST INFO: net: in 18, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/18 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/18 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/18 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/18 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0401.58] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0401.60] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0401.60] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0406.28] UnitedResistance: AUTOTEST INFO: net: in 15, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/15 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/15 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/15 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/15 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0406.28] UnitedResistance: AUTOTEST INFO: history transfer #29 (955 pieces, 566 KB) received by every client in 3.63 s (155 KB/s)
+[0406.29] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0409.46] UnitedResistance: AUTOTEST INFO: net: in 127, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/131 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/131 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/131 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/131 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0409.51] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0409.54] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0409.54] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0414.41] UnitedResistance: AUTOTEST INFO: history transfer #30 (726 pieces, 430 KB) received by every client in 3.84 s (111 KB/s)
+[0416.39] UnitedResistance: AUTOTEST INFO: net: in 18, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/18 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/18 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/18 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/18 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0416.41] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0426.47] UnitedResistance: AUTOTEST INFO: net: in 16, out 0, since last send 0.0000 s; IN[0] type eGDT_GameState state ePDS_NotHandled bunch 0/16 raw 608 tick 0; IN[1] type eGDT_GameState state ePDS_NotHandled bunch 608/16 raw 608 tick 0; IN[2] type eGDT_GameState state ePDS_NotHandled bunch 1216/16 raw 608 tick 0; IN[3] type eGDT_GameState state ePDS_NotHandled bunch 1824/16 raw 608 tick 0; CONN[0] send -1 recv 0 full True;
+[0426.49] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0431.64] UnitedResistance: AUTOTEST INFO: history transfer #31 (816 pieces, 484 KB) received by every client in 4.10 s (117 KB/s)
+[0443.70] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0443.70] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0448.35] UnitedResistance: AUTOTEST INFO: history transfer #32 (817 pieces, 484 KB) received by every client in 3.64 s (132 KB/s)
+[0453.73] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier's customization is open here
+[0453.73] UnitedResistance: AUTOTEST PASS: avenger: it shows the player's renaming without leaving it (URTest)
+[0453.75] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0453.75] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0453.75] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier's armory shows its pawn
+[0453.76] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0453.76] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0453.77] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier's armory shows its new look at once (armor colour 1)
+[0453.79] UnitedResistance: AUTOTEST PASS: avenger: the player's change of its soldier was applied (5), the one of our soldier refused (2)
+[0453.79] UnitedResistance: AUTOTEST INFO: avenger: the players' intents run here: 19, refused: 6 (current research Tech_AdventDatapad (194), 0 research(es) available)
+[0453.79] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0453.79] UnitedResistance: AUTOTEST INFO: avenger: no ordinary mission on the geoscape, adding a guerrilla op (SpawnMission cheat)
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventVigilanceSitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventRapidResponseSitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventSealedArmorSitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorChryssalidSitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorSitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventHighAlertSitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: LargeDepot_LW
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventReturnFireSitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventUndyingLoyaltySitRep
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: ProjectMiranda
+[0453.79] Warning: Redscreen: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: SomethingInTheAir
+[0458.45] UnitedResistance: AUTOTEST INFO: history transfer #33 (784 pieces, 465 KB) received by every client in 3.64 s (127 KB/s)
+[0459.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0459.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_Sewer_PsiTrans_01
+[0459.83] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
+[0459.83] UnitedResistance: AUTOTEST INFO: avenger: the host goes to the geoscape and lets the time run
+[0460.56] UnitedResistance: AUTOTEST PASS: avenger: the bond the player confirmed waits for ours (451 - 74181)
+[0460.58] UnitedResistance: AUTOTEST PASS: avenger: the bond formed at our confirmation, the player's second
+[0463.54] UnitedResistance: AUTOTEST INFO: history transfer #34 (769 pieces, 456 KB) received by every client in 3.93 s (115 KB/s)
+[0463.95] UnitedResistance: AUTOTEST PASS: avenger: on the geoscape, the time does not wait for the players
+[0469.00] UnitedResistance: AUTOTEST INFO: history transfer #35 (895 pieces, 531 KB) received by every client in 4.38 s (121 KB/s)
+[0475.78] UnitedResistance: AUTOTEST INFO: history transfer #36 (729 pieces, 432 KB) received by every client in 3.70 s (116 KB/s)
+[0478.05] UnitedResistance: AUTOTEST PASS: avenger: the player came to the geoscape by itself (16 s)
+[0480.06] UnitedResistance: AUTOTEST INFO: avenger: the host gets an alert (force understrength)
+[0481.00] UnitedResistance: AUTOTEST INFO: history transfer #37 (712 pieces, 422 KB) received by every client in 4.16 s (101 KB/s)
+[0492.06] UnitedResistance: AUTOTEST INFO: avenger: the host closes its alert
+[0495.06] UnitedResistance: AUTOTEST INFO: avenger: the host opens the mission's window
+[0495.07] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0495.07] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0495.07] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0495.07] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0500.58] UnitedResistance: AUTOTEST INFO: history transfer #38 (866 pieces, 513 KB) received by every client in 4.46 s (114 KB/s)
+[0508.61] UnitedResistance: AUTOTEST INFO: avenger: the host closes the mission's window
+[0511.16] UnitedResistance: AUTOTEST INFO: avenger: the host opens the ADVENT operations
+[0513.42] UnitedResistance: AUTOTEST INFO: history transfer #39 (780 pieces, 462 KB) received by every client in 3.75 s (122 KB/s)
+[0518.05] UnitedResistance: AUTOTEST INFO: history transfer #40 (767 pieces, 455 KB) received by every client in 3.55 s (127 KB/s)
+[0523.70] UnitedResistance: AUTOTEST INFO: avenger: the host closes the ADVENT operations
+[0528.70] UnitedResistance: AUTOTEST PASS: avenger: the staff info opens on the geoscape (UIAlert on top)
+[0531.70] UnitedResistance: AUTOTEST PASS: avenger: Escape closes the staff info, the screen under it has the input again, shown (UR_UIMission_GoldenPath / UR_UIMission_GoldenPath, focused True, visible True)
+[0536.10] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_CIC_A_88.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionFromMap
+[0538.51] UnitedResistance: AUTOTEST INFO: history transfer #41 (788 pieces, 467 KB) received by every client in 3.75 s (124 KB/s)
+[0543.34] UnitedResistance: AUTOTEST INFO: history transfer #42 (720 pieces, 426 KB) received by every client in 3.77 s (112 KB/s)
+[0544.81] UnitedResistance: AUTOTEST PASS: avenger: the player has a soldier
+[0548.81] UnitedResistance: AUTOTEST PASS: avenger: the detail of the player's soldier opens
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the player's soldier is greyed here (0 entries not)
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the soldier detail has the player entry, last in its list (JOUEUR : <font color='#F59E1B'>Faith Connors</font>)
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the player entry is greyed on the player's soldier here
+[0548.82] UnitedResistance: StrategyClient: action reserved to the soldier's player (warning shown: JOUEUR : Faith Connors)
+[0548.82] UnitedResistance: AUTOTEST PASS: avenger: the host cannot give the player's soldier
+[0548.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_Final available, can launch: True, map Plot_ALN_AvatarLeadup_01
+[0548.83] UnitedResistance: AUTOTEST INFO: avenger: mission MissionSource_GuerillaOp available, can launch: True, map Plot_TUN_Sewer_PsiTrans_01
+[0548.83] UnitedResistance: AUTOTEST PASS: avenger: a mission can be launched from the geoscape
+[0548.83] UnitedResistance: AUTOTEST INFO: avenger: launching MissionSource_GuerillaOp (Plot_TUN_Sewer_PsiTrans_01)
+[0548.93] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0548.93] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0549.05] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0549.05] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0549.10] Warning: SeqAct_Interp_10 has no groups that reference connected Actor 'XComAlienPawn_4'
+[0554.45] UnitedResistance: AUTOTEST PASS: avenger: the squad screen can launch the mission
+[0554.45] UnitedResistance: AUTOTEST PASS: avenger: no CO-OP SOLDIERS button on the squad screen any more
+[0554.48] UnitedResistance: AUTOTEST INFO: history transfer #43 (913 pieces, 542 KB) received by every client in 4.33 s (125 KB/s)
+[0555.46] UnitedResistance: AUTOTEST PASS: avenger: the squad's 6 soldier(s) shared between the 2 players (3 to player 2)
+[0555.46] UnitedResistance: AUTOTEST PASS: avenger: the plan is stored on the soldiers, in the campaign (3 with player 2's id)
+[0561.03] UnitedResistance: AUTOTEST INFO: history transfer #44 (837 pieces, 496 KB) received by every client in 4.48 s (110 KB/s)
+[0566.46] UnitedResistance: AUTOTEST INFO: history transfer #45 (801 pieces, 475 KB) received by every client in 4.34 s (109 KB/s)
+[0606.60] UnitedResistance: AUTOTEST PASS: avenger: the squad screen has a READY button instead of the launch
+[0606.79] UnitedResistance: AUTOTEST PASS: avenger: READY locks our own slots
+[0606.79] UnitedResistance: AUTOTEST PASS: avenger: everyone ready, the mission left by itself
+[0611.92] UnitedResistance: AUTOTEST INFO: history transfer #46 (812 pieces, 481 KB) received by every client in 4.07 s (118 KB/s)
+[0623.29] UnitedResistance: AUTOTEST INFO: history transfer #47 (794 pieces, 471 KB) received by every client in 3.80 s (123 KB/s)
+[0627.89] UnitedResistance: AUTOTEST INFO: avenger: no Skyranger arrival screen after 20 s, confirming the mission directly
+[0635.41] Warning: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0635.41] Warning: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventVigilanceSitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventRapidResponseSitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventSealedArmorSitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorChryssalidSitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventInfiltratorSitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventHighAlertSitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: LargeDepot_LW
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventReturnFireSitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: DarkEventUndyingLoyaltySitRep
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: ProjectMiranda
+[0635.41] Warning: X2SitRepTemplateManager::FindSitRepTemplate(): Unable to find a template with DataName: SomethingInTheAir
+[0635.41] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0635.41] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0635.41] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0635.41] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0641.43] Warning: Warning, Failed to compile Material FX_CHA_Chryssalid.M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0641.43] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MI_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0641.43] Warning: Warning, Failed to compile Material Instance FX_CHA_Chryssalid.MITV_Pupa_Transition with Base M_Pupa_Transition_Master for platform PC-D3D-SM4, Default Material will be used in game.
+[0642.23] UnitedResistance: AUTOTEST runner started on the host's ruleset (role host)
+[0642.27] UnitedResistance: Host: server closed while the mission is created (single player game now: True)
+[0642.34] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state CreateTacticalGame, continue flag True, paused False, movie True (loading movie False)
+[0642.64] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0642.67] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_235"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_241"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_262"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_263"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_267"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_272"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_273"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_135"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_140"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_758"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_759"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_762"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_763"
+[0651.23] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_764"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_135"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_140"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_758"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_759"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_762"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_763"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_764"
+[0651.24] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_235"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_241"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_262"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_263"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_267"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_272"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_273"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_135"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_140"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_758"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_759"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_762"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_763"
+[0651.25] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_764"
+[0651.52] UnitedResistance: AUTOTEST INFO: host: end of the loading screen, a key pressed to start the mission
+[0651.80] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0651.80] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0653.45] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0653.46] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0653.60] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0653.60] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0657.73] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0657.73] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0657.76] Warning: SeqAct_ActivateRemoteEvent CIN_SkyrangerIntros.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_6 failed to find target event: CIN_EndCapture
+[0658.54] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state PostCreateTacticalGame, continue flag True, paused False, movie False (loading movie False)
+[0658.67] UnitedResistance: Host: the mission is created, opening the server again
+[0658.67] UnitedResistance: Host: server restarted after the mission on port 7777 -> OK 
+[0658.74] Warning: SeqAct_ActivateRemoteEvent UMS_BasicMissionTimer.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_13 failed to find target event: UMS_MissionTimerActivated
+[0667.60] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-005 message='DissimulÇ(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-004 message='DissimulÇ(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Spark-003 message='DissimulÇ(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Emily Martin message='DissimulÇ(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=Ben Wilson message='DissimulÇ(e)' lookAt=0.0000 play=True coopSession=True
+[0668.08] UnitedResistance: AUTOTEST TRACE flyover: unit=James Green message='DissimulÇ(e)' lookAt=0.0000 play=True coopSession=True
+[0668.47] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0678.47] UnitedResistance: AUTOTEST INFO: host: waiting for the mission to start: ruleset state TurnPhase_UnitActions, continue flag True, paused False, movie False (loading movie False)
+[0679.01] UnitedResistance: AUTOTEST host: mission ready (hosting since the main menu)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: StandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback, effect X2Effect_Persistent)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: SniperStandardFire uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_HoloTarget, effect X2Effect_HoloTarget, effect X2Effect_Shredder, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PistolStandardShot uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim, effect X2Effect_ApplyWeaponDamage, effect X2Effect_Knockback)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: ThrowGrenade uses the mod's classes (hit calc UR_AbilityToHitCalc_StandardAim)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: Suppression uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect UR_Effect_Suppression, effect X2Effect_HoloTarget)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: SKULLJACKAbility uses the mod's classes (hit calc UR_AbilityToHitCalc_StasisLance, effect X2Effect_ApplyWeaponDamage, effect X2Effect_RemoveEffects)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: Shadowbind uses the mod's classes (hit calc X2AbilityToHitCalc_DeadEye, effect X2Effect_RemoveEffects, effect X2Effect_OverrideDeathAction, effect X2Effect_Persistent, effect UR_Effect_SpawnShadowbindUnit)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: overwatch uses the mod's overwatch visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PistolOverwatch uses the mod's overwatch visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: BlazingPinionsStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PsiBombStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: PsiDimensionalRiftStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: CocoonGestationTimeStage1 uses the mod's sync visualization
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: ability visualizations wrapped for the client's framing (386 templates, StandardShot included)
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: FinalizeHack uses the mod's hack reward rule
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: FinalizeIntrusion uses the mod's hack reward rule
+[0679.01] UnitedResistance: AUTOTEST PASS: rules: the host's ruleset is UR_HostRuleset (UR_HostRuleset)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: our mod entry found in the event manager's list (FindNetSpike without a copy, 2.0 #78)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: co-op session active in the mission (solo rules restored)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: the server was closed while the new mission was created, then opened again (1)
+[0679.01] UnitedResistance: AUTOTEST PASS: host: the new mission has enemies (11; units by team: 8 10, 16 11)
+[0680.01] UnitedResistance: Host: wait screen opened (players loading the mission)
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the players of the session are loading the mission (1)
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the mission was shared automatically after 0 s (connections: 1)
+[0680.10] UnitedResistance: AUTOTEST INFO: host: IsMultiPlayerGame with a client connected = True, NetMode=NM_Standalone
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the mission starts with the split planned on the squad screen (3 soldier(s) to player 2, 3 planned)
+[0680.10] UnitedResistance: AUTOTEST PASS: host: the host waits for the players at the first share
+[0681.87] UnitedResistance: AUTOTEST INFO: history transfer #1 (1967 pieces, 1167 KB) received by every client in 1.96 s (593 KB/s)
+[0698.19] UnitedResistance: AUTOTEST PASS: mission end: every client synchronized in the first mission (slot 0 raw=3 get=3 present=True slot 1 raw=3 get=3 present=True)
+[0699.69] UnitedResistance: AUTOTEST PASS: mission end: the host's pause menu is open
+[0699.69] UnitedResistance: AUTOTEST INFO: mission end: the host wins the campaign mission (EndBattle, MissionSource_GuerillaOp)
+[0703.97] UnitedResistance: AUTOTEST INFO: history transfer #2 (739 pieces, 438 KB) received by every client in 3.17 s (138 KB/s)
+[0705.27] UnitedResistance: AUTOTEST PASS: mission end: the end-of-mission screen is shown
+[0705.27] UnitedResistance: AUTOTEST PASS: mission end: the automatic photo skipped
+[0705.27] UnitedResistance: AUTOTEST PASS: mission end: the host's summary has its poster button (photo by hand)
+[0705.30] UnitedResistance: AUTOTEST INFO: mission end: the summary's photo took 15 ms (Continue to the summary closed)
+[0706.75] Warning: Redscreen: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_LadderProgress
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_235"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_241"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_262"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_263"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_267"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_272"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_273"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_135"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_140"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_758"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_759"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_762"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_763"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_129.XComDestructibleActor_764"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_135"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_140"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_758"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_759"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_762"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_763"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_151.XComDestructibleActor_764"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_235"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_241"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_262"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_263"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_267"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_272"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_273"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_135"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_140"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_758"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_759"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_762"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_763"
+[0707.56] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_128.XComDestructibleActor_764"
+[0707.56] Warning: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_LadderProgress
+[0712.08] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0712.09] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role host)
+[0712.10] UnitedResistance: Host: back out of the mission, roll call to see if the server survived
+[0712.10] Warning: Warning, Failed to load 'SwfMovie ?fra?gfxui.ime.moviepath?': Failed to find object 'SwfMovie ?fra?gfxui.ime.moviepath?'
+[0712.14] UnitedResistance: AUTOTEST PASS: mission end: the host is back on the Avenger after 0 s
+[0712.14] UnitedResistance: AUTOTEST PASS: mission end: on the Avenger, the host still hosts the session, the soldiers forgotten
+[0712.14] UnitedResistance: AUTOTEST PASS: mission end: back on the Avenger, the campaign still has the plan (3 soldier(s) with player 2's id, 3 planned before the mission)
+[0718.34] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (1)
+[0720.26] UnitedResistance: Host: a player answered, the server survived the map change
+[0723.06] UnitedResistance: AUTOTEST PASS: mission end: every client is back on the main menu, still in the session, 4 s after the host reached the Avenger
+[0723.06] UnitedResistance: AUTOTEST INFO: mission end: the return to the Avenger kept the host's server (players answered the roll call)
+[0723.07] UnitedResistance: AUTOTEST INFO: mission end: waiting for the share, host screens: UIDropShipBriefing_MissionEnd, UIEventNotices
+[0728.07] UnitedResistance: AUTOTEST INFO: mission end: end of the Skyranger's screen, a key pressed
+[0728.52] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0728.52] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0728.53] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0728.53] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0733.41] UnitedResistance: AUTOTEST INFO: history transfer #1 (1752 pieces, 1040 KB) received by every client in 2.46 s (421 KB/s)
+[0743.91] UnitedResistance: AUTOTEST INFO: history transfer #2 (684 pieces, 405 KB) received by every client in 5.57 s (72 KB/s)
+[0791.65] UnitedResistance: AUTOTEST INFO: mission end: the host validates the after-action screen
+[0796.15] UnitedResistance: AUTOTEST INFO: history transfer #3 (710 pieces, 421 KB) received by every client in 3.48 s (120 KB/s)
+[0807.17] UnitedResistance: AUTOTEST INFO: mission end: the host closes the loot screen (0 recovered, 0 entries)
+[0807.24] UnitedResistance: AUTOTEST PASS: mission end: the campaign was shared with every client after the after-action screen (0 s)
+[0811.59] UnitedResistance: AUTOTEST INFO: history transfer #4 (808 pieces, 479 KB) received by every client in 3.42 s (139 KB/s)
+[0834.72] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_207.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
+[0851.67] UnitedResistance: AUTOTEST INFO: host: a client's connection closed (2)
+[0896.65] UnitedResistance: AUTOTEST PASS: mission end: every client is still on the Avenger 45 s later (slot 0 raw=3 get=3 present=True slot 1 raw=7 get=7 present=False)
+
+===== CLIENT XCOM (C:\Sandbox\Fx\XCOM\user\current\Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log) =====
+[0001.66] Warning: Failed to bind listen socket in FDebugServer::Init
+[0007.76] Error: Corrupt texture [Texture2D XComEngineMaterials.borderGradientDashed]! Missing bulk data for MipIndex=0
+[0007.78] Warning: Warning, Not a Portcullis build
+[0007.78] Warning: Warning, Using TBB Allocator
+[0036.07] Warning: Warning, The Outer object (Package SulzDevXPACK.Cubes) for 'SulzDevXPACK.Cubes.PlayaSunriseFixed' couldn't be loaded [while loading package SulzDevXPACK]: Invalid linker index [couldn't load Package SulzDevXPACK.Cubes]?
+[0036.07] Warning: Warning, Failed to load 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed': Failed to find object 'TextureCube SulzDevXPACK.Cubes.PlayaSunriseFixed'
+[0039.28] Warning: Redscreen: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0041.75] Warning: Attempting to detach NULL component from SkeletalMeshComponent_12
+[0041.79] Warning: Attempting to detach NULL component from SkeletalMeshComponent_12
+[0042.26] UnitedResistance: AUTOTEST config: role=client save=save_UR_Test_Geoscape validUntil=202612181755 now=202612181736 -> ACTIVE
+[0042.26] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0048.59] Warning: SeqAct_ActivateRemoteEvent XPACK_Shell_Chosen.TheWorld:PersistentLevel.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionToShell
+[0050.35] UnitedResistance: AUTOTEST client: joining 127.0.0.1 (attempt 1)
+[0050.35] UnitedResistance: AUTOTEST PASS: client: the main menu box has the JOIN button
+[0050.86] UnitedResistance: Welcomed by the host: you are player 2
+[0051.35] UnitedResistance: AUTOTEST PASS: client: the main menu box lists the players (<font size='20' color='#9acbcb'>Players:<br/><font color='#3A6EE8'>Vorpal Tanuki</font><br/><font color='#F59E1B'>Faith Connors</font> (you)</font>)
+[0051.35] UnitedResistance: AUTOTEST PASS: client: in the session, the box shows LEAVE instead of HOST / JOIN
+[0051.35] UnitedResistance: AUTOTEST PASS: client: in the session, the main menu's game buttons (new game, load...) are disabled
+[0060.10] Warning: ERROR: UXComParcelManager::GetValidPlotsForMission - Excluding Plot Map: 'Plot_Multiplayer_Test', Unable to find associated package.
+[0061.04] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0072.82] UnitedResistance: Welcomed by the host: you are player 2
+[0072.82] UnitedResistance: Welcomed by the host: you are player 2
+[0079.72] UnitedResistance: AUTOTEST INFO: net: in 90, out 0, since last send 0.0000 s; IN[0] type eGDT_History state ePDS_NotHandled bunch 0/7312 raw 608 tick 0; IN[1] type eGDT_History state ePDS_NotHandled bunch 608/7312 raw 608 tick 0; IN[2] type eGDT_History state ePDS_NotHandled bunch 1216/7312 raw 608 tick 0; IN[3] type eGDT_History state ePDS_NotHandled bunch 1824/7312 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0085.91] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0085.94] Warning: Redscreen: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0085.96] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0085.96] UnitedResistance: AUTOTEST PASS: client: on the host's Avenger, loaded from its history (435777 frames), changes blocked, network errors silenced
+[0085.96] UnitedResistance: AUTOTEST PASS: client: the Avenger opened while the host loaded its save (1 save map(s) opened in advance)
+[0090.55] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/764 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/764 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/764 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/764 raw 608 tick 0; CONN[0] send 0 recv 435776 full True;
+[0094.38] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0095.64] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/749 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/749 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/749 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/749 raw 608 tick 0; CONN[0] send 0 recv 435784 full True;
+[0098.83] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0099.16] UnitedResistance: AUTOTEST PASS: client avenger: the host's resistance orders open here, shared
+[0100.09] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/760 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/760 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/760 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/760 raw 608 tick 0; CONN[0] send 0 recv 435785 full True;
+[0101.17] UnitedResistance: AUTOTEST PASS: client avenger: the orders cannot be closed here (no CLOSE button, closing and Continue refused)
+[0101.17] UnitedResistance: AUTOTEST PASS: client avenger: a refused closing says the host closes them
+[0101.17] UnitedResistance: AUTOTEST INFO: client avenger: no order of the hand for a free slot, the moves not tested
+[0103.39] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0122.42] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
+[0122.42] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
+[0122.42] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
+[0122.42] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
+[0122.42] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_49.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
+[0173.13] UnitedResistance: AUTOTEST PASS: client avenger: the orders closed here with the host's
+[0182.42] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/838 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/838 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/838 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/838 raw 608 tick 0; CONN[0] send 0 recv 435791 full True;
+[0185.90] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0190.97] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/728 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/728 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/728 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/728 raw 608 tick 0; CONN[0] send 0 recv 435811 full True;
+[0194.31] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0196.18] UnitedResistance: AUTOTEST PASS: client avenger: banners shown on a screen go away on their own (0 left after 12 s)
+[0196.18] UnitedResistance: AUTOTEST PASS: client avenger: a new banner does not bring the old ones back (1 shown)
+[0198.19] UnitedResistance: AUTOTEST PASS: client avenger: the research screen opens (1 entries)
+[0198.19] UnitedResistance: AUTOTEST PASS: client avenger: the research screen is active (allowed by the host)
+[0198.19] UnitedResistance: AUTOTEST INFO: client avenger: research screen: 1 project(s), 0 available, current Tech_AlienDatapad (195), Shadow Chamber project False
+[0198.19] UnitedResistance: AUTOTEST INFO: client avenger: another research runs, the switch window asks first (accepted)
+[0198.19] UnitedResistance: AUTOTEST PASS: client avenger: confirming the research Tech_AdventDatapad (194) sends an intent to the host, nothing changed here
+[0198.19] UnitedResistance: AUTOTEST PASS: client avenger: the research screen closes once the research is chosen
+[0199.45] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/768 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/768 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/768 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/768 raw 608 tick 0; CONN[0] send 0 recv 435812 full True;
+[0202.65] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0202.66] UnitedResistance: AUTOTEST PASS: client avenger: the host started our research, back with its history and its notice after 2 s
+[0202.67] UnitedResistance: AUTOTEST PASS: client avenger: the research already in progress is refused, the reason said (AlreadyCurrent)
+[0205.70] UnitedResistance: AUTOTEST PASS: client avenger: the Shadow Chamber's projects open, active
+[0205.70] UnitedResistance: AUTOTEST PASS: client avenger: confirming the Shadow Chamber project PsiGate (220) sends an intent, nothing changed here
+[0206.97] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/613 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/613 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/613 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/613 raw 608 tick 0; CONN[0] send 0 recv 435818 full True;
+[0210.41] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0210.41] UnitedResistance: AUTOTEST PASS: client avenger: the host started our Shadow Chamber project after 3 s
+[0213.42] UnitedResistance: AUTOTEST PASS: client avenger: the proving ground's screen opens, active
+[0213.42] UnitedResistance: AUTOTEST PASS: client avenger: confirming the proving ground project EXOSuit (186) sends an intent
+[0214.67] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/764 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/764 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/764 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/764 raw 608 tick 0; CONN[0] send 0 recv 435820 full True;
+[0218.22] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0218.24] UnitedResistance: AUTOTEST PASS: client avenger: the host started our proving ground project, the notice here after 3 s (0 project(s) in its queue)
+[0220.25] UnitedResistance: AUTOTEST INFO: client avenger: the host's pop-up of our project closed here (eAlert_StrategyCardReceived)
+[0220.25] UnitedResistance: AUTOTEST INFO: client avenger: the host's pop-up of our project closed here (eAlert_StrategyCardReceived)
+[0220.29] UnitedResistance: AUTOTEST INFO: client avenger: proving ground queue: 0 project(s), 2 more asked
+[0221.55] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/760 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/760 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/760 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/760 raw 608 tick 0; CONN[0] send 0 recv 435838 full True;
+[0225.05] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0227.70] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/759 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/759 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/759 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/759 raw 608 tick 0; CONN[0] send 0 recv 435842 full True;
+[0230.53] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0240.51] UnitedResistance: AUTOTEST PASS: client avenger: the proving ground opens, its queue shown (1 of 1)
+[0240.51] UnitedResistance: AUTOTEST INFO: client avenger: one project in the proving ground's queue, moving not tested
+[0240.53] UnitedResistance: AUTOTEST PASS: client avenger: the queue shown follows the host's (1)
+[0240.53] UnitedResistance: AUTOTEST PASS: client avenger: cancelling asks first, with the game's window (accepted)
+[0240.53] UnitedResistance: AUTOTEST PASS: client avenger: the queue's cancel button sends an intent
+[0241.83] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/772 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/772 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/772 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/772 raw 608 tick 0; CONN[0] send 0 recv 435843 full True;
+[0245.23] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0245.23] UnitedResistance: AUTOTEST PASS: client avenger: the host cancelled our project after 3 s (supplies 5249 -> 5274, 0 project(s) left)
+[0247.28] UnitedResistance: AUTOTEST PASS: client avenger: engineering opens, active
+[0247.29] UnitedResistance: AUTOTEST PASS: client avenger: building BattleScanner sends an intent, nothing changed here
+[0248.55] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/766 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/766 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/766 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/766 raw 608 tick 0; CONN[0] send 0 recv 435844 full True;
+[0252.03] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0252.04] UnitedResistance: AUTOTEST PASS: client avenger: the host built our BattleScanner after 3 s (inventory 1 -> 2)
+[0252.08] UnitedResistance: AUTOTEST PASS: client avenger: the black market is in the Command shortcuts while the Avenger is there
+[0255.09] UnitedResistance: AUTOTEST PASS: client avenger: the black market stays in the Command list shown, 3 s after the game rebuilt it
+[0257.11] UnitedResistance: AUTOTEST PASS: client avenger: the Command shortcut opens the black market
+[0259.13] UnitedResistance: AUTOTEST PASS: client avenger: the black market's purchases open, active
+[0259.13] UnitedResistance: AUTOTEST PASS: client avenger: a purchase at the black market asks first, then sends an intent
+[0260.39] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/727 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/727 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/727 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/727 raw 608 tick 0; CONN[0] send 0 recv 435847 full True;
+[0263.85] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0263.85] UnitedResistance: AUTOTEST PASS: client avenger: the host bought our black market item after 3 s
+[0263.86] UnitedResistance: AUTOTEST PASS: client avenger: the purchase's notice shows with its price, above the black market
+[0263.88] UnitedResistance: AUTOTEST PASS: client avenger: the banners back in their place once the black market is closed
+[0266.12] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/746 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/746 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/746 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/746 raw 608 tick 0; CONN[0] send 0 recv 435849 full True;
+[0269.24] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0269.24] UnitedResistance: AUTOTEST PASS: client avenger: the host sold our item at the black market after 2 s (supplies 5244 -> 5247)
+[0269.25] UnitedResistance: AUTOTEST PASS: client avenger: the sale's notice shows its total (+3)
+[0272.27] UnitedResistance: AUTOTEST PASS: client avenger: a free room's facility screen opens, active
+[0272.28] UnitedResistance: AUTOTEST PASS: client avenger: building ResistanceRing sends an intent, nothing changed here, the screen closes
+[0273.54] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/715 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/715 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/715 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/715 raw 608 tick 0; CONN[0] send 0 recv 435851 full True;
+[0277.00] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0277.00] UnitedResistance: AUTOTEST PASS: client avenger: the host started our facility's construction after 3 s
+[0277.03] UnitedResistance: AUTOTEST PASS: client avenger: the room's CANCEL asks with the game's window, then sends an intent
+[0278.35] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/732 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/732 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/732 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/732 raw 608 tick 0; CONN[0] send 0 recv 435853 full True;
+[0281.75] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0281.75] UnitedResistance: AUTOTEST PASS: client avenger: the host cancelled it after 3 s (supplies 5167 -> 5247)
+[0281.80] UnitedResistance: AUTOTEST PASS: client avenger: building in a room already taken is refused, the reason said (RoomTaken)
+[0286.05] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/709 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/709 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/709 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/709 raw 608 tick 0; CONN[0] send 0 recv 435856 full True;
+[0289.59] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0289.59] UnitedResistance: AUTOTEST PASS: client avenger: EXCAVATE enabled once our engineer is in the room
+[0289.59] UnitedResistance: AUTOTEST PASS: client avenger: leaving the staffed room asks to begin the excavation
+[0289.59] UnitedResistance: AUTOTEST PASS: client avenger: BEGIN EXCAVATION sends an intent, nothing changed here
+[0290.87] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/729 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/729 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/729 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/729 raw 608 tick 0; CONN[0] send 0 recv 435858 full True;
+[0291.60] UnitedResistance: AUTOTEST PASS: client avenger: the room is left, no window asks again (current UIFacilityGrid)
+[0294.39] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0294.39] UnitedResistance: AUTOTEST PASS: client avenger: the host started our room's clearing after 1 s
+[0294.43] UnitedResistance: AUTOTEST PASS: client avenger: the room's CANCEL asks with the game's window, then sends an intent
+[0295.82] UnitedResistance: AUTOTEST INFO: net: in 64, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/752 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/752 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/752 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/752 raw 608 tick 0; CONN[0] send 0 recv 435860 full True;
+[0299.12] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0299.12] UnitedResistance: AUTOTEST PASS: client avenger: the host cancelled it after 3 s (supplies 5247 -> 5247)
+[0299.17] UnitedResistance: AUTOTEST PASS: client avenger: removing a facility that cannot be removed is refused (NotAvailable)
+[0302.19] UnitedResistance: AUTOTEST PASS: client avenger: a facility's upgrades open, active
+[0302.20] UnitedResistance: AUTOTEST PASS: client avenger: the upgrade PowerRelay_PowerConduit sends an intent
+[0303.46] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/705 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/705 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/705 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/705 raw 608 tick 0; CONN[0] send 0 recv 435863 full True;
+[0307.06] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0307.06] UnitedResistance: AUTOTEST PASS: client avenger: the host upgraded the facility after 3 s
+[0311.09] UnitedResistance: AUTOTEST PASS: client avenger: emptying a slot in a slot's list sends an intent, nothing changed here (intents 1, states 0)
+[0312.36] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/794 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/794 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/794 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/794 raw 608 tick 0; CONN[0] send 0 recv 435865 full True;
+[0315.73] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0315.73] UnitedResistance: AUTOTEST PASS: client avenger: the host emptied the slot after 2 s
+[0317.74] UnitedResistance: AUTOTEST PASS: client avenger: picking a free unit in a slot's list sends an intent, nothing changed here (intents 1, states 0)
+[0318.99] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/716 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/716 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/716 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/716 raw 608 tick 0; CONN[0] send 0 recv 435866 full True;
+[0322.61] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0322.61] UnitedResistance: AUTOTEST PASS: client avenger: the host put our unit in the slot after 3 s
+[0322.61] UnitedResistance: AUTOTEST PASS: client avenger: no window of the game for the unit put in the slot (the notice says it)
+[0323.64] UnitedResistance: AUTOTEST INFO: client avenger: soldier slot AWCSoldierStaffSlot for our 409
+[0326.65] UnitedResistance: AUTOTEST PASS: client avenger: the soldier slot's list opens
+[0326.65] UnitedResistance: AUTOTEST PASS: client avenger: the soldier slot's list shows only our soldiers, ours in it ()
+[0327.67] UnitedResistance: AUTOTEST PASS: client avenger: our soldier picked: the game's window asks first
+[0327.67] UnitedResistance: AUTOTEST PASS: client avenger: its answer sends an intent, nothing changed here (intents 1, states 0)
+[0328.93] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/697 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/697 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/697 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/697 raw 608 tick 0; CONN[0] send 0 recv 435868 full True;
+[0331.90] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0331.90] UnitedResistance: AUTOTEST PASS: client avenger: the host put our soldier in the soldier slot after 2 s
+[0331.91] UnitedResistance: AUTOTEST PASS: client avenger: the soldier slot's notice shows
+[0333.93] UnitedResistance: AUTOTEST PASS: client avenger: a click on our soldier's slot: the game's window asks first
+[0335.45] UnitedResistance: AUTOTEST PASS: client avenger: taking our soldier out sends an intent, nothing changed here (intents 1, states 0)
+[0336.70] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/692 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/692 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/692 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/692 raw 608 tick 0; CONN[0] send 0 recv 435869 full True;
+[0339.46] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0339.46] UnitedResistance: AUTOTEST PASS: client avenger: the host took our soldier out of the slot after 2 s
+[0339.48] UnitedResistance: AUTOTEST PASS: client avenger: a soldier of the host's in a slot: refused, its player named (OtherPlayer)
+[0345.53] UnitedResistance: AUTOTEST PASS: client avenger: the covert actions' screen opens, ours
+[0345.53] UnitedResistance: AUTOTEST PASS: client avenger: the covert action shown told to the host (141894)
+[0347.53] UnitedResistance: AUTOTEST PASS: client avenger: a covert action slot's button opens its soldier list
+[0347.53] UnitedResistance: AUTOTEST PASS: client avenger: the covert action slot's list greys the other players' soldiers (0 not)
+[0347.54] UnitedResistance: AUTOTEST PASS: client avenger: our soldier picked for a covert action sends an intent, nothing changed here
+[0348.79] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/721 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/721 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/721 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/721 raw 608 tick 0; CONN[0] send 0 recv 435871 full True;
+[0352.21] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0352.21] UnitedResistance: AUTOTEST PASS: client avenger: the host put our soldier on the covert action after 3 s
+[0356.22] UnitedResistance: AUTOTEST PASS: client avenger: the covert action's notice shows
+[0356.26] UnitedResistance: AUTOTEST PASS: client avenger: a soldier of the host's on the covert action: refused, its player named, ours stays (OtherPlayer)
+[0358.29] UnitedResistance: AUTOTEST PASS: client avenger: a covert action not ready: its launch refused (NotAvailable), nothing launched
+[0359.57] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/756 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/756 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/756 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/756 raw 608 tick 0; CONN[0] send 0 recv 435873 full True;
+[0362.91] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0362.91] UnitedResistance: AUTOTEST PASS: client avenger: we left the covert action: our soldier back after 2 s (view sent 0)
+[0363.94] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0363.95] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0363.97] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0363.99] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.00] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.02] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.04] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.05] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.07] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.09] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.10] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.12] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.14] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.15] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.17] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.19] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.20] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.22] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.24] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.25] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.27] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.29] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.30] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.32] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.34] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.35] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.37] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.39] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.40] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.42] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.44] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.45] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.47] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.49] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.50] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.52] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.54] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.55] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.57] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.59] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.60] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.62] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.64] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.65] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.67] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.69] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.70] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.72] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.74] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.75] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.77] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0364.79] UnitedResistance: AUTOTEST INFO: client avenger: a window left open before the armory, closed: 'STOP SOLDIER RETRAINING?'
+[0366.92] UnitedResistance: AUTOTEST PASS: client avenger: the armory opens (9 actions)
+[0366.92] UnitedResistance: AUTOTEST PASS: client avenger: every armory action is greyed (0 not; soldier 421 of player 0, 1 armory screen(s))
+[0370.94] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIBuildFacilities (0)
+[0374.94] UnitedResistance: AUTOTEST PASS: client avenger: UIInventory_BuildItems stays active (the host allows it)
+[0378.96] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIInventory_Storage (0)
+[0382.99] UnitedResistance: AUTOTEST PASS: client avenger: the covert actions' screen opens, ours (shared)
+[0384.26] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/706 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/706 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/706 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/706 raw 608 tick 0; CONN[0] send 0 recv 435874 full True;
+[0387.83] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0388.71] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyPolicy (0)
+[0392.79] UnitedResistance: AUTOTEST PASS: client avenger: the geoscape opened alone stays, its time paused
+[0392.79] UnitedResistance: AUTOTEST PASS: client avenger: nothing active on UIStrategyMap (scan buttons) (0)
+[0392.79] UnitedResistance: AUTOTEST INFO: client avenger: scan buttons shown on the geoscape (their meter): 42
+[0392.79] UnitedResistance: AUTOTEST PASS: client avenger: the mission window UR_UIMission_GoldenPath: launch greyed, cancel active (0 active, 1 close button(s))
+[0395.80] UnitedResistance: AUTOTEST PASS: client avenger: the geoscape entered again over itself, one geoscape screen (1)
+[0395.81] UnitedResistance: AUTOTEST PASS: client avenger: the geoscape left, no geoscape screen stays under the Avenger
+[0395.81] UnitedResistance: AUTOTEST INFO: client avenger: 43 change(s) of our game blocked so far, 27 partial histories received
+[0395.83] UnitedResistance: AUTOTEST PASS: client avenger: renaming our soldier Jane Kelly goes to the host (not blocked)
+[0397.13] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/955 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/955 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/955 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/955 raw 608 tick 0; CONN[0] send 0 recv 435875 full True;
+[0397.62] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_CIC_A_81.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionFromMap
+[0400.54] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0400.54] UnitedResistance: AUTOTEST PASS: client avenger: the host applied the change of our soldier, back with its history after 3 s
+[0400.54] UnitedResistance: AUTOTEST PASS: client avenger: renaming a soldier of the host is blocked by our game
+[0400.57] UnitedResistance: StrategyClient: action reserved to the host (warning shown: Jane Kelly)
+[0400.57] UnitedResistance: AUTOTEST PASS: client avenger: the host refused the change of its own soldier (sent anyway), nothing changed
+[0400.57] UnitedResistance: AUTOTEST PASS: client avenger: a change of the Avenger HQ alone is blocked by our game
+[0400.74] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0400.74] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0403.64] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's loadout screen opens
+[0403.64] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's loadout screen is active, not greyed (UIArmory_LoadoutItem)
+[0403.67] UnitedResistance: AUTOTEST INFO: client avenger: equipping Shotgun_BM in slot eInvSlot_PrimaryWeapon (was ChosenShotgun_XCOM; infinite)
+[0403.72] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0403.72] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0405.04] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/726 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/726 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/726 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/726 raw 608 tick 0; CONN[0] send 0 recv 435876 full True;
+[0408.62] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0408.62] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0408.64] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0408.64] UnitedResistance: AUTOTEST PASS: client avenger: equipping our soldier with Shotgun_BM (slot eInvSlot_PrimaryWeapon) applied by the host, back after 3 s (refused: 0, see the log)
+[0410.69] UnitedResistance: StrategyClient: action reserved to the host (warning shown: Jane Kelly)
+[0410.69] UnitedResistance: AUTOTEST PASS: client avenger: the host refused a change of our soldier built on an old version of the campaign
+[0410.70] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0410.70] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0413.70] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's armory opens
+[0413.71] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0413.71] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0416.72] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's customization opens
+[0416.72] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's customization is active, not greyed (UIMechaListItem)
+[0416.74] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0416.74] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0420.73] UnitedResistance: AUTOTEST PASS: client avenger: the soldier lists use our entry, the names in their player's colour (UR_UIPersonnel_SoldierListItem)
+[0420.73] UnitedResistance: AUTOTEST PASS: client avenger: each entry has its player's colour (F59E1B)
+[0422.02] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/816 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/816 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/816 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/816 raw 608 tick 0; CONN[0] send 0 recv 435877 full True;
+[0425.91] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0425.91] UnitedResistance: AUTOTEST PASS: client avenger: the promotion of our soldier applied by the host (8 -> 9 abilities), back after 3 s
+[0425.92] UnitedResistance: AUTOTEST PASS: client avenger: the barracks list open here was rebuilt with the host's change, without leaving it (1 refresh(es))
+[0439.18] UnitedResistance: AUTOTEST INFO: net: in 126, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/817 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/817 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/817 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/817 raw 608 tick 0; CONN[0] send 0 recv 435878 full True;
+[0442.61] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0442.61] UnitedResistance: AUTOTEST PASS: client avenger: our soldier dismissed, done by the host (2 s)
+[0442.61] UnitedResistance: AUTOTEST PASS: client avenger: a soldier of the host cannot be dismissed from here
+[0444.65] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0444.65] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0447.64] UnitedResistance: AUTOTEST PASS: client avenger: our soldier's detail has an active player entry
+[0447.64] UnitedResistance: AUTOTEST PASS: client avenger: the player entry asks to whom (a button per other player)
+[0447.65] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0447.65] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0449.29] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/784 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/784 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/784 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/784 raw 608 tick 0; CONN[0] send 0 recv 435879 full True;
+[0452.69] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0452.69] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0452.72] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0452.72] UnitedResistance: AUTOTEST PASS: client avenger: our soldier given to the next player with its button, done by the host (now the host)
+[0453.97] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/769 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/769 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/769 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/769 raw 608 tick 0; CONN[0] send 0 recv 435884 full True;
+[0454.72] UnitedResistance: AUTOTEST INFO: client avenger: bond test between Ben Wilson (ours) and Lena Werner (the host's)
+[0454.72] UnitedResistance: AUTOTEST PASS: client avenger: the bond confirmation is ours (UR_UISoldierBondConfirmScreen)
+[0454.72] UnitedResistance: AUTOTEST PASS: client avenger: the bond confirmation is not greyed here
+[0457.81] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0459.11] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/895 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/895 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/895 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/895 raw 608 tick 0; CONN[0] send 0 recv 435885 full True;
+[0463.28] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0463.28] UnitedResistance: AUTOTEST PASS: client avenger: a bond between our soldier and the host's formed once both players confirmed (2 notice(s) here, 5 s)
+[0463.28] UnitedResistance: AUTOTEST PASS: client avenger: we were told the host's confirmation was awaited, then that the bond formed
+[0465.29] UnitedResistance: AUTOTEST INFO: client avenger: bond test between Emily Martin (ours) and James Green (ours)
+[0465.29] UnitedResistance: AUTOTEST PASS: client avenger: the bond confirmation is ours (UR_UISoldierBondConfirmScreen)
+[0465.29] UnitedResistance: AUTOTEST PASS: client avenger: the bond confirmation is not greyed here
+[0466.55] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/729 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/729 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/729 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/729 raw 608 tick 0; CONN[0] send 0 recv 435894 full True;
+[0470.05] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0470.05] UnitedResistance: AUTOTEST PASS: client avenger: a bond between two of our soldiers formed on our confirmation alone (2 s)
+[0471.38] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/712 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/712 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/712 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/712 raw 608 tick 0; CONN[0] send 0 recv 435896 full True;
+[0472.13] UnitedResistance: AUTOTEST PASS: client avenger: the host is on the geoscape: the players' list says it (host's place -1)
+[0473.30] UnitedResistance: AUTOTEST FAIL: client avenger: the recruitment screen opens, ours, active
+[0475.28] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0475.28] UnitedResistance: AUTOTEST PASS: client avenger: the host's alert is shown here (eAlert_ForceUnderstrength)
+[0486.35] UnitedResistance: AUTOTEST PASS: client avenger: the alert stays here after the host closed its own
+[0486.35] UnitedResistance: AUTOTEST PASS: client avenger: its button closes it ()
+[0489.39] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0489.39] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0489.39] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0489.39] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0489.40] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0489.40] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0489.40] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0489.40] Warning: Redscreen: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0490.59] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/866 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/866 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/866 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/866 raw 608 tick 0; CONN[0] send 0 recv 435897 full True;
+[0492.34] UnitedResistance: AUTOTEST PASS: client avenger: the host's geoscape opened here too
+[0492.35] UnitedResistance: StrategyClient: action reserved to the host (warning shown: MOVE TO SITE)
+[0492.36] UnitedResistance: AUTOTEST PASS: client avenger: the geoscape's scan buttons do not answer here (), 42 shown (their meter)
+[0492.36] UnitedResistance: AUTOTEST PASS: client avenger: our geoscape's time does not run (0.0000)
+[0492.36] UnitedResistance: AUTOTEST PASS: client avenger: our clock is the host's (1 time(s) received, 0 on the geoscape, day 30 69821 s)
+[0494.85] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0495.17] UnitedResistance: AUTOTEST PASS: client avenger: the host's mission window is shown here (UIMission_GOps, mission 146722)
+[0495.17] UnitedResistance: AUTOTEST PASS: client avenger: nothing to launch in it ()
+[0497.13] UnitedResistance: AUTOTEST PASS: client avenger: a place picked on the geoscape: no flight here, the map back to normal (state eSMS_Default)
+[0502.91] UnitedResistance: AUTOTEST PASS: client avenger: the mission window stays here after the host closed its own (we close it)
+[0504.16] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/780 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/780 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/780 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/780 raw 608 tick 0; CONN[0] send 0 recv 435906 full True;
+[0505.71] UnitedResistance: AUTOTEST PASS: client avenger: the host's ADVENT operations are shown here
+[0507.69] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0508.99] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/767 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/767 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/767 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/767 raw 608 tick 0; CONN[0] send 0 recv 435907 full True;
+[0512.32] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0517.99] UnitedResistance: AUTOTEST PASS: client avenger: the ADVENT operations stay here after the host closed its own
+[0517.99] UnitedResistance: AUTOTEST PASS: client avenger: they have a CLOSE button here
+[0517.99] UnitedResistance: AUTOTEST PASS: client avenger: our CLOSE button closes them
+[0529.23] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/788 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/788 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/788 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/788 raw 608 tick 0; CONN[0] send 0 recv 435908 full True;
+[0532.77] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0534.05] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/720 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/720 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/720 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/720 raw 608 tick 0; CONN[0] send 0 recv 435911 full True;
+[0534.83] UnitedResistance: AUTOTEST PASS: client avenger: our geoscape stays open after the host left it (we leave when we want)
+[0537.61] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0538.50] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_CIC_A_81.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: FinishedTransitionFromMap
+[0543.35] UnitedResistance: AUTOTEST PASS: client: the soldiers planned for us arrived (Emily Martin, Ben Wilson, James Green)
+[0544.63] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/913 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/913 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/913 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/913 raw 608 tick 0; CONN[0] send 0 recv 435912 full True;
+[0548.75] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0549.40] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0549.40] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0551.03] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/837 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/837 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/837 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/837 raw 608 tick 0; CONN[0] send 0 recv 435926 full True;
+[0555.27] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0555.27] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0555.30] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0556.59] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/801 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/801 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/801 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/801 raw 608 tick 0; CONN[0] send 0 recv 435931 full True;
+[0560.71] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0560.71] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0560.74] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: the host's squad screen opened here too (step 5)
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: its launch button is greyed or gone (READY instead)
+[0569.61] UnitedResistance: AUTOTEST INFO: client avenger: squad slots: 6, ours 3, the others' 3
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: the squad's slots use our entry (the names in their player's colour)
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: our share of the squad's slots (6 for 2 players), editable (3/3)
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: the host's slots are locked (3/3)
+[0569.61] UnitedResistance: StrategyClient: action reserved to the host (warning shown)
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: a slot of the host cannot be changed here
+[0569.61] UnitedResistance: AUTOTEST INFO: client avenger: none of our soldiers in our slots, the slot change is not tested
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: the squad screen has our READY button
+[0569.61] UnitedResistance: AUTOTEST PASS: client avenger: the squad screen says who is ready and who is waited for (<font size='20' color='#9acbcb'>READY: nobody  -  WAITING FOR: <font color='#3A6EE8'>Vorpal Tanuki</font>, <font color='#F59E1B'>Faith Connors</font></font>)
+[0571.12] UnitedResistance: AUTOTEST PASS: client avenger: READY locks our slots too
+[0572.64] UnitedResistance: AUTOTEST PASS: client avenger: READY taken back unlocks our slots
+[0601.13] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0601.13] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0601.14] UnitedResistance: AUTOTEST PASS: client avenger: the squad screen rebuilt for the host's squad 0 time(s) (at most 10)
+[0601.14] UnitedResistance: AUTOTEST PASS: client avenger: everyone ready, the mission left (28 s; host on the geoscape: False, us: False)
+[0602.33] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/812 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/812 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/812 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/812 raw 608 tick 0; CONN[0] send 0 recv 435932 full True;
+[0606.20] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0612.79] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0612.79] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0613.97] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/794 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/794 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/794 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/794 raw 608 tick 0; CONN[0] send 0 recv 435933 full True;
+[0614.82] UnitedResistance: AUTOTEST PASS: client avenger: after the departure, our squad screen stayed closed (11 s)
+[0617.57] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0637.08] Warning: FullyLoading in DynamicLoadObject: DLC_60_NarrativeMoments (DLC_60_NarrativeMoments.DLC2_S_King_Lives_Escapees_Remain)
+[0637.08] Warning: FullyLoading in DynamicLoadObject: DLC_90_NarrativeMoments (DLC_90_NarrativeMoments.DLC3_S_Julian_Lives)
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0637.08] Warning: [DanK] Unable to find EncounterID 'LIST_TheLost_PrePlaced'
+[0639.53] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0653.52] UnitedResistance: Welcomed by the host: you are player 2
+[0674.30] UnitedResistance: AUTOTEST INFO: net: in 80, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/1967 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/1967 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/1967 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/1967 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0676.14] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0678.34] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.34] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.34] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.34] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.34] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.35] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.35] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.36] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.36] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.36] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.36] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.36] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.36] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0678.36] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.36] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0678.36] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.36] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0678.36] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.36] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0678.37] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.37] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.37] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_BeamBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.37] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_BeamBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_BeamBit'
+[0678.37] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.37] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0678.37] Warning: Warning, The Outer object (Package Bit.Meshes) for 'Bit.Meshes.SM_ConvBit' couldn't be loaded [while loading package Bit]: Incorrect class for Outer - found object (Package FX_Shared_C.Meshes)
+[0678.37] Warning: Warning, Failed to load 'SkeletalMesh Bit.Meshes.SM_ConvBit': Failed to find object 'SkeletalMesh Bit.Meshes.SM_ConvBit'
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_235"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_241"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_262"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_263"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_267"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_272"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_273"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_135"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_140"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_758"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_759"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_762"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_763"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_764"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_135"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_140"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_758"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_759"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_762"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_763"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_764"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_235"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_241"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_262"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_263"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_267"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_272"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_273"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_135"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_140"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_758"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_759"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_762"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_763"
+[0688.88] Warning: Redscreen: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_764"
+[0689.96] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0689.96] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0691.56] Warning: Redscreen: FullyLoading in DynamicLoadObject: XPACK_SoundTacticalUI (XPACK_SoundTacticalUI.ChosenTurn)
+[0692.59] UnitedResistance: Client action: NOT SENT (SubmitGameStateContext) XComGameStateContext_Kismet: Kismet: SeqEvent_X2GameState_6
+[0692.59] UnitedResistance: Client action: NOT SENT (SubmitGameStateContext) XComGameStateContext_Kismet: Kismet: SeqCond_CompareInteractiveObject_1
+[0692.60] UnitedResistance: AUTOTEST PASS: mission end: client synchronized in the first mission
+[0692.60] UnitedResistance: AUTOTEST PASS: client: the planned soldiers arrived before the mission
+[0692.60] UnitedResistance: AUTOTEST PASS: client: was on the host's Avenger before the mission (level 3)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: saw the host's squad screen before the mission (level 3, step 5)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: followed the host's geoscape before the mission
+[0692.60] UnitedResistance: AUTOTEST PASS: client: saw the host's alert open and close before the mission
+[0692.60] UnitedResistance: AUTOTEST PASS: client: saw the host's mission window open and close before the mission (shown True, first seen at 380 s, last gone at 0 s)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: saw the host's ADVENT operations open and close before the mission
+[0692.60] UnitedResistance: AUTOTEST PASS: client: the host's narrative moment played here too (8 played)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: on the way from the host's Avenger to its mission, its map opened in advance, no main menu (1/1 map(s) used, 0 transfer screen(s))
+[0692.60] UnitedResistance: AUTOTEST PASS: client: on the way to the mission, only the history's changes came (1 used, 0 whole history asked)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step 99)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: the host's changes on the Avenger arrived (46 partial histories, 85 change(s) of our game blocked)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: the soldiers planned on the squad screen are ours from the start (3)
+[0692.60] UnitedResistance: AUTOTEST PASS: client: the host's history carries the plan, our id on our soldiers (3)
+[0695.13] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/739 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/739 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/739 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/739 raw 608 tick 0; CONN[0] send 0 recv 436458 full True;
+[0698.20] Warning: Redscreen: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_BattleDataMP
+[0698.24] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0698.24] UnitedResistance: AUTOTEST PASS: mission end: the summary shown here when the host's came on screen
+[0700.52] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/694 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/694 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/694 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/694 raw 608 tick 0; CONN[0] send 0 recv 436465 full True;
+[0701.22] UnitedResistance: AUTOTEST PASS: mission end: no combat interface under the summary (3 s after it; shown: )
+[0710.53] UnitedResistance: AUTOTEST INFO: net: in 530, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/694 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/694 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/694 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/694 raw 608 tick 0; CONN[0] send 0 recv 436465 full True;
+[0712.62] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_235"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_241"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_262"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_263"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_267"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_272"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_273"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_135"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_140"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_758"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_759"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_762"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_763"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_110.XComDestructibleActor_764"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_135"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_140"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_758"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_759"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_762"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_763"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Crn_16x16_02_132.XComDestructibleActor_764"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_235"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_241"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_262"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_263"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_267"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_272"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_273"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_135"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_140"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_758"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_759"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_762"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_763"
+[0712.67] Warning: Unable to determine destructible actor dimensions for "Plot_TUN_Sewer_PsiTrans_01.TheWorld:TUN_Sewer_Str_16x16_01_109.XComDestructibleActor_764"
+[0712.67] Warning: FullyLoading in DynamicLoadObject: XPACK_SoundTacticalUI (XPACK_SoundTacticalUI.ChosenTurn)
+[0712.67] Warning: GetSingleGameStateObjectForClass FAILED, no object found with type XComGameState_BattleDataMP
+[0715.29] UnitedResistance: AUTOTEST runner started on screen UIMessageMgr (role client)
+[0717.34] UnitedResistance: Welcomed by the host: you are player 2
+[0725.42] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/1752 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/1752 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/1752 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/1752 raw 608 tick 0; CONN[0] send 0 recv 0 full False;
+[0727.68] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0727.68] UnitedResistance: AUTOTEST PASS: mission end: the host's Avenger opened after the mission
+[0727.68] UnitedResistance: AUTOTEST PASS: mission end: on the way back, the host's Avenger opened in advance, no main menu (2/2 used, 0 transfer screen(s) in all)
+[0727.68] UnitedResistance: AUTOTEST PASS: mission end: on the way back too, only the history's changes came (2 used, 0 whole history asked)
+[0732.81] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/684 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/684 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/684 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/684 raw 608 tick 0; CONN[0] send 0 recv 436484 full True;
+[0734.65] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0734.66] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0734.70] Warning: Warning, The Outer object (Package BeamSword.Meshes) for 'BeamSword.Meshes.SM_BeamSword_Sheath' couldn't be loaded [while loading package BeamSword]: Invalid linker index [couldn't load Package BeamSword.Meshes]?
+[0734.70] Warning: Warning, Failed to load 'Object BeamSword.Meshes.SM_BeamSword_Sheath': Failed to find object 'Object BeamSword.Meshes.SM_BeamSword_Sheath'
+[0738.18] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0748.84] UnitedResistance: AUTOTEST PASS: mission end: the host's after-action screen is shown here too
+[0748.84] UnitedResistance: AUTOTEST PASS: mission end: its Continue button is greyed here
+[0748.84] UnitedResistance: AUTOTEST PASS: mission end: its Continue is the host's (the screen stays)
+[0787.15] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/710 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/710 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/710 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/710 raw 608 tick 0; CONN[0] send 0 recv 436485 full True;
+[0790.42] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0790.49] UnitedResistance: AUTOTEST PASS: mission end: the after-action screen closed with the host's
+[0790.59] UnitedResistance: AUTOTEST PASS: mission end: the host's loot screen is shown here too
+[0790.59] UnitedResistance: AUTOTEST INFO: mission end: loot here: 0 recovered, 0 entries
+[0801.51] UnitedResistance: AUTOTEST PASS: mission end: the loot screen stays here after the host closed its own
+[0801.51] UnitedResistance: AUTOTEST PASS: mission end: its Continue is not greyed here
+[0801.51] UnitedResistance: AUTOTEST PASS: mission end: it has a CLOSE button here
+[0801.58] UnitedResistance: AUTOTEST PASS: mission end: we closed it (and what came over it)
+[0802.65] UnitedResistance: AUTOTEST INFO: net: in 51, out 0, since last send 0.0000 s; IN[0] type eGDT_HistoryDelta state ePDS_NotHandled bunch 0/808 raw 608 tick 0; IN[1] type eGDT_HistoryDelta state ePDS_NotHandled bunch 608/808 raw 608 tick 0; IN[2] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1216/808 raw 608 tick 0; IN[3] type eGDT_HistoryDelta state ePDS_NotHandled bunch 1824/808 raw 608 tick 0; CONN[0] send 0 recv 436488 full True;
+[0805.87] UnitedResistance: AUTOTEST INFO: net: queues empty again
+[0829.78] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_0 failed to find target event: CIN_PrefinalMovieComplete
+[0829.93] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_2 failed to find target event: CIN_CouncilMovieComplete
+[0829.93] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_3 failed to find target event: CIN_ReaperLeaderMovieComplete
+[0829.93] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_4 failed to find target event: CIN_SkirmisherLeaderMovieComplete
+[0829.93] Warning: SeqAct_ActivateRemoteEvent Avenger_Root.TheWorld:AVG_QuartersCommander_A_187.Main_Sequence.SeqAct_ActivateRemoteEvent_1 failed to find target event: CIN_TemplarLeaderMovieComplete
+[0837.93] UnitedResistance: AUTOTEST PASS: mission end: still running on the host's Avenger 35 s later
+[0845.94] UnitedResistance: AUTOTEST INFO: hitches: 148 frames over 80 ms (purge interval 15.0000 s): 0.0000:252 0.2000:199 0.4000:199 8.1000:136 14.9000:115 28.9000:188 29.1000:150 41.2000:200 41.4000:200 41.6000:200 42.8000:200 43.0000:89 43.1000:127 43.3000:95 43.4000:86 43.6000:200 46.5000:200 46.7000:200 46.8000:122 49.6000:199 56.4000:175 71.3000:134 86.3000:109 101.3000:112 116.4000:129 130.6000:199 131.4000:137 137.5000:199 144.3000:199 146.4000:135 150.5000:199 156.7000:199 161.4000:139 161.9000:199 165.8000:199 178.9000:199 179.0000:88 184.1000:199 189.3000:94 194.3000:199 198.0000:199 204.1000:199 204.2000:129 206.4000:142 207.2000:199 213.4000:199 216.5000:199 216.7000:131 219.6000:199 221.4000:143 225.9000:199 232.9000:199 236.4000:123 238.2000:199 245.8000:199 251.4000:102 251.7000:199 258.0000:98 262.8000:199 266.4000:101 271.8000:199 273.9000:200 281.5000:131 285.0000:97 295.0000:200 296.5000:114 297.1000:200 297.2000:93 297.4000:200 297.5000:137 300.0000:119 305.9000:200 306.2000:200 309.1000:118 311.5000:138 312.2000:200 322.5000:90 326.5000:138 327.8000:200 327.9000:90 341.5000:134 342.8000:200 351.1000:200 354.5000:200 356.5000:86 358.2000:200 363.3000:200 364.6000:188 364.7000:100 365.5000:200 365.6000:97 365.8000:200 366.0000:172 366.5000:200 371.5000:133 384.3000:200 386.5000:138 395.3000:200 398.2000:200 401.6000:133 416.6000:128 416.8000:200 419.8000:200 429.1000:200 429.3000:200 431.6000:147 433.1000:200 436.5000:200 446.6000:113 461.5000:90 476.6000:101 477.0000:83 480.1000:200 489.6000:200 491.6000:110 506.6000:130 544.7000:200 544.9000:200 545.1000:169 545.3000:200 545.5000:200 545.8000:200 546.1000:200 550.7000:200 559.9000:144 576.2000:199 576.4000:199 576.6000:199 577.8000:199 578.1000:199 578.2000:110 578.3000:85 578.4000:114 578.5000:106 579.0000:199 579.5000:199 580.0000:199 587.2000:178 591.4000:185 606.3000:133 621.4000:139 630.0000:199 630.2000:97 636.3000:101 644.1000:199 651.4000:121 666.4000:112 681.4000:110 
+[0845.94] UnitedResistance: AUTOTEST CAMERA SUMMARY (client): 3 camera changes logged, 0 focus moves onto non-XCOM units during non-XCOM turns
+[0845.94] UnitedResistance: AUTOTEST INFO: framing: cameras added on the source of abilities the MP rule did not frame: 0
+[0845.94] UnitedResistance: AUTOTEST RESULT (client): 185 passed, 1 failed, 684 s
+[0848.94] UnitedResistance: AUTOTEST quitting the game
