@@ -262,6 +262,10 @@ var array<TTile> PlayerPingTiles;     // host: its tile
 var array<int> PlayerPingKinds;       // host: its kind (UR_Pings.KIND_...)
 var array<float> PingMarkerEnds;      // RealTimeSeconds when each slot's ping marker goes away (0: none shown; UR_Pings)
 var array<int> PingedUnits;           // the unit each slot's ping marker is on (0: a tile; UR_Pings)
+var array<string> ChatLines;          // the chat's last messages, ready to show ("Player: message", HTML; UR_Chat)
+var array<float> ChatAges;            // seconds each one has been on screen
+var bool bChatTyping;                 // the chat's input open: the last messages shown again
+var string ChatDrawKey;               // what the chat's block last drew, and on which screen
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -2323,6 +2327,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Pings'.const.CMD_PING_SHOW)
 	{
 		class'UR_Pings'.static.OnShow(RawParams);
+	}
+	else if (Command == class'UR_Chat'.const.CMD_CHAT_SEND)
+	{
+		class'UR_Chat'.static.OnSend(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Chat'.const.CMD_CHAT_SHOW)
+	{
+		class'UR_Chat'.static.OnShow(RawParams);
 	}
 	else if (Command == CMD_HISTORY_BASE)
 	{

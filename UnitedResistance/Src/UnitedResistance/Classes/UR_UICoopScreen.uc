@@ -4,7 +4,8 @@
 //           in the session, and which player controls which soldier. On the host, a click on a soldier gives it to
 //           the next player (host, player 2, player 3... back to the host, UR_Ownership.CycleOwner): the players
 //           learn it at once. On a client, the same lists, read only.
-//           In a mission, under the soldiers: the key held with a left click to ping (UR_Pings, every player its own).
+//           In a mission, under the soldiers: the key held with a left click to ping (UR_Pings, every player its own);
+//           next to it, everywhere, the chat's key (#99, UR_Chat).
 //           Every soldier is the host's when a mission is shared (UR_Ownership.FinalizeAtShare).
 //           Rebuilt when what it shows changes (players arriving, leaving, soldiers given).
 //---------------------------------------------------------------------------------------
@@ -15,7 +16,8 @@ const PANEL_WIDTH = 640;
 const ROW_HEIGHT = 34;
 const NAME_WIDTH = 320;
 const POLL_INTERVAL = 0.5;
-const PING_ROW_HEIGHT = 44; // the ping key's button, in a mission
+const PING_ROW_HEIGHT = 44; // the keys' buttons (the ping's in a mission, the chat's)
+const CHAT_KEY_X = 330;
 
 var localized string m_strTitle;
 var localized string m_strPlayers;
@@ -27,6 +29,7 @@ var localized string m_strBack;
 
 var string LastSignature;
 var bool bAwaitingPingKey; // the ping key's button clicked: the next key is the ping's (OnRawPingKey)
+var bool bAwaitingChatKey; // the same for the chat's key
 
 simulated function InitScreen(XComPlayerController InitController, UIMovie InitMovie, optional name InitName)
 {
@@ -128,7 +131,7 @@ function Rebuild()
 		if (Spike.PlayerStates[Idx] != class'UR_Players'.const.STATE_EMPTY)
 			++NumPlayers;
 	}
-	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + (IsPlanning() ? 0 : PING_ROW_HEIGHT);
+	PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + PING_ROW_HEIGHT;
 
 	Panel = Spawn(class'UIPanel', self).InitPanel('UR_CoopPanel');
 	Panel.AnchorCenter();
@@ -188,6 +191,8 @@ function Rebuild()
 		Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopPingKey', bAwaitingPingKey ? class'UR_Pings'.default.m_strPingPress : class'UR_Pings'.static.KeyLabel(), OnPingKeyClicked);
 		Button.SetPosition(20, RowY + Units.Length * ROW_HEIGHT + 12);
 	}
+	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopChatKey', bAwaitingChatKey ? class'UR_Chat'.default.m_strChatPress : class'UR_Chat'.static.KeyLabel(), OnChatKeyClicked);
+	Button.SetPosition(IsPlanning() ? 20 : CHAT_KEY_X, RowY + Units.Length * ROW_HEIGHT + 12);
 
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
 	Button.SetPosition(20, PanelHeight - 48);
@@ -246,26 +251,56 @@ function OnPingKeyClicked(UIButton Button)
 	local XComInputBase Input;
 
 	Input = XComInputBase(PC.PlayerInput);
-	if (bAwaitingPingKey || Input == none)
+	if (bAwaitingPingKey || bAwaitingChatKey || Input == none)
 		return;
 	bAwaitingPingKey = true;
 	Input.SetRawInputHandler(OnRawPingKey);
 	Button.SetText(class'UR_Pings'.default.m_strPingPress);
 }
 
-/// The input's first look at every key: the release of the first accepted one is the ping's key, Escape cancels.
-/// true: the key is ours (the screen's Escape and the game's binds don't see it).
+/// #99: the chat's key, the same way (the same handler).
+function OnChatKeyClicked(UIButton Button)
+{
+	local XComInputBase Input;
+
+	Input = XComInputBase(PC.PlayerInput);
+	if (bAwaitingPingKey || bAwaitingChatKey || Input == none)
+		return;
+	bAwaitingChatKey = true;
+	Input.SetRawInputHandler(OnRawPingKey);
+	Button.SetText(class'UR_Chat'.default.m_strChatPress);
+}
+
+/// The input's first look at every key: the release of the first accepted one is the ping's (or the chat's) key,
+/// Escape cancels. true: the key is ours (the screen's Escape and the game's binds don't see it).
 function bool OnRawPingKey(name Key, int ActionMask, bool bCtrl, bool bAlt, bool bShift)
 {
-	if (!bAwaitingPingKey)
+	if (!bAwaitingPingKey && !bAwaitingChatKey)
 		return false;
 	if (!class'UR_Pings'.static.IsCancelKey(Key) && !class'UR_Pings'.static.IsBindable(Key))
 		return false; // (the mouse, a gamepad: still waiting)
 	if (ActionMask != class'UIUtilities_Input'.const.FXS_ACTION_RELEASE)
 		return true;
-	class'UR_Pings'.static.TrySetPingKey(Key); // (refuses Escape: the key stays)
+	// (both refuse Escape: the key stays)
+	if (bAwaitingChatKey)
+		class'UR_Chat'.static.TrySetChatKey(Key);
+	else
+		class'UR_Pings'.static.TrySetPingKey(Key);
 	StopPingKeyCapture();
 	return true;
+}
+
+/// A key being chosen here (UR_Chat: that key must not open the chat).
+static function bool IsCapturingKey()
+{
+	local XComPlayerController LocalPC;
+	local UR_UICoopScreen Screen;
+
+	LocalPC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (LocalPC == none || LocalPC.Pres == none || LocalPC.Pres.ScreenStack == none)
+		return false;
+	Screen = UR_UICoopScreen(LocalPC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UICoopScreen'));
+	return Screen != none && (Screen.bAwaitingPingKey || Screen.bAwaitingChatKey);
 }
 
 /// Back to the button's label, the handler taken off the input (also when the screen closes while waiting).
@@ -275,9 +310,10 @@ function StopPingKeyCapture()
 	local UIPanel Panel;
 	local UIButton Button;
 
-	if (!bAwaitingPingKey)
+	if (!bAwaitingPingKey && !bAwaitingChatKey)
 		return;
 	bAwaitingPingKey = false;
+	bAwaitingChatKey = false;
 	Input = XComInputBase(PC.PlayerInput);
 	if (Input != none)
 	{
@@ -291,6 +327,9 @@ function StopPingKeyCapture()
 	Button = Panel != none ? UIButton(Panel.GetChildByName('UR_CoopPingKey', false)) : none;
 	if (Button != none)
 		Button.SetText(class'UR_Pings'.static.KeyLabel());
+	Button = Panel != none ? UIButton(Panel.GetChildByName('UR_CoopChatKey', false)) : none;
+	if (Button != none)
+		Button.SetText(class'UR_Chat'.static.KeyLabel());
 }
 
 simulated function OnRemoved()
@@ -313,7 +352,7 @@ simulated function bool OnUnrealCommand(int cmd, int arg)
 {
 	if (!CheckInputIsReleaseOrDirectionRepeat(cmd, arg))
 		return true;
-	if (bAwaitingPingKey)
+	if (bAwaitingPingKey || bAwaitingChatKey)
 		return true; // (the key goes to OnRawPingKey: Escape cancels the wait, doesn't close the screen)
 	switch (cmd)
 	{
