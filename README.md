@@ -38,7 +38,7 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 ## 🗺️ Roadmap
 
 - 📋 **Full Steam integration** (invitations from Steam), when a second tester is available
-- 📋 **3.5 — Co-op extras** (Specialists helping hacks, text chat, each player's mission debrief and records, a co-op poster)
+- 🚧 **3.5 — Co-op extras** (Specialists helping hacks, text chat, each player's mission debrief and records, a co-op poster)
 - 📋 **3.6 — Bigger missions** (Squad Size III and IV in the Guerrilla Tactics School: up to 8 soldiers, tougher enemies; enemies caught between two players take more damage; militia for a player who lost their squad)
 - 📋 **4.X — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
 
