@@ -645,8 +645,10 @@ function DrawTable(UIScreen Screen, UR_NetSpike Spike, UIPanel Panel, array<int>
 	{
 		Text = NewText(Screen, Panel, name("UR_DebriefHead" $ Col), GridX + TABLE_LABEL_WIDTH + Col * TABLE_COLUMN_WIDTH + CELL_PADDING, GridY + CELL_TEXT_Y,
 			TABLE_COLUMN_WIDTH - 2 * CELL_PADDING);
+		// centred, as the players' names on the Avenger (UR_PlayerPlaces): a long name wraps onto the second line (playtest
+		// of 2026-12-18: without the paragraph, the line after the first word stayed empty)
 		Text.SetHeight(TABLE_HEAD_HEIGHT - CELL_TEXT_Y);
-		Text.SetHtmlText(Sized(class'UR_Players'.static.ColoredSlotLabel(Players[Col])));
+		Text.SetCenteredText(Sized(class'UR_Players'.static.ColoredSlotLabel(Players[Col])));
 	}
 	for (Line = 0; Line < NUM_ROWS; ++Line)
 	{
