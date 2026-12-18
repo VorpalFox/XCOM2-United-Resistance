@@ -19,13 +19,14 @@ const ROW_HEIGHT = 34;
 const NAME_WIDTH = 320;
 const POLL_INTERVAL = 0.5;
 const PING_ROW_HEIGHT = 44; // the keys' buttons (the ping's in a mission, the chat's)
+const KEYS_TITLE_HEIGHT = 30; // their section's title
 const CHAT_KEY_X = 330;
 const RECORD_ROW_HEIGHT = 26;
+const RECORD_HEAD_HEIGHT = 52; // the players' names: room for two lines
 const RECORD_LABEL_WIDTH = 250;
 const RECORD_COLUMN_WIDTH = 85;
 const RECORD_FONT_SIZE = 18;
 const RECORD_OTHER_COLOR = "BFBFBF";
-const PAGE_BUTTON_X = 180;
 
 var localized string m_strTitle;
 var localized string m_strPlayers;
@@ -37,6 +38,7 @@ var localized string m_strBack;
 var localized string m_strRecordsButton;
 var localized string m_strSoldiersButton;
 var localized string m_strRecordsTitle;
+var localized string m_strKeysTitle;
 
 var string LastSignature;
 var bool bAwaitingPingKey; // the ping key's button clicked: the next key is the ping's (OnRawPingKey)
@@ -144,9 +146,9 @@ function Rebuild()
 			++NumPlayers;
 	}
 	if (bShowRecords)
-		PanelHeight = 150 + NumPlayers * 28 + 40 + (class'UR_CampaignRecords'.const.NUM_RECORDS + 1) * RECORD_ROW_HEIGHT + 40;
+		PanelHeight = 150 + NumPlayers * 28 + 40 + RECORD_HEAD_HEIGHT + class'UR_CampaignRecords'.const.NUM_RECORDS * RECORD_ROW_HEIGHT + 40;
 	else
-		PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + PING_ROW_HEIGHT;
+		PanelHeight = 150 + NumPlayers * 28 + 40 + Units.Length * ROW_HEIGHT + 60 + KEYS_TITLE_HEIGHT + PING_ROW_HEIGHT;
 
 	Panel = Spawn(class'UIPanel', self).InitPanel('UR_CoopPanel');
 	Panel.AnchorCenter();
@@ -207,18 +209,25 @@ function Rebuild()
 		Text.SetText(OwnerText(Units[Idx].ObjectID));
 	}
 
+	// The keys, under their title
+	RowY += Units.Length * ROW_HEIGHT + 12;
+	Text = Spawn(class'UIText', Panel).InitText('UR_CoopKeysTitle');
+	Text.SetPosition(20, RowY);
+	Text.SetWidth(PANEL_WIDTH - 40);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strKeysTitle, eUIState_Normal, 20));
+	RowY += KEYS_TITLE_HEIGHT;
 	// The ping's key (#25), in a mission: a click, then the key (OnPingKeyClicked), kept in the player's config
 	if (!IsPlanning())
 	{
 		Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopPingKey', bAwaitingPingKey ? class'UR_Pings'.default.m_strPingPress : class'UR_Pings'.static.KeyLabel(), OnPingKeyClicked);
-		Button.SetPosition(20, RowY + Units.Length * ROW_HEIGHT + 12);
+		Button.SetPosition(20, RowY);
 	}
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopChatKey', bAwaitingChatKey ? class'UR_Chat'.default.m_strChatPress : class'UR_Chat'.static.KeyLabel(), OnChatKeyClicked);
-	Button.SetPosition(IsPlanning() ? 20 : CHAT_KEY_X, RowY + Units.Length * ROW_HEIGHT + 12);
+	Button.SetPosition(IsPlanning() ? 20 : CHAT_KEY_X, RowY);
 	DrawBottomButtons(Panel, PanelHeight);
 }
 
-/// Back, the other page, the bug report.
+/// Back and the bug report at the bottom, the other page's button in the top right corner (AlignButtons).
 function DrawBottomButtons(UIPanel Panel, int PanelHeight)
 {
 	local UIButton Button;
@@ -226,25 +235,28 @@ function DrawBottomButtons(UIPanel Panel, int PanelHeight)
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopBack', m_strBack, OnBackClicked);
 	Button.SetPosition(20, PanelHeight - 48);
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopPage', bShowRecords ? m_strSoldiersButton : m_strRecordsButton, OnPageClicked);
-	Button.SetPosition(PAGE_BUTTON_X, PanelHeight - 48);
+	Button.SetPosition(PANEL_WIDTH - 200, 16);
 	// Same style as on the main menu (UR_ShellListener.CreateBox): smaller, warning colour, against the right edge.
 	Button = Spawn(class'UIButton', Panel).InitButton('UR_CoopReport', class'UR_BugReport'.default.m_strButton, OnReportClicked);
 	Button.SetFontSize(16).SetWarning(true);
 	Button.SetPosition(PANEL_WIDTH - 240, PanelHeight - 44);
-	SetTimer(0.1, true, nameof(AlignReportButton));
+	SetTimer(0.1, true, nameof(AlignButtons));
 }
 
-/// Right-aligned once Flash has given the button's width.
-function AlignReportButton()
+/// The bug report's and the page's buttons right-aligned once Flash has given their width.
+function AlignButtons()
 {
-	local UIPanel Panel, Button;
+	local UIPanel Panel, Report, Page;
 
 	Panel = GetChildByName('UR_CoopPanel', false);
-	Button = Panel != none ? Panel.GetChildByName('UR_CoopReport', false) : none;
-	if (Button == none || Button.Width > 0)
-		ClearTimer(nameof(AlignReportButton));
-	if (Button != none && Button.Width > 0)
-		Button.SetX(PANEL_WIDTH - 20 - Button.Width);
+	Report = Panel != none ? Panel.GetChildByName('UR_CoopReport', false) : none;
+	Page = Panel != none ? Panel.GetChildByName('UR_CoopPage', false) : none;
+	if ((Report == none || Report.Width > 0) && (Page == none || Page.Width > 0))
+		ClearTimer(nameof(AlignButtons));
+	if (Report != none && Report.Width > 0)
+		Report.SetX(PANEL_WIDTH - 20 - Report.Width);
+	if (Page != none && Page.Width > 0)
+		Page.SetX(PANEL_WIDTH - 20 - Page.Width);
 }
 
 //---------------------------------------------------------------------------------------
@@ -277,9 +289,11 @@ function DrawRecords(UIPanel Panel, int RowY)
 		ColumnX = 20 + RECORD_LABEL_WIDTH + Col * RECORD_COLUMN_WIDTH;
 		Text = Spawn(class'UIText', Panel).InitText(name("UR_CoopRecordHead" $ Col));
 		Text.SetPosition(ColumnX, RowY);
-		Text.SetWidth(RECORD_COLUMN_WIDTH);
+		Text.SetSize(RECORD_COLUMN_WIDTH, RECORD_HEAD_HEIGHT);
 		Text.SetHtmlText(RecordSized(class'UR_Players'.static.ColoredSlotLabel(Slots[Col])));
 	}
+	// (a long name wraps onto a second line: the records start under it)
+	RowY += RECORD_HEAD_HEIGHT - RECORD_ROW_HEIGHT;
 	for (Record = 0; Record < class'UR_CampaignRecords'.const.NUM_RECORDS; ++Record)
 	{
 		RowY += RECORD_ROW_HEIGHT;

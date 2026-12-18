@@ -14,7 +14,7 @@
 //           - objectives: a successful hack (UR_AbilityRules), an interaction with an objective, a unit carried to the
 //             evac;
 //           - tiles moved (each move's path, once: not its interrupted part), overwatch kills (reaction fire), the HP
-//             left at the end, dead or not.
+//             left at the end (and at full health), dead or not.
 //           The values are kept in UR_NetSpike (flat arrays: a soldier's NUM_STATS values in a row), fixed at the end
 //           of the mission (names, players), then sent to each player on its after-action screen (UR_Debrief: the
 //           client says it is there, CMD_DEBRIEF_HERE). Host of a co-op mission only; the clients receive.
@@ -46,7 +46,8 @@ const STAT_TILES = 15;
 const STAT_OVERWATCH_KILLS = 16;
 const STAT_FINAL_HP = 17;
 const STAT_DEAD = 18;
-const NUM_STATS = 19;
+const STAT_MAX_HP = 19;      // the HP at full health (the survivor needs half of them lost)
+const NUM_STATS = 20;
 
 const STORMTROOPER_CHANCE = 80;
 
@@ -371,6 +372,7 @@ static function EventListenerReturn OnTacticalGameEnd(Object EventData, Object E
 		Spike.DebriefNames[Row] = Unit.GetFullName();
 		Spike.DebriefValues[Row * NUM_STATS + STAT_DEAD] = Unit.IsDead() ? 1 : 0;
 		Spike.DebriefValues[Row * NUM_STATS + STAT_FINAL_HP] = Unit.IsDead() ? 0 : int(Unit.GetCurrentStat(eStat_HP));
+		Spike.DebriefValues[Row * NUM_STATS + STAT_MAX_HP] = int(Unit.GetMaxStat(eStat_HP));
 	}
 	Spike.bDebriefReady = Spike.DebriefIDs.Length > 0;
 	Spike.DebriefArrived.Length = 0;
