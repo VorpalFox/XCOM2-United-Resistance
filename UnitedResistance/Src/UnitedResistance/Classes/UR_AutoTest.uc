@@ -3261,7 +3261,8 @@ function ClientGeoscapeTick(XComPlayerController PC)
 			// the host is on the geoscape, not us: the players' list says it; we go and look (UR_GeoscapeSync)
 			if (JoinSeenTime == 0)
 				JoinSeenTime = Elapsed;
-			if (!bCheckedJoin && Elapsed - JoinSeenTime > 12)
+			// (not during the recruitment's test: going to the geoscape closes its screen, autotest of 2026-12-18)
+			if (!bCheckedJoin && Elapsed - JoinSeenTime > 12 && (AvClientStep < 67 || AvClientStep > 69))
 			{
 				bCheckedJoin = true;
 				Check(class'UR_PlayerPlaces'.static.ListShown() && class'UR_PlayerPlaces'.static.ShownPlace(class'UR_Players'.const.HOST_SLOT) == class'UR_PlayerPlaces'.const.PLACE_GEOSCAPE,
