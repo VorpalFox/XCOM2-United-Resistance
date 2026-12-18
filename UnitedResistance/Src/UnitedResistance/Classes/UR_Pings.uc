@@ -9,12 +9,14 @@
 //           per player every COOLDOWN seconds. The marker is the game's world message (as its flyovers): it follows a
 //           unit, else stays on the tile. A steady world message ignores its display time: each player's marker has its
 //           own id (a new ping moves it) and a timer removes it after DISPLAY_TIME.
+//           #126: the marker says what it points at (KindOf, decided by the host from the game state on the tile: attack,
+//           objective, breach...); a second ping on the same tile within DOUBLE_WINDOW says Danger.
 //---------------------------------------------------------------------------------------
 
 class UR_Pings extends Object;
 
 const CMD_PING_REQUEST = "UR_PingRequest"; // C -> H: int unit id (0: none), int x, int y, int z (world location)
-const CMD_PING_SHOW = "UR_PingShow";       // H -> C (all): int sender's slot, int unit id, int x, int y, int z
+const CMD_PING_SHOW = "UR_PingShow";       // H -> C (all): int sender's slot, int kind, int unit id, int x, int y, int z
 
 const COOLDOWN = 2.0;       // seconds between two pings of a player
 const DISPLAY_TIME = 10.0;  // seconds a ping stays on screen
@@ -22,10 +24,25 @@ const PING_SOUND = "TacticalUI_Tutorial_Popup";
 const KEY_OFF = "Off";
 const DEFAULT_KEY = "Alt";
 const MARKER_ID = "UR_Ping";  // + the slot: the world message's id
+const DOUBLE_WINDOW = 1.0;   // seconds: a second ping on the same tile says Danger
+
+// What a ping points at: the word shown (m_strPingWords, same order)
+const KIND_TILE = 0;
+const KIND_ENEMY = 1;
+const KIND_ALLY = 2;
+const KIND_CIVILIAN = 3;
+const KIND_OBJECTIVE = 4;
+const KIND_HACK = 5;
+const KIND_BREACH = 6;      // a door or a window (an interactive object that is neither an objective nor hackable)
+const KIND_EXPLOSIVE = 7;
+const KIND_LOOT = 8;
+const KIND_EVAC = 9;
+const KIND_DANGER = 10;
 
 var array<string> SIDED_KEYS;        // the keys saved without their side (LeftAlt, RightAlt: Alt)
 
-var localized string m_strPing;      // the marker's text, %NAME the player's
+var localized string m_strPing;      // the marker's text, %NAME the player's, %WORD what it points at
+var localized array<string> m_strPingWords; // by KIND_...
 var localized string m_strPingKey;   // the Co-op screen's button, %KEY: Alt, Ctrl, Shift, G...
 var localized string m_strPingOff;   // the same, pings off
 var localized string m_strPingPress; // the same, waiting for a key
@@ -42,8 +59,10 @@ static function bool TryPingAtCursor(XComTacticalController PC)
 	local XComHUD HUD;
 	local XComUnitPawn Pawn;
 	local array<byte> Params;
+	local TTile Tile;
 	local int UnitID;
 	local float Now;
+	local bool bDouble;
 
 	if (!IsPingKeyDown(PC) || !class'UR_Session'.static.IsCoopSessionActive() || XComPresentationLayer(PC.Pres) == none)
 		return false;
@@ -52,14 +71,19 @@ static function bool TryPingAtCursor(XComTacticalController PC)
 	if (HUD == none || Spike == none || HUD.CachedMouseInteractionInterface == none)
 		return true; // (nothing under the cursor: the click stays ours all the same, no move by mistake)
 	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
-	if (Now - Spike.LastPingTime < COOLDOWN && Now >= Spike.LastPingTime)
+	Tile = `XWORLD.GetTileCoordinatesFromPosition(HUD.CachedHitLocation);
+	// a second ping on the same tile soon after (Danger) goes through the cooldown, once
+	bDouble = Now >= Spike.LastPingTime && Now - Spike.LastPingTime < DOUBLE_WINDOW && IsSameTile(Spike.LastPingTile, Tile) && !Spike.bLastPingDouble;
+	if (!bDouble && Now - Spike.LastPingTime < COOLDOWN && Now >= Spike.LastPingTime)
 		return true;
 	Spike.LastPingTime = Now;
+	Spike.LastPingTile = Tile;
+	Spike.bLastPingDouble = bDouble;
 	Pawn = XComUnitPawn(HUD.CachedMouseInteractionInterface);
 	UnitID = (Pawn != none && Pawn.GetGameUnit() != none) ? Pawn.GetGameUnit().ObjectID : 0;
 	if (class'UR_NetSpike'.static.GetRole() == "host")
 	{
-		Broadcast(class'UR_Players'.const.HOST_SLOT, UnitID, HUD.CachedHitLocation);
+		HostPing(class'UR_Players'.const.HOST_SLOT, UnitID, HUD.CachedHitLocation);
 		return true;
 	}
 	AddPlace(UnitID, HUD.CachedHitLocation, Params);
@@ -135,35 +159,60 @@ static function string KeyLabel()
 // Host
 //---------------------------------------------------------------------------------------
 
-/// Host: a player's ping (CMD_PING_REQUEST), at most one every COOLDOWN.
+/// Host: a player's ping (CMD_PING_REQUEST).
 static function OnRequest(int Slot, array<byte> Params)
 {
-	local UR_NetSpike Spike;
 	local vector Location;
 	local int UnitID;
+
+	UnitID = ReadPlace(Params, Location);
+	HostPing(Slot, UnitID, Location);
+}
+
+/// Host: a player's ping (ours or a client's), at most one every COOLDOWN but the Danger one; what it points at decided
+/// here (KindOf), then shown to everybody.
+static function HostPing(int Slot, int UnitID, vector Location)
+{
+	local UR_NetSpike Spike;
+	local TTile Tile, NoTile;
 	local float Now;
+	local int Kind;
+	local bool bDouble;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none)
+		return;
 	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	Tile = `XWORLD.GetTileCoordinatesFromPosition(Location);
 	while (Spike.PlayerPingSent.Length <= Slot)
+	{
 		Spike.PlayerPingSent.AddItem(-COOLDOWN);
-	if (Now - Spike.PlayerPingSent[Slot] < COOLDOWN * 0.5 && Now >= Spike.PlayerPingSent[Slot])
-		return; // (half: the network may bring two of them closer)
+		Spike.PlayerPingTiles.AddItem(NoTile);
+		Spike.PlayerPingKinds.AddItem(KIND_TILE);
+	}
+	// (the network may bring two pings closer or further: half the cooldown, half again the double's window)
+	bDouble = Now >= Spike.PlayerPingSent[Slot] && Now - Spike.PlayerPingSent[Slot] < DOUBLE_WINDOW * 1.5
+		&& IsSameTile(Spike.PlayerPingTiles[Slot], Tile) && Spike.PlayerPingKinds[Slot] != KIND_DANGER;
+	if (!bDouble && Now - Spike.PlayerPingSent[Slot] < COOLDOWN * 0.5 && Now >= Spike.PlayerPingSent[Slot])
+		return;
+	Kind = bDouble ? KIND_DANGER : KindOf(UnitID, Tile);
 	Spike.PlayerPingSent[Slot] = Now;
-	UnitID = ReadPlace(Params, Location);
-	Broadcast(Slot, UnitID, Location);
+	Spike.PlayerPingTiles[Slot] = Tile;
+	Spike.PlayerPingKinds[Slot] = Kind;
+	Broadcast(Slot, UnitID, Location, Kind);
 }
 
 /// Host: shown here, sent to everybody.
-static function Broadcast(int Slot, int UnitID, vector Location)
+static function Broadcast(int Slot, int UnitID, vector Location, int Kind)
 {
 	local array<byte> Params;
 
 	class'UR_Players'.static.AddInt(Slot, Params);
+	class'UR_Players'.static.AddInt(Kind, Params);
 	AddPlace(UnitID, Location, Params);
 	if (`XCOMNETMANAGER.HasConnections())
 		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_PING_SHOW, Params);
-	Show(Slot, UnitID, Location);
+	Show(Slot, UnitID, Location, Kind);
 }
 
 //---------------------------------------------------------------------------------------
@@ -174,19 +223,21 @@ static function Broadcast(int Slot, int UnitID, vector Location)
 static function OnShow(array<byte> Params)
 {
 	local vector Location;
-	local int Slot, UnitID;
+	local int Slot, Kind, UnitID;
 
 	Slot = class'UR_Players'.static.GetInt(Params);
+	Kind = class'UR_Players'.static.GetInt(Params);
 	UnitID = ReadPlace(Params, Location);
-	Show(Slot, UnitID, Location);
+	Show(Slot, UnitID, Location, Kind);
 }
 
 //---------------------------------------------------------------------------------------
 // Both sides
 //---------------------------------------------------------------------------------------
 
-/// The marker: the player's name in its colour, on the unit (follows it) or on the tile, and the sound.
-static function Show(int Slot, int UnitID, vector Location)
+/// The marker: the player's name in its colour and what the ping points at, on the unit (follows it) or on the tile, and
+/// the sound.
+static function Show(int Slot, int UnitID, vector Location, int Kind)
 {
 	local UIWorldMessageMgr Messenger;
 	local StateObjectReference UnitRef;
@@ -198,12 +249,13 @@ static function Show(int Slot, int UnitID, vector Location)
 	if (UnitID > 0 && `XCOMHISTORY.GetVisualizer(UnitID) != none)
 		UnitRef.ObjectID = UnitID;
 	Text = Repl(default.m_strPing, "%NAME", class'UR_Players'.static.ColorForSlot(class'UR_Players'.static.SlotLabel(Slot), Slot));
+	Text = Repl(Text, "%WORD", WordOf(Kind));
 	Messenger.Message(Text, Location, UnitRef, ColorOf(Slot), class'UIWorldMessageMgr'.const.FXS_MSG_BEHAVIOR_STEADY,
 		MARKER_ID $ Slot, eTeam_None, false, , DISPLAY_TIME);
 	ArmExpiry(Messenger, Slot);
 	NotePingedUnit(Slot, UnitRef.ObjectID);
 	`SOUNDMGR.PlaySoundEvent(PING_SOUND);
-	class'UR_Log'.static.Add("Pings: " $ class'UR_Players'.static.SlotName(Slot) $ " pinged " $ (UnitRef.ObjectID > 0 ? "unit " $ UnitID : "a tile")
+	class'UR_Log'.static.Add("Pings: " $ class'UR_Players'.static.SlotName(Slot) $ " pinged " $ (UnitRef.ObjectID > 0 ? "unit " $ UnitID : "a tile") $ ", kind " $ Kind
 		$ " (" $ int(Location.X) $ "," $ int(Location.Y) $ "," $ int(Location.Z) $ ")");
 }
 
@@ -294,6 +346,137 @@ static function ArmNextExpiry(UIWorldMessageMgr Messenger, UR_NetSpike Spike)
 	if (Next == 0)
 		return;
 	Messenger.SetTimer(FMax(Next - Now, 0.1), false, 'ExpirePingMarkers', Spike);
+}
+
+//---------------------------------------------------------------------------------------
+// What a ping points at (#126, host)
+//---------------------------------------------------------------------------------------
+
+/// The unit under the cursor, else the best thing on the tile or next to it (the cursor may land beside a door or a
+/// barrel): objective, hackable, loot, explosive, door or window, evac zone, else the tile.
+static function int KindOf(int UnitID, TTile Tile)
+{
+	local XComGameState_Unit Unit;
+
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	if (Unit != none)
+		return UnitKind(Unit);
+	return PlaceKind(Tile);
+}
+
+static function int UnitKind(XComGameState_Unit Unit)
+{
+	local array<StateObjectReference> Loot;
+
+	if (class'Helpers'.static.IsObjectiveTarget(Unit.ObjectID))
+		return KIND_OBJECTIVE;
+	if (Unit.IsDead())
+	{
+		Loot = Unit.GetAvailableLoot();
+		return Loot.Length > 0 ? KIND_LOOT : KIND_TILE;
+	}
+	switch (Unit.GetTeam())
+	{
+	case eTeam_XCom:
+	case eTeam_Resistance:
+		return KIND_ALLY;
+	case eTeam_Neutral:
+		return KIND_CIVILIAN;
+	default:
+		return KIND_ENEMY;
+	}
+}
+
+static function int PlaceKind(TTile Tile)
+{
+	local XComGameStateHistory History;
+	local XComGameState_InteractiveObject Object;
+	local XComGameState_LootDrop LootDrop;
+	local XComGameState_Destructible Destructible;
+	local XComDestructibleActor DestructibleActor;
+	local array<StateObjectReference> Loot;
+	local int Best;
+
+	History = `XCOMHISTORY;
+	Best = KIND_TILE;
+	foreach History.IterateByClassType(class'XComGameState_InteractiveObject', Object)
+	{
+		if (!IsNear(Object.TileLocation, Tile))
+			continue;
+		if (class'Helpers'.static.IsObjectiveTarget(Object.ObjectID))
+			return KIND_OBJECTIVE;
+		Best = Better(Best, (Object.MustBeHacked() && !Object.HasBeenHacked()) ? KIND_HACK : KIND_BREACH);
+	}
+	foreach History.IterateByClassType(class'XComGameState_LootDrop', LootDrop)
+	{
+		if (!IsNear(LootDrop.TileLocation, Tile))
+			continue;
+		Loot = LootDrop.GetAvailableLoot();
+		if (Loot.Length > 0)
+			Best = Better(Best, KIND_LOOT);
+	}
+	foreach History.IterateByClassType(class'XComGameState_Destructible', Destructible)
+	{
+		if (!IsNear(Destructible.TileLocation, Tile))
+			continue;
+		DestructibleActor = XComDestructibleActor(Destructible.GetVisualizer());
+		if (DestructibleActor != none && DestructibleActor.IsTargetable())
+			Best = Better(Best, KIND_EXPLOSIVE);
+	}
+	if (IsInEvacZone(Tile))
+		Best = Better(Best, KIND_EVAC);
+	return Best;
+}
+
+/// The kind that wins on a tile (objective first, the plain tile last).
+static function int Better(int Kind, int Other)
+{
+	return Rank(Other) < Rank(Kind) ? Other : Kind;
+}
+
+static function int Rank(int Kind)
+{
+	switch (Kind)
+	{
+	case KIND_OBJECTIVE: return 0;
+	case KIND_HACK: return 1;
+	case KIND_LOOT: return 2;
+	case KIND_EXPLOSIVE: return 3;
+	case KIND_BREACH: return 4;
+	case KIND_EVAC: return 5;
+	default: return 6;
+	}
+}
+
+static function bool IsInEvacZone(TTile Tile)
+{
+	local XComGameState_EvacZone Evac;
+	local TTile Min, Max;
+
+	Evac = class'XComGameState_EvacZone'.static.GetEvacZone();
+	if (Evac == none)
+		return false;
+	class'XComGameState_EvacZone'.static.GetEvacMinMax2D(Evac.CenterLocation, Min, Max);
+	return Tile.X >= Min.X && Tile.X <= Max.X && Tile.Y >= Min.Y && Tile.Y <= Max.Y && Abs(Tile.Z - Evac.CenterLocation.Z) <= 1;
+}
+
+/// The same tile, or one of the 8 around it (one floor up or down at most).
+static function bool IsNear(TTile A, TTile B)
+{
+	return Abs(A.X - B.X) <= 1 && Abs(A.Y - B.Y) <= 1 && Abs(A.Z - B.Z) <= 1;
+}
+
+static function bool IsSameTile(TTile A, TTile B)
+{
+	return A.X == B.X && A.Y == B.Y && A.Z == B.Z;
+}
+
+/// The word shown for a kind ("Attack!"...), "here" if the localization lacks it.
+static function string WordOf(int Kind)
+{
+	if (Kind >= 0 && Kind < default.m_strPingWords.Length && default.m_strPingWords[Kind] != "")
+		return default.m_strPingWords[Kind];
+	return default.m_strPingWords.Length > 0 ? default.m_strPingWords[KIND_TILE] : "!";
 }
 
 static function UIWorldMessageMgr GetMessenger()
