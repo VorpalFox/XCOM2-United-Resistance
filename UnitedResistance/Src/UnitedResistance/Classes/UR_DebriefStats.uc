@@ -391,6 +391,10 @@ static function SendHere()
 {
 	local array<byte> Params;
 
+	// the last mission's numbers dropped first: shown only once the host's arrive (playtest of 2026-12-18: a mission
+	// played again from a save, its TacticalBeginPlay not seen here, the client showed the last mission's debrief)
+	if (GetSpike() != none)
+		ClearDebrief(GetSpike());
 	Params.Length = 0;
 	class'UR_Players'.static.SendToHost(CMD_DEBRIEF_HERE, Params);
 	class'UR_Log'.static.Add("Debrief: on the after-action screen, told the host");
