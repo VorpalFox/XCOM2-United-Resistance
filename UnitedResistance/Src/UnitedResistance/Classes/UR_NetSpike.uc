@@ -266,6 +266,14 @@ var array<string> ChatLines;          // the chat's last messages, ready to show
 var array<float> ChatAges;            // seconds each one has been on screen
 var bool bChatTyping;                 // the chat's input open: the last messages shown again
 var string ChatDrawKey;               // what the chat's block last drew, and on which screen
+var array<int> DebriefIDs;            // the mission debrief's soldiers (UR_DebriefStats): their unit
+var array<int> DebriefSlots;          // their player
+var array<string> DebriefNames;       // their name
+var array<int> DebriefValues;         // their numbers, NUM_STATS per soldier in a row
+var array<int> DebriefDamageIDs;      // host: the units whose damage results are read...
+var array<int> DebriefDamageSeen;     // ...up to this many
+var array<int> DebriefArrived;        // host: the players on their after-action screen
+var bool bDebriefReady;               // the numbers are final (host: the mission ended; client: all received)
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -2335,6 +2343,18 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Chat'.const.CMD_CHAT_SHOW)
 	{
 		class'UR_Chat'.static.OnShow(RawParams);
+	}
+	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_HERE)
+	{
+		class'UR_DebriefStats'.static.OnHere(SenderSlot);
+	}
+	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER)
+	{
+		class'UR_DebriefStats'.static.OnSoldier(RawParams);
+	}
+	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END)
+	{
+		class'UR_DebriefStats'.static.OnEnd(RawParams);
 	}
 	else if (Command == CMD_HISTORY_BASE)
 	{

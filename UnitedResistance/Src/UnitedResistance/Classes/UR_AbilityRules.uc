@@ -115,6 +115,10 @@ static simulated function XComGameState FinalizeHackAbility_BuildGameState(XComG
 
 	HackableObject.SetHackRewardRollMods(HackRollMods);
 
+	// UR #95: a successful hack is an objective in the debrief
+	if (bHackSuccess)
+		class'UR_DebriefStats'.static.AddHack(UnitState);
+
 	// UR #111: the hacker (and the Specialists who helped, with Pair Programming) learn from the hack
 	class'UR_HackAssist'.static.OnHackDone(NewGameState, UnitState, TargetState);
 
