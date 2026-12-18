@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_Debrief.uc
 //  PURPOSE: #95, the mission debrief on the after-action screen (the squad lined up: the host's UIAfterAction, a client's
-//           UR_UIAfterAction), a bit of friendly competition. Two semi-transparent boxes over the soldiers, centred (the
+//           UR_UIAfterAction), a bit of friendly competition. Two semi-transparent boxes in the top right corner (the
 //           clicks go through them but on the feats' lines: the promotions stay at hand), from the host's numbers
 //           (UR_DebriefStats):
 //           - the best of the mission: one line per feat, a short title (Grim Reaper, Eagle Eye...; what it measures in
@@ -54,9 +54,8 @@ const ROW_ABSORBED = 4;
 const ROW_HEALED = 5;
 const NUM_ROWS = 6;
 
-const PANEL_Y = 60;
+const PANEL_MARGIN = 20;        // from the screen's top right corner
 const LINE_HEIGHT = 24;
-const TITLE_HEIGHT = 48;        // the debrief's title, above the boxes
 const BOX_TITLE_HEIGHT = 36;    // each box's title
 const BOX_PADDING = 16;
 const BOX_GAP = 24;
@@ -83,7 +82,6 @@ var config int UntouchableDodges;
 var config int AngelHealed;
 var config int MarathonTiles;
 
-var localized string m_strTitle;
 var localized string m_strWaiting;
 var localized string m_strFeatLine;            // %FEAT: %NAME (%VALUE)
 var localized array<string> m_strFeats;        // by FEAT_...: a short title
@@ -543,31 +541,28 @@ function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 	StatsWidth = TABLE_LABEL_WIDTH + Players.Length * TABLE_COLUMN_WIDTH + 2 * BOX_PADDING;
 	StatsHeight = BOX_TITLE_HEIGHT + TABLE_HEAD_HEIGHT + NUM_ROWS * TABLE_ROW_HEIGHT + 2 * BOX_PADDING;
 	TotalWidth = FEATS_WIDTH + BOX_GAP + StatsWidth;
-	Height = TITLE_HEIGHT + Max(FeatsHeight, StatsHeight) + LINE_HEIGHT + 16;
+	Height = Max(FeatsHeight, StatsHeight) + LINE_HEIGHT + 16;
 
-	// the whole debrief centred on the screen (the panel itself draws nothing: left mouse-enabled, for the feats' tooltips; every part but those lets the clicks through)
+	// the whole debrief in the screen's top right corner (the panel itself draws nothing: left mouse-enabled, for the feats' tooltips; every part but those lets the clicks through)
 	Panel = NewPart(Screen, Screen, class'UIPanel').InitPanel('UR_Debrief');
-	Panel.SetAnchor(class'UIUtilities'.const.ANCHOR_TOP_CENTER);
-	Panel.SetPosition(-TotalWidth / 2, PANEL_Y);
-
-	Text = NewText(Screen, Panel, 'UR_DebriefTitle', 0, 0, TotalWidth);
-	Text.SetHtmlText(class'UIUtilities_Text'.static.AlignCenter(class'UIUtilities_Text'.static.GetColoredText(m_strTitle, eUIState_Header, 28)));
+	Panel.SetAnchor(class'UIUtilities'.const.ANCHOR_TOP_RIGHT);
+	Panel.SetPosition(-TotalWidth - PANEL_MARGIN, PANEL_MARGIN);
 
 	// the best of the mission, left
-	NewBox(Screen, Panel, 'UR_DebriefFeatsBG', 0, TITLE_HEIGHT, FEATS_WIDTH, FeatsHeight, BACKGROUND_ALPHA);
-	Text = NewText(Screen, Panel, 'UR_DebriefFeatsTitle', BOX_PADDING, TITLE_HEIGHT + BOX_PADDING, FEATS_WIDTH - 2 * BOX_PADDING);
+	NewBox(Screen, Panel, 'UR_DebriefFeatsBG', 0, 0, FEATS_WIDTH, FeatsHeight, BACKGROUND_ALPHA);
+	Text = NewText(Screen, Panel, 'UR_DebriefFeatsTitle', BOX_PADDING, BOX_PADDING, FEATS_WIDTH - 2 * BOX_PADDING);
 	Text.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(m_strFeatsTitle, eUIState_Header, 22));
 	for (Idx = 0; Idx < Lines.Length; ++Idx)
 	{
-		Text = NewText(Screen, Panel, name("UR_DebriefLine" $ Idx), BOX_PADDING, TITLE_HEIGHT + BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT,
+		Text = NewText(Screen, Panel, name("UR_DebriefLine" $ Idx), BOX_PADDING, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT,
 			FEATS_WIDTH - 2 * BOX_PADDING);
-		Text.SetHtmlText(Sized(Lines[Idx]));
+		Text.SetHtmlText(Sized("<font color='#" $ class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR $ "'>" $ Lines[Idx] $ "</font>"));
 		if (Helps[Idx] != "")
-			AddHelp(Screen, Panel, Idx, TITLE_HEIGHT + BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT, Helps[Idx]);
+			AddHelp(Screen, Panel, Idx, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT, Helps[Idx]);
 	}
 
 	// the statistics, right
-	DrawTable(Screen, Spike, Panel, Players, FEATS_WIDTH + BOX_GAP, TITLE_HEIGHT, StatsWidth, StatsHeight);
+	DrawTable(Screen, Spike, Panel, Players, FEATS_WIDTH + BOX_GAP, 0, StatsWidth, StatsHeight);
 
 	// the host's line while the players are missing (ShowWaiting)
 	Text = NewText(Screen, Panel, 'UR_DebriefStatus', 0, Height - LINE_HEIGHT - 8, TotalWidth);
@@ -583,7 +578,7 @@ function AddHelp(UIScreen Screen, UIPanel Panel, int Idx, int Y, string Help)
 
 	Strip = NewPart(Screen, Panel, class'UIPanel').InitPanel(name("UR_DebriefHelp" $ Idx), class'UIUtilities_Controls'.const.MC_GenericPixel);
 	Strip.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
-	Strip.SetAlpha(1);
+	Strip.SetAlpha(2); // (2%: SetAlpha reads 1 as 100%)
 	Strip.SetPosition(BOX_PADDING, Y);
 	Strip.SetSize(FEATS_WIDTH - 2 * BOX_PADDING, LINE_HEIGHT);
 	Strip.SetTooltipText(Help);
