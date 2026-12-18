@@ -205,7 +205,9 @@ function HostChoose(UR_NetSpike Spike)
 		return;
 	for (Slot = 0; Slot < class'UR_Players'.const.MAX_PLAYERS; ++Slot)
 	{
-		if (BestRows(Spike, Slot).Length > 0)
+		// (through a local: BestRows(...).Length read 0 here, every soldier left out; autotest of 2026-12-18)
+		Rows = BestRows(Spike, Slot);
+		if (Rows.Length > 0)
 			Slots.AddItem(Slot);
 	}
 	if (Slots.Length < MIN_PLAYERS)
