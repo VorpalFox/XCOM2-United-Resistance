@@ -56,10 +56,12 @@ const NUM_ROWS = 6;
 
 const PANEL_MARGIN = 20;        // from the screen's top right corner
 const LINE_HEIGHT = 32;         // a highlight's row: its title's box, then a gap
-const LABEL_WIDTH = 250;        // the highlights' titles, in boxes all this wide (the names aligned)
+const LABEL_WIDTH = 210;        // the highlights' titles, in boxes all this wide (the names aligned)
+const LABEL_GAP = 6;            // between a title's box and its name's
+const VALUE_ALPHA = 25;         // the names' boxes: white, light (the players' colours stay readable)
 const LABEL_HEIGHT = 28;
 const LABEL_ALPHA = 75;
-const BOX_TITLE_HEIGHT = 36;    // each box's title
+const BOX_TITLE_HEIGHT = 42;    // each box's title
 const BOX_PADDING = 16;
 const BOX_GAP = 24;
 const FEATS_WIDTH = 720;
@@ -71,6 +73,8 @@ const TABLE_HEAD_HEIGHT = 58;   // the players' names: room for two lines
 const CELL_TEXT_Y = 3;          // a cell's text under its row's top line
 const MAX_LEFT_LINES = 30;
 const BACKGROUND_ALPHA = 55;
+const STATS_ALPHA = 75;         // the statistics' box: darker, for the grid
+const SECTION_FONT_SIZE = 26;   // the boxes' titles
 const GRID_INNER_ALPHA = 15;    // the table's lines inside: faint
 const GRID_BORDER_ALPHA = 80;   // and around it: clear
 const FONT_SIZE = 20;
@@ -556,7 +560,7 @@ function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 	// the best of the mission, left
 	NewBox(Screen, Panel, 'UR_DebriefFeatsBG', 0, 0, FEATS_WIDTH, FeatsHeight, BACKGROUND_ALPHA);
 	Text = NewText(Screen, Panel, 'UR_DebriefFeatsTitle', BOX_PADDING, BOX_PADDING, FEATS_WIDTH - 2 * BOX_PADDING);
-	Text.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(m_strFeatsTitle, eUIState_Header, 22));
+	Text.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(m_strFeatsTitle, eUIState_Header, SECTION_FONT_SIZE));
 	for (Idx = 0; Idx < Labels.Length; ++Idx)
 		DrawHighlight(Screen, Panel, Idx, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT, Labels[Idx], Values[Idx], Helps[Idx]);
 
@@ -574,7 +578,7 @@ function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 /// header or a record across the row.
 function DrawHighlight(UIScreen Screen, UIPanel Panel, int Idx, int Y, string Label, string Value, string Help)
 {
-	local UIPanel LabelBox;
+	local UIPanel LabelBox, ValueBox;
 	local UIText Text;
 
 	if (Label == "")
@@ -590,7 +594,14 @@ function DrawHighlight(UIScreen Screen, UIPanel Panel, int Idx, int Y, string La
 	LabelBox.SetSize(LABEL_WIDTH, LABEL_HEIGHT);
 	Text = NewText(Screen, Panel, name("UR_DebriefLabel" $ Idx), BOX_PADDING + CELL_PADDING, Y + 1, LABEL_WIDTH - 2 * CELL_PADDING);
 	Text.SetHtmlText(Sized("<font color='#" $ class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR $ "'>" $ Label $ "</font>"));
-	Text = NewText(Screen, Panel, name("UR_DebriefLine" $ Idx), BOX_PADDING + LABEL_WIDTH + 12, Y + 1, FEATS_WIDTH - 2 * BOX_PADDING - LABEL_WIDTH - 12);
+	ValueBox = NewPart(Screen, Panel, class'UIPanel').InitPanel(name("UR_DebriefValueBG" $ Idx), class'UIUtilities_Controls'.const.MC_GenericPixel);
+	ValueBox.SetColor(class'UIUtilities_Colors'.const.WHITE_HTML_COLOR);
+	ValueBox.SetAlpha(VALUE_ALPHA);
+	ValueBox.SetPosition(BOX_PADDING + LABEL_WIDTH + LABEL_GAP, Y);
+	ValueBox.SetSize(FEATS_WIDTH - 2 * BOX_PADDING - LABEL_WIDTH - LABEL_GAP, LABEL_HEIGHT);
+	ValueBox.DisableMouseHit();
+	Text = NewText(Screen, Panel, name("UR_DebriefLine" $ Idx), BOX_PADDING + LABEL_WIDTH + LABEL_GAP + CELL_PADDING, Y + 1,
+		FEATS_WIDTH - 2 * BOX_PADDING - LABEL_WIDTH - LABEL_GAP - 2 * CELL_PADDING);
 	Text.SetHtmlText(Sized(Value));
 	// the title's box takes the mouse (the texts let it through): its tooltip
 	if (Help == "")
@@ -610,9 +621,9 @@ function DrawTable(UIScreen Screen, UR_NetSpike Spike, UIPanel Panel, array<int>
 	local array<byte> HasValue;
 	local int GridX, GridY, GridWidth, GridHeight, Line, Col, Best, Value, CellY;
 
-	NewBox(Screen, Panel, 'UR_DebriefStatsBG', BoxX, BoxY, BoxWidth, BoxHeight, BACKGROUND_ALPHA);
+	NewBox(Screen, Panel, 'UR_DebriefStatsBG', BoxX, BoxY, BoxWidth, BoxHeight, STATS_ALPHA);
 	Text = NewText(Screen, Panel, 'UR_DebriefStatsTitle', BoxX + BOX_PADDING, BoxY + BOX_PADDING, BoxWidth - 2 * BOX_PADDING);
-	Text.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(m_strStatsTitle, eUIState_Header, 22));
+	Text.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(m_strStatsTitle, eUIState_Header, SECTION_FONT_SIZE));
 
 	GridX = BoxX + BOX_PADDING;
 	GridY = BoxY + BOX_PADDING + BOX_TITLE_HEIGHT;
