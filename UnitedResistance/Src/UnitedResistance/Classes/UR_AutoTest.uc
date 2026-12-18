@@ -8787,12 +8787,14 @@ function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit
 	local XComGameState NewGameState;
 	local XComGameState_Unit NewUnit;
 	local UIArmory Armory;
-	local int Tint;
+	local int Tint, PreviousOwner;
 
 	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
 	if (!Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none, "avenger: the player's soldier's armory shows its pawn"))
 		return;
-	// the player's soldier (the player may have given it to us since)
+	// the player's soldier for this check (the player may have given it to us since: given back after, as the player's
+	// give test waits for it; autotest of 2026-12-18, our check 0.4 s after its give)
+	PreviousOwner = class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID);
 	class'UR_Ownership'.static.SetPlannedOwner(Unit.ObjectID, class'UR_Players'.const.HOST_SLOT + 1);
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID));
 	Tint = Unit.kAppearance.iArmorTint == 1 ? 2 : 1;
@@ -8804,6 +8806,8 @@ function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit
 	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
 	Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none && XComHumanPawn(Armory.ActorPawn).m_kAppearance.iArmorTint == Tint,
 		"avenger: the player's soldier's armory shows its new look at once (armor colour " $ Tint $ ")");
+	if (PreviousOwner != class'UR_Players'.const.HOST_SLOT + 1)
+		class'UR_Ownership'.static.SetPlannedOwner(Unit.ObjectID, PreviousOwner);
 }
 
 /// The game's end-of-mission screen, if shown.
