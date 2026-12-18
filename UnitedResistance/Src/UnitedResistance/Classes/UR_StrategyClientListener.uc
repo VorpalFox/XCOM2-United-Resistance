@@ -1036,17 +1036,17 @@ static function bool IsRefreshable(UIScreen Screen)
 }
 
 /// One open screen redrawn from the latest history (the other side's change); false if it is not one we redraw.
-/// #98, measure first: its time logged (Actor.Clock, in ms; 0 every time: the timer is off in this build).
+/// #98, measure first: its time logged, with the wall clock (UR_HitchLogger.WallMs: Actor.Clock is off in this build).
 static function bool RefreshScreen(UIScreen Screen)
 {
-	local float Milliseconds;
+	local int Start;
 	local bool bRefreshed;
 
-	Screen.Clock(Milliseconds);
+	Start = class'UR_HitchLogger'.static.WallMs(Screen);
 	bRefreshed = RedrawScreen(Screen);
-	Screen.UnClock(Milliseconds);
 	if (bRefreshed)
-		class'UR_Log'.static.Add("Perf: " $ Screen.Class.Name $ " redrawn in " $ Milliseconds $ " ms" $ RowsText(Screen));
+		class'UR_Log'.static.Add("Perf: " $ Screen.Class.Name $ " redrawn in "
+			$ class'UR_HitchLogger'.static.ElapsedMs(Start, class'UR_HitchLogger'.static.WallMs(Screen)) $ " ms" $ RowsText(Screen));
 	return bRefreshed;
 }
 
