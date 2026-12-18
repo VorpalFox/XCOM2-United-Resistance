@@ -65,6 +65,7 @@ const TABLE_LABEL_WIDTH = 220;
 const TABLE_COLUMN_WIDTH = 100;
 const CELL_PADDING = 8;
 const TABLE_ROW_HEIGHT = 30;
+const TABLE_HEAD_HEIGHT = 54;   // the players' names: room for two lines
 const CELL_TEXT_Y = 3;          // a cell's text under its row's top line
 const MAX_LEFT_LINES = 30;
 const BACKGROUND_ALPHA = 55;
@@ -540,7 +541,7 @@ function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 	Players = DebriefPlayers(Spike);
 	FeatsHeight = BOX_TITLE_HEIGHT + Lines.Length * LINE_HEIGHT + 2 * BOX_PADDING;
 	StatsWidth = TABLE_LABEL_WIDTH + Players.Length * TABLE_COLUMN_WIDTH + 2 * BOX_PADDING;
-	StatsHeight = BOX_TITLE_HEIGHT + (NUM_ROWS + 1) * TABLE_ROW_HEIGHT + 2 * BOX_PADDING;
+	StatsHeight = BOX_TITLE_HEIGHT + TABLE_HEAD_HEIGHT + NUM_ROWS * TABLE_ROW_HEIGHT + 2 * BOX_PADDING;
 	TotalWidth = FEATS_WIDTH + BOX_GAP + StatsWidth;
 	Height = TITLE_HEIGHT + Max(FeatsHeight, StatsHeight) + LINE_HEIGHT + 16;
 
@@ -603,18 +604,19 @@ function DrawTable(UIScreen Screen, UR_NetSpike Spike, UIPanel Panel, array<int>
 	GridX = BoxX + BOX_PADDING;
 	GridY = BoxY + BOX_PADDING + BOX_TITLE_HEIGHT;
 	GridWidth = TABLE_LABEL_WIDTH + Players.Length * TABLE_COLUMN_WIDTH;
-	GridHeight = (NUM_ROWS + 1) * TABLE_ROW_HEIGHT;
+	GridHeight = TABLE_HEAD_HEIGHT + NUM_ROWS * TABLE_ROW_HEIGHT;
 	DrawGrid(Screen, Panel, GridX, GridY, GridWidth, GridHeight, Players.Length);
 
 	for (Col = 0; Col < Players.Length; ++Col)
 	{
 		Text = NewText(Screen, Panel, name("UR_DebriefHead" $ Col), GridX + TABLE_LABEL_WIDTH + Col * TABLE_COLUMN_WIDTH + CELL_PADDING, GridY + CELL_TEXT_Y,
 			TABLE_COLUMN_WIDTH - 2 * CELL_PADDING);
+		Text.SetHeight(TABLE_HEAD_HEIGHT - CELL_TEXT_Y);
 		Text.SetHtmlText(Sized(class'UR_Players'.static.ColoredSlotLabel(Players[Col])));
 	}
 	for (Line = 0; Line < NUM_ROWS; ++Line)
 	{
-		CellY = GridY + (Line + 1) * TABLE_ROW_HEIGHT + CELL_TEXT_Y;
+		CellY = GridY + TABLE_HEAD_HEIGHT + Line * TABLE_ROW_HEIGHT + CELL_TEXT_Y;
 		Text = NewText(Screen, Panel, name("UR_DebriefRow" $ Line), GridX + CELL_PADDING, CellY, TABLE_LABEL_WIDTH - 2 * CELL_PADDING);
 		Text.SetHtmlText(Sized(Line < m_strRows.Length ? m_strRows[Line] : ""));
 		Values.Length = 0;
@@ -647,7 +649,7 @@ function DrawGrid(UIScreen Screen, UIPanel Panel, int X, int Y, int Width, int H
 	local int Idx;
 
 	for (Idx = 1; Idx <= NUM_ROWS; ++Idx)
-		NewLine(Screen, Panel, name("UR_DebriefGridRow" $ Idx), X, Y + Idx * TABLE_ROW_HEIGHT, Width, 1, GRID_INNER_ALPHA);
+		NewLine(Screen, Panel, name("UR_DebriefGridRow" $ Idx), X, Y + TABLE_HEAD_HEIGHT + (Idx - 1) * TABLE_ROW_HEIGHT, Width, 1, GRID_INNER_ALPHA);
 	for (Idx = 0; Idx < NumPlayers; ++Idx)
 		NewLine(Screen, Panel, name("UR_DebriefGridCol" $ Idx), X + TABLE_LABEL_WIDTH + Idx * TABLE_COLUMN_WIDTH, Y, 1, Height, GRID_INNER_ALPHA);
 	NewLine(Screen, Panel, 'UR_DebriefGridTop', X, Y, Width, 2, GRID_BORDER_ALPHA);
