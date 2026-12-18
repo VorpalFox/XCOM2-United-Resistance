@@ -259,7 +259,7 @@ function DrawRecords(UIPanel Panel, int RowY)
 	local UIText Text;
 	local array<int> Slots;
 	local array<int> Values;
-	local int Slot, Record, Col, Best, X;
+	local int Slot, Record, Col, Best, ColumnX;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
@@ -274,9 +274,9 @@ function DrawRecords(UIPanel Panel, int RowY)
 	RowY += 32;
 	for (Col = 0; Col < Slots.Length; ++Col)
 	{
-		X = 20 + RECORD_LABEL_WIDTH + Col * RECORD_COLUMN_WIDTH;
+		ColumnX = 20 + RECORD_LABEL_WIDTH + Col * RECORD_COLUMN_WIDTH;
 		Text = Spawn(class'UIText', Panel).InitText(name("UR_CoopRecordHead" $ Col));
-		Text.SetPosition(X, RowY);
+		Text.SetPosition(ColumnX, RowY);
 		Text.SetWidth(RECORD_COLUMN_WIDTH);
 		Text.SetHtmlText(RecordSized(class'UR_Players'.static.ColoredSlotLabel(Slots[Col])));
 	}

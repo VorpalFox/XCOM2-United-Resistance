@@ -389,6 +389,7 @@ static function SendHere()
 {
 	local array<byte> Params;
 
+	Params.Length = 0;
 	class'UR_Players'.static.SendToHost(CMD_DEBRIEF_HERE, Params);
 	class'UR_Log'.static.Add("Debrief: on the after-action screen, told the host");
 }
