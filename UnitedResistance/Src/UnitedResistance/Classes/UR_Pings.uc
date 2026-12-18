@@ -242,6 +242,7 @@ static function Show(int Slot, int UnitID, vector Location, int Kind)
 	local UIWorldMessageMgr Messenger;
 	local StateObjectReference UnitRef;
 	local string Text;
+	local int MessageIdx;
 
 	Messenger = GetMessenger();
 	if (Messenger == none)
@@ -250,6 +251,11 @@ static function Show(int Slot, int UnitID, vector Location, int Kind)
 		UnitRef.ObjectID = UnitID;
 	Text = Repl(default.m_strPing, "%NAME", class'UR_Players'.static.ColorForSlot(class'UR_Players'.static.SlotLabel(Slot), Slot));
 	Text = Repl(Text, "%WORD", WordOf(Kind));
+	// The marker moved by its id kept following the unit of the last ping (Message keeps the follow object it had):
+	// cleared first (playtest of 2026-12-18: pings on a door, fire, nothing, shown on the soldier pinged before)
+	MessageIdx = Messenger.m_arrMsgs.Find('m_sId', MARKER_ID $ Slot);
+	if (MessageIdx != INDEX_NONE)
+		Messenger.m_arrMsgs[MessageIdx].m_kFollowObject.ObjectID = 0;
 	Messenger.Message(Text, Location, UnitRef, ColorOf(Slot), class'UIWorldMessageMgr'.const.FXS_MSG_BEHAVIOR_STEADY,
 		MARKER_ID $ Slot, eTeam_None, false, , DISPLAY_TIME);
 	ArmExpiry(Messenger, Slot);
