@@ -294,13 +294,13 @@ function bool OnRawPingKey(name Key, int ActionMask, bool bCtrl, bool bAlt, bool
 static function bool IsCapturingKey()
 {
 	local XComPlayerController LocalPC;
-	local UR_UICoopScreen Screen;
+	local UR_UICoopScreen CoopScreen;
 
 	LocalPC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (LocalPC == none || LocalPC.Pres == none || LocalPC.Pres.ScreenStack == none)
 		return false;
-	Screen = UR_UICoopScreen(LocalPC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UICoopScreen'));
-	return Screen != none && (Screen.bAwaitingPingKey || Screen.bAwaitingChatKey);
+	CoopScreen = UR_UICoopScreen(LocalPC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UICoopScreen'));
+	return CoopScreen != none && (CoopScreen.bAwaitingPingKey || CoopScreen.bAwaitingChatKey);
 }
 
 /// Back to the button's label, the handler taken off the input (also when the screen closes while waiting).
