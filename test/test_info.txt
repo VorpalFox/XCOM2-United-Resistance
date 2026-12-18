@@ -1,4 +1,0 @@
-﻿branch=dev
-commit=af18e53
-run1 args=-FromAvenger -SaveFile save_UR_Test_Geoscape exitcode=0 minutes=15.2
-run1 [0887.49] UnitedResistance: AUTOTEST RESULT (client): 183 passed, 1 failed, 699 s
