@@ -1,13 +1,14 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_Debrief.uc
 //  PURPOSE: #95, the mission debrief on the after-action screen (the squad lined up: the host's UIAfterAction, a client's
-//           UR_UIAfterAction), a bit of friendly competition. Two semi-transparent boxes in the top right corner (the
+//           UR_UIAfterAction), a bit of friendly competition. Two semi-transparent boxes, the highlights at the top centre and
+//           the statistics in the top right corner (the
 //           clicks go through them but on the feats' lines: the promotions stay at hand), from the host's numbers
 //           (UR_DebriefStats):
 //           - the best of the mission: one line per feat, a short title (Grim Reaper, Eagle Eye...; what it measures in
 //             its tooltip), then the funny ones (the tourist, most misses...), then the titles earned (fixed thresholds);
-//             the soldier's name in the colour of its player (as Age of Empires III's skirmish recap: one colour all
-//             over, that player did great);
+//             the soldier's name in a box of its player's colour (as Age of Empires III's skirmish recap: one colour
+//             all over, that player did great); the funny ones' titles are jokes, the best ones' serious;
 //           - the statistics: a column per player (kills, accuracy, damage dealt, taken, absorbed, healed), the best of
 //             each line in its player's colour, in a grid (faint lines inside, a clear border around).
 //           Waiting for everyone: a client on its after-action screen tells the host (UR_DebriefStats.SendHere, no
@@ -58,7 +59,9 @@ const PANEL_MARGIN = 20;        // from the screen's top right corner
 const LINE_HEIGHT = 32;         // a highlight's row: its title's box, then a gap
 const LABEL_WIDTH = 210;        // the highlights' titles, in boxes all this wide (the names aligned)
 const LABEL_GAP = 6;            // between a title's box and its name's
-const VALUE_ALPHA = 25;         // the names' boxes: white, light (the players' colours stay readable)
+const VALUE_ALPHA = 85;         // the names' boxes, in their players' colours: the name in white, the value in black
+const SOLDIER_NAME_COLOR = "FFFFFF";
+const FEAT_VALUE_COLOR = "000000";
 const LABEL_HEIGHT = 28;
 const LABEL_ALPHA = 75;
 const BOX_TITLE_HEIGHT = 42;    // each box's title
@@ -465,9 +468,10 @@ static function string Sized(string Html)
 }
 
 /// The highlights' rows: the feats, the funny ones, the titles earned (under their header), then the records beaten.
-/// Labels: a row's title in its box ("" for a header or a record: Values alone, across); Values: the soldier's name in
-/// its player's colour and the value; Helps: what the title measures (its tooltip, "" for none).
-static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array<string> Values, out array<string> Helps)
+/// Labels: a row's title in its box ("" for a header or a record: Values alone, across); Values: the soldier's name
+/// (white) and the value (black); Helps: what the title measures (its tooltip, "" for none); Slots: the player whose
+/// colour fills the name's box (INDEX_NONE: none).
+static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array<string> Values, out array<string> Helps, out array<int> Slots)
 {
 	local array<string> RecordLines;
 	local int Feat, Title, Row, Score, Idx;
@@ -476,13 +480,15 @@ static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array
 	Labels.Length = 0;
 	Values.Length = 0;
 	Helps.Length = 0;
+	Slots.Length = 0;
 	for (Feat = 0; Feat < NUM_FEATS; ++Feat)
 	{
 		Row = BestRow(Spike, Feat, Score);
 		if (Row == INDEX_NONE || Feat >= default.m_strFeats.Length || default.m_strFeats[Feat] == "")
 			continue;
 		Labels.AddItem(default.m_strFeats[Feat]);
-		Values.AddItem(Repl(Repl(default.m_strFeatValue, "%NAME", ColoredName(Spike, Row)), "%VALUE", FeatValueText(Feat, Score)));
+		Values.AddItem(Repl(Repl(default.m_strFeatValue, "%NAME", SoldierText(Spike, Row)), "%VALUE", "<font color='#" $ FEAT_VALUE_COLOR $ "'>" $ FeatValueText(Feat, Score) $ "</font>"));
+		Slots.AddItem(Spike.DebriefSlots[Row]);
 		Helps.AddItem(Feat < default.m_strFeatHelp.Length ? Repl(default.m_strFeatHelp[Feat], "%N", default.MinShotsForAccuracy) : "");
 	}
 	for (Title = 0; Title < NUM_TITLES && Title < default.m_strTitles.Length; ++Title)
@@ -496,10 +502,12 @@ static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array
 				Labels.AddItem("");
 				Values.AddItem(class'UIUtilities_Text'.static.GetColoredText(default.m_strTitlesHeader, eUIState_Header, FONT_SIZE));
 				Helps.AddItem("");
+				Slots.AddItem(INDEX_NONE);
 			}
 			bHeader = true;
 			Labels.AddItem(default.m_strTitles[Title]);
-			Values.AddItem(ColoredName(Spike, Row));
+			Values.AddItem(SoldierText(Spike, Row));
+			Slots.AddItem(Spike.DebriefSlots[Row]);
 			Helps.AddItem(Title < default.m_strTitleHelp.Length ? Repl(default.m_strTitleHelp[Title], "%N", TitleThreshold(Title)) : "");
 		}
 	}
@@ -509,18 +517,20 @@ static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array
 		Labels.AddItem("");
 		Values.AddItem(RecordLines[Idx]);
 		Helps.AddItem("");
+		Slots.AddItem(INDEX_NONE);
 	}
 	if (Labels.Length > MAX_LEFT_LINES)
 	{
 		Labels.Length = MAX_LEFT_LINES;
 		Values.Length = MAX_LEFT_LINES;
 		Helps.Length = MAX_LEFT_LINES;
+		Slots.Length = MAX_LEFT_LINES;
 	}
 }
 
-static function string ColoredName(UR_NetSpike Spike, int Row)
+static function string SoldierText(UR_NetSpike Spike, int Row)
 {
-	return class'UR_Players'.static.ColorForSlot(class'UR_Chat'.static.Sanitize(Spike.DebriefNames[Row]), Spike.DebriefSlots[Row]);
+	return "<font color='#" $ SOLDIER_NAME_COLOR $ "'>" $ class'UR_Chat'.static.Sanitize(Spike.DebriefNames[Row]) $ "</font>";
 }
 
 static function int TitleThreshold(int Title)
@@ -538,45 +548,45 @@ static function int TitleThreshold(int Title)
 
 function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 {
-	local UIPanel Panel;
+	local UIPanel Panel, TablePanel;
 	local UIText Text;
 	local array<string> Labels, Values, Helps;
-	local array<int> Players;
-	local int Idx, FeatsHeight, StatsWidth, StatsHeight, TotalWidth, Height;
+	local array<int> Players, Slots;
+	local int Idx, FeatsHeight, StatsWidth, StatsHeight;
 
-	LeftLines(Spike, Labels, Values, Helps);
+	LeftLines(Spike, Labels, Values, Helps, Slots);
 	Players = DebriefPlayers(Spike);
 	FeatsHeight = BOX_TITLE_HEIGHT + Labels.Length * LINE_HEIGHT + 2 * BOX_PADDING;
 	StatsWidth = TABLE_LABEL_WIDTH + Players.Length * TABLE_COLUMN_WIDTH + 2 * BOX_PADDING;
 	StatsHeight = BOX_TITLE_HEIGHT + TABLE_HEAD_HEIGHT + NUM_ROWS * TABLE_ROW_HEIGHT + 2 * BOX_PADDING;
-	TotalWidth = FEATS_WIDTH + BOX_GAP + StatsWidth;
-	Height = Max(FeatsHeight, StatsHeight) + LINE_HEIGHT + 16;
 
-	// the whole debrief in the screen's top right corner (the panel itself draws nothing: left mouse-enabled, for the feats' tooltips; every part but those lets the clicks through)
+	// the highlights at the top centre (the panel itself draws nothing: left mouse-enabled, for the titles' tooltips;
+	// every part but those lets the clicks through)
 	Panel = NewPart(Screen, Screen, class'UIPanel').InitPanel('UR_Debrief');
-	Panel.SetAnchor(class'UIUtilities'.const.ANCHOR_TOP_RIGHT);
-	Panel.SetPosition(-TotalWidth - PANEL_MARGIN, PANEL_MARGIN);
-
-	// the best of the mission, left
+	Panel.SetAnchor(class'UIUtilities'.const.ANCHOR_TOP_CENTER);
+	Panel.SetPosition(-FEATS_WIDTH / 2, PANEL_MARGIN);
 	NewBox(Screen, Panel, 'UR_DebriefFeatsBG', 0, 0, FEATS_WIDTH, FeatsHeight, BACKGROUND_ALPHA);
 	Text = NewText(Screen, Panel, 'UR_DebriefFeatsTitle', BOX_PADDING, BOX_PADDING, FEATS_WIDTH - 2 * BOX_PADDING);
 	Text.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(m_strFeatsTitle, eUIState_Header, SECTION_FONT_SIZE));
 	for (Idx = 0; Idx < Labels.Length; ++Idx)
-		DrawHighlight(Screen, Panel, Idx, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT, Labels[Idx], Values[Idx], Helps[Idx]);
-
-	// the statistics, right
-	DrawTable(Screen, Spike, Panel, Players, FEATS_WIDTH + BOX_GAP, 0, StatsWidth, StatsHeight);
-
-	// the host's line while the players are missing (ShowWaiting)
-	Text = NewText(Screen, Panel, 'UR_DebriefStatus', 0, Height - LINE_HEIGHT - 8, TotalWidth);
+		DrawHighlight(Screen, Panel, Idx, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT, Labels[Idx], Values[Idx], Helps[Idx], Slots[Idx]);
+	// the host's line while the players are missing (ShowWaiting), under the highlights
+	Text = NewText(Screen, Panel, 'UR_DebriefStatus', 0, FeatsHeight + 8, FEATS_WIDTH);
 	Text.SetHtmlText(class'UIUtilities_Text'.static.AlignCenter(class'UIUtilities_Text'.static.GetColoredText(m_strWaiting, eUIState_Warning, FONT_SIZE)));
 	Text.Hide();
+
+	// the statistics in the top right corner
+	TablePanel = NewPart(Screen, Screen, class'UIPanel').InitPanel('UR_DebriefTable');
+	TablePanel.SetAnchor(class'UIUtilities'.const.ANCHOR_TOP_RIGHT);
+	TablePanel.SetPosition(-StatsWidth - PANEL_MARGIN, PANEL_MARGIN);
+	TablePanel.DisableMouseHit();
+	DrawTable(Screen, Spike, TablePanel, Players, 0, 0, StatsWidth, StatsHeight);
 	class'UR_Log'.static.Add("Debrief: shown, " $ Labels.Length $ " line(s), " $ Players.Length $ " player(s)");
 }
 
 /// A highlight's row: its title in a darker box of fixed width (hovered: what it measures), the name beside it; a
 /// header or a record across the row.
-function DrawHighlight(UIScreen Screen, UIPanel Panel, int Idx, int Y, string Label, string Value, string Help)
+function DrawHighlight(UIScreen Screen, UIPanel Panel, int Idx, int Y, string Label, string Value, string Help, int Slot)
 {
 	local UIPanel LabelBox, ValueBox;
 	local UIText Text;
@@ -595,7 +605,7 @@ function DrawHighlight(UIScreen Screen, UIPanel Panel, int Idx, int Y, string La
 	Text = NewText(Screen, Panel, name("UR_DebriefLabel" $ Idx), BOX_PADDING + CELL_PADDING, Y + 1, LABEL_WIDTH - 2 * CELL_PADDING);
 	Text.SetHtmlText(Sized("<font color='#" $ class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR $ "'>" $ Label $ "</font>"));
 	ValueBox = NewPart(Screen, Panel, class'UIPanel').InitPanel(name("UR_DebriefValueBG" $ Idx), class'UIUtilities_Controls'.const.MC_GenericPixel);
-	ValueBox.SetColor(class'UIUtilities_Colors'.const.WHITE_HTML_COLOR);
+	ValueBox.SetColor(class'UR_Players'.static.SlotHtmlColor(Slot));
 	ValueBox.SetAlpha(VALUE_ALPHA);
 	ValueBox.SetPosition(BOX_PADDING + LABEL_WIDTH + LABEL_GAP, Y);
 	ValueBox.SetSize(FEATS_WIDTH - 2 * BOX_PADDING - LABEL_WIDTH - LABEL_GAP, LABEL_HEIGHT);
