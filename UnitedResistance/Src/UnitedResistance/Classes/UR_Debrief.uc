@@ -200,6 +200,10 @@ function Hold(UIAfterAction Screen, bool bHold)
 		{
 			bWaiting = false;
 			StopHandler();
+			// (AddContinueButton reuses the greyed button without enabling it: given back here)
+			NavHelp = `HQPRES.m_kAvengerHUD != none ? `HQPRES.m_kAvengerHUD.NavHelp : none;
+			if (NavHelp != none && NavHelp.ContinueButton != none && NavHelp.ContinueButton.IsDisabled)
+				NavHelp.ContinueButton.SetDisabled(false);
 			Screen.UpdateNavHelp(); // (its Continue again)
 			class'UR_Log'.static.Add("Debrief: every player saw it, the host may go on");
 		}
