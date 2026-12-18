@@ -125,6 +125,8 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - 🤝 **Assists**: XP is shared among the soldiers who took part in the kill that turn (half a kill, split between the helpers; the killer keeps the kill).
 - 💞 **Cross-player bonds**: soldiers of different players bond 20% faster. A soldier given to another player loses their bond progress with that player's soldiers.
 
+Optional tweaks are switched on or off by the host with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default. A tweak switched off stops giving, but what it already gave stays.
+
 ## 🐞 Found a bug?
 
 Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).

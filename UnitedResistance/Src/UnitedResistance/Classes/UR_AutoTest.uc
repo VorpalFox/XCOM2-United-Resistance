@@ -783,6 +783,7 @@ function HostTick()
 					"host: the box lists the players, each in its colour (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
 				Check(ShowsEveryPing(NumClients), "host: every client's latency measured and shown in the box (" $ class'UR_Latency'.static.ReportText() $ ")");
 				CheckRightsWindow();
+				CheckTweaksWindow();
 			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			class'UR_Log'.static.Add("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")");
@@ -5858,6 +5859,60 @@ function AvengerClientTick(XComPlayerController PC)
 		AvClientTime = Elapsed;
 		break;
 	}
+}
+
+/// Host, on the main menu in a session: the TWEAKS button opens the optional tweaks, every one on; a click switches
+/// Pair Programming off (kept, its GTS unlock out of the list, no hacking help), another back on.
+function CheckTweaksWindow()
+{
+	local UIButton Button;
+	local UR_UITweaks Window;
+	local int Tweak;
+	local bool bAllOn;
+
+	// (the tweaks a manual test left: the defaults tested)
+	if (class'UR_Settings'.default.DisabledTweaks != "")
+	{
+		Info("host: the tweaks switched off before ('" $ class'UR_Settings'.default.DisabledTweaks $ "') switched on again");
+		class'UR_Settings'.static.SetDisabledTweaks("");
+		class'UR_Tweaks'.static.ApplyAcademy();
+		class'UR_Tweaks'.static.SendTweaks();
+	}
+	Button = class'UR_ShellListener'.static.FindBoxButton('UR_TweaksButton');
+	if (!Check(Button != none, "host: the box has a TWEAKS button once hosting"))
+		return;
+	Button.OnClickedDelegate(Button);
+	Window = UR_UITweaks(`PRESBASE.ScreenStack.GetFirstInstanceOf(class'UR_UITweaks'));
+	if (!Check(Window != none, "host: TWEAKS opens the tweaks window"))
+		return;
+	bAllOn = true;
+	for (Tweak = 0; Tweak < class'UR_Tweaks'.const.NUM_TWEAKS; ++Tweak)
+		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
+	Check(bAllOn && HasAcademyUnlock(), "host: a line per tweak, every one on, Pair Programming in the GTS");
+	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING), false));
+	Button.OnClickedDelegate(Button);
+	Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "PairProgramming"
+		&& !HasAcademyUnlock() && Button.Text == Window.m_strOff,
+		"host: Pair Programming switched off: kept ('" $ class'UR_Settings'.default.DisabledTweaks $ "'), out of the GTS, shown '" $ Button.Text $ "'");
+	Button.OnClickedDelegate(Button);
+	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "" && HasAcademyUnlock(),
+		"host: Pair Programming switched on again, back in the GTS");
+	Window.CloseScreen();
+}
+
+/// Pair Programming in the GTS's list (every difficulty's template).
+static function bool HasAcademyUnlock()
+{
+	local array<X2DataTemplate> Templates;
+	local X2DataTemplate Template;
+
+	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
+	foreach Templates(Template)
+	{
+		if (X2FacilityTemplate(Template) == none || X2FacilityTemplate(Template).SoldierUnlockTemplates.Find(class'UR_HackAssist'.const.PAIR_PROGRAMMING) == INDEX_NONE)
+			return false;
+	}
+	return Templates.Length > 0;
 }
 
 /// Host, on the main menu in a session: the RIGHTS button opens the players' rights, a button per category, everything

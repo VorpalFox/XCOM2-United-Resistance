@@ -345,6 +345,7 @@ static function SendRoster()
 	}
 	SendToSlot(ALL_SLOTS, CMD_ROSTER, Params);
 	class'UR_Intents'.static.SendRights(); // (3.0: what the players may do on the Avenger)
+	class'UR_Tweaks'.static.SendTweaks(); // (the optional tweaks the host switched off)
 }
 
 /// Host: a connection closed: who is still there?
@@ -663,7 +664,7 @@ static function bool IsHostCommand(string Command)
 		|| Command == CMD_SESSION_CLOSED || Command == class'UR_NetSpike'.const.CMD_LOAD_STRATEGY || Command == class'UR_NetSpike'.const.CMD_SAVE_MAP
 		|| Command == class'UR_StrategyChanges'.const.CMD_STRATEGY_RESULT || Command == class'UR_PostMission'.const.CMD_POST_MISSION || Command == class'UR_PostMission'.const.CMD_GEOSCAPE_TIME || Command == class'UR_AlertSync'.const.CMD_ALERT || Command == class'UR_AlertSync'.const.CMD_ALERT_CLOSE || Command == class'UR_AlertSync'.const.CMD_MISSION_WINDOW || Command == class'UR_GeoscapeSync'.const.CMD_MOVERS || Command == class'UR_AlertSync'.const.CMD_HOST_SCREEN || Command == class'UR_NarrativeSync'.const.CMD_NARRATIVE || Command == class'UR_SquadReady'.const.CMD_READY_STATE || Command == class'UR_Achievements'.const.CMD_ACHIEVEMENT || Command == CMD_HOST_PLACE || Command == class'UR_SoldierBonds'.const.CMD_BOND_NOTICE || Command == class'UR_IntroSync'.const.CMD_INTRO || Command == class'UR_PlayerPlaces'.const.CMD_PLACES
 		|| Command == class'UR_HistorySender'.const.CMD_XFER_START || Command == class'UR_Latency'.const.CMD_LATENCY
-		|| Command == class'UR_Intents'.const.CMD_INTENT_RESULT || Command == class'UR_Intents'.const.CMD_INTENT_NOTICE || Command == class'UR_Intents'.const.CMD_INTENT_RIGHTS
+		|| Command == class'UR_Intents'.const.CMD_INTENT_RESULT || Command == class'UR_Intents'.const.CMD_INTENT_NOTICE || Command == class'UR_Intents'.const.CMD_INTENT_RIGHTS || Command == class'UR_Tweaks'.const.CMD_TWEAKS
 		|| Command == class'UR_Pings'.const.CMD_PING_SHOW || Command == class'UR_Chat'.const.CMD_CHAT_SHOW
 		|| Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER || Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END
 		|| Command == class'UR_CampaignRecords'.const.CMD_DEBRIEF_RECORD || Command == class'UR_CoopPoster'.const.CMD_POSTER;

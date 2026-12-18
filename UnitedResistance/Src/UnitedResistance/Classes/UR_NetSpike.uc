@@ -122,6 +122,7 @@ var float CohesionScanWait;           // host: seconds before the next look at t
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
 var string HostIntentRights;          // client: the host's rights per intent category (UR_Intents.ReceiveRights)
+var string HostDisabledTweaks;        // client: the host's tweaks switched off (UR_Tweaks.ReceiveTweaks)
 struct UR_HeldNotice                 // client: a notice whose change is not here yet (UR_Intents.ReceiveNotice)
 {
 	var int Slot, ObjectID, ReplacedID;
@@ -2522,6 +2523,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Intents'.const.CMD_INTENT_RIGHTS)
 	{
 		class'UR_Intents'.static.ReceiveRights(RawParams);
+	}
+	else if (Command == class'UR_Tweaks'.const.CMD_TWEAKS)
+	{
+		class'UR_Tweaks'.static.ReceiveTweaks(RawParams);
 	}
 	else if (Command == class'UR_HistorySender'.const.CMD_XFER_ACK)
 	{

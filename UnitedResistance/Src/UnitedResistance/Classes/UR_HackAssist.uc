@@ -39,7 +39,7 @@ static function GetHelpers(XComGameState_Unit Hacker, XComGameState_BaseObject T
 	local bool bHasTargetTile;
 
 	Assistants.Length = 0;
-	if (Hacker == none || default.HackAssistShare <= 0 || !HasPairProgramming())
+	if (Hacker == none || default.HackAssistShare <= 0 || !HasPairProgramming() || !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING))
 		return;
 	bHasTargetTile = GetTargetTile(Target, TargetTile);
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
@@ -90,7 +90,7 @@ static function OnHackDone(XComGameState NewGameState, XComGameState_Unit Hacker
 	local array<XComGameState_Unit> Assistants;
 	local XComGameState_Unit Helper;
 
-	if (Hacker == none || !Hacker.IsSoldier())
+	if (Hacker == none || !Hacker.IsSoldier() || !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING))
 		return;
 	GetHelpers(Hacker, Target, Assistants);
 	AddHacking(Hacker);

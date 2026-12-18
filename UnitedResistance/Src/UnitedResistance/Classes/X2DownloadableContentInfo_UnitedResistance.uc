@@ -54,21 +54,12 @@ static event OnPostTemplatesCreated()
 	AddAcademyUnlocks();
 }
 
-/// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template.
+/// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template: those of the tweaks
+/// switched on (UR_Tweaks.ApplyAcademy, again at each change).
 static function AddAcademyUnlocks()
 {
-	local array<X2DataTemplate> Templates;
-	local X2DataTemplate Template;
-	local X2FacilityTemplate Facility;
-
-	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
-	foreach Templates(Template)
-	{
-		Facility = X2FacilityTemplate(Template);
-		if (Facility != none && Facility.SoldierUnlockTemplates.Find('PairProgrammingUnlock') == INDEX_NONE)
-			Facility.SoldierUnlockTemplates.AddItem('PairProgrammingUnlock');
-	}
-	`log("GTS: Pair Programming added to " $ Templates.Length $ " template(s)",, 'UnitedResistance');
+	class'UR_Tweaks'.static.ApplyAcademy();
+	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)"),, 'UnitedResistance');
 }
 
 /// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).

@@ -22,6 +22,8 @@ var config string ChatKey;             // the key that opens the chat's input (a
 var config bool bReportConsent;      // the player accepted what a bug report sends (UR_BugReport)
 var config string IntentRights;        // host: what the players may do on its Avenger, category:right, comma separated
                                        // (UR_Intents.RightOf; the co-op box's RIGHTS window); a category absent: everything
+var config string DisabledTweaks;      // host (and solo): the optional tweaks switched off, their keys comma separated (UR_Tweaks;
+                                       // the co-op box's TWEAKS window); "": every tweak on
 var config string SharedGameRunning;   // "" or where a co-op game was going on (mission, avenger): set during it, cleared on a
                                        // normal way out; still set at launch = the game stopped in it (UR_BugReport)
 
@@ -96,6 +98,16 @@ static function SetIntentRights(string Rights)
 	Settings.IntentRights = Rights;
 	Settings.SaveConfig();
 	class'UR_Settings'.default.IntentRights = Rights;
+}
+
+static function SetDisabledTweaks(string Off)
+{
+	local UR_Settings Settings;
+
+	Settings = new class'UR_Settings';
+	Settings.DisabledTweaks = Off;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.DisabledTweaks = Off;
 }
 
 static function SetReportConsent(bool bConsent)
