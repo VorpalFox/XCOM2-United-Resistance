@@ -32,13 +32,13 @@ static function bool HasPairProgramming()
 
 /// The Specialists who help this hack (none before Pair Programming): XCOM, alive, on the map, next to the hacker or
 /// the target. The hacker is never its own helper; a Specialist next to both counts once.
-static function GetHelpers(XComGameState_Unit Hacker, XComGameState_BaseObject Target, out array<XComGameState_Unit> Helpers)
+static function GetHelpers(XComGameState_Unit Hacker, XComGameState_BaseObject Target, out array<XComGameState_Unit> Assistants)
 {
 	local XComGameState_Unit Unit;
 	local TTile TargetTile;
 	local bool bHasTargetTile;
 
-	Helpers.Length = 0;
+	Assistants.Length = 0;
 	if (Hacker == none || default.HackAssistShare <= 0 || !HasPairProgramming())
 		return;
 	bHasTargetTile = GetTargetTile(Target, TargetTile);
@@ -48,7 +48,7 @@ static function GetHelpers(XComGameState_Unit Hacker, XComGameState_BaseObject T
 			|| !Unit.IsAlive() || Unit.bRemovedFromPlay || Unit.IsIncapacitated())
 			continue;
 		if (class'UR_Pings'.static.IsNear(Unit.TileLocation, Hacker.TileLocation) || (bHasTargetTile && class'UR_Pings'.static.IsNear(Unit.TileLocation, TargetTile)))
-			Helpers.AddItem(Unit);
+			Assistants.AddItem(Unit);
 	}
 }
 
@@ -71,15 +71,15 @@ static function bool GetTargetTile(XComGameState_BaseObject Target, out TTile Ti
 /// The hacking added to this hack by the Specialists around (UR_UIHackingScreen.InitScreen), rounded.
 static function int AssistBonus(XComGameState_Unit Hacker, XComGameState_BaseObject Target)
 {
-	local array<XComGameState_Unit> Helpers;
+	local array<XComGameState_Unit> Assistants;
 	local XComGameState_Unit Helper;
 	local float Bonus;
 
-	GetHelpers(Hacker, Target, Helpers);
-	foreach Helpers(Helper)
+	GetHelpers(Hacker, Target, Assistants);
+	foreach Assistants(Helper)
 		Bonus += Helper.GetCurrentStat(eStat_Hacking) * default.HackAssistShare;
-	if (Helpers.Length > 0)
-		class'UR_Log'.static.Add("HackAssist: " $ Hacker.GetFullName() $ " helped by " $ Helpers.Length $ " Specialist(s): +" $ Round(Bonus) $ " hacking");
+	if (Assistants.Length > 0)
+		class'UR_Log'.static.Add("HackAssist: " $ Hacker.GetFullName() $ " helped by " $ Assistants.Length $ " Specialist(s): +" $ Round(Bonus) $ " hacking");
 	return Round(Bonus);
 }
 
@@ -87,17 +87,17 @@ static function int AssistBonus(XComGameState_Unit Hacker, XComGameState_BaseObj
 /// the hack. Before the rule's own changes: the helpers are those of the screen (nobody moved since).
 static function OnHackDone(XComGameState NewGameState, XComGameState_Unit Hacker, XComGameState_BaseObject Target)
 {
-	local array<XComGameState_Unit> Helpers;
+	local array<XComGameState_Unit> Assistants;
 	local XComGameState_Unit Helper;
 
 	if (Hacker == none || !Hacker.IsSoldier())
 		return;
-	GetHelpers(Hacker, Target, Helpers);
+	GetHelpers(Hacker, Target, Assistants);
 	AddHacking(Hacker);
-	foreach Helpers(Helper)
+	foreach Assistants(Helper)
 		AddHacking(XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Helper.ObjectID)));
 	class'UR_Log'.static.Add("HackAssist: " $ Hacker.GetFullName() $ " +" $ HACK_PROGRESS $ " hacking after the hack"
-		$ (Helpers.Length > 0 ? ", and " $ Helpers.Length $ " helping Specialist(s)" : ""));
+		$ (Assistants.Length > 0 ? ", and " $ Assistants.Length $ " helping Specialist(s)" : ""));
 }
 
 /// +HACK_PROGRESS hacking for good (the base stat, kept after the mission), and for the rest of this mission.
