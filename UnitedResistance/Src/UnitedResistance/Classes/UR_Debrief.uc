@@ -55,22 +55,25 @@ const ROW_HEALED = 5;
 const NUM_ROWS = 6;
 
 const PANEL_MARGIN = 20;        // from the screen's top right corner
-const LINE_HEIGHT = 24;
+const LINE_HEIGHT = 32;         // a highlight's row: its title's box, then a gap
+const LABEL_WIDTH = 250;        // the highlights' titles, in boxes all this wide (the names aligned)
+const LABEL_HEIGHT = 28;
+const LABEL_ALPHA = 75;
 const BOX_TITLE_HEIGHT = 36;    // each box's title
 const BOX_PADDING = 16;
 const BOX_GAP = 24;
 const FEATS_WIDTH = 720;
-const TABLE_LABEL_WIDTH = 220;
-const TABLE_COLUMN_WIDTH = 100;
+const TABLE_LABEL_WIDTH = 250;
+const TABLE_COLUMN_WIDTH = 110;
 const CELL_PADDING = 8;
-const TABLE_ROW_HEIGHT = 30;
-const TABLE_HEAD_HEIGHT = 54;   // the players' names: room for two lines
+const TABLE_ROW_HEIGHT = 32;
+const TABLE_HEAD_HEIGHT = 58;   // the players' names: room for two lines
 const CELL_TEXT_Y = 3;          // a cell's text under its row's top line
 const MAX_LEFT_LINES = 30;
 const BACKGROUND_ALPHA = 55;
 const GRID_INNER_ALPHA = 15;    // the table's lines inside: faint
 const GRID_BORDER_ALPHA = 80;   // and around it: clear
-const FONT_SIZE = 18;
+const FONT_SIZE = 20;
 const OTHER_VALUE_COLOR = "BFBFBF";
 
 var config float MinShowSeconds;   // 4: the host's Continue greyed this long once every player is there
@@ -83,14 +86,13 @@ var config int AngelHealed;
 var config int MarathonTiles;
 
 var localized string m_strWaiting;
-var localized string m_strFeatLine;            // %FEAT: %NAME (%VALUE)
+var localized string m_strFeatValue;           // beside a feat's title: %NAME (%VALUE)
 var localized array<string> m_strFeats;        // by FEAT_...: a short title
 var localized array<string> m_strFeatHelp;     // by FEAT_...: what it measures (tooltip; %N the shots of the accuracy)
 var localized array<string> m_strTitleHelp;    // by TITLE_...: what earns it (tooltip; %N the threshold)
 var localized string m_strFeatsTitle;          // the boxes' titles
 var localized string m_strStatsTitle;
 var localized string m_strTitlesHeader;
-var localized string m_strTitleLine;           // %TITLE: %NAME
 var localized array<string> m_strTitles;       // by TITLE_...
 var localized array<string> m_strRows;         // by ROW_...
 var localized string m_strHP;                  // the survivor's value: %N HP
@@ -458,24 +460,25 @@ static function string Sized(string Html)
 	return "<font size='" $ FONT_SIZE $ "'>" $ Html $ "</font>";
 }
 
-/// The feats' lines, the funny ones, the titles, then the records beaten: only the soldier's name in its player's colour;
-/// Helps, what each line measures (its tooltip, "" for none).
-static function array<string> LeftLines(UR_NetSpike Spike, out array<string> Helps)
+/// The highlights' rows: the feats, the funny ones, the titles earned (under their header), then the records beaten.
+/// Labels: a row's title in its box ("" for a header or a record: Values alone, across); Values: the soldier's name in
+/// its player's colour and the value; Helps: what the title measures (its tooltip, "" for none).
+static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array<string> Values, out array<string> Helps)
 {
-	local array<string> Lines, RecordLines;
-	local string Line;
+	local array<string> RecordLines;
 	local int Feat, Title, Row, Score, Idx;
 	local bool bHeader;
 
+	Labels.Length = 0;
+	Values.Length = 0;
 	Helps.Length = 0;
 	for (Feat = 0; Feat < NUM_FEATS; ++Feat)
 	{
 		Row = BestRow(Spike, Feat, Score);
 		if (Row == INDEX_NONE || Feat >= default.m_strFeats.Length || default.m_strFeats[Feat] == "")
 			continue;
-		Line = Repl(Repl(Repl(default.m_strFeatLine, "%FEAT", default.m_strFeats[Feat]), "%NAME", ColoredName(Spike, Row)),
-			"%VALUE", FeatValueText(Feat, Score));
-		Lines.AddItem(Line);
+		Labels.AddItem(default.m_strFeats[Feat]);
+		Values.AddItem(Repl(Repl(default.m_strFeatValue, "%NAME", ColoredName(Spike, Row)), "%VALUE", FeatValueText(Feat, Score)));
 		Helps.AddItem(Feat < default.m_strFeatHelp.Length ? Repl(default.m_strFeatHelp[Feat], "%N", default.MinShotsForAccuracy) : "");
 	}
 	for (Title = 0; Title < NUM_TITLES && Title < default.m_strTitles.Length; ++Title)
@@ -486,27 +489,29 @@ static function array<string> LeftLines(UR_NetSpike Spike, out array<string> Hel
 				continue;
 			if (!bHeader)
 			{
-				Lines.AddItem(default.m_strTitlesHeader);
+				Labels.AddItem("");
+				Values.AddItem(class'UIUtilities_Text'.static.GetColoredText(default.m_strTitlesHeader, eUIState_Header, FONT_SIZE));
 				Helps.AddItem("");
 			}
 			bHeader = true;
-			Line = Repl(Repl(default.m_strTitleLine, "%TITLE", default.m_strTitles[Title]), "%NAME", ColoredName(Spike, Row));
-			Lines.AddItem(Line);
+			Labels.AddItem(default.m_strTitles[Title]);
+			Values.AddItem(ColoredName(Spike, Row));
 			Helps.AddItem(Title < default.m_strTitleHelp.Length ? Repl(default.m_strTitleHelp[Title], "%N", TitleThreshold(Title)) : "");
 		}
 	}
 	RecordLines = class'UR_CampaignRecords'.static.FlagLines(Spike);
 	for (Idx = 0; Idx < RecordLines.Length; ++Idx)
 	{
-		Lines.AddItem(RecordLines[Idx]);
+		Labels.AddItem("");
+		Values.AddItem(RecordLines[Idx]);
 		Helps.AddItem("");
 	}
-	if (Lines.Length > MAX_LEFT_LINES)
+	if (Labels.Length > MAX_LEFT_LINES)
 	{
-		Lines.Length = MAX_LEFT_LINES;
+		Labels.Length = MAX_LEFT_LINES;
+		Values.Length = MAX_LEFT_LINES;
 		Helps.Length = MAX_LEFT_LINES;
 	}
-	return Lines;
 }
 
 static function string ColoredName(UR_NetSpike Spike, int Row)
@@ -531,13 +536,13 @@ function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 {
 	local UIPanel Panel;
 	local UIText Text;
-	local array<string> Lines, Helps;
+	local array<string> Labels, Values, Helps;
 	local array<int> Players;
 	local int Idx, FeatsHeight, StatsWidth, StatsHeight, TotalWidth, Height;
 
-	Lines = LeftLines(Spike, Helps);
+	LeftLines(Spike, Labels, Values, Helps);
 	Players = DebriefPlayers(Spike);
-	FeatsHeight = BOX_TITLE_HEIGHT + Lines.Length * LINE_HEIGHT + 2 * BOX_PADDING;
+	FeatsHeight = BOX_TITLE_HEIGHT + Labels.Length * LINE_HEIGHT + 2 * BOX_PADDING;
 	StatsWidth = TABLE_LABEL_WIDTH + Players.Length * TABLE_COLUMN_WIDTH + 2 * BOX_PADDING;
 	StatsHeight = BOX_TITLE_HEIGHT + TABLE_HEAD_HEIGHT + NUM_ROWS * TABLE_ROW_HEIGHT + 2 * BOX_PADDING;
 	TotalWidth = FEATS_WIDTH + BOX_GAP + StatsWidth;
@@ -552,14 +557,8 @@ function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 	NewBox(Screen, Panel, 'UR_DebriefFeatsBG', 0, 0, FEATS_WIDTH, FeatsHeight, BACKGROUND_ALPHA);
 	Text = NewText(Screen, Panel, 'UR_DebriefFeatsTitle', BOX_PADDING, BOX_PADDING, FEATS_WIDTH - 2 * BOX_PADDING);
 	Text.SetHtmlText(class'UIUtilities_Text'.static.GetColoredText(m_strFeatsTitle, eUIState_Header, 22));
-	for (Idx = 0; Idx < Lines.Length; ++Idx)
-	{
-		Text = NewText(Screen, Panel, name("UR_DebriefLine" $ Idx), BOX_PADDING, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT,
-			FEATS_WIDTH - 2 * BOX_PADDING);
-		Text.SetHtmlText(Sized("<font color='#" $ class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR $ "'>" $ Lines[Idx] $ "</font>"));
-		if (Helps[Idx] != "")
-			AddHelp(Screen, Panel, Idx, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT, Helps[Idx]);
-	}
+	for (Idx = 0; Idx < Labels.Length; ++Idx)
+		DrawHighlight(Screen, Panel, Idx, BOX_PADDING + BOX_TITLE_HEIGHT + Idx * LINE_HEIGHT, Labels[Idx], Values[Idx], Helps[Idx]);
 
 	// the statistics, right
 	DrawTable(Screen, Spike, Panel, Players, FEATS_WIDTH + BOX_GAP, 0, StatsWidth, StatsHeight);
@@ -568,20 +567,39 @@ function Draw(UIAfterAction Screen, UR_NetSpike Spike)
 	Text = NewText(Screen, Panel, 'UR_DebriefStatus', 0, Height - LINE_HEIGHT - 8, TotalWidth);
 	Text.SetHtmlText(class'UIUtilities_Text'.static.AlignCenter(class'UIUtilities_Text'.static.GetColoredText(m_strWaiting, eUIState_Warning, FONT_SIZE)));
 	Text.Hide();
-	class'UR_Log'.static.Add("Debrief: shown, " $ Lines.Length $ " line(s), " $ Players.Length $ " player(s)");
+	class'UR_Log'.static.Add("Debrief: shown, " $ Labels.Length $ " line(s), " $ Players.Length $ " player(s)");
 }
 
-/// A feat's line hovered: what it measures. An invisible strip under it takes the mouse (the texts let it through).
-function AddHelp(UIScreen Screen, UIPanel Panel, int Idx, int Y, string Help)
+/// A highlight's row: its title in a darker box of fixed width (hovered: what it measures), the name beside it; a
+/// header or a record across the row.
+function DrawHighlight(UIScreen Screen, UIPanel Panel, int Idx, int Y, string Label, string Value, string Help)
 {
-	local UIPanel Strip;
+	local UIPanel LabelBox;
+	local UIText Text;
 
-	Strip = NewPart(Screen, Panel, class'UIPanel').InitPanel(name("UR_DebriefHelp" $ Idx), class'UIUtilities_Controls'.const.MC_GenericPixel);
-	Strip.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
-	Strip.SetAlpha(2); // (2%: SetAlpha reads 1 as 100%)
-	Strip.SetPosition(BOX_PADDING, Y);
-	Strip.SetSize(FEATS_WIDTH - 2 * BOX_PADDING, LINE_HEIGHT);
-	Strip.SetTooltipText(Help);
+	if (Label == "")
+	{
+		Text = NewText(Screen, Panel, name("UR_DebriefLine" $ Idx), BOX_PADDING, Y + 2, FEATS_WIDTH - 2 * BOX_PADDING);
+		Text.SetHtmlText(Sized(Value));
+		return;
+	}
+	LabelBox = NewPart(Screen, Panel, class'UIPanel').InitPanel(name("UR_DebriefLabelBG" $ Idx), class'UIUtilities_Controls'.const.MC_GenericPixel);
+	LabelBox.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
+	LabelBox.SetAlpha(LABEL_ALPHA);
+	LabelBox.SetPosition(BOX_PADDING, Y);
+	LabelBox.SetSize(LABEL_WIDTH, LABEL_HEIGHT);
+	Text = NewText(Screen, Panel, name("UR_DebriefLabel" $ Idx), BOX_PADDING + CELL_PADDING, Y + 1, LABEL_WIDTH - 2 * CELL_PADDING);
+	Text.SetHtmlText(Sized("<font color='#" $ class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR $ "'>" $ Label $ "</font>"));
+	Text = NewText(Screen, Panel, name("UR_DebriefLine" $ Idx), BOX_PADDING + LABEL_WIDTH + 12, Y + 1, FEATS_WIDTH - 2 * BOX_PADDING - LABEL_WIDTH - 12);
+	Text.SetHtmlText(Sized(Value));
+	// the title's box takes the mouse (the texts let it through): its tooltip
+	if (Help == "")
+	{
+		LabelBox.DisableMouseHit();
+		return;
+	}
+	LabelBox.ProcessMouseEvents();
+	LabelBox.SetTooltipText(Help);
 }
 
 /// The table: a column per player, the best of each line in its player's colour, in a grid.
