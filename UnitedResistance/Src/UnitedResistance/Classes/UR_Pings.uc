@@ -201,9 +201,42 @@ static function Show(int Slot, int UnitID, vector Location)
 	Messenger.Message(Text, Location, UnitRef, ColorOf(Slot), class'UIWorldMessageMgr'.const.FXS_MSG_BEHAVIOR_STEADY,
 		MARKER_ID $ Slot, eTeam_None, false, , DISPLAY_TIME);
 	ArmExpiry(Messenger, Slot);
+	NotePingedUnit(Slot, UnitRef.ObjectID);
 	`SOUNDMGR.PlaySoundEvent(PING_SOUND);
 	class'UR_Log'.static.Add("Pings: " $ class'UR_Players'.static.SlotName(Slot) $ " pinged " $ (UnitRef.ObjectID > 0 ? "unit " $ UnitID : "a tile")
 		$ " (" $ int(Location.X) $ "," $ int(Location.Y) $ "," $ int(Location.Z) $ ")");
+}
+
+/// The unit under each player's marker (#126).
+static function NotePingedUnit(int Slot, int UnitID)
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none)
+		return;
+	while (Spike.PingedUnits.Length <= Slot)
+		Spike.PingedUnits.AddItem(0);
+	Spike.PingedUnits[Slot] = UnitID;
+}
+
+/// #126: the unit is under the shown marker of a player other than this one.
+static function bool IsPingedByOther(int UnitID, int Slot)
+{
+	local UR_NetSpike Spike;
+	local float Now;
+	local int Other;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || UnitID <= 0)
+		return false;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	for (Other = 0; Other < Spike.PingedUnits.Length && Other < Spike.PingMarkerEnds.Length; Other++)
+	{
+		if (Other != Slot && Spike.PingedUnits[Other] == UnitID && Spike.PingMarkerEnds[Other] > Now)
+			return true;
+	}
+	return false;
 }
 
 /// The marker goes away after DISPLAY_TIME (ExpireMarkers), a new ping of the same player postponing it.

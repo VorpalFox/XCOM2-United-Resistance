@@ -257,6 +257,7 @@ var int ExtraConnectionsLogged;       // host: connections beyond the players, l
 var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)
 var array<float> PlayerPingSent;      // host: RealTimeSeconds of each slot's last ping sent to everybody (UR_Pings)
 var array<float> PingMarkerEnds;      // RealTimeSeconds when each slot's ping marker goes away (0: none shown; UR_Pings)
+var array<int> PingedUnits;           // the unit each slot's ping marker is on (0: a tile; UR_Pings)
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)

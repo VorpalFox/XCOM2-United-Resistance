@@ -5,11 +5,15 @@
 //           shooter's eFlankingCritChance stat, not the fixed MP_FLANKING_CRIT_BONUS.
 //           Only the flanking crit modifier is changed: GetHitChance remembers the shooter, and
 //           AddModifier swaps the value of that one modifier.
+//           #126 (FinalizeHitChance).
 //---------------------------------------------------------------------------------------
 
 class UR_AbilityToHitCalc_StandardAim extends X2AbilityToHitCalc_StandardAim;
 
+const PING_AIM = 2; // #126
+
 var private XComGameState_Unit CoopShooter; // set only during GetHitChance, in a co-op session
+var private int PingAim;                     // the same, #126
 
 /// Copy of a base game object (see X2DownloadableContentInfo_UnitedResistance.PatchStandardAimTemplates):
 /// every per-instance field of X2AbilityToHitCalc and X2AbilityToHitCalc_StandardAim. The config
@@ -40,11 +44,23 @@ protected function int GetHitChance(XComGameState_Ability kAbility, AvailableTar
 	local int Result;
 
 	CoopShooter = none;
+	PingAim = 0;
 	if (class'UR_Session'.static.IsCoopSessionActive() && kAbility != none)
 		CoopShooter = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(kAbility.OwnerStateObject.ObjectID));
+	if (CoopShooter != none && class'UR_Pings'.static.IsPingedByOther(kTarget.PrimaryTarget.ObjectID, class'UR_Ownership'.static.GetOwner(CoopShooter.ObjectID)))
+		PingAim = PING_AIM;
 	Result = super.GetHitChance(kAbility, kTarget, m_ShotBreakdown, bDebugLog);
 	CoopShooter = none;
+	PingAim = 0;
 	return Result;
+}
+
+/// #126: straight into the result, no line of its own.
+protected function FinalizeHitChance(out ShotBreakdown m_ShotBreakdown, bool bDebugLog = false)
+{
+	if (PingAim != 0)
+		m_ShotBreakdown.ResultTable[eHit_Success] += PingAim;
+	super.FinalizeHitChance(m_ShotBreakdown, bDebugLog);
 }
 
 protected function AddModifier(const int ModValue, const string ModReason, out ShotBreakdown m_ShotBreakdown, EAbilityHitResult ModType = eHit_Success, bool bDebugLog = false)
