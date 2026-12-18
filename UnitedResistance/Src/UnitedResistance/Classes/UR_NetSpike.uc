@@ -279,6 +279,11 @@ var array<int> DebriefRecordKeys;     // ...the record (REC_...)
 var array<int> DebriefRecordValues;   // ...its new value
 var array<string> RecordMetrics;      // host: the records' values to write in the campaign (UR_CampaignRecords.WritePending)
 var array<int> RecordValues;
+var array<int> PosterUnitIDs;         // #125: the co-op poster's soldiers (UR_CoopPoster), the host's choice
+var int PosterMissionID;              // the mission it is for (an old choice is never used)
+var name PosterFormation;
+var string PosterTitle, PosterNames;  // its text: the mission's name, the players' names
+var array<int> PosterDoneSlots;       // host: the players whose poster is taken
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -2356,6 +2361,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER)
 	{
 		class'UR_DebriefStats'.static.OnSoldier(RawParams);
+	}
+	else if (Command == class'UR_CoopPoster'.const.CMD_POSTER)
+	{
+		class'UR_CoopPoster'.static.OnPoster(RawParams);
+	}
+	else if (Command == class'UR_CoopPoster'.const.CMD_POSTER_DONE)
+	{
+		class'UR_CoopPoster'.static.OnDone(SenderSlot);
 	}
 	else if (Command == class'UR_CampaignRecords'.const.CMD_DEBRIEF_RECORD)
 	{
