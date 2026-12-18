@@ -134,6 +134,7 @@ static function array<int> BestRows(UR_NetSpike Spike, int Slot)
 	local XComGameState_Unit Unit;
 	local int Row, Idx;
 
+	Rows.Length = 0;
 	for (Row = 0; Row < Spike.DebriefIDs.Length; ++Row)
 	{
 		if (Spike.DebriefSlots[Row] != Slot)
@@ -293,6 +294,7 @@ function OnPhotoTaken()
 		AutoGen.Destroy(); // (as the game's summary does)
 	AutoGen = none;
 	class'UR_Log'.static.Add("Poster: the co-op poster is in the gallery");
+	Params.Length = 0;
 	if (!class'UR_Session'.static.IsCoopHostActive()) // (a player: the host waits for it)
 		class'UR_Players'.static.SendToHost(CMD_POSTER_DONE, Params);
 }
