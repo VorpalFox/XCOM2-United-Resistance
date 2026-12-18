@@ -76,6 +76,7 @@ const GRENADE_ABILITIES = "ThrowGrenade,LaunchGrenade";
 const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hack_Scan,IntrusionProtocol,IntrusionProtocol_Chest,IntrusionProtocol_Workstation,IntrusionProtocol_ObjectiveChest,IntrusionProtocol_Scan,HaywireProtocol";
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
+const TEST_CHAT = "autotest chat from player "; // -CampaignEnd: each client's message on the after-action screen (#99)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
 const AV_CLIENT_DONE = 99;
 const MC_TEST_HP = 200;    // -MindControl: the controlled soldier's health (HostMindControlTick)
@@ -252,6 +253,7 @@ var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection
 var int PreviewRetries;    // client, step 2
 var int NewTurnPreviewRetries; // client, step 14
 var int HackAbilityID, NumHacks; // client, steps 50-57 (hacking)
+var float HackBaseBefore;        // the hacker's base hacking before the hack (#111: +1 after it)
 var name HackAbilityName;
 var bool bSawPlayer2Leave; // client of slot 2+: player 2 seen away or loading again
 var float ReconnectStart;
@@ -2556,6 +2558,7 @@ function RunScenario()
 		if (WaitTime < 2)
 			break;
 		Info("before hacking: input=" $ PC.GetInputState() $ ", HUD raised=" $ TacticalHUD.m_isMenuRaised);
+		HackBaseBefore = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking);
 		ResultsAtStart = Spike.NumActionResults;
 		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
 		GotoStep(53);
@@ -2636,6 +2639,8 @@ function RunScenario()
 		Check(class'UR_UIHackingScreen'.static.FindOpenScreen() == none, "hack: the hacking screen is closed");
 		Check(PC.GetInputState() == 'ActiveUnit_Moving', "hack: input back to ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
 		Check(Spike.PendingClientHackUnitID == 0, "hack: no pending hack left on the client");
+		Check(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking) == HackBaseBefore + class'UR_HackAssist'.const.HACK_PROGRESS,
+			"hack: the hacker learned from it (hacking " $ int(HackBaseBefore) $ " -> " $ int(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking)) $ ", #111)");
 		class'UR_Ownership'.static.LogTable("client, after hack " $ NumHacks);
 		GotoStep(NumHacks < MAX_HACKS ? 50 : 9);
 		break;
@@ -2891,6 +2896,11 @@ function HostMissionEndTick()
 				AfterActionSince = Elapsed;
 			if (Elapsed - AfterActionSince > 60) // the clients load the Avenger, then open the screen
 			{
+				CheckDebrief();
+				Check(GetSpike().DebriefArrived.Length >= NumClients, "debrief: every player told the host it is on its after-action screen ("
+					$ GetSpike().DebriefArrived.Length $ "/" $ NumClients $ ")");
+				Check(!ContinueGreyed(), "debrief: the host's Continue given back once every player saw the debrief");
+				Check(CountTestChats() >= NumClients, "chat: every player's message on the Avenger reached the host (" $ CountTestChats() $ "/" $ NumClients $ ")");
 				Info("mission end: the host validates the after-action screen");
 				AfterActionScreen().OnContinue();
 				AfterActionSince = 0;
@@ -9029,6 +9039,8 @@ function ClientMissionEndTick()
 		if (Elapsed - AfterActionSeenTime < 12)
 			return; // the squad's line-up first, then the screen's buttons
 		Pass("mission end: the host's after-action screen is shown here too");
+		CheckDebrief();
+		SendTestChat();
 		Check(ContinueGreyed(), "mission end: its Continue button is greyed here");
 		AfterActionScreen().OnContinue();
 		Check(AfterActionScreen() != none, "mission end: its Continue is the host's (the screen stays)");
@@ -9047,6 +9059,7 @@ function ClientMissionEndTick()
 			return;
 		}
 		Pass("mission end: the after-action screen closed with the host's");
+		Check(CountTestChats() >= 1, "chat: our message came back from the host (" $ CountTestChats() $ " test message(s) shown)");
 		MEStep = 10;
 		NextPhase();
 		return;
@@ -9179,6 +9192,45 @@ static function UIAfterAction AfterActionScreen()
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	return (PC != none && PC.Pres != none) ? UIAfterAction(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAfterAction')) : none;
+}
+
+/// #95: the debrief's numbers here (counted on the host, received on a client), its panel on the after-action screen.
+function CheckDebrief()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	Check(Spike.bDebriefReady && Spike.DebriefIDs.Length > 0, "debrief: the mission's numbers are here (" $ Spike.DebriefIDs.Length $ " soldier(s))");
+	Check(AfterActionScreen() != none && AfterActionScreen().GetChildByName('UR_Debrief', false) != none, "debrief: shown on the after-action screen");
+}
+
+/// #99, client: a message typed in the chat, as the input's Enter does (UR_Chat.OnTyped).
+function SendTestChat()
+{
+	local UR_Chat Chat;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_Chat', Chat)
+	{
+		Chat.OnTyped(TEST_CHAT $ GetSpike().LocalSlot);
+		Info("chat: sent \"" $ TEST_CHAT $ GetSpike().LocalSlot $ "\"");
+		return;
+	}
+	Fail("chat: no chat actor on the Avenger (UR_ChatListener)");
+}
+
+/// #99: the test's chat messages shown here.
+static function int CountTestChats()
+{
+	local UR_NetSpike Spike;
+	local int Idx, Count;
+
+	Spike = GetSpike();
+	for (Idx = 0; Idx < Spike.ChatLines.Length; ++Idx)
+	{
+		if (InStr(Spike.ChatLines[Idx], TEST_CHAT) != INDEX_NONE)
+			++Count;
+	}
+	return Count;
 }
 
 function Abort(string Reason)
