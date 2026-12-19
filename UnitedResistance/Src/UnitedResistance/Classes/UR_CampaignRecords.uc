@@ -31,7 +31,6 @@ const NUM_RECORDS = 5;
 const METRIC_PREFIX = "UR_Rec_";
 const FEAT_METRIC_PREFIX = "UR_Feat_";
 const FEAT_BEST_PREFIX = "UR_FeatBest_";
-const SURVIVOR_OFFSET = 1000; // the survivor's score is minus its HP left: kept above 0 (0: no score)
 
 var localized array<string> m_strRecords;  // by REC_...
 var localized string m_strNewRecordsHeader;
@@ -91,7 +90,7 @@ static function bool GetFeatBest(int UnitID, int Feat, out int Score)
 	Stored = Analytics != none ? Round(Analytics.GetFloatValue(FeatBestMetricName(UnitID, Feat))) : 0;
 	if (Stored == 0)
 		return false;
-	Score = Stored - (Feat == class'UR_Debrief'.const.FEAT_SURVIVOR ? SURVIVOR_OFFSET : 0);
+	Score = Stored;
 	return true;
 }
 
@@ -182,7 +181,6 @@ static function PrepareRecords(UR_NetSpike Spike)
 		{
 			if (!class'UR_Debrief'.static.FeatScore(Spike, Feat, Row, Value) || (GetFeatBest(Spike.DebriefIDs[Row], Feat, Old) && Old >= Value))
 				continue;
-			Value += Feat == class'UR_Debrief'.const.FEAT_SURVIVOR ? SURVIVOR_OFFSET : 0;
 			if (Value > 0)
 				QueueWrite(Spike, FeatBestMetricName(Spike.DebriefIDs[Row], Feat), Value);
 		}

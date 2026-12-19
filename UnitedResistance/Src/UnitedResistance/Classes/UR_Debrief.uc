@@ -37,8 +37,7 @@ const FEAT_MISSES = 11;
 const FEAT_FRIENDLY = 12;
 const FEAT_TARGETED = 13;
 const FEAT_WORST_MISS = 14;
-const FEAT_SURVIVOR = 15;
-const NUM_FEATS = 16;
+const NUM_FEATS = 15;
 
 const ROW_KILLS = 0;
 const ROW_ACCURACY = 1;
@@ -87,7 +86,6 @@ var localized array<string> m_strFeatHelp;     // by FEAT_...: what it measures 
 var localized string m_strFeatsTitle;          // the boxes' titles
 var localized string m_strStatsTitle;
 var localized array<string> m_strRows;         // by ROW_...
-var localized string m_strHP;                  // the survivor's value: %N HP
 
 var float Elapsed;
 var float AllHereAt;
@@ -324,13 +322,6 @@ static function bool FeatScore(UR_NetSpike Spike, int Feat, int Row, out int Sco
 			return false;
 		Score = StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_TILES);
 		break;
-	case FEAT_SURVIVOR:
-		// alive, and half of the HP lost at least (playtest of 2026-12-18: not a survivor at full health)
-		if (StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_DEAD) != 0
-			|| StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_FINAL_HP) * 2 > StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_MAX_HP))
-			return false;
-		Score = -StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_FINAL_HP); // (the fewest HP wins)
-		return true;
 	default:
 		return false;
 	}
@@ -370,7 +361,6 @@ static function string FeatValueText(int Feat, int Score)
 	case FEAT_KILLS:      return KillsText(Score);
 	case FEAT_ACCURACY:
 	case FEAT_WORST_MISS: return Score $ "%";
-	case FEAT_SURVIVOR:   return Repl(default.m_strHP, "%N", string(-Score));
 	}
 	return string(Score);
 }
