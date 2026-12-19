@@ -12,6 +12,8 @@
 //           were lost, its replay waits for them forever while the host goes on).
 //           A synchronized client that gets no measure for SILENCE_DELAY joins again too: the host closed its
 //           connection (an overflow while it loaded the map, playtest 3.3) and the game did not tell this side.
+//           On the host's Avenger, AVENGER_SILENCE_DELAY: back to the main menu to join again (playtest of 2026-12-19:
+//           the connection died silently while a movie held both games, the client noticed only 8 minutes later).
 //---------------------------------------------------------------------------------------
 
 class UR_Latency extends Object;
@@ -22,6 +24,8 @@ const KEPT_SENDS = 16;     // the last measures' send times kept (a late answer 
 const UNKNOWN = -1;
 const STALL_DELAY = 20.0;  // seconds a synchronized client may stay behind the frames sent before it joins again
 const SILENCE_DELAY = 30.0; // seconds a synchronized client may go without a measure before it joins again
+const AVENGER_SILENCE_DELAY = 30.0; // the same on the host's Avenger (measures every INTERVAL there too)
+const OWN_FREEZE = 5.0;    // seconds between two of our frames: our own game was held (a movie), not the host silent
 
 const CMD_LATENCY = "UR_Latency";              // H -> C (all): int measure id, int count, then int ms per slot (UNKNOWN: none),
                                                //   int frames sent in the shared mission (0: none)
@@ -204,6 +208,33 @@ static function CheckHostSilence()
 	class'UR_Log'.static.Add("Latency: no measure from the host for " $ int(Now - Spike.LastMeasureTime) $ " s: connection lost, joining again");
 	Spike.LastMeasureTime = Now;
 	Spike.RejoinStalled();
+}
+
+/// Client on the host's Avenger, at each of its frames (UR_StrategyMarker): no measure from the host for
+/// AVENGER_SILENCE_DELAY? The connection is dead though the game did not say so: back to the main menu, join again
+/// (UR_NetSpike.OnHostSilentOnAvenger). The wait starts on the Avenger (its map's clock).
+static function CheckHostSilenceOnAvenger()
+{
+	local UR_NetSpike Spike;
+	local float Now;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || !Spike.bIsStrategyClient || class'UR_NetSpike'.static.GetRole() != "client")
+		return;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (Spike.bRejoinPending || Now < Spike.LastMeasureTime || Spike.LastMeasureTime <= 0
+		|| Now - Spike.LastSilenceCheckTime > OWN_FREEZE || Now < Spike.LastSilenceCheckTime)
+	{
+		Spike.LastSilenceCheckTime = Now;
+		Spike.LastMeasureTime = Now; // (a new map: its clock restarts)
+		return;
+	}
+	Spike.LastSilenceCheckTime = Now;
+	if (Now - Spike.LastMeasureTime < AVENGER_SILENCE_DELAY)
+		return;
+	class'UR_Log'.static.Add("Latency: no measure from the host on its Avenger for " $ int(Now - Spike.LastMeasureTime) $ " s: connection lost");
+	Spike.LastMeasureTime = Now;
+	Spike.OnHostSilentOnAvenger();
 }
 
 /// Client: in the shared mission, replay running (UR_NetSpike.StartClientReplay), mission not over.

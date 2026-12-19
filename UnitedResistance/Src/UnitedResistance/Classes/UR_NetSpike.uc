@@ -253,6 +253,7 @@ var int StallGoalFrames;              // client: frames the host had sent while 
 var float StallSince;                 // client: RealTimeSeconds since we are behind them
 var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
 var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
+var float LastSilenceCheckTime;       // client: RealTimeSeconds of the last Avenger silence check (UR_Latency.CheckHostSilenceOnAvenger)
 var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
 var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
 var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)
@@ -1281,6 +1282,19 @@ function UR_HostNotices GetHostNotices()
 	if (HostNotices == none)
 		HostNotices = new class'UR_HostNotices';
 	return HostNotices;
+}
+
+/// Client on the host's Avenger, silent host (UR_Latency.CheckHostSilenceOnAvenger): as when the connection closes
+/// there (OnConnectionClosed), back to the main menu to join again.
+function OnHostSilentOnAvenger()
+{
+	if (!bIsStrategyClient || bOwnLeave || bRejoinPending || UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) == none)
+		return;
+	bRejoinPending = true;
+	TransferKind = 1;
+	HostPlace = -1;
+	Say("Connection to the host lost on the Avenger: back to the main menu to join again");
+	UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(1.0, false, 'ReturnToMainMenu');
 }
 
 function HostStrategyTick(float DeltaTime)
