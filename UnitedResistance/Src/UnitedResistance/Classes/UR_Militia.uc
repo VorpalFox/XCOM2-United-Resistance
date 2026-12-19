@@ -8,7 +8,7 @@
 //           militia yet: a militia of the Volunteer Army's model for XCOM's weapons (M1, M2 after Magnetized
 //           Weapons, M3 after Plasma Rifle), with its actions for the turn, on the free tile nearest a point a few
 //           tiles from the other players' soldier closest to the arrival point, towards it (the arrival point's
-//           floor if none). The player controls it (ownership table sent at once). A banner on every machine
+//           floor if none), concealed if XCOM's squad concealment still holds (never spotted). The player controls it (ownership table sent at once). A banner on every machine
 //           ("Resistance reinforcements for <player>", the militia's name; the visualization of its game state).
 //           Mission-provided and not in the squad: no XP, no loot, it leaves with the Resistance after the mission.
 //           The unit carries unit value UR_MilitiaFor (the player's slot + 1): once per mission, the same on reload.
@@ -159,6 +159,9 @@ static function SpawnMilitia(int Slot)
 	Unit.ApplyInventoryLoadout(NewGameState);
 	`TACTICALRULES.InitializeUnitAbilities(NewGameState, Unit);
 	Unit.SetVisibilityLocationFromVector(Spot);
+	// concealed if the squad was never spotted this mission (the squad's concealment still on)
+	if (Player != none && Player.GetTeam() == eTeam_XCom && Player.bSquadIsConcealed)
+		Unit.SetIndividualConcealment(true, NewGameState);
 	Unit.SetUnitFloatValue(MILITIA_FOR, Slot + 1, eCleanup_BeginTactical);
 	// (the turn's actions were handed out already)
 	Unit.ActionPoints.Length = 0;
