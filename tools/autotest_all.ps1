@@ -44,19 +44,15 @@ foreach ($key in $Saves.Keys) { $saveNames[$key] = $Saves[$key] }
 # covers (-Area); Extra: only with -Only (its scenario is already played by player 2 of a bigger one).
 $scenarios = @(
     @{ Name = "Standard";      Args = @("-SaveFile", $saveNames.Skirmish);                         Games = 2; Areas = @("Tactical"); Extra = $true },
-    @{ Name = "Hacking";       Args = @("-SaveFile", $saveNames.Hacking);                          Games = 2; Areas = @("Tactical") },
-    @{ Name = "FourPlayers";   Args = @("-SaveFile", $saveNames.Skirmish, "-Clients", "3");        Games = 4; Areas = @("Tactical") },
-    @{ Name = "Latecomer";     Args = @("-SaveFile", $saveNames.Skirmish, "-Latecomer");           Games = 3; Areas = @("Tactical") },
-    @{ Name = "HostInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-HostInMission");       Games = 2; Areas = @("Tactical") },
-    @{ Name = "MissionEnd";    Args = @("-SaveFile", $saveNames.Skirmish, "-MissionEnd");          Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "Hacking";       Args = @("-SaveFile", $saveNames.Hacking, "-HostInMission");       Games = 2; Areas = @("Tactical") },
+    @{ Name = "FourPlayers";   Args = @("-SaveFile", $saveNames.Skirmish, "-Clients", "2", "-Latecomer"); Games = 4; Areas = @("Tactical") },
+    @{ Name = "MissionEnd";    Args = @("-SaveFile", $saveNames.Skirmish, "-MissionEnd", "-Clients", "2", "-TransferCancel"); Games = 3; Areas = @("Tactical", "Strategy") },
     @{ Name = "LoadInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-LoadInMission");       Games = 2; Areas = @("Tactical", "Strategy") },
-    @{ Name = "HostQuits";     Args = @("-SaveFile", $saveNames.Skirmish, "-HostQuits");           Games = 2; Areas = @("Tactical", "Strategy") },
-    @{ Name = "TransferCancel"; Args = @("-SaveFile", $saveNames.Skirmish, "-TransferCancel");     Games = 2; Areas = @("Tactical", "Strategy") },
     @{ Name = "CampaignEnd";   Args = @("-SaveFile", $saveNames.CampaignMission, "-CampaignEnd");  Games = 2; Areas = @("Tactical", "Strategy") },
     @{ Name = "CampaignEndFinal"; Args = @("-SaveFile", $saveNames.FinalMission, "-CampaignEnd");  Games = 2; Areas = @("Tactical", "Strategy") },
     @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2; Areas = @("Strategy"); Extra = $true },
     @{ Name = "AvengerThreePlayers"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-TimeoutMinutes", "20"); Games = 3; Areas = @("Strategy") },
-    @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff");         Games = 2; Areas = @("Tactical") },
+    @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff", "-HostQuits"); Games = 2; Areas = @("Tactical") },
     @{ Name = "MindControl";   Args = @("-SaveFile", $saveNames.Skirmish, "-MindControl");         Games = 2; Areas = @("Tactical") }
 )
 if ($Only.Count -gt 0) {

@@ -2,7 +2,10 @@
 //  FILE:    UR_CampaignRecords.uc
 //  PURPOSE: #95, part 2: each player's records over the whole campaign, from the mission debrief's numbers
 //           (UR_DebriefStats): the biggest single hit, the most kills by one soldier in a mission, the deadliest mission
-//           (the player's kills), the most damage in a mission; and counters: missions played, titles earned (each).
+//           (the player's kills), the most damage in a mission; and a counter: missions played. And each soldier's
+//           highlights: how many times it won each of UR_Debrief's feats ("UR_Feat_<unit id>_<feat>"), and its best score at
+//           each, won or not ("UR_FeatBest_<unit id>_<feat>"), on its career sheet (UR_UICareer) and the leaderboard
+//           (UR_UILeaderboard).
 //           Kept in the save by the host, in the game's own analytics (XComGameState_Analytics: a map of numbers, one
 //           metric per player and record, "UR_Rec_<player id>_<record>"), so that a save stays readable without the mod
 //           (a state object class of the mod would not be). The players read them in their copy of the host's history
@@ -23,13 +26,14 @@ const REC_MISSION_KILLS = 2;  // in hundredths
 const REC_MISSION_DEALT = 3;
 const NUM_BESTS = 4;          // the records above: the highest kept, a beaten one flagged
 const REC_MISSIONS = 4;       // counters from here: added up
-const REC_TITLES = 5;         // + UR_Debrief.TITLE_...
-const NUM_RECORDS = 10;       // REC_TITLES + UR_Debrief.NUM_TITLES
+const NUM_RECORDS = 5;
 
 const METRIC_PREFIX = "UR_Rec_";
+const FEAT_METRIC_PREFIX = "UR_Feat_";
+const FEAT_BEST_PREFIX = "UR_FeatBest_";
+const SURVIVOR_OFFSET = 1000; // the survivor's score is minus its HP left: kept above 0 (0: no score)
 
-var localized array<string> m_strRecords;  // by REC_... (the titles: m_strTitleRecord)
-var localized string m_strTitleRecord;     // "Title: %TITLE"
+var localized array<string> m_strRecords;  // by REC_...
 var localized string m_strNewRecordsHeader;
 var localized string m_strNewRecordLine;   // "%PLAYER, %RECORD: %VALUE"
 
@@ -58,6 +62,39 @@ static function int GetRecord(string PlayerId, int Record)
 	return Round(Analytics.GetFloatValue(MetricName(PlayerId, Record)));
 }
 
+static function string FeatMetricName(int UnitID, int Feat)
+{
+	return FEAT_METRIC_PREFIX $ UnitID $ "_" $ Feat;
+}
+
+/// How many times this soldier won this highlight in the campaign's co-op missions.
+static function int GetFeatCount(int UnitID, int Feat)
+{
+	local XComGameState_Analytics Analytics;
+
+	Analytics = GetAnalytics();
+	return Analytics != none ? Round(Analytics.GetFloatValue(FeatMetricName(UnitID, Feat))) : 0;
+}
+
+static function string FeatBestMetricName(int UnitID, int Feat)
+{
+	return FEAT_BEST_PREFIX $ UnitID $ "_" $ Feat;
+}
+
+/// This soldier's best score at this highlight in the campaign's co-op missions (UR_Debrief.FeatScore), false if none.
+static function bool GetFeatBest(int UnitID, int Feat, out int Score)
+{
+	local XComGameState_Analytics Analytics;
+	local int Stored;
+
+	Analytics = GetAnalytics();
+	Stored = Analytics != none ? Round(Analytics.GetFloatValue(FeatBestMetricName(UnitID, Feat))) : 0;
+	if (Stored == 0)
+		return false;
+	Score = Stored - (Feat == class'UR_Debrief'.const.FEAT_SURVIVOR ? SURVIVOR_OFFSET : 0);
+	return true;
+}
+
 static function string SlotPlayerId(UR_NetSpike Spike, int Slot)
 {
 	return (Slot >= 0 && Slot < Spike.PlayerIds.Length) ? Spike.PlayerIds[Slot] : "";
@@ -65,8 +102,6 @@ static function string SlotPlayerId(UR_NetSpike Spike, int Slot)
 
 static function string RecordLabel(int Record)
 {
-	if (Record >= REC_TITLES)
-		return Record - REC_TITLES < class'UR_Debrief'.default.m_strTitles.Length ? Repl(default.m_strTitleRecord, "%TITLE", class'UR_Debrief'.default.m_strTitles[Record - REC_TITLES]) : "";
 	return Record < default.m_strRecords.Length ? default.m_strRecords[Record] : "";
 }
 
@@ -98,9 +133,6 @@ static function int MissionValue(UR_NetSpike Spike, int Slot, int Record)
 		case REC_SOLDIER_KILLS: Value = Max(Value, class'UR_DebriefStats'.static.StatOf(Spike, Row, class'UR_DebriefStats'.const.STAT_KILLS)); break;
 		case REC_MISSION_KILLS: Value += class'UR_DebriefStats'.static.StatOf(Spike, Row, class'UR_DebriefStats'.const.STAT_KILLS); break;
 		case REC_MISSION_DEALT: Value += class'UR_DebriefStats'.static.StatOf(Spike, Row, class'UR_DebriefStats'.const.STAT_DEALT); break;
-		default:
-			if (class'UR_Debrief'.static.HasTitle(Spike, Record - REC_TITLES, Row))
-				++Value;
 		}
 	}
 	return Value;
@@ -111,7 +143,7 @@ static function int MissionValue(UR_NetSpike Spike, int Slot, int Record)
 static function PrepareRecords(UR_NetSpike Spike)
 {
 	local string PlayerId;
-	local int Slot, Record, Old, Value;
+	local int Slot, Record, Old, Value, Feat, Row, Score;
 
 	Spike.RecordMetrics.Length = 0;
 	Spike.RecordValues.Length = 0;
@@ -138,6 +170,21 @@ static function PrepareRecords(UR_NetSpike Spike)
 			QueueWrite(Spike, MetricName(PlayerId, Record), Value);
 			if (Old > 0)
 				FlagRecord(Spike, Slot, Record, Value);
+		}
+	}
+	// each highlight's winner: one more on its career sheet; every soldier's best scores
+	for (Feat = 0; Feat < class'UR_Debrief'.const.NUM_FEATS; ++Feat)
+	{
+		Row = class'UR_Debrief'.static.BestRow(Spike, Feat, Score);
+		if (Row != INDEX_NONE)
+			QueueWrite(Spike, FeatMetricName(Spike.DebriefIDs[Row], Feat), GetFeatCount(Spike.DebriefIDs[Row], Feat) + 1);
+		for (Row = 0; Row < Spike.DebriefIDs.Length; ++Row)
+		{
+			if (!class'UR_Debrief'.static.FeatScore(Spike, Feat, Row, Value) || (GetFeatBest(Spike.DebriefIDs[Row], Feat, Old) && Old >= Value))
+				continue;
+			Value += Feat == class'UR_Debrief'.const.FEAT_SURVIVOR ? SURVIVOR_OFFSET : 0;
+			if (Value > 0)
+				QueueWrite(Spike, FeatBestMetricName(Spike.DebriefIDs[Row], Feat), Value);
 		}
 	}
 	class'UR_Log'.static.Add("Records: " $ Spike.RecordMetrics.Length $ " value(s) to write, " $ Spike.DebriefRecordSlots.Length $ " record(s) beaten");

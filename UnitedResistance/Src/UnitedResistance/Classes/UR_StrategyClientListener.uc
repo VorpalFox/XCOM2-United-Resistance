@@ -133,7 +133,7 @@ function Poll()
 /// Screens left as they are: only for looking around (or closing).
 static function bool IsFreeScreen(UIScreen Screen)
 {
-	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none || UR_UIGiveSoldier(Screen) != none
+	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none || UR_UIGiveSoldier(Screen) != none || UR_UICareer(Screen) != none || UR_UILeaderboard(Screen) != none
 		|| (IsOverlayScreen(Screen) && UIStrategyPolicy(Screen) == none) // overlays: their own buttons only close them
 		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
 		|| UIPersonnel_Armory(Screen) != none
@@ -689,7 +689,8 @@ static function UIListItemString GiveEntry(UIArmory_MainMenu Screen)
 static function bool IsOurPanel(UIPanel Panel)
 {
 	return Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_ReadyButton'
-		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_ReadyBG' || Panel.MCName == 'UR_DismissButton';
+		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_ReadyBG' || Panel.MCName == 'UR_DismissButton'
+		|| Panel.MCName == 'UR_CareerButton';
 }
 
 function OnHostReadyClicked(UIButton Button)

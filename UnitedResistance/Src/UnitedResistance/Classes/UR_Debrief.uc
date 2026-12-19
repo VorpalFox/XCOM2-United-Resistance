@@ -6,7 +6,7 @@
 //           clicks go through them but on the feats' lines: the promotions stay at hand), from the host's numbers
 //           (UR_DebriefStats):
 //           - the best of the mission: one line per feat, a short title (Grim Reaper, Eagle Eye...; what it measures in
-//             its tooltip), then the funny ones (the tourist, most misses...), then the titles earned (fixed thresholds);
+//             its tooltip), then the funny ones (the tourist, most misses...); each winner's count kept (its career sheet);
 //             the soldier's name in a box of its player's colour (as Age of Empires III's skirmish recap: one colour
 //             all over, that player did great); the funny ones' titles are jokes, the best ones' serious;
 //           - the statistics: a column per player (kills, accuracy, damage dealt, taken, absorbed, healed), the best of
@@ -39,13 +39,6 @@ const FEAT_TARGETED = 13;
 const FEAT_WORST_MISS = 14;
 const FEAT_SURVIVOR = 15;
 const NUM_FEATS = 16;
-
-const TITLE_RAMBO = 0;
-const TITLE_STORMTROOPER = 1;
-const TITLE_UNTOUCHABLE = 2;
-const TITLE_ANGEL = 3;
-const TITLE_MARATHON = 4;
-const NUM_TITLES = 5;
 
 const ROW_KILLS = 0;
 const ROW_ACCURACY = 1;
@@ -86,21 +79,13 @@ const OTHER_VALUE_COLOR = "BFBFBF";
 var config float MinShowSeconds;   // 4: the host's Continue greyed this long once every player is there
 var config float MaxWaitSeconds;   // 120: the players waited for at most this long
 var config int MinShotsForAccuracy; // 3: the best accuracy needs this many shots
-var config int RamboKills;         // the titles' thresholds, per mission
-var config int StormtrooperMisses; // missed at 80% or more
-var config int UntouchableDodges;
-var config int AngelHealed;
-var config int MarathonTiles;
 
 var localized string m_strWaiting;
 var localized string m_strFeatValue;           // beside a feat's title: %NAME (%VALUE)
 var localized array<string> m_strFeats;        // by FEAT_...: a short title
 var localized array<string> m_strFeatHelp;     // by FEAT_...: what it measures (tooltip; %N the shots of the accuracy)
-var localized array<string> m_strTitleHelp;    // by TITLE_...: what earns it (tooltip; %N the threshold)
 var localized string m_strFeatsTitle;          // the boxes' titles
 var localized string m_strStatsTitle;
-var localized string m_strTitlesHeader;
-var localized array<string> m_strTitles;       // by TITLE_...
 var localized array<string> m_strRows;         // by ROW_...
 var localized string m_strHP;                  // the survivor's value: %N HP
 
@@ -390,20 +375,6 @@ static function string FeatValueText(int Feat, int Score)
 	return string(Score);
 }
 
-/// A soldier earned this title this mission.
-static function bool HasTitle(UR_NetSpike Spike, int Title, int Row)
-{
-	switch (Title)
-	{
-	case TITLE_RAMBO:        return default.RamboKills > 0 && StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_KILLS) >= default.RamboKills * 100;
-	case TITLE_STORMTROOPER: return default.StormtrooperMisses > 0 && StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_BAD_MISSES) >= default.StormtrooperMisses;
-	case TITLE_UNTOUCHABLE:  return default.UntouchableDodges > 0 && StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_DODGES) >= default.UntouchableDodges;
-	case TITLE_ANGEL:        return default.AngelHealed > 0 && StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_HEALED) >= default.AngelHealed;
-	case TITLE_MARATHON:     return default.MarathonTiles > 0 && StatValue(Spike, Row, class'UR_DebriefStats'.const.STAT_TILES) >= default.MarathonTiles;
-	}
-	return false;
-}
-
 /// The players of the soldiers, in slot order.
 static function array<int> DebriefPlayers(UR_NetSpike Spike)
 {
@@ -474,8 +445,7 @@ static function string Sized(string Html)
 static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array<string> Values, out array<string> Helps, out array<int> Slots)
 {
 	local array<string> RecordLines;
-	local int Feat, Title, Row, Score, Idx;
-	local bool bHeader;
+	local int Feat, Row, Score, Idx;
 
 	Labels.Length = 0;
 	Values.Length = 0;
@@ -490,26 +460,6 @@ static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array
 		Values.AddItem(Repl(Repl(default.m_strFeatValue, "%NAME", SoldierText(Spike, Row)), "%VALUE", "<font color='#" $ FEAT_VALUE_COLOR $ "'>" $ FeatValueText(Feat, Score) $ "</font>"));
 		Slots.AddItem(Spike.DebriefSlots[Row]);
 		Helps.AddItem(Feat < default.m_strFeatHelp.Length ? Repl(default.m_strFeatHelp[Feat], "%N", default.MinShotsForAccuracy) : "");
-	}
-	for (Title = 0; Title < NUM_TITLES && Title < default.m_strTitles.Length; ++Title)
-	{
-		for (Row = 0; Row < Spike.DebriefIDs.Length; ++Row)
-		{
-			if (!HasTitle(Spike, Title, Row))
-				continue;
-			if (!bHeader)
-			{
-				Labels.AddItem("");
-				Values.AddItem(class'UIUtilities_Text'.static.GetColoredText(default.m_strTitlesHeader, eUIState_Header, FONT_SIZE));
-				Helps.AddItem("");
-				Slots.AddItem(INDEX_NONE);
-			}
-			bHeader = true;
-			Labels.AddItem(default.m_strTitles[Title]);
-			Values.AddItem(SoldierText(Spike, Row));
-			Slots.AddItem(Spike.DebriefSlots[Row]);
-			Helps.AddItem(Title < default.m_strTitleHelp.Length ? Repl(default.m_strTitleHelp[Title], "%N", TitleThreshold(Title)) : "");
-		}
 	}
 	RecordLines = class'UR_CampaignRecords'.static.FlagLines(Spike);
 	for (Idx = 0; Idx < RecordLines.Length; ++Idx)
@@ -531,19 +481,6 @@ static function LeftLines(UR_NetSpike Spike, out array<string> Labels, out array
 static function string SoldierText(UR_NetSpike Spike, int Row)
 {
 	return "<font color='#" $ SOLDIER_NAME_COLOR $ "'>" $ class'UR_Chat'.static.Sanitize(Spike.DebriefNames[Row]) $ "</font>";
-}
-
-static function int TitleThreshold(int Title)
-{
-	switch (Title)
-	{
-	case TITLE_RAMBO: return default.RamboKills;
-	case TITLE_STORMTROOPER: return default.StormtrooperMisses;
-	case TITLE_UNTOUCHABLE: return default.UntouchableDodges;
-	case TITLE_ANGEL: return default.AngelHealed;
-	case TITLE_MARATHON: return default.MarathonTiles;
-	}
-	return 0;
 }
 
 function Draw(UIAfterAction Screen, UR_NetSpike Spike)
