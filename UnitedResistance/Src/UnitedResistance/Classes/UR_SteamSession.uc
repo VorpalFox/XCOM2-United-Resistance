@@ -39,7 +39,9 @@ var bool bJoiningSession; // client: JoinOnlineGame running
 var bool bLobbyRejoined;  // client: the host's lobby left and joined again once (see RejoinLobby)
 var bool bListeningInvites; // the accepted Steam invites come to us (ListenInvites)
 var string InviteHost;    // client: the account whose invite was accepted ("" none)
-var bool bServerAnnounced; // host: its game server put in its lobby this hosting
+var bool bServerAnnounced; // host: its game server's sources read (AnnounceServer) this hosting
+var bool bServerInLobby;   // host: its game server put in its lobby this hosting
+var string ClipboardAtHost; // host: the clipboard as hosting started (an id already there is an old one)
 var bool bSessionStarted;  // host: its online session started (StartOnlineGame) this hosting
 var bool bInviteLobbyWait; // client: an accepted invite's lobby awaited (OnInviteLobbyJoined)
 
@@ -53,7 +55,9 @@ function HostAdvertise()
 
 	HostRounds = 0;
 	bServerAnnounced = false;
+	bServerInLobby = false;
 	bSessionStarted = false;
+	ClipboardAtHost = Clipboard();
 	Games = GameInterface();
 	if (Games == none)
 		return;
@@ -121,8 +125,29 @@ function HostRound()
 		class'UR_Log'.static.Add("SteamSession: game server published -> " $ Games.PublishSteamServer());
 		StartSession(Games);
 	}
-	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced)
+	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced && !bServerInLobby)
 		AnnounceServer(Games, HostRounds == PUBLISH_ROUND + ANNOUNCE_ROUNDS);
+	if (HostRounds > PUBLISH_ROUND && !bServerInLobby)
+		CheckClipboard();
+}
+
+/// Host: the game server's id, which only the game's log gives (SteamServerId.bat copies it): taken from the clipboard
+/// once it holds a new one (not what was there as hosting started), and put in the lobby for the invited friends.
+function CheckClipboard()
+{
+	local OnlineSubsystemSteamworks Steam;
+	local string Text, GameServer;
+
+	Text = Clipboard();
+	if (Text == ClipboardAtHost)
+		return;
+	ClipboardAtHost = Text; // looked at once
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	GameServer = ValidServer(Text, Steam != none ? Steam.UniqueNetIdToInt64(Steam.LoggedInPlayerId) : "");
+	if (GameServer == "")
+		return;
+	class'UR_Log'.static.Add("SteamSession: game server id taken from the clipboard: " $ GameServer);
+	PutServerInLobby(GameServer);
 }
 
 /// Host: its online session started, as the game's multiplayer does when its match begins (measured 2026-12-19: the
@@ -205,9 +230,9 @@ function PutServerInLobby(string GameServer)
 
 	Games = class'UR_SteamP2P'.static.GameInterface();
 	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
-	if (bServerAnnounced || Games == none || Steam == none || Games.ActiveLobbies.Length == 0)
+	if (bServerInLobby || Games == none || Steam == none || Games.ActiveLobbies.Length == 0)
 		return;
-	bServerAnnounced = true;
+	bServerInLobby = true;
 	Steam.Int64ToUniqueNetId(GameServer, ServerId);
 	class'UR_Log'.static.Add("SteamSession: game server " $ GameServer $ " put in the lobby -> setting " $ Games.SetLobbySetting(Games.ActiveLobbies[0].LobbyUID, SERVER_KEY, GameServer)
 		$ ", lobby server " $ Games.SetLobbyServer(Games.ActiveLobbies[0].LobbyUID, ServerId, ""));
@@ -507,6 +532,15 @@ function UseServer(string Address)
 //#endregion
 
 //#region Statics
+
+/// The clipboard's text, trimmed ("" if no local player).
+static function string Clipboard()
+{
+	local PlayerController PC;
+
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	return PC != none ? Repl(Repl(Repl(PC.PasteFromClipboard(), " ", ""), Chr(13), ""), Chr(10), "") : "";
+}
 
 /// A game server id as read ("" if none, or the host's own account: not a game server).
 static function string ValidServer(string Id, string Account)
