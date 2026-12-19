@@ -348,6 +348,11 @@ function bool Host(int Port)
 	StartListening();
 	ServerURL.Port = Port;
 	AddSteamSockets(ServerURL);
+	// #108: the online session first, then the server, as the old Dragonpunk co-op mod did (CreateOnlineGame, then
+	// CreateServer once it completes): the server is then the game's own for that session (measured: created
+	// before it, the game never put it in its lobby, and the invited friends never got its address)
+	if (ServerURL.Op.Length > 0)
+		GetSteamSession().HostAdvertise();
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	class'UR_Log'.static.Add("Host: CreateServer on port" @ Port @ (ServerURL.Op.Length > 0 ? "with Steam sockets (Steam id " $ GetLocalSteamId() $ ")" : "(no Steam)") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
 	bHostingServer = bOk;
@@ -356,14 +361,13 @@ function bool Host(int Port)
 	LastSessionMessage = bOk ? "" : "port " $ Port $ ": " $ Error;
 	if (!bOk)
 	{
+		GetSteamSession().HostStop();
 		StopListening();
 		return false;
 	}
 	class'UR_Players'.static.ResetRoster();
 	class'UR_Tweaks'.static.ApplyAcademy(); // (a hosted game: the co-op GTS unlocks, UR_Session.IsHosted)
 	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the joiners' Steam sessions accepted
-	if (ServerURL.Op.Length > 0)
-		GetSteamSession().HostAdvertise(); // #108: the game's Steam game server, which the joiners reach
 	if (`TACTICALRULES != none)
 		Say("Hosting: the players can join, this mission is shared with them as soon as they are connected");
 	return true;
