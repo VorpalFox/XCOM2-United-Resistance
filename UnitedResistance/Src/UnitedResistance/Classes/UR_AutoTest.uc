@@ -9448,6 +9448,7 @@ function CheckLeaderboard(XComHQPresentationLayer HQPres, string Label, int Kind
 	local UR_UILeaderboard Board;
 	local int Idx;
 
+	GetSpike().GetMarketShortcut().Tick(); // (its entries put back each frame: the game may have just rebuilt the list)
 	Idx = HQPres.m_kAvengerHUD.Shortcuts.Categories[eUIAvengerShortcutCat_CommandersQuarters].Messages.Find('Label', Label);
 	if (!Check(Idx != INDEX_NONE, "client avenger: the Command shortcuts have '" $ Label $ "'"))
 		return;
