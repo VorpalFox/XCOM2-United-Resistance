@@ -18,8 +18,10 @@ var localized string m_strLoading;   // "%PLAYERS"
 var localized string m_strLoadFailed; // "%PLAYER": did not finish loading the mission in time (UR_Players.LOADING_TIMEOUT)
 
 const NOTICE_DURATION = 15.0;
+const HUD_HIDDEN_DELAY = 3.0; // seconds the combat interface may stay hidden on our turn with nothing shown
 
 var string LastText; // status shown (a plain string: no screen reference)
+var float HudHiddenSince; // RealTimeSeconds since the combat interface is hidden while it should show (0: shown)
 
 event OnInit(UIScreen Screen)
 {
@@ -66,6 +68,7 @@ function Poll()
 	if (Spike.bServerSuspended && `TACTICALRULES != none && `TACTICALRULES.GetStateName() != 'CreateTacticalGame')
 		Spike.ResumeServer();
 	class'UR_Players'.static.UpdatePresence(); // players who left (roll call), loading timeouts
+	CheckHiddenHud();
 	Spike.HostAutoShare(POLL_INTERVAL);
 
 	if (Spike.bWaitForPlayers && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) == 0)
@@ -83,6 +86,42 @@ function Poll()
 	else if (Spike.HostNoticeLabel != "" && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - Spike.HostNoticeTime < NOTICE_DURATION)
 		Text = Repl(m_strLoadFailed, "%PLAYER", Spike.HostNoticeLabel);
 	SetStatus(Text);
+}
+
+/// Playtest of 2026-12-19: after a save loaded from the mission (the players loading it, the host playing without
+/// waiting), the host had no combat interface until the next turn. On an XCOM turn, nothing on top of it, nothing being
+/// shown: hidden for HUD_HIDDEN_DELAY, it is shown again.
+function CheckHiddenHud()
+{
+	local XComPresentationLayer Pres;
+	local XComGameState_Player PlayerState;
+	local float Now;
+
+	Pres = `PRES;
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (Pres == none || Pres.m_kTacticalHUD == none || Pres.m_kTacticalHUD.bIsVisible || Pres.ScreenStack.GetCurrentScreen() != Pres.m_kTacticalHUD
+		|| `TACTICALRULES == none || `TACTICALRULES.HasTacticalGameEnded() || class'XComGameStateVisualizationMgr'.static.VisualizerBusy()
+		|| Pres.GetALocalPlayerController().PlayerCamera.bEnableFading)
+	{
+		HudHiddenSince = 0;
+		return;
+	}
+	PlayerState = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(`TACTICALRULES.GetCachedUnitActionPlayerRef().ObjectID));
+	if (PlayerState == none || PlayerState.GetTeam() != eTeam_XCom)
+	{
+		HudHiddenSince = 0;
+		return;
+	}
+	if (HudHiddenSince <= 0 || Now < HudHiddenSince)
+	{
+		HudHiddenSince = Now;
+		return;
+	}
+	if (Now - HudHiddenSince < HUD_HIDDEN_DELAY)
+		return;
+	HudHiddenSince = 0;
+	class'UR_Log'.static.Add("Host: the combat interface was hidden on our turn with nothing shown, shown again");
+	Pres.HUDShow();
 }
 
 function SetStatus(string Text)

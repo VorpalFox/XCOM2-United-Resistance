@@ -3112,7 +3112,15 @@ function HostMissionEndTick()
 		return;
 	case 6:
 		if (WaitTime > 15)
+		{
+			// playtest of 2026-12-19: after a save loaded from the mission, the host had no combat interface until the
+			// next turn
+			if (LoadInMission)
+				Check(`PRES.m_kTacticalHUD != none && `PRES.m_kTacticalHUD.bIsVisible, "mission end: the save loaded from the mission, the host's combat interface is shown ("
+					$ class'UR_ClientRuleset'.static.VisibleCombatUI() $ ", turn overlay: other turn " $ `PRES.m_kTurnOverlay.IsShowingOtherTurn() $ ", alien turn " $ `PRES.m_kTurnOverlay.IsShowingAlienTurn()
+					$ ", wait for internal update " $ (`PRES.m_kTacticalHUD != none && `PRES.m_kTacticalHUD.m_bIgnoreShowUntilInternalUpdate) $ ")");
 			Finish();
+		}
 		return;
 	}
 }
