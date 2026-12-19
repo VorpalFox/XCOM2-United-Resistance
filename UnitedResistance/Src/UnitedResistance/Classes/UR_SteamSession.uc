@@ -28,6 +28,8 @@ const SCRIPT_NAME = "SteamServerId.bat";
 const DEFAULT_BINARIES = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\XCOM 2\\XCom2-WarOfTheChosen\\Binaries\\Win64";
 const PUBLISH_ROUND = 2; // host: the UR_SteamP2P round publishing the game server (it runs a second or two after hosting)
 const ANNOUNCE_ROUNDS = 10; // host: rounds after the publication trying to put the game server in the lobby
+const PROBE_BYTE = 85; // host: the byte of the packet its game server sends to its own account (ProbeOwnServer)
+const MAX_PROBE_READS = 16; // host: packets read per round looking for it
 const SERVER_KEY = "UR_Server"; // the lobby setting carrying the host's game server id
 const EMPTY_STEAM_ID = "72057594037927936"; // 0x0100000000000000, measured (2026-12-19) from GetServerUniqueId: no server
 
@@ -41,6 +43,8 @@ var bool bListeningInvites; // the accepted Steam invites come to us (ListenInvi
 var string InviteHost;    // client: the account whose invite was accepted ("" none)
 var bool bServerAnnounced; // host: its game server's sources read (AnnounceServer) this hosting
 var bool bServerInLobby;   // host: its game server put in its lobby this hosting
+var bool bServerFromProbe; // host: the lobby's game server came from the probe (autotest -SteamProbe)
+var bool bProbeLogged; // host: the first probe logged (ProbeOwnServer, the next ones only if they bring the id)
 var string ClipboardAtHost; // host: the clipboard as hosting started (an id already there is an old one)
 var bool bSessionStarted;  // host: its online session started (StartOnlineGame) this hosting
 var bool bInviteLobbyWait; // client: an accepted invite's lobby awaited (OnInviteLobbyJoined)
@@ -57,6 +61,8 @@ function HostAdvertise()
 	HostRounds = 0;
 	bServerAnnounced = false;
 	bServerInLobby = false;
+	bProbeLogged = false;
+	bServerFromProbe = false;
 	bSessionStarted = false;
 	ClipboardAtHost = Clipboard();
 	Games = GameInterface();
@@ -144,7 +150,53 @@ function HostRound()
 	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced && !bServerInLobby)
 		AnnounceServer(Games, HostRounds == PUBLISH_ROUND + ANNOUNCE_ROUNDS);
 	if (HostRounds > PUBLISH_ROUND && !bServerInLobby)
+		ProbeOwnServer(Games);
+	if (HostRounds > PUBLISH_ROUND && !bServerInLobby)
 		CheckClipboard();
+}
+
+/// Host: its game server sends a packet to its own account (the server's Steam sockets), the account reads it (the
+/// user's): the packet's sender is the game server's id, which the game does not give otherwise (#108, instead of
+/// SteamServerId.bat, still the fallback). Each round until the lobby has it.
+function ProbeOwnServer(OnlineGameInterfaceXCom Games)
+{
+	local OnlineSubsystemSteamworks Steam;
+	local UniqueNetId Sender, ZeroId;
+	local array<byte> Data;
+	local string Account, GameServer;
+	local bool bSent;
+	local int Reads;
+
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	if (Steam == none)
+		return;
+	Account = Steam.UniqueNetIdToInt64(Steam.LoggedInPlayerId);
+	// 1) Read what came to the account: the probe sent last round
+	for (Reads = 0; Reads < MAX_PROBE_READS; ++Reads)
+	{
+		Data.Length = 0;
+		Sender = ZeroId;
+		if (!Games.ReadP2PData(Data, Sender, true))
+			break;
+		GameServer = Sender != ZeroId ? ValidServer(Steam.UniqueNetIdToInt64(Sender), Account) : "";
+		if (!bProbeLogged || (Data.Length == 1 && Data[0] == PROBE_BYTE))
+			class'UR_Log'.static.Add("SteamSession: probe, packet of " $ Data.Length $ " byte(s) from '" $ (Sender != ZeroId ? Steam.UniqueNetIdToInt64(Sender) : "") $ "'");
+		if (Data.Length == 1 && Data[0] == PROBE_BYTE && GameServer != "")
+		{
+			class'UR_Log'.static.Add("SteamSession: game server id from its probe: " $ GameServer);
+			bServerFromProbe = true;
+			PutServerInLobby(GameServer);
+			return;
+		}
+	}
+	// 2) A new probe, from the game server to the account (the session accepted on both sides first)
+	Games.AcceptP2PSessionWithUser(Steam.LoggedInPlayerId, false);
+	Data.Length = 0;
+	Data.AddItem(PROBE_BYTE);
+	bSent = Games.SendP2PData(Steam.LoggedInPlayerId, Data, false);
+	if (!bProbeLogged)
+		class'UR_Log'.static.Add("SteamSession: probe sent from the game server to the account " $ Account $ " -> " $ bSent);
+	bProbeLogged = true;
 }
 
 /// Host: the game server's id, which only the game's log gives (SteamServerId.bat copies it): taken from the clipboard

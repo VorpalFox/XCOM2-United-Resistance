@@ -48,6 +48,8 @@
 #                    the control ends and the soldier is back in the XCOM group with its action points.
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
+#   -SteamProbe      #108, the host's game alone, Steam running and logged on: HOST with Steam sockets, the game server's id must reach
+#                    the lobby without SteamServerId.bat (UR_SteamSession.ProbeOwnServer)
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
@@ -73,6 +75,7 @@ param(
     [switch]$ContentDiff,
     [switch]$MindControl,
     [switch]$ReportSpike,
+    [switch]$SteamProbe,
     [switch]$ReportToWorker,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
@@ -85,7 +88,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($ReportSpike) { $Clients = 0 }
+if ($ReportSpike -or $SteamProbe) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
 $numBoxes = $Clients + $(if ($Latecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
@@ -164,7 +167,7 @@ if (-not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Sav
 # --- Test config (the host and each client get different files thanks to the sandbox overlay) ---
 $validUntil = (Get-Date).AddMinutes($TimeoutMinutes + 5).ToString("yyyyMMddHHmm")
 Remove-TestConfig
-Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } else { "host" }) $validUntil
+Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($SteamProbe) { "steamprobe" } else { "host" }) $validUntil
 # -TransferCancel: only the last client cancels; the others go on with the second mission
 for ($i = 0; $i -lt $clientBoxes.Count; $i++) { Write-TestConfig $clientBoxes[$i].TestIni $clientBoxes[$i].Role $validUntil ($i -eq $Clients - 1) }
 
