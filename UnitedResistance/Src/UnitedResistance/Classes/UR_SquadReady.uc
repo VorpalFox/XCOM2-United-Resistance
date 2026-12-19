@@ -36,7 +36,7 @@ static function UpdatePanel(UISquadSelect Squad, bool bReady, string LineText, d
 	{
 		Button = Squad.Spawn(class'UIButton', Squad).InitButton('UR_ReadyButton', default.m_strReady, OnClicked);
 		Button.AnchorBottomRight();
-		Button.SetPosition(-330, -150);
+		Button.SetPosition(-330, -60); // under the slots: higher, it covered the rightmost slot's info (#96)
 		// at the top right, on a background (playtest 4: at the bottom it showed behind the soldiers)
 		Background = Squad.Spawn(class'UIBGBox', Squad).InitBG('UR_ReadyBG', 0, 0, 620, 70);
 		Background.AnchorTopRight();

@@ -25,6 +25,19 @@ static event OnLoadedSavedGame()
 static event InstallNewCampaign(XComGameState StartState)
 {}
 
+/// A save loaded on the Avenger (host, solo, or a client's copy of the host's Avenger): the game registers its strategy
+/// event listener templates only when coming back from a mission (XGStrategy.StartingFromTactical), ours too then.
+static event OnLoadedSavedGameToStrategy()
+{
+	class'UR_BiggerMissions'.static.RegisterSquadListener();
+}
+
+/// A mission leaves the Avenger (XGStrategy, host or solo): its tougher enemies (#96).
+static event OnPreMission(XComGameState StartGameState, XComGameState_MissionSite MissionState)
+{
+	class'UR_BiggerMissions'.static.AddTougherEnemies(StartGameState, MissionState);
+}
+
 /// Back on the Avenger after a mission (XComGameStateContext_StrategyGameRule.CompleteStrategyFromTacticalTransfer).
 static event OnPostMission()
 {
@@ -52,6 +65,7 @@ static event OnPostTemplatesCreated()
 	PatchVisualizationTemplates();
 	PatchAbilityRules();
 	AddAcademyUnlocks();
+	class'UR_BiggerMissions'.static.PatchAcademy();
 }
 
 /// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template: those of the tweaks

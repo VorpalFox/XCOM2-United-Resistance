@@ -3,3 +3,11 @@
 [PairProgrammingUnlock X2SoldierUnlockTemplate]
 DisplayName="Pair Programming"
 Summary="Specialists next to a hacking soldier, or next to the hacked target, add 20% of their own hacking to the hack. After it, success or not, each of them gains +1 hacking for good."
+
+[UR_SquadSizeIIIUnlock X2SoldierUnlockTemplate]
+DisplayName="Squad Size III"
+Summary="Squad size increased by 1."
+
+[UR_SquadSizeIVUnlock X2SoldierUnlockTemplate]
+DisplayName="Squad Size IV"
+Summary="Squad size increased by 1."

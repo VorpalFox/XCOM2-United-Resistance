@@ -9,6 +9,8 @@
 //           soldiers are under the same XCOM player): this comes on top.
 //           Host only, from the 'UnitDied' event (X2EventListener_UnitedResistance): the new values reach the players
 //           with the history, no command of our own.
+//           XP, the whole campaign, solo too (#96): each kill credits KillCreditScale of a kill to its killer, through
+//           the same fractions (the game's whole kill taken back from KillCount).
 //---------------------------------------------------------------------------------------
 
 class UR_SharedKills extends Object config(Game);
@@ -16,6 +18,7 @@ class UR_SharedKills extends Object config(Game);
 const SHARED_KILLS_VALUE = 'UR_SharedKills'; // a soldier's shared kills so far, fractions included
 
 var config float AssistKillShare; // the part of a kill split between the soldiers of the other players who damaged the enemy this turn (0: off)
+var config float KillCreditScale; // the part of a kill its killer is credited with, campaign missions (1: the game's whole kill)
 
 /// Host: an enemy died (the state submitted: its damage this turn, the killer's kill, are in the history).
 static function EventListenerReturn OnUnitDied(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
@@ -24,17 +27,51 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 	local array<int> AssistIDs;
 
 	Dead = XComGameState_Unit(EventData);
-	if (default.AssistKillShare <= 0 || Dead == none || !class'UR_Session'.static.IsCoopHostActive())
-		return ELR_NoInterrupt;
-	if (Dead.GetTeam() != eTeam_Alien && Dead.GetTeam() != eTeam_TheLost)
+	if (Dead == none || (Dead.GetTeam() != eTeam_Alien && Dead.GetTeam() != eTeam_TheLost))
 		return ELR_NoInterrupt; // (as the game: only these give kills)
 	Killer = FindKiller(Dead, GameState);
 	if (Killer == none)
 		return ELR_NoInterrupt; // nobody got the kill (environment, a unit that earns none): nothing to share
+	if (default.KillCreditScale > 0 && default.KillCreditScale < 1 && IsCampaignHostOrSolo())
+		ScaleKillCredit(Dead, Killer);
+	if (default.AssistKillShare <= 0 || !class'UR_Session'.static.IsCoopHostActive())
+		return ELR_NoInterrupt;
 	AssistIDs = FindAssists(Dead, Killer);
 	if (AssistIDs.Length > 0)
 		GiveAssists(Dead, Killer, AssistIDs);
 	return ELR_NoInterrupt;
+}
+
+/// A campaign mission, on the host or solo (the rules run there; a client gets the history).
+static function bool IsCampaignHostOrSolo()
+{
+	local X2TacticalGameRuleset Rules;
+
+	Rules = `TACTICALRULES;
+	return Rules != none && X2TacticalMPGameRuleset(Rules) == none && !class'X2TacticalGameRulesetDataStructures'.static.TacticalOnlyGameMode();
+}
+
+/// #96: the killer gets KillCreditScale of the kill instead of the game's whole kill, through the fractions as the
+/// shared kills (the game rounds KillCount).
+static function ScaleKillCredit(XComGameState_Unit Dead, XComGameState_Unit Killer)
+{
+	local XComGameState NewGameState;
+	local UnitValue SharedValue;
+	local float Credit, Before, After;
+
+	if (Killer.GetTeam() != eTeam_XCom || !Killer.IsSoldier())
+		return;
+	Credit = Dead.GetMyTemplate().KillContribution;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_SharedKills.ScaleKillCredit");
+	Killer = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Killer.ObjectID));
+	Killer.GetUnitValue(SHARED_KILLS_VALUE, SharedValue);
+	Before = SharedValue.fValue;
+	After = Before + Credit * default.KillCreditScale;
+	Killer.SetUnitFloatValue(SHARED_KILLS_VALUE, After, eCleanup_Never);
+	Killer.KillCount += FFloor(After + 0.001) - FFloor(Before + 0.001) - Credit;
+	class'UR_Log'.static.Add("SharedKills: " $ Killer.GetFullName() $ "'s kill of " $ Dead.GetMyTemplate().CharacterGroupName $ " credits "
+		$ (Credit * default.KillCreditScale) $ ", shared kills " $ After $ ", kills now " $ Killer.KillCount);
+	`TACTICALRULES.SubmitGameState(NewGameState);
 }
 
 /// The unit the game gave the kill to (its KilledUnits, in the same state; a Templar's ghost: already its Templar).

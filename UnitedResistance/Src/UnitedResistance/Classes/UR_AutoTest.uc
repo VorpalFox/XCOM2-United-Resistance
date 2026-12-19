@@ -108,6 +108,7 @@ var int AvStep;           // -FromAvenger: mission launch from the Avenger (Aven
 var int AvMissionID;
 var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
+var int AvBaseSlots;          // -FromAvenger host: the mission's squad slots before Squad Size III and IV are bought (#96)
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var float AvRenameSeenTime;     // -FromAvenger host: when the player's renaming of its soldier came in (0: not yet)
@@ -866,6 +867,7 @@ function HostTick()
 				Check(GetSpike().NumServerSuspends > 0 && !GetSpike().bServerSuspended,
 					"host: the server was closed while the new mission was created, then opened again (" $ GetSpike().NumServerSuspends $ ")");
 				Check(CountAliens() > 0, "host: the new mission has enemies (" $ CountAliens() $ "; units by team: " $ TeamCounts() $ ")");
+				CheckEnemyHPBonus("host");
 			}
 			NextPhase();
 		}
@@ -1871,6 +1873,7 @@ function ClientTick()
 		Pass("mission end: client synchronized in the first mission");
 		if (FromAvenger)
 		{
+			CheckEnemyHPBonus("client");
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
@@ -3428,6 +3431,7 @@ function ClientSquadTick(XComPlayerController PC)
 			}
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
+		CheckBigSquad("client avenger", Squad, -1);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
 		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
 		class'UR_Ownership'.static.GetAssignableSlots(Players);
@@ -8357,6 +8361,10 @@ function AvengerLaunchTick()
 			return;
 		}
 		AvMissionID = Chosen.ObjectID;
+		// #96: the GTS's squad sizes; III and IV bought, the squad screen has their slots
+		CheckSquadSizeUnlocks();
+		AvBaseSlots = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Chosen);
+		BuySquadSizeUnlocks();
 		Info("avenger: launching " $ Chosen.GetMissionSource().DataName $ " (" $ Chosen.GeneratedMission.Plot.MapName $ ")");
 		Chosen.SelectSquad();
 		AvStep = 1;
@@ -8380,6 +8388,8 @@ function AvengerLaunchTick()
 		}
 		// The co-op split of the squad, given like the soldier page's PLAYER entry (UR_UIGiveSoldier.Give).
 		Check(SquadScreen.GetChildByName('UR_SquadCoopButton', false) == none, "avenger: no CO-OP SOLDIERS button on the squad screen any more");
+		CheckBigSquad("avenger", SquadScreen, Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS,
+			AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0)));
 		AvStep = 10;
 		NextPhase();
 		return;
@@ -8897,6 +8907,101 @@ static function int CountXComSkips(int AfterIndex)
 static function XComGameState_Unit GetUnitState(int ObjectID)
 {
 	return XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+}
+
+/// #96: Squad Size I at Corporal, II at Sergeant, III (100, Captain) and IV (150, Major) listed in the GTS.
+function CheckSquadSizeUnlocks()
+{
+	local X2StrategyElementTemplateManager Manager;
+	local X2SoldierUnlockTemplate I, II, III, IV;
+	local X2FacilityTemplate Academy;
+
+	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
+	I = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_I_UNLOCK));
+	II = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_II_UNLOCK));
+	III = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK));
+	IV = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK));
+	Academy = X2FacilityTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.ACADEMY));
+	if (!Check(I != none && II != none && III != none && IV != none && Academy != none, "avenger: the GTS's Squad Size I to IV found"))
+		return;
+	Check(I.Requirements.RequiredHighestSoldierRank == 2 && II.Requirements.RequiredHighestSoldierRank == 3
+		&& III.Requirements.RequiredHighestSoldierRank == 5 && IV.Requirements.RequiredHighestSoldierRank == 6
+		&& III.Cost.ResourceCosts.Length > 0 && III.Cost.ResourceCosts[0].Quantity == 100 && IV.Cost.ResourceCosts.Length > 0 && IV.Cost.ResourceCosts[0].Quantity == 150,
+		"avenger: GTS squad sizes: I at Corporal, II at Sergeant, III (100) at Captain, IV (150) at Major (ranks " $ I.Requirements.RequiredHighestSoldierRank
+		$ " " $ II.Requirements.RequiredHighestSoldierRank $ " " $ III.Requirements.RequiredHighestSoldierRank $ " " $ IV.Requirements.RequiredHighestSoldierRank $ ")");
+	Check(Academy.SoldierUnlockTemplates.Find(III.DataName) != INDEX_NONE && Academy.SoldierUnlockTemplates.Find(IV.DataName) != INDEX_NONE,
+		"avenger: Squad Size III and IV listed in the GTS");
+}
+
+/// #96: Squad Size III and IV bought, as the GTS does.
+function BuySquadSizeUnlocks()
+{
+	local X2StrategyElementTemplateManager Manager;
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+
+	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Squad Size III and IV bought");
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
+	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK))
+		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK)), true);
+	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK))
+		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK)), true);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2, "avenger: Squad Size III and IV bought for the test (" $ AvBaseSlots $ " slots before)");
+}
+
+/// #96, the squad screen with Squad Size III and IV: the mission's +2 sitrep (unless its squad is fixed or limited), its
+/// slots (ExpectedSlots, or from the mission: -1), up to 8 displayed in the 8 pawns' order, the scene's extra pawn locations.
+function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
+{
+	local XComGameState_MissionSite Mission;
+	local bool bGrows;
+
+	// (the history's HQ: a client's screen soon has none of its own, #102)
+	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID));
+	bGrows = class'UR_BiggerMissions'.static.CanGrowSquad(Mission);
+	Check((Mission.GeneratedMission.SitReps.Find(class'UR_BiggerMissions'.const.SQUAD_PLUS_2_SITREP) != INDEX_NONE) == bGrows,
+		Who $ ": the mission has the +2 soldiers sitrep: " $ (bGrows ? "yes" : "no, fixed or limited squad"));
+	if (ExpectedSlots < 0)
+		ExpectedSlots = Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS, class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission));
+	Check(Squad.SoldierSlotCount == ExpectedSlots && Squad.MaxDisplayedSlots == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS
+		&& Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.m_kSlotList.ItemCount >= Squad.SoldierSlotCount,
+		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Squad.m_kSlotList.ItemCount $ " in the list, up to "
+		$ Squad.MaxDisplayedSlots $ " displayed, slots' order of " $ Squad.SlotListOrder.Length);
+	if (Squad.SoldierSlotCount > class'UR_BiggerMissions'.const.PAWN_LOCATIONS)
+		Check(class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 6) != none && class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 7) != none,
+			Who $ ": the scene has pawn locations 7 and 8");
+}
+
+/// #96: every living enemy has the HP bonus, rounded to one of the two whole numbers around HPBonusPercent of its HP.
+/// The HP listed (host and client: the same).
+function CheckEnemyHPBonus(string Who)
+{
+	local XComGameState_Unit Unit;
+	local XComGameState_Effect Effect;
+	local string HPs;
+	local float Exact;
+	local int NumEnemies, NumBonus, NumRounded, Bonus;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if ((Unit.GetTeam() != eTeam_Alien && Unit.GetTeam() != eTeam_TheLost) || !Unit.IsAlive() || Unit.bRemovedFromPlay)
+			continue;
+		++NumEnemies;
+		Effect = Unit.GetUnitAffectedByEffectState(class'UR_BiggerMissions'.const.HP_BONUS_ABILITY);
+		if (Effect == none || Effect.StatChanges.Length == 0)
+			continue;
+		++NumBonus;
+		Bonus = Effect.StatChanges[0].StatAmount;
+		Exact = (Unit.GetMaxStat(eStat_HP) - Bonus) * class'UR_BiggerMissions'.default.HPBonusPercent / 100.0;
+		if (Bonus == FFloor(Exact) || Bonus == FFloor(Exact) + 1)
+			++NumRounded;
+		HPs $= (HPs != "" ? " " : "") $ Unit.ObjectID $ ":" $ int(Unit.GetMaxStat(eStat_HP)) $ "(+" $ Bonus $ ")";
+	}
+	Check(NumEnemies > 0 && NumBonus == NumEnemies && NumRounded == NumBonus, Who $ ": every enemy has +" $ class'UR_BiggerMissions'.default.HPBonusPercent
+		$ "% HP (" $ NumBonus $ " of " $ NumEnemies $ ", " $ NumRounded $ " rounded right)");
+	Info(Who $ ": enemies' max HP: " $ HPs);
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.
