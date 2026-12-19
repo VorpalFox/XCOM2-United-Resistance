@@ -2,7 +2,7 @@
 //  FILE:    X2EventListener_UnitedResistance.uc
 //  PURPOSE: The mod's event listeners, registered by the game like its own (X2EventListenerTemplate): in a mission,
 //           the achievements of a co-op session (UR_Achievements, audit S5), the shared kills (UR_SharedKills, #113), the
-//           mind-controlled units' groups on the host (UR_MindControl, #127), the mission debrief's numbers (UR_DebriefStats, #95);
+//           mind-controlled units' groups on the host (UR_MindControl, #127), the mission debrief's numbers (UR_DebriefStats, #95), the Resistance militia (UR_Militia, #124);
 //           on the Avenger, the squad screen's 8 slots and squad size sitrep (UR_BiggerMissions, #96).
 //---------------------------------------------------------------------------------------
 
@@ -17,6 +17,7 @@ static function array<X2DataTemplate> CreateTemplates()
 	Templates.AddItem(CreateMindControl());
 	Templates.AddItem(CreateDebriefStats());
 	Templates.AddItem(CreateBigSquad());
+	Templates.AddItem(CreateMilitia());
 	return Templates;
 }
 
@@ -55,6 +56,17 @@ static function X2EventListenerTemplate CreateMindControl()
 	`CREATE_X2TEMPLATE(class'UR_ImmediateEventListenerTemplate', Template, 'UR_MindControl');
 	Template.RegisterInTactical = true;
 	Template.AddEvent('MindControlled', class'UR_MindControl'.static.OnMindControlled);
+	return Template;
+}
+
+/// #124: a Resistance militia for a player whose soldiers are all out, at the start of an XCOM turn (UR_Militia, host).
+static function X2EventListenerTemplate CreateMilitia()
+{
+	local X2EventListenerTemplate Template;
+
+	`CREATE_X2TEMPLATE(class'X2EventListenerTemplate', Template, 'UR_Militia');
+	Template.RegisterInTactical = true;
+	Template.AddEvent('PlayerTurnBegun', class'UR_Militia'.static.OnPlayerTurnBegun);
 	return Template;
 }
 

@@ -38,7 +38,7 @@
 #                    with the host and closed freely); the host picks an ordinary mission on the geoscape (adds one if
 #                    there is none), buys Squad Size III and IV and Pincer (#96: the GTS's squad sizes, then the squad's slots and
 #                    the extra pawns checked on both sides), opens the squad screen, prepares the players' soldiers,
-#                    everybody presses READY, the mission is shared (every enemy's HP bonus and Pincer rule checked on both sides); then
+#                    everybody presses READY, the mission is shared (every enemy's HP bonus and Pincer rule checked on both sides, the militia's model and spawn tiles on the host); then
 #                    as -CampaignEnd.
 #                    With -Clients 2, first concurrency rounds: both players send conflicting intents at the same
 #                    moment (two researches, the host's and a player's, one engineer or one slot, one black market

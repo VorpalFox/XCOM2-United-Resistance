@@ -869,6 +869,7 @@ function HostTick()
 				Check(CountAliens() > 0, "host: the new mission has enemies (" $ CountAliens() $ "; units by team: " $ TeamCounts() $ ")");
 				CheckEnemyHPBonus("host");
 	CheckPincer("host");
+	CheckMilitia();
 			}
 			NextPhase();
 		}
@@ -9038,6 +9039,31 @@ function CheckPincer(string Who)
 	Check(Round(class'UR_Pincer'.static.AngleBetween(vect(1, 0, 0), vect(-1, 0, 0))) == 180 && Round(class'UR_Pincer'.static.AngleBetween(vect(1, 0, 0), vect(0, 1, 0))) == 90
 		&& class'UR_Pincer'.static.DamageBonus(5, true) == 1 && class'UR_Pincer'.static.DamageBonus(10, false) == 2, Who $ ": Pincer's angles (180, 90) and damage bonus (5: +1, 10: +2) right");
 	Info(Who $ ": Pincered enemies: " $ (Pincered != "" ? Pincered : "none"));
+}
+
+/// #124, host: the militia's model found, nobody needs one with every squad standing, and a free tile found for each
+/// player near the others' soldiers (not spawned: the mission goes on as the test plays it).
+function CheckMilitia()
+{
+	local array<int> Slots;
+	local vector Spot;
+	local string Spots;
+	local int Slot, NumNeed, NumSpots;
+
+	class'UR_Players'.static.GetPlayingSlots(Slots);
+	foreach Slots(Slot)
+	{
+		if (class'UR_Militia'.static.NeedsMilitia(Slot))
+			++NumNeed;
+		if (class'UR_Militia'.static.FindSpot(Slot, Spot) && class'UR_Militia'.static.IsFree(Spot))
+		{
+			++NumSpots;
+			Spots $= (Spots != "" ? ", " : "") $ Slot $ ":" $ int(Spot.X) $ "," $ int(Spot.Y);
+		}
+	}
+	Check(class'X2CharacterTemplateManager'.static.GetCharacterTemplateManager().FindCharacterTemplate(class'UR_Militia'.static.MilitiaTemplate()) != none
+		&& NumNeed == 0 && Slots.Length > 1 && NumSpots == Slots.Length, "host: militia: model " $ class'UR_Militia'.static.MilitiaTemplate()
+		$ " found, nobody needs one (" $ NumNeed $ "), a free tile for each of the " $ Slots.Length $ " players (" $ Spots $ ")");
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.
