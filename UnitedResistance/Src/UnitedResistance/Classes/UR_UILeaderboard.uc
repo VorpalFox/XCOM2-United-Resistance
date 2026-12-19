@@ -15,7 +15,9 @@ const KIND_CAREERS = 1;
 
 const BOX_WIDTH = 640;
 const LINE_HEIGHT = 30;
-const LABEL_WIDTH = 230;
+const LABEL_WIDTH = 230;  // highlights: their titles, in boxes with their tooltips
+const RANK_WIDTH = 50;    // careers: the positions
+const HELP_ALPHA = 40;
 const VALUE_WIDTH = 160;
 const FONT_SIZE = 18;
 const HEAD_HEIGHT = 100;  // the title and the mode button
@@ -77,19 +79,32 @@ function Fill()
 		FillCareers();
 }
 
-/// A line: its label, a soldier, the value. The texts made once, then set again (the modes).
-function SetLine(int Line, string Label, XComGameState_Unit Soldier, string Value)
+/// A line: its label (a highlight's: in a box with its tooltip), a soldier, the value. The texts made once, then set
+/// again (the modes).
+function SetLine(int Line, string Label, XComGameState_Unit Soldier, string Value, optional string Help)
 {
 	local UIBGBox Frame;
+	local UIPanel HelpBox;
 	local UIText Text;
-	local int PosX, PosY;
+	local int PosX, PosY, LabelWidth;
 
 	Frame = UIBGBox(GetChildByName('UR_BoardBG', false));
 	PosX = Frame.X;
 	PosY = Frame.Y + HEAD_HEIGHT + Line * LINE_HEIGHT;
-	Text = GetText(name("UR_BoardLabel" $ Line), PosX + 20, PosY, LABEL_WIDTH);
+	LabelWidth = Kind == KIND_FEATS ? LABEL_WIDTH : RANK_WIDTH;
+	if (Help != "" && GetChildByName(name("UR_BoardHelp" $ Line), false) == none)
+	{
+		HelpBox = Spawn(class'UIPanel', self).InitPanel(name("UR_BoardHelp" $ Line), class'UIUtilities_Controls'.const.MC_GenericPixel);
+		HelpBox.SetColor(class'UIUtilities_Colors'.const.BLACK_HTML_COLOR);
+		HelpBox.SetAlpha(HELP_ALPHA);
+		HelpBox.SetPosition(PosX + 14, PosY - 1);
+		HelpBox.SetSize(LabelWidth, LINE_HEIGHT - 4);
+		HelpBox.ProcessMouseEvents();
+		HelpBox.SetTooltipText(Help);
+	}
+	Text = GetText(name("UR_BoardLabel" $ Line), PosX + 20, PosY, LabelWidth);
 	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(Label, eUIState_Normal, FONT_SIZE));
-	Text = GetText(name("UR_BoardName" $ Line), PosX + 30 + LABEL_WIDTH, PosY, BOX_WIDTH - LABEL_WIDTH - VALUE_WIDTH - 60);
+	Text = GetText(name("UR_BoardName" $ Line), PosX + 30 + LabelWidth, PosY, BOX_WIDTH - LabelWidth - VALUE_WIDTH - 60);
 	Text.SetHtmlText(class'UIUtilities_Text'.static.GetSizedText(Soldier != none ? SoldierText(Soldier) : (Label != "" ? m_strNobody : ""), FONT_SIZE));
 	Text = GetText(name("UR_BoardValue" $ Line), PosX + BOX_WIDTH - VALUE_WIDTH - 20, PosY, VALUE_WIDTH);
 	Text.SetHtmlText(class'UIUtilities_Text'.static.AlignRight(class'UIUtilities_Text'.static.GetColoredText(Soldier != none ? Value : "", eUIState_Normal, FONT_SIZE)));
@@ -105,6 +120,7 @@ function UIText GetText(name TextName, int PosX, int PosY, int TextWidth)
 	Text = Spawn(class'UIText', self).InitText(TextName);
 	Text.SetPosition(PosX, PosY);
 	Text.SetWidth(TextWidth);
+	Text.DisableMouseHit(); // (the tooltips' boxes under them take the mouse)
 	return Text;
 }
 
@@ -169,7 +185,8 @@ function FillFeats()
 			}
 		}
 		SetLine(Feat, Feat < class'UR_Debrief'.default.m_strFeats.Length ? class'UR_Debrief'.default.m_strFeats[Feat] : "",
-			Best, Mode == MODE_MOST_WON ? Repl(m_strTimes, "%N", BestValue) : class'UR_Debrief'.static.FeatValueText(Feat, BestValue));
+			Best, Mode == MODE_MOST_WON ? Repl(m_strTimes, "%N", BestValue) : class'UR_Debrief'.static.FeatValueText(Feat, BestValue),
+			Feat < class'UR_Debrief'.default.m_strFeatHelp.Length ? Repl(class'UR_Debrief'.default.m_strFeatHelp[Feat], "%N", class'UR_Debrief'.default.MinShotsForAccuracy) : "");
 	}
 }
 
