@@ -820,7 +820,10 @@ function RestartServer()
 	{
 		LastSessionMessage = "port " $ ServerURL.Port $ ": " $ Error;
 		Leave();
+		return;
 	}
+	if (ServerURL.Op.Length > 0)
+		GetSteamSession().EnsureAdvertised();
 }
 
 /// Host, when the game starts creating a new mission (UR_HostRuleset, state CreateTacticalGame): close the server.

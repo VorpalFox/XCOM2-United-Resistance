@@ -95,6 +95,20 @@ function HostAdvertise()
 	class'UR_Log'.static.Add("SteamSession: creating the online session");
 }
 
+/// Host, its server restarted (UR_NetSpike.RestartServer): the online session, and with it the Steam game server the
+/// players reach, is created again if it is gone (measured: a save loaded on the Avenger closed it, and the players
+/// that lost the host could not reconnect until it hosted again).
+function EnsureAdvertised()
+{
+	local OnlineGameInterface Games;
+
+	Games = GameInterface();
+	if (Games == none || Games.GetGameSettings(SESSION_NAME) != none)
+		return;
+	class'UR_Log'.static.Add("SteamSession: the online session is gone with the map change, created again");
+	HostAdvertise();
+}
+
 function OnOldSessionDestroyed(name SessionName, bool bWasSuccessful)
 {
 	GameInterface().ClearDestroyOnlineGameCompleteDelegate(OnOldSessionDestroyed);
