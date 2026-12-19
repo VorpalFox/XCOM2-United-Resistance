@@ -53,6 +53,7 @@ function HostAdvertise()
 	local OnlineGameInterface Games;
 	local OnlineGameSettings Settings;
 
+	ClearClient(); // measured: a join that gave up left its delegates, and the host's own lobby server joined it
 	HostRounds = 0;
 	bServerAnnounced = false;
 	bServerInLobby = false;
@@ -402,16 +403,38 @@ function ClientStop()
 {
 	local OnlineGameInterface Games;
 
-	LookedUpHost = "";
-	FoundServer = "";
-	bInviteLobbyWait = false;
-	if (class'UR_SteamP2P'.static.GameInterface() != none)
-		class'UR_SteamP2P'.static.GameInterface().ClearLobbySettingsUpdateDelegate(OnLobbySettingsChanged);
+	ClearClient();
 	Games = GameInterface();
 	if (Games == none || Games.GetGameSettings(SESSION_NAME) == none)
 		return;
 	Games.DestroyOnlineGame(SESSION_NAME);
 	class'UR_Log'.static.Add("SteamSession: left the host's online session");
+}
+
+/// No join left behind: the invite's host forgotten and every client delegate cleared (a later lobby server, even
+/// the player's own once hosting, then joins nothing).
+function ClearClient()
+{
+	local OnlineGameInterfaceXCom Lobbies;
+	local OnlineGameInterface Games;
+
+	InviteHost = "";
+	LookedUpHost = "";
+	FoundServer = "";
+	bInviteLobbyWait = false;
+	bJoiningSession = false;
+	Lobbies = class'UR_SteamP2P'.static.GameInterface();
+	if (Lobbies != none)
+	{
+		Lobbies.ClearLobbySettingsUpdateDelegate(OnLobbySettingsChanged);
+		Lobbies.ClearJoinLobbyCompleteDelegate(OnInviteLobbyJoined);
+		Lobbies.ClearLobbyJoinGameDelegate(OnLobbyJoinGame);
+	}
+	Games = GameInterface();
+	if (Games == none)
+		return;
+	Games.ClearJoinOnlineGameCompleteDelegate(OnInviteJoined);
+	Games.ClearJoinOnlineGameCompleteDelegate(OnSessionJoined);
 }
 
 /// Client, joining a Steam id: the game server to connect to (the host's, once found; as typed until then).
