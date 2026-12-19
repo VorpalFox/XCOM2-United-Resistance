@@ -30,6 +30,7 @@ static event InstallNewCampaign(XComGameState StartState)
 static event OnLoadedSavedGameToStrategy()
 {
 	class'UR_BiggerMissions'.static.RegisterSquadListener();
+	class'UR_Tweaks'.static.ApplyAcademy(); // (Pincer: solo or co-op known now)
 }
 
 /// A mission leaves the Avenger (XGStrategy, host or solo): its tougher enemies (#96), the Pincer rule (#123).
