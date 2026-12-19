@@ -76,6 +76,7 @@ const GRENADE_ABILITIES = "ThrowGrenade,LaunchGrenade";
 const HACK_ABILITIES = "Hack,Hack_Chest,Hack_Workstation,Hack_ObjectiveChest,Hack_Scan,IntrusionProtocol,IntrusionProtocol_Chest,IntrusionProtocol_Workstation,IntrusionProtocol_ObjectiveChest,IntrusionProtocol_Scan,HaywireProtocol";
 const MAX_HACKS = 2;
 const TEST_STALE_NICKNAME = "URStale"; // level 3 step 4: the nickname of a change built on an old version (refused)
+const TEST_CHAT = "autotest chat from player "; // -CampaignEnd: each client's message on the after-action screen (#99)
 const TEST_NICKNAME = "URTest"; // level 3 step 4: the nickname the client gives its soldier on the Avenger
 const AV_CLIENT_DONE = 99;
 const MC_TEST_HP = 200;    // -MindControl: the controlled soldier's health (HostMindControlTick)
@@ -115,6 +116,8 @@ var int AvClientStep;          // client on the host's Avenger (AvengerClientTic
 var int AvNumAbilities;        // AvengerClientTick: abilities of our soldier before the promotion
 var int AvPromoUnitID;         // AvengerClientTick: the soldier promoted
 var int AvGiveID;              // AvengerClientTick: our soldier given to the next player
+var int AvGiveCancelID;        // client step 24: our soldier whose give was cancelled first (it must stay ours)
+var bool bCareerChecked;       // client step 24: the soldier detail's CAREER button tried (#95)
 var int AvBondA, AvBondB;      // AvengerClientTick: the two soldiers of the bond being tested (27 to 30)
 var int AvBondNotices;         // AvengerClientTick: bond notices received before the test
 var int AvDismissID, AvHostSoldierID; // AvengerClientTick: our soldier dismissed, the host's soldier we try to dismiss
@@ -161,6 +164,7 @@ var float MissionWindowGoneTime; // client: when a mission window seen went away
 var bool bAvHostScreenShown, bAvHostScreenClosed; // -FromAvenger, host: the ADVENT operations on the geoscape (G4)
 var bool bCheckedHostScreenShown, bCheckedHostScreenClosed; // client: they came, then closed
 var float AfterActionSeenTime;    // -CampaignEnd, client: when the after-action screen appeared here
+var bool bCheckedClientPoster;    // -CampaignEnd, client: the co-op poster taken on our summary (#125)
 var EInventorySlot AvEquipSlot; // level 3 step 4: the slot and item the client equips on its soldier (EquipSomething)
 var name AvEquipTemplate;
 var int AvNumAccepted, AvNumRefused;
@@ -252,6 +256,9 @@ var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection
 var int PreviewRetries;    // client, step 2
 var int NewTurnPreviewRetries; // client, step 14
 var int HackAbilityID, NumHacks; // client, steps 50-57 (hacking)
+var float HackBaseBefore;        // the hacker's base hacking before the hack (#111: +1 after it)
+var int PairHelperID;            // #111 Pair Programming: the Specialist next to the first hacker (put there by the host's test)
+var float PairHelperBase;        // its base hacking before the hack (+1 after it, as a helper)
 var name HackAbilityName;
 var bool bSawPlayer2Leave; // client of slot 2+: player 2 seen away or loading again
 var float ReconnectStart;
@@ -780,6 +787,7 @@ function HostTick()
 					"host: the box lists the players, each in its colour (" $ class'UR_ShellListener'.static.GetShownRoster() $ ")");
 				Check(ShowsEveryPing(NumClients), "host: every client's latency measured and shown in the box (" $ class'UR_Latency'.static.ReportText() $ ")");
 				CheckRightsWindow();
+				CheckTweaksWindow();
 			}
 			SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 			class'UR_Log'.static.Add("AUTOTEST host: loading '" $ SaveFile $ "' (id " $ SaveID $ ")");
@@ -848,6 +856,7 @@ function HostTick()
 				Check(GetSpike().Host(0) && GetSpike().bHostingServer, "host: URHost in the mission opens a session");
 			}
 			class'UR_Log'.static.Add("AUTOTEST host: mission ready (hosting " $ (HostInMission ? "from the mission" : "since the main menu") $ ")");
+			BuyPairProgrammingForHack();
 			CheckRuleOverrides();
 			Check(IsOurModEntryCached(), "host: our mod entry found in the event manager's list (FindNetSpike without a copy, 2.0 #78)");
 			Check(class'UR_Session'.static.IsCoopHostActive(), "host: co-op session active in the mission (solo rules restored)");
@@ -1335,7 +1344,7 @@ static function XComGameState_Unit CrewSoldierNotOurs()
 	return none;
 }
 
-static function XComGameState_Unit CrewSoldierOf(int Slot)
+static function XComGameState_Unit CrewSoldierOf(int Slot, optional int ExceptID)
 {
 	local array<XComGameState_Unit> Units;
 	local int Idx;
@@ -1343,7 +1352,7 @@ static function XComGameState_Unit CrewSoldierOf(int Slot)
 	GetCrewUnits(Units);
 	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		if (Units[Idx].IsSoldier() && class'UR_Ownership'.static.OwnerSlotOf(Units[Idx].ObjectID) == Slot)
+		if (Units[Idx].IsSoldier() && Units[Idx].ObjectID != ExceptID && class'UR_Ownership'.static.OwnerSlotOf(Units[Idx].ObjectID) == Slot)
 			return Units[Idx];
 	}
 	return none;
@@ -2556,6 +2565,14 @@ function RunScenario()
 		if (WaitTime < 2)
 			break;
 		Info("before hacking: input=" $ PC.GetInputState() $ ", HUD raised=" $ TacticalHUD.m_isMenuRaised);
+		HackBaseBefore = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking);
+		if (NumHacks == 0 && class'UR_HackAssist'.static.HasPairProgramming())
+		{
+			PairHelperID = FindPairPartner(TestUnitID);
+			Check(PairHelperID != 0, "pair programming: bought, a Specialist next to the hacker helps it");
+		}
+		if (PairHelperID != 0)
+			PairHelperBase = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PairHelperID)).GetBaseStat(eStat_Hacking);
 		ResultsAtStart = Spike.NumActionResults;
 		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
 		GotoStep(53);
@@ -2593,6 +2610,10 @@ function RunScenario()
 			break;
 		}
 		Info("hack: rewards " $ HackScreen.HackRewards.Length $ ", chance of reward 1: " $ HackScreen.GetHackChance(1) $ "%");
+		if (PairHelperID != 0)
+			Check(class'UR_HackAssist'.static.AssistBonus(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)), HackScreen.HackTargetObject) > 0,
+				"pair programming: the Specialist next to the hacker adds to the hack (+" $ class'UR_HackAssist'.static.AssistBonus(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)), HackScreen.HackTargetObject)
+				$ ", hack offense " $ HackScreen.HackOffense $ ")");
 		HackScreen.OnCommand("SelectReward", "1");
 		HackScreen.InitiateHack();
 		Check(HackScreen.bChoiceSent, "hack: choice sent to the host (reward 1)");
@@ -2636,6 +2657,15 @@ function RunScenario()
 		Check(class'UR_UIHackingScreen'.static.FindOpenScreen() == none, "hack: the hacking screen is closed");
 		Check(PC.GetInputState() == 'ActiveUnit_Moving', "hack: input back to ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
 		Check(Spike.PendingClientHackUnitID == 0, "hack: no pending hack left on the client");
+		Check(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking) == HackBaseBefore + class'UR_HackAssist'.const.HACK_PROGRESS,
+			"hack: the hacker learned from it (hacking " $ int(HackBaseBefore) $ " -> " $ int(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking)) $ ", #111)");
+		if (PairHelperID != 0)
+		{
+			Check(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PairHelperID)).GetBaseStat(eStat_Hacking) == PairHelperBase + class'UR_HackAssist'.const.HACK_PROGRESS,
+				"pair programming: the helping Specialist learned from the hack too (hacking " $ int(PairHelperBase) $ " -> "
+				$ int(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PairHelperID)).GetBaseStat(eStat_Hacking)) $ ")");
+			PairHelperID = 0; // (the next hack without it)
+		}
 		class'UR_Ownership'.static.LogTable("client, after hack " $ NumHacks);
 		GotoStep(NumHacks < MAX_HACKS ? 50 : 9);
 		break;
@@ -2758,6 +2788,7 @@ function HostMissionEndTick()
 			if (SummarySkipReason != "MissionSource_Final" && SummarySkipReason != "MissionSource_LostAndAbandoned")
 				SummarySkipReason = "";
 			class'UR_PauseMenuListener'.static.FindMenu().OnUCancel();
+			GiveSoldiersForPoster();
 			`TACTICALRULES.EndBattle(XGBattle_SP(`BATTLE).GetHumanPlayer());
 			MEStep = 20;
 			NextPhase();
@@ -2811,6 +2842,10 @@ function HostMissionEndTick()
 		}
 		if (WaitTime < 5)
 			return;
+		// #125: the co-op poster taken here and by every player first (the host's Continue waits for it)
+		if (FindPoster() != none && FindPoster().bStarted && (!FindPoster().IsEveryoneDone(GetSpike()) || FindPoster().bHolding) && WaitTime < 40)
+			return;
+		CheckHostPoster();
 		Pass("mission end: the end-of-mission screen is shown");
 		// #93: no automatic photo (unless bAutoMissionPhoto), the poster button left for a photo by hand
 		Check(MissionSummaryScreen().bUserPhotoTaken != class'UR_Settings'.default.bAutoMissionPhoto,
@@ -2891,6 +2926,12 @@ function HostMissionEndTick()
 				AfterActionSince = Elapsed;
 			if (Elapsed - AfterActionSince > 60) // the clients load the Avenger, then open the screen
 			{
+				CheckDebrief();
+				Check(GetSpike().DebriefArrived.Length >= NumClients, "debrief: every player told the host it is on its after-action screen ("
+					$ GetSpike().DebriefArrived.Length $ "/" $ NumClients $ ")");
+				Check(!ContinueGreyed(), "debrief: the host's Continue given back once every player saw the debrief");
+				CheckFeatCounts();
+				Check(CountTestChats() >= NumClients, "chat: every player's message on the Avenger reached the host (" $ CountTestChats() $ "/" $ NumClients $ ")");
 				Info("mission end: the host validates the after-action screen");
 				AfterActionScreen().OnContinue();
 				AfterActionSince = 0;
@@ -2994,16 +3035,24 @@ function HostMissionEndTick()
 		NextPhase();
 		return;
 	case 3:
-		if (TransferCancel)
+		if (TransferCancel && !bTransferCancelled)
 		{
-			// the player cancelled its transfer screen: it left the session, the host's box says so
-			if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_EMPTY) < NumClients && WaitTime < 120)
+			// the last player cancelled its transfer screen: it left the session, the host's box says so; the others come
+			// back and play on (one client alone: the scenario ends there)
+			if ((class'UR_Players'.static.GetState(NumClients) != class'UR_Players'.const.STATE_EMPTY
+				|| class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) < NumClients - 1) && WaitTime < 120)
 				return;
-			Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_EMPTY) == NumClients && GetSpike().bHostingServer,
-				"transfer cancel: the player left the session, the host still hosts it (" $ class'UR_Players'.static.DescribeStates() $ ")");
-			MEStep = 6;
-			NextPhase();
-			return;
+			Check(class'UR_Players'.static.GetState(NumClients) == class'UR_Players'.const.STATE_EMPTY && GetSpike().bHostingServer,
+				"transfer cancel: the last player left the session, the host still hosts it (" $ class'UR_Players'.static.DescribeStates() $ ")");
+			bTransferCancelled = true;
+			if (NumClients <= 1)
+			{
+				MEStep = 6;
+				NextPhase();
+				return;
+			}
+			--NumClients; // (the others go on with the second mission)
+			Info("transfer cancel: " $ NumClients $ " client(s) left in the session, they go on");
 		}
 		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) < NumClients)
 		{
@@ -3261,7 +3310,8 @@ function ClientGeoscapeTick(XComPlayerController PC)
 			// the host is on the geoscape, not us: the players' list says it; we go and look (UR_GeoscapeSync)
 			if (JoinSeenTime == 0)
 				JoinSeenTime = Elapsed;
-			if (!bCheckedJoin && Elapsed - JoinSeenTime > 12)
+			// (not during the recruitment's test: going to the geoscape closes its screen, autotest of 2026-12-18)
+			if (!bCheckedJoin && Elapsed - JoinSeenTime > 12 && (AvClientStep < 67 || AvClientStep > 69))
 			{
 				bCheckedJoin = true;
 				Check(class'UR_PlayerPlaces'.static.ListShown() && class'UR_PlayerPlaces'.static.ShownPlace(class'UR_Players'.const.HOST_SLOT) == class'UR_PlayerPlaces'.const.PLACE_GEOSCAPE,
@@ -4725,7 +4775,7 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 3)
 			return;
 		Idx = GetSpike().GetMarketShortcut().EntryIndex();
-		Check(Idx != INDEX_NONE && GetSpike().GetMarketShortcut().IsShown(HQPres.m_kAvengerHUD.Shortcuts) && HQPres.m_kAvengerHUD.Shortcuts.List.bIsVisible,
+		Check(Idx != INDEX_NONE && GetSpike().GetMarketShortcut().IsShown(HQPres.m_kAvengerHUD.Shortcuts, GetSpike().GetMarketShortcut().m_strLabel) && HQPres.m_kAvengerHUD.Shortcuts.List.bIsVisible,
 			"client avenger: the black market stays in the Command list shown, 3 s after the game rebuilt it");
 		if (Idx != INDEX_NONE)
 			HQPres.m_kAvengerHUD.Shortcuts.OnListItemCallback(HQPres.m_kAvengerHUD.Shortcuts.List, Idx);
@@ -4738,6 +4788,8 @@ function AvengerClientTick(XComPlayerController PC)
 		Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') != none, "client avenger: the Command shortcut opens the black market");
 		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket') != none)
 			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIBlackMarket').CloseScreen();
+		CheckLeaderboard(HQPres, GetSpike().GetMarketShortcut().m_strBoardLabel, class'UR_UILeaderboard'.const.KIND_FEATS);
+		CheckLeaderboard(HQPres, GetSpike().GetMarketShortcut().m_strCareersLabel, class'UR_UILeaderboard'.const.KIND_CAREERS);
 		HQPres.UIBlackMarketBuy();
 		AvClientStep = 70;
 		AvClientTime = Elapsed;
@@ -5711,13 +5763,16 @@ function AvengerClientTick(XComPlayerController PC)
 		// Giving a soldier: the soldier detail's "player" button, on one of ours.
 		if (Elapsed - AvClientTime < 2)
 			return;
-		Unit = CrewSoldierOf(GetSpike().LocalSlot);
+		// (first a soldier whose give is cancelled, then another one given: only the second one changes player)
+		Unit = CrewSoldierOf(GetSpike().LocalSlot, AvGiveCancelID);
 		if (Unit == none)
 		{
 			Info("client avenger: no soldier of ours left, giving not tested");
 			AvClientStep = AV_CLIENT_DONE;
 			break;
 		}
+		if (AvGiveCancelID == 0 && CrewSoldierOf(GetSpike().LocalSlot, Unit.ObjectID) != none)
+			AvGiveCancelID = -Unit.ObjectID; // (negative: its give not cancelled yet)
 		AvGiveID = Unit.ObjectID;
 		HQPres.UIArmory_MainMenu(Unit.GetReference());
 		AvClientStep = 24;
@@ -5763,6 +5818,31 @@ function AvengerClientTick(XComPlayerController PC)
 				break;
 			}
 			Armory.List.OnItemClicked(Armory.List, Armory.List.GetItemIndex(class'UR_StrategyClientListener'.static.GiveEntry(Armory)));
+			if (AvGiveCancelID == -AvGiveID && !bCareerChecked)
+			{
+				// #95: the CAREER button above the list opens the soldier's career sheet, closed again
+				bCareerChecked = true;
+				if (Check(UIButton(Armory.GetChildByName('UR_CareerButton', false)) != none, "client avenger: the soldier detail has a CAREER button"))
+				{
+					UIButton(Armory.GetChildByName('UR_CareerButton', false)).OnClickedDelegate(UIButton(Armory.GetChildByName('UR_CareerButton', false)));
+					if (Check(UR_UICareer(PC.Pres.ScreenStack.GetCurrentScreen()) != none, "client avenger: CAREER opens the soldier's career sheet"))
+						PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
+				}
+				return;
+			}
+			if (AvGiveCancelID == -AvGiveID)
+			{
+				// the first one: Cancel on the give screen; it stays ours, then another one is given
+				if (Check(UR_UIGiveSoldier(PC.Pres.ScreenStack.GetCurrentScreen()) != none && UIButton(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_GiveCancel', false)) != none,
+					"client avenger: the give screen has Cancel"))
+					UIButton(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_GiveCancel', false)).OnClickedDelegate(UIButton(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_GiveCancel', false)));
+				Check(UR_UIGiveSoldier(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UIGiveSoldier')) == none, "client avenger: Cancel closes the give screen");
+				AvGiveCancelID = AvGiveID;
+				Armory.CloseScreen();
+				AvClientStep = 23;
+				AvClientTime = Elapsed;
+				return;
+			}
 			// to whom (UR_UIGiveSoldier): two players, one button
 			if (Check(UR_UIGiveSoldier(PC.Pres.ScreenStack.GetCurrentScreen()) != none && UIButton(PC.Pres.ScreenStack.GetCurrentScreen().GetChildByName('UR_GiveTo0', false)) != none,
 				"client avenger: the player entry asks to whom (a button per other player)"))
@@ -5784,6 +5864,8 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		Pass("client avenger: our soldier given to the next player with its button, done by the host (now the "
 			$ class'UR_Players'.static.SlotName(class'UR_Ownership'.static.OwnerSlotOf(AvGiveID)) $ ")");
+		if (AvGiveCancelID > 0)
+			Check(class'UR_Ownership'.static.OwnerSlotOf(AvGiveCancelID) == GetSpike().LocalSlot, "client avenger: the soldier whose give was cancelled is still ours");
 		if (Armory != none)
 			Armory.CloseScreen();
 		AvClientStep = 27;
@@ -5841,6 +5923,60 @@ function AvengerClientTick(XComPlayerController PC)
 		AvClientTime = Elapsed;
 		break;
 	}
+}
+
+/// Host, on the main menu in a session: the TWEAKS button opens the optional tweaks, every one on; a click switches
+/// Pair Programming off (kept, its GTS unlock out of the list, no hacking help), another back on.
+function CheckTweaksWindow()
+{
+	local UIButton Button;
+	local UR_UITweaks Window;
+	local int Tweak;
+	local bool bAllOn;
+
+	// (the tweaks a manual test left: the defaults tested)
+	if (class'UR_Settings'.default.DisabledTweaks != "")
+	{
+		Info("host: the tweaks switched off before ('" $ class'UR_Settings'.default.DisabledTweaks $ "') switched on again");
+		class'UR_Settings'.static.SetDisabledTweaks("");
+		class'UR_Tweaks'.static.ApplyAcademy();
+		class'UR_Tweaks'.static.SendTweaks();
+	}
+	Button = class'UR_ShellListener'.static.FindBoxButton('UR_TweaksButton');
+	if (!Check(Button != none, "host: the box has a TWEAKS button once hosting"))
+		return;
+	Button.OnClickedDelegate(Button);
+	Window = UR_UITweaks(`PRESBASE.ScreenStack.GetFirstInstanceOf(class'UR_UITweaks'));
+	if (!Check(Window != none, "host: TWEAKS opens the tweaks window"))
+		return;
+	bAllOn = true;
+	for (Tweak = 0; Tweak < class'UR_Tweaks'.const.NUM_TWEAKS; ++Tweak)
+		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
+	Check(bAllOn && HasAcademyUnlock(), "host: a line per tweak, every one on, Pair Programming in the GTS");
+	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING), false));
+	Button.OnClickedDelegate(Button);
+	Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "PairProgramming"
+		&& !HasAcademyUnlock() && Button.Text == Window.m_strOff,
+		"host: Pair Programming switched off: kept ('" $ class'UR_Settings'.default.DisabledTweaks $ "'), out of the GTS, shown '" $ Button.Text $ "'");
+	Button.OnClickedDelegate(Button);
+	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "" && HasAcademyUnlock(),
+		"host: Pair Programming switched on again, back in the GTS");
+	Window.CloseScreen();
+}
+
+/// Pair Programming in the GTS's list (every difficulty's template).
+static function bool HasAcademyUnlock()
+{
+	local array<X2DataTemplate> Templates;
+	local X2DataTemplate Template;
+
+	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
+	foreach Templates(Template)
+	{
+		if (X2FacilityTemplate(Template) == none || X2FacilityTemplate(Template).SoldierUnlockTemplates.Find(class'UR_HackAssist'.const.PAIR_PROGRAMMING) == INDEX_NONE)
+			return false;
+	}
+	return Templates.Length > 0;
 }
 
 /// Host, on the main menu in a session: the RIGHTS button opens the players' rights, a button per category, everything
@@ -8472,6 +8608,65 @@ function PlanSquadByGiving()
 /// way the Community Highlander does it in a multiplayer game (UR_TestMindControlEffect: the game does not move it to the
 /// alien's group, UR_MindControl must). No XCOM turn may be skipped (the alien AI ended every one); the next XCOM turn,
 /// the control ends and the soldier is back in the XCOM group, with its action points.
+/// #111: a mission with something to hack (the hacking save): Pair Programming bought, and another Specialist put next
+/// to the first one able to hack (state and pawn, before the share), its help tested by the client.
+function BuyPairProgrammingForHack()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Helper;
+	local XComWorldData World;
+	local TTile Tile, FloorTile;
+	local array<TTile> Path;
+	local XGUnit HackerPawn;
+	local vector Position;
+	local int Idx, HelperIdx, DX, DY;
+
+	if (class'UR_HackAssist'.static.HasPairProgramming())
+		return;
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length && !CanHackNow(Units[Idx]); ++Idx)
+	{
+	}
+	if (Idx >= Units.Length)
+		return;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Pair Programming bought");
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
+	XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager()
+		.FindStrategyElementTemplate(class'UR_HackAssist'.const.PAIR_PROGRAMMING)), true);
+	// another Specialist next to the hacker, on a free floor tile (one the hacker could step onto)
+	World = class'XComWorldData'.static.GetWorldData();
+	HackerPawn = XGUnit(Units[Idx].GetVisualizer());
+	for (HelperIdx = 0; HelperIdx < Units.Length; ++HelperIdx)
+	{
+		if (HelperIdx == Idx || Units[HelperIdx].GetSoldierClassTemplateName() != class'UR_HackAssist'.const.SPECIALIST_CLASS)
+			continue;
+		for (DX = -1; DX <= 1 && Helper == none; ++DX)
+		{
+			for (DY = -1; DY <= 1 && Helper == none; ++DY)
+			{
+				Tile = Units[Idx].TileLocation;
+				Tile.X += DX;
+				Tile.Y += DY;
+				Position = World.GetPositionFromTileCoordinates(Tile);
+				if ((DX == 0 && DY == 0) || !World.GetFloorTileForPosition(Position, FloorTile) || !class'UR_Pings'.static.IsNear(FloorTile, Units[Idx].TileLocation)
+					|| HackerPawn == none || HackerPawn.m_kReachableTilesCache == none || !HackerPawn.m_kReachableTilesCache.BuildPathToTile(FloorTile, Path) || Path.Length < 2)
+					continue;
+				Helper = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[HelperIdx].ObjectID));
+				Position = World.GetPositionFromTileCoordinates(FloorTile);
+				Helper.SetVisibilityLocationFromVector(Position);
+			}
+		}
+		break;
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	if (Helper != none)
+		Helper.SyncVisualizer();
+	Check(class'UR_HackAssist'.static.HasPairProgramming(), "host: Pair Programming bought for the hacking test");
+	Check(Helper != none, "host: a Specialist put next to " $ Units[Idx].GetFullName() $ " for the hacking test" $ (Helper != none ? " (" $ Helper.GetFullName() $ ")" : ""));
+}
+
 function HostMindControlTick()
 {
 	local XComGameState_Unit Unit, Alien;
@@ -8787,12 +8982,14 @@ function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit
 	local XComGameState NewGameState;
 	local XComGameState_Unit NewUnit;
 	local UIArmory Armory;
-	local int Tint;
+	local int Tint, PreviousOwner;
 
 	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
 	if (!Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none, "avenger: the player's soldier's armory shows its pawn"))
 		return;
-	// the player's soldier (the player may have given it to us since)
+	// the player's soldier for this check (the player may have given it to us since: given back after, as the player's
+	// give test waits for it; autotest of 2026-12-18, our check 0.4 s after its give)
+	PreviousOwner = class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID);
 	class'UR_Ownership'.static.SetPlannedOwner(Unit.ObjectID, class'UR_Players'.const.HOST_SLOT + 1);
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID));
 	Tint = Unit.kAppearance.iArmorTint == 1 ? 2 : 1;
@@ -8804,6 +9001,8 @@ function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit
 	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
 	Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none && XComHumanPawn(Armory.ActorPawn).m_kAppearance.iArmorTint == Tint,
 		"avenger: the player's soldier's armory shows its new look at once (armor colour " $ Tint $ ")");
+	if (PreviousOwner != class'UR_Players'.const.HOST_SLOT + 1)
+		class'UR_Ownership'.static.SetPlannedOwner(Unit.ObjectID, PreviousOwner);
 }
 
 /// The game's end-of-mission screen, if shown.
@@ -8864,6 +9063,12 @@ function ClientMissionEndTick()
 				Check(UR_ClientRuleset(`TACTICALRULES).bHostSummaryShown, "mission end: the summary shown here when the host's came on screen");
 				ClientSummaryTime = Elapsed;
 			}
+			// #125: the host's co-op poster taken here too, on our summary
+			if (CampaignEnd && !bCheckedClientPoster && FindPoster() != none && FindPoster().bTaken)
+			{
+				bCheckedClientPoster = true;
+				Pass("poster: the host's co-op poster taken here (" $ Spike.PosterUnitIDs.Length $ " soldier(s), " $ Spike.PosterFormation $ ", \"" $ Spike.PosterNames $ "\")");
+			}
 			if (ClientSummaryTime > 0 && Elapsed - ClientSummaryTime > 3)
 			{
 				ClientSummaryTime = 0;
@@ -8876,6 +9081,8 @@ function ClientMissionEndTick()
 			}
 			return;
 		}
+		if (CampaignEnd && !bCheckedClientPoster && SummarySkipReason != "MissionSource_Final" && SummarySkipReason != "MissionSource_LostAndAbandoned")
+			Fail("poster: no co-op poster taken here before the Avenger (" $ Spike.PosterUnitIDs.Length $ " soldier(s) received)");
 		// 2.0 #8: back with the host to its Avenger opened in advance, without the main menu
 		MEStep = HostQuits ? 40 : ((CampaignEnd && !class'UR_Settings'.default.bNoMapPreload) ? 5 : 2);
 		NextPhase();
@@ -9024,6 +9231,8 @@ function ClientMissionEndTick()
 		if (Elapsed - AfterActionSeenTime < 12)
 			return; // the squad's line-up first, then the screen's buttons
 		Pass("mission end: the host's after-action screen is shown here too");
+		CheckDebrief();
+		SendTestChat();
 		Check(ContinueGreyed(), "mission end: its Continue button is greyed here");
 		AfterActionScreen().OnContinue();
 		Check(AfterActionScreen() != none, "mission end: its Continue is the host's (the screen stays)");
@@ -9042,6 +9251,7 @@ function ClientMissionEndTick()
 			return;
 		}
 		Pass("mission end: the after-action screen closed with the host's");
+		Check(CountTestChats() >= 1, "chat: our message came back from the host (" $ CountTestChats() $ " test message(s) shown)");
 		MEStep = 10;
 		NextPhase();
 		return;
@@ -9174,6 +9384,146 @@ static function UIAfterAction AfterActionScreen()
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	return (PC != none && PC.Pres != none) ? UIAfterAction(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAfterAction')) : none;
+}
+
+/// #95: the debrief's numbers here (counted on the host, received on a client), its panel on the after-action screen.
+function CheckDebrief()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	Check(Spike.bDebriefReady && Spike.DebriefIDs.Length > 0, "debrief: the mission's numbers are here (" $ Spike.DebriefIDs.Length $ " soldier(s))");
+	Check(AfterActionScreen() != none && AfterActionScreen().GetChildByName('UR_Debrief', false) != none, "debrief: shown on the after-action screen");
+}
+
+/// #125, host, -CampaignEnd: one soldier to each client that has none before the victory, so that the poster has at
+/// least 2 players (the host keeps one).
+function GiveSoldiersForPoster()
+{
+	local array<XComGameState_Unit> Units;
+	local int Slot, Idx, HostLeft;
+	local bool bHasOne;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == class'UR_Players'.const.HOST_SLOT && Units[Idx].UnitIsValidForPhotobooth())
+			++HostLeft;
+	}
+	for (Slot = 1; Slot <= NumClients; ++Slot)
+	{
+		bHasOne = false;
+		for (Idx = 0; Idx < Units.Length; ++Idx)
+		{
+			if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) == Slot && Units[Idx].UnitIsValidForPhotobooth())
+				bHasOne = true;
+		}
+		for (Idx = 0; Idx < Units.Length && !bHasOne && HostLeft > 1; ++Idx)
+		{
+			if (class'UR_Ownership'.static.GetOwner(Units[Idx].ObjectID) != class'UR_Players'.const.HOST_SLOT || !Units[Idx].UnitIsValidForPhotobooth())
+				continue;
+			class'UR_Ownership'.static.GiveTo(Units[Idx].ObjectID, Slot);
+			Info("poster: " $ Units[Idx].GetFullName() $ " given to player " $ (Slot + 1) $ " for the co-op poster");
+			bHasOne = true;
+			--HostLeft;
+		}
+	}
+}
+
+static function UR_CoopPoster FindPoster()
+{
+	local UR_CoopPoster Poster;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_CoopPoster', Poster)
+	{
+		return Poster;
+	}
+	return none;
+}
+
+/// #125, host, on the summary: the co-op poster chosen, taken here and by every player, Continue given back.
+/// #95, client on the Avenger: a leaderboard's Command shortcut opens it, its mode button cycles, closed again.
+function CheckLeaderboard(XComHQPresentationLayer HQPres, string Label, int Kind)
+{
+	local UR_UILeaderboard Board;
+	local int Idx;
+
+	GetSpike().GetMarketShortcut().Tick(); // (its entries put back each frame: the game may have just rebuilt the list)
+	Idx = HQPres.m_kAvengerHUD.Shortcuts.Categories[eUIAvengerShortcutCat_CommandersQuarters].Messages.Find('Label', Label);
+	if (!Check(Idx != INDEX_NONE, "client avenger: the Command shortcuts have '" $ Label $ "'"))
+		return;
+	HQPres.m_kAvengerHUD.Shortcuts.OnListItemCallback(HQPres.m_kAvengerHUD.Shortcuts.List, Idx);
+	Board = UR_UILeaderboard(HQPres.ScreenStack.GetFirstInstanceOf(class'UR_UILeaderboard'));
+	if (!Check(Board != none && Board.Kind == Kind, "client avenger: '" $ Label $ "' opens its leaderboard"))
+		return;
+	Board.OnModeClicked(none);
+	Check(Board.Mode == 1, "client avenger: the leaderboard's button changes its mode (" $ Board.Mode $ ")");
+	Board.CloseScreen();
+}
+
+/// #95, host on the after-action screen: each highlight's winner counted on its career sheet (written with the records).
+function CheckFeatCounts()
+{
+	local int Feat, Row, Score, Counted, Won;
+
+	for (Feat = 0; Feat < class'UR_Debrief'.const.NUM_FEATS; ++Feat)
+	{
+		Row = class'UR_Debrief'.static.BestRow(GetSpike(), Feat, Score);
+		if (Row == INDEX_NONE)
+			continue;
+		++Won;
+		if (class'UR_CampaignRecords'.static.GetFeatCount(GetSpike().DebriefIDs[Row], Feat) > 0)
+			++Counted;
+	}
+	if (Won == 0)
+	{
+		Info("debrief: no highlight won in this mission (nobody acted), their counts not tested");
+		return;
+	}
+	Check(Counted == Won, "debrief: each highlight counted for its soldier's career (" $ Counted $ "/" $ Won $ ")");
+}
+
+function CheckHostPoster()
+{
+	local UR_CoopPoster Poster;
+
+	Poster = FindPoster();
+	if (!Check(Poster != none && GetSpike().PosterUnitIDs.Length >= 2, "poster: the host chose a co-op poster (" $ GetSpike().PosterUnitIDs.Length $ " soldier(s), "
+		$ GetSpike().PosterFormation $ ", \"" $ GetSpike().PosterNames $ "\")"))
+		return;
+	Check(Poster.bTaken, "poster: taken on the host's summary");
+	Check(Poster.IsEveryoneDone(GetSpike()), "poster: every player's poster taken (" $ GetSpike().PosterDoneSlots.Length $ "/" $ Poster.AwaitedSlots.Length $ ")");
+	// (the debrief may still hold it, waiting for the players' after-action screens: checked there)
+	Check(!Poster.bHolding, "poster: the host's Continue no longer held for the posters");
+}
+
+/// #99, client: a message typed in the chat, as the input's Enter does (UR_Chat.OnTyped).
+function SendTestChat()
+{
+	local UR_Chat Chat;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_Chat', Chat)
+	{
+		Chat.OnTyped(TEST_CHAT $ GetSpike().LocalSlot);
+		Info("chat: sent \"" $ TEST_CHAT $ GetSpike().LocalSlot $ "\"");
+		return;
+	}
+	Fail("chat: no chat actor on the Avenger (UR_ChatListener)");
+}
+
+/// #99: the test's chat messages shown here.
+static function int CountTestChats()
+{
+	local UR_NetSpike Spike;
+	local int Idx, Count;
+
+	Spike = GetSpike();
+	for (Idx = 0; Idx < Spike.ChatLines.Length; ++Idx)
+	{
+		if (InStr(Spike.ChatLines[Idx], TEST_CHAT) != INDEX_NONE)
+			++Count;
+	}
+	return Count;
 }
 
 function Abort(string Reason)
@@ -9332,6 +9682,15 @@ static function XComGameState_Unit FindOtherActingUnit(int ExcludedID)
 			return Units[Idx];
 	}
 	return none;
+}
+
+/// #111: the Specialist next to this hacker (the helper moved there, or the one it moved next to).
+static function int FindPairPartner(int HackerID)
+{
+	local array<XComGameState_Unit> Assistants;
+
+	class'UR_HackAssist'.static.GetHelpers(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(HackerID)), none, Assistants);
+	return Assistants.Length > 0 ? Assistants[0].ObjectID : 0;
 }
 
 /// Put the 3D cursor on a reachable tile a few tiles away from the unit, like the mouse would.

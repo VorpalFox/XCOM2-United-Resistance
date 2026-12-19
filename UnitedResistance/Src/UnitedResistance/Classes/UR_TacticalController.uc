@@ -78,16 +78,31 @@ static function SelectOwnUnitIfNeeded()
 {
 	local XComTacticalController PC;
 	local XComGameState_Unit CurrentUnit;
+	local array<XComGameState_Unit> Units;
+	local int Idx;
 
 	PC = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none)
 		return;
 	CurrentUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PC.ControllingUnit.ObjectID));
-	if (CurrentUnit != none && !class'UR_Ownership'.static.IsLocallyControlled(CurrentUnit.ObjectID))
+	if (CurrentUnit == none || class'UR_Ownership'.static.IsLocallyControlled(CurrentUnit.ObjectID))
+		return;
+	if (PC.Visualizer_SelectNextUnit())
+		return;
+	// None of the host's soldiers can act: one of them all the same (it cannot act), never the other player's, which
+	// the host could otherwise still play (playtest of 2026-12-18: the last soldier given, then played by both)
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
 	{
-		if (!PC.Visualizer_SelectNextUnit())
-			class'UR_Log'.static.Add("TacticalController: no soldier of the host can act, the client's soldier stays highlighted");
+		if (class'UR_Ownership'.static.IsLocallyControlled(Units[Idx].ObjectID) && PC.Visualizer_SelectUnit(Units[Idx]))
+		{
+			class'UR_Log'.static.Add("TacticalController: no soldier of the host can act, " $ Units[Idx].GetFullName() $ " selected all the same");
+			return;
+		}
 	}
+	// no soldier of the host left at all: nothing selected (the turn's end is UR_TurnSync.AutoReady's)
+	PC.Visualizer_ReleaseControl();
+	class'UR_Log'.static.Add("TacticalController: the host has no soldier left to select, control released");
 }
 
 simulated event PostBeginPlay()

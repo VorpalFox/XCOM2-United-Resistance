@@ -8,7 +8,7 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
-const MOD_VERSION = "3.4"; // shown on the main menu (UR_ShellListener)
+const MOD_VERSION = "3.5"; // shown on the main menu (UR_ShellListener)
 
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
@@ -51,6 +51,15 @@ static event OnPostTemplatesCreated()
 	PatchStandardAimTemplates();
 	PatchVisualizationTemplates();
 	PatchAbilityRules();
+	AddAcademyUnlocks();
+}
+
+/// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template: those of the tweaks
+/// switched on (UR_Tweaks.ApplyAcademy, again at each change).
+static function AddAcademyUnlocks()
+{
+	class'UR_Tweaks'.static.ApplyAcademy();
+	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)"),, 'UnitedResistance');
 }
 
 /// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).

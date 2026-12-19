@@ -133,7 +133,7 @@ function Poll()
 /// Screens left as they are: only for looking around (or closing).
 static function bool IsFreeScreen(UIScreen Screen)
 {
-	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none || UR_UIGiveSoldier(Screen) != none
+	return UIFacilityGrid(Screen) != none || UIAvengerHUD(Screen) != none || UIAlert(Screen) != none || UR_UIGiveSoldier(Screen) != none || UR_UICareer(Screen) != none || UR_UILeaderboard(Screen) != none
 		|| (IsOverlayScreen(Screen) && UIStrategyPolicy(Screen) == none) // overlays: their own buttons only close them
 		|| UIDialogueBox(Screen) != none || UIPauseMenu(Screen) != none || UIOptionsPCScreen(Screen) != none
 		|| UIPersonnel_Armory(Screen) != none
@@ -689,7 +689,8 @@ static function UIListItemString GiveEntry(UIArmory_MainMenu Screen)
 static function bool IsOurPanel(UIPanel Panel)
 {
 	return Panel.MCName == 'UR_JoinGeoscape' || Panel.MCName == 'UR_ReadyButton'
-		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_ReadyBG' || Panel.MCName == 'UR_DismissButton';
+		|| Panel.MCName == 'UR_ReadyLine' || Panel.MCName == 'UR_ReadyBG' || Panel.MCName == 'UR_DismissButton'
+		|| Panel.MCName == 'UR_CareerButton';
 }
 
 function OnHostReadyClicked(UIButton Button)
@@ -1036,17 +1037,17 @@ static function bool IsRefreshable(UIScreen Screen)
 }
 
 /// One open screen redrawn from the latest history (the other side's change); false if it is not one we redraw.
-/// #98, measure first: its time logged (Actor.Clock, in ms; 0 every time: the timer is off in this build).
+/// #98, measure first: its time logged, with the wall clock (UR_HitchLogger.WallMs: Actor.Clock is off in this build).
 static function bool RefreshScreen(UIScreen Screen)
 {
-	local float Milliseconds;
+	local int Start;
 	local bool bRefreshed;
 
-	Screen.Clock(Milliseconds);
+	Start = class'UR_HitchLogger'.static.WallMs(Screen);
 	bRefreshed = RedrawScreen(Screen);
-	Screen.UnClock(Milliseconds);
 	if (bRefreshed)
-		class'UR_Log'.static.Add("Perf: " $ Screen.Class.Name $ " redrawn in " $ Milliseconds $ " ms" $ RowsText(Screen));
+		class'UR_Log'.static.Add("Perf: " $ Screen.Class.Name $ " redrawn in "
+			$ class'UR_HitchLogger'.static.ElapsedMs(Start, class'UR_HitchLogger'.static.WallMs(Screen)) $ " ms" $ RowsText(Screen));
 	return bRefreshed;
 }
 

@@ -102,6 +102,7 @@ static function GiveAssists(XComGameState_Unit Dead, XComGameState_Unit Killer, 
 		After = Before + Share;
 		Assist.SetUnitFloatValue(SHARED_KILLS_VALUE, After, eCleanup_Never);
 		Assist.KillCount += FFloor(After + 0.001) - FFloor(Before + 0.001); // (0.001: three thirds make a whole kill)
+		class'UR_DebriefStats'.static.AddKillShare(UnitID, Share); // #95: the debrief's kills
 		class'UR_Log'.static.Add("SharedKills: " $ Assist.GetFullName() $ " (" $ class'UR_Ownership'.static.OwnerName(class'UR_Ownership'.static.GetOwner(UnitID))
 			$ ") shares " $ Killer.GetFullName() $ "'s kill of " $ Dead.GetMyTemplate().CharacterGroupName $ " with " $ (AssistIDs.Length - 1)
 			$ " other(s): +" $ Share $ ", shared kills " $ After $ ", kills now " $ Assist.KillCount);

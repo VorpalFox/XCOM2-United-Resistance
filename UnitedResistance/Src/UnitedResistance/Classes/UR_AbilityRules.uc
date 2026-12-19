@@ -11,7 +11,8 @@ class UR_AbilityRules extends Object;
 /// the reward chosen on the hacking screen). The original finds the screen with
 /// ScreenStack.GetScreen(class'UIHackingScreen'), which only matches that exact class: with the mod's
 /// UR_UIHackingScreen it would find nothing, and the hack would always succeed with the lowest reward.
-/// GetFirstInstanceOf also matches the subclass. Everything else is unchanged.
+/// GetFirstInstanceOf also matches the subclass. And the hack's progress (#111, UR_HackAssist). Everything else is
+/// unchanged.
 static simulated function XComGameState FinalizeHackAbility_BuildGameState(XComGameStateContext Context)
 {
 	local XComGameStateHistory History;
@@ -113,6 +114,13 @@ static simulated function XComGameState FinalizeHackAbility_BuildGameState(XComG
 	}
 
 	HackableObject.SetHackRewardRollMods(HackRollMods);
+
+	// UR #95: a successful hack is an objective in the debrief
+	if (bHackSuccess)
+		class'UR_DebriefStats'.static.AddHack(UnitState);
+
+	// UR #111: the hacker (and the Specialists who helped, with Pair Programming) learn from the hack
+	class'UR_HackAssist'.static.OnHackDone(NewGameState, UnitState, TargetState);
 
 	//Return the game state we have created
 	return NewGameState;

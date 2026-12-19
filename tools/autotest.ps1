@@ -25,8 +25,8 @@
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
 #   -HostQuits       instead of the second mission: the host quits the game (pause menu, Quit game, Accept); the clients
 #                    go back to their main menu, out of the session, told why, and do not join again.
-#   -TransferCancel  instead of the second mission: the client presses Cancel on its transfer screen on the way back; it
-#                    leaves the session (out of it 10 s later), the host still hosts.
+#   -TransferCancel  the last client presses Cancel on its transfer screen on the way back; it leaves the session (out of
+#                    it 10 s later), the host still hosts; the other clients go on with the second mission (one client: none).
 #   -CampaignEnd     with -MissionEnd, on a campaign mission save: the host wins (EndBattle), confirms the mission summary
 #                    (checked on the client too: shown with the host's, no combat interface under it), passes the
 #                    Skyranger screen and the after-action report; the clients follow to the host's Avenger and must
@@ -119,7 +119,7 @@ function Remove-TestConfig {
     }
 }
 
-function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
+function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bool]$Cancels = $true) {
     New-Item -ItemType Directory -Force (Split-Path $Path) | Out-Null
     @(
         "[UnitedResistance.UR_AutoTest]",
@@ -133,7 +133,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil) {
         "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
         "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $HostQuits -or $TransferCancel -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "HostQuits=$(if ($HostQuits) { 'True' } else { 'False' })",
-        "TransferCancel=$(if ($TransferCancel) { 'True' } else { 'False' })",
+        "TransferCancel=$(if ($TransferCancel -and $Cancels) { 'True' } else { 'False' })",
         "CampaignEnd=$(if ($CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "FromAvenger=$(if ($FromAvenger) { 'True' } else { 'False' })",
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
@@ -163,7 +163,8 @@ if (-not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Sav
 $validUntil = (Get-Date).AddMinutes($TimeoutMinutes + 5).ToString("yyyyMMddHHmm")
 Remove-TestConfig
 Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } else { "host" }) $validUntil
-foreach ($box in $clientBoxes) { Write-TestConfig $box.TestIni $box.Role $validUntil }
+# -TransferCancel: only the last client cancels; the others go on with the second mission
+for ($i = 0; $i -lt $clientBoxes.Count; $i++) { Write-TestConfig $clientBoxes[$i].TestIni $clientBoxes[$i].Role $validUntil ($i -eq $Clients - 1) }
 
 $hostProc = $null
 try {

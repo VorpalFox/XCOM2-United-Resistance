@@ -18,9 +18,12 @@ var config bool bNoHistoryDelta;       // host: always send the whole history to
 var config bool bAutoMissionPhoto;     // host: the mission summary's automatic squad poster (off: skipped, #93; UR_HostSync.SkipAutomaticPhoto)
 var config bool bNoPlayerDiscs;        // no disc in the players' colours under the soldiers in a mission (#119, UR_PlayerDiscs)
 var config string PingKey;             // the key held with a left click to ping (Alt, Ctrl, Shift either side, else an engine key name: G...; Off; "": Alt)
-var config bool bReportConsent;       // the player accepted what a bug report sends (UR_BugReport)
+var config string ChatKey;             // the key that opens the chat's input (an engine key name: T, U...; Off; "": T; UR_Chat)
+var config bool bReportConsent;      // the player accepted what a bug report sends (UR_BugReport)
 var config string IntentRights;        // host: what the players may do on its Avenger, category:right, comma separated
                                        // (UR_Intents.RightOf; the co-op box's RIGHTS window); a category absent: everything
+var config string DisabledTweaks;      // host (and solo): the optional tweaks switched off, their keys comma separated (UR_Tweaks;
+                                       // the co-op box's TWEAKS window); "": every tweak on
 var config string SharedGameRunning;   // "" or where a co-op game was going on (mission, avenger): set during it, cleared on a
                                        // normal way out; still set at launch = the game stopped in it (UR_BugReport)
 
@@ -97,6 +100,16 @@ static function SetIntentRights(string Rights)
 	class'UR_Settings'.default.IntentRights = Rights;
 }
 
+static function SetDisabledTweaks(string Off)
+{
+	local UR_Settings Settings;
+
+	Settings = new class'UR_Settings';
+	Settings.DisabledTweaks = Off;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.DisabledTweaks = Off;
+}
+
 static function SetReportConsent(bool bConsent)
 {
 	local UR_Settings Settings;
@@ -116,6 +129,17 @@ static function SetPingKey(string Key)
 	Settings.PingKey = Key;
 	Settings.SaveConfig();
 	class'UR_Settings'.default.PingKey = Key;
+}
+
+/// The chat's key, chosen in the Co-op screen (UR_UICoopScreen).
+static function SetChatKey(string Key)
+{
+	local UR_Settings Settings;
+
+	Settings = new class'UR_Settings';
+	Settings.ChatKey = Key;
+	Settings.SaveConfig();
+	class'UR_Settings'.default.ChatKey = Key;
 }
 
 /// Where a co-op game is going on ("" when none); written only when it changes.

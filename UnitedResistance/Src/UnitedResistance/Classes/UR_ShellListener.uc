@@ -4,7 +4,8 @@
 //           - Out of a session: "United Resistance <version>", HOST and JOIN buttons (JOIN asks for the host's
 //             address: direct IP, the last one is remembered), and why the last session ended, if it did.
 //           - In a session: host or connected (or connecting, loading), the players, a LEAVE button.
-//           - Hosting: a RIGHTS button, what the players may do on the Avenger (UR_UIIntentRights).
+//           - Hosting: a RIGHTS button, what the players may do on the Avenger (UR_UIIntentRights), and beside it a
+//             TWEAKS button, the mod's optional tweaks switched on or off (UR_UITweaks).
 //           The session is not tied to a mission: once in it, the host starts a skirmish or loads a save the
 //           normal way, and the mission is shared with the players by itself (UR_NetSpike.HostAutoShare).
 //           The join itself (retries, timeout) is in UR_NetSpike (StartJoin / PollJoin).
@@ -57,6 +58,7 @@ var localized string m_strNameTitle;
 var localized string m_strNoName;     // our name's line, when we have none (no Steam, none chosen)
 var localized string m_strNameLine;   // "%NAME": our name for the other players, under MODE
 var localized string m_strRights;     // hosting: the button of the players' rights (UR_UIIntentRights)
+var localized string m_strTweaks;     // hosting: the button of the optional tweaks (UR_UITweaks)
 
 var string LastSignature; // what the box shows (a plain string: no screen reference)
 var string LastMessage;   // out of a session: why the last one ended ("" if none)
@@ -191,17 +193,23 @@ function CreateBox(UIShell Shell)
 	Text.SetWidth(BOX_WIDTH - 32);
 	// Hosting: what the players may do on the Avenger (3.0, UR_Intents)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_RightsButton', m_strRights, OnRightsClicked);
+	// and the optional tweaks, on the same line against the right edge (AlignReportButton)
+	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_TweaksButton', m_strTweaks, OnTweaksClicked);
 	// Bug reports: not one of the session's buttons, so smaller, in the warning colour, on the right (AlignReportButton).
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_ReportButton', class'UR_BugReport'.default.m_strButton, OnReportClicked)
 		.SetFontSize(11).SetWarning(true);
 }
 
-/// The report button against the box's right edge, once Flash has given its width (UIButton.OnCommand "RealizeSize").
+/// The report and TWEAKS buttons against the box's right edge, once Flash has given their width (UIButton.OnCommand
+/// "RealizeSize").
 function AlignReportButton()
 {
 	local UIPanel Button;
 
 	Button = FindBox() != none ? FindBox().GetChildByName('UR_ReportButton', false) : none;
+	if (Button != none && Button.Width > 0)
+		Button.SetX(BOX_WIDTH - 16 - Button.Width);
+	Button = FindBox() != none ? FindBox().GetChildByName('UR_TweaksButton', false) : none;
 	if (Button != none && Button.Width > 0)
 		Button.SetX(BOX_WIDTH - 16 - Button.Width);
 	LayoutModeButton();
@@ -498,19 +506,23 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
 }
 
-/// Hosting: the RIGHTS button under LEAVE, at Y; returns the Y after it (Y itself when hidden).
+/// Hosting: the RIGHTS and TWEAKS buttons under LEAVE, at Y; returns the Y after them (Y itself when hidden).
 function int ShowRights(UIPanel CoopBox, bool bShow, int Y)
 {
-	local UIPanel Button;
+	local UIPanel Button, TweaksButton;
 
 	Button = CoopBox.GetChildByName('UR_RightsButton', false);
+	TweaksButton = CoopBox.GetChildByName('UR_TweaksButton', false);
 	if (!bShow)
 	{
 		Button.Hide();
+		TweaksButton.Hide();
 		return Y;
 	}
 	Button.SetPosition(16, Y);
 	Button.Show();
+	TweaksButton.SetPosition(TweaksButton.Width > 0 ? BOX_WIDTH - 16 - TweaksButton.Width : float(BOX_WIDTH / 2 + 60), Y);
+	TweaksButton.Show();
 	return Y + 44;
 }
 
@@ -518,6 +530,12 @@ function int ShowRights(UIPanel CoopBox, bool bShow, int Y)
 function OnRightsClicked(UIButton Button)
 {
 	Button.Movie.Pres.ScreenStack.Push(Button.Movie.Pres.Spawn(class'UR_UIIntentRights', Button.Movie.Pres), Button.Movie.Pres.Get2DMovie());
+}
+
+/// Hosting: the optional tweaks, a window over the main menu.
+function OnTweaksClicked(UIButton Button)
+{
+	Button.Movie.Pres.ScreenStack.Push(Button.Movie.Pres.Spawn(class'UR_UITweaks', Button.Movie.Pres), Button.Movie.Pres.Get2DMovie());
 }
 
 static function int CountLines(string Text)

@@ -43,6 +43,8 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	local UR_NetSpike Spike;
 
 	super.InitScreen(InitController, InitMovie, InitName);
+	// #111: the Specialists around add to the hack (shown, and rolled: the FinalizeHack rule reads this screen)
+	HackOffense += class'UR_HackAssist'.static.AssistBonus(UnitState, HackTargetObject);
 
 	StartHistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
 	CheckedHistoryIndex = StartHistoryIndex;

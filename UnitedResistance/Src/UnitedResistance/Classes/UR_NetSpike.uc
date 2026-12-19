@@ -122,6 +122,7 @@ var float CohesionScanWait;           // host: seconds before the next look at t
 var int NumStrategyRefused;           // client: our changes the host refused; host: changes of clients refused
 var int NumStrategyApplied;           // host: changes of clients applied (UR_StrategyChanges)
 var string HostIntentRights;          // client: the host's rights per intent category (UR_Intents.ReceiveRights)
+var string HostDisabledTweaks;        // client: the host's tweaks switched off (UR_Tweaks.ReceiveTweaks)
 struct UR_HeldNotice                 // client: a notice whose change is not here yet (UR_Intents.ReceiveNotice)
 {
 	var int Slot, ObjectID, ReplacedID;
@@ -255,8 +256,35 @@ var int NumLostHistoryRejoins;        // client: times we joined again after a m
 var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
 var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
 var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)
+var TTile LastPingTile;               // its tile (a second ping there soon after: Danger)
+var bool bLastPingDouble;             // it was that second ping (no third)
 var array<float> PlayerPingSent;      // host: RealTimeSeconds of each slot's last ping sent to everybody (UR_Pings)
+var array<TTile> PlayerPingTiles;     // host: its tile
+var array<int> PlayerPingKinds;       // host: its kind (UR_Pings.KIND_...)
 var array<float> PingMarkerEnds;      // RealTimeSeconds when each slot's ping marker goes away (0: none shown; UR_Pings)
+var array<int> PingedUnits;           // the unit each slot's ping marker is on (0: a tile; UR_Pings)
+var array<string> ChatLines;          // the chat's last messages, ready to show ("Player: message", HTML; UR_Chat)
+var array<float> ChatAges;            // seconds each one has been on screen
+var bool bChatTyping;                 // the chat's input open: the last messages shown again
+var string ChatDrawKey;               // what the chat's block last drew, and on which screen
+var array<int> DebriefIDs;            // the mission debrief's soldiers (UR_DebriefStats): their unit
+var array<int> DebriefSlots;          // their player
+var array<string> DebriefNames;       // their name
+var array<int> DebriefValues;         // their numbers, NUM_STATS per soldier in a row
+var array<int> DebriefDamageIDs;      // host: the units whose damage results are read...
+var array<int> DebriefDamageSeen;     // ...up to this many
+var array<int> DebriefArrived;        // host: the players on their after-action screen
+var bool bDebriefReady;               // the numbers are final (host: the mission ended; client: all received)
+var array<int> DebriefRecordSlots;    // #95: the campaign records beaten this mission (UR_CampaignRecords): their player...
+var array<int> DebriefRecordKeys;     // ...the record (REC_...)
+var array<int> DebriefRecordValues;   // ...its new value
+var array<string> RecordMetrics;      // host: the records' values to write in the campaign (UR_CampaignRecords.WritePending)
+var array<int> RecordValues;
+var array<int> PosterUnitIDs;         // #125: the co-op poster's soldiers (UR_CoopPoster), the host's choice
+var int PosterMissionID;              // the mission it is for (an old choice is never used)
+var name PosterFormation;
+var string PosterTitle, PosterNames;  // its text: the mission's name, the players' names
+var array<int> PosterDoneSlots;       // host: the players whose poster is taken
 var int LocalSlot;                   // our slot: 0 on the host, given by the host on a client (-1 before)
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
@@ -2319,6 +2347,38 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Pings'.static.OnShow(RawParams);
 	}
+	else if (Command == class'UR_Chat'.const.CMD_CHAT_SEND)
+	{
+		class'UR_Chat'.static.OnSend(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Chat'.const.CMD_CHAT_SHOW)
+	{
+		class'UR_Chat'.static.OnShow(RawParams);
+	}
+	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_HERE)
+	{
+		class'UR_DebriefStats'.static.OnHere(SenderSlot);
+	}
+	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER)
+	{
+		class'UR_DebriefStats'.static.OnSoldier(RawParams);
+	}
+	else if (Command == class'UR_CoopPoster'.const.CMD_POSTER)
+	{
+		class'UR_CoopPoster'.static.OnPoster(RawParams);
+	}
+	else if (Command == class'UR_CoopPoster'.const.CMD_POSTER_DONE)
+	{
+		class'UR_CoopPoster'.static.OnDone(SenderSlot);
+	}
+	else if (Command == class'UR_CampaignRecords'.const.CMD_DEBRIEF_RECORD)
+	{
+		class'UR_CampaignRecords'.static.OnFlag(RawParams);
+	}
+	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END)
+	{
+		class'UR_DebriefStats'.static.OnEnd(RawParams);
+	}
 	else if (Command == CMD_HISTORY_BASE)
 	{
 		OnClientHistoryBase(SenderSlot, class'UR_Players'.static.GetInt(RawParams));
@@ -2463,6 +2523,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Intents'.const.CMD_INTENT_RIGHTS)
 	{
 		class'UR_Intents'.static.ReceiveRights(RawParams);
+	}
+	else if (Command == class'UR_Tweaks'.const.CMD_TWEAKS)
+	{
+		class'UR_Tweaks'.static.ReceiveTweaks(RawParams);
 	}
 	else if (Command == class'UR_HistorySender'.const.CMD_XFER_ACK)
 	{

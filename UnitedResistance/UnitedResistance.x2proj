@@ -42,6 +42,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_UIWaitPlayers.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_BuildInfo.uc" />
     <Content Include="Localization\XComGame.int" />
+    <Content Include="Localization\XComGame.fra" />
     <Content Include="Src\UnitedResistance\Classes\X2DownloadableContentInfo_UnitedResistance.uc" />
     <Content Include="Src\UnitedResistance\Classes\X2EventListener_UnitedResistance.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_NetSpike.uc" />

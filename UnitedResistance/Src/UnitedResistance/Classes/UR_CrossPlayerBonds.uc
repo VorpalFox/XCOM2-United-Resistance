@@ -33,7 +33,8 @@ static function Tick(float DeltaTime)
 	local UR_NetSpike Spike;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	if (Spike == none || default.CrossPlayerCohesionScale <= 1.0 || !class'UR_AutosaveMgr'.static.IsHostingSession())
+	if (Spike == none || default.CrossPlayerCohesionScale <= 1.0 || !class'UR_AutosaveMgr'.static.IsHostingSession()
+		|| !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_CROSS_BONDS))
 		return;
 	Spike.CohesionScanWait -= DeltaTime;
 	if (Spike.CohesionScanWait > 0)
@@ -121,7 +122,7 @@ static function OnGiven(int UnitID, int TargetSlot)
 	local int NumReset;
 
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
-	if (Unit == none || !HasProgressWith(Unit, TargetSlot))
+	if (Unit == none || !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_CROSS_BONDS) || !HasProgressWith(Unit, TargetSlot))
 		return;
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR: soldier given, bond progress reset");
 	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', UnitID));
@@ -162,6 +163,8 @@ static function bool HasProgressWithOthers(XComGameState_Unit Unit)
 	local SoldierBond Bond;
 	local int Owner;
 
+	if (!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_CROSS_BONDS))
+		return false;
 	Owner = class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID);
 	foreach Unit.AllSoldierBonds(Bond)
 	{

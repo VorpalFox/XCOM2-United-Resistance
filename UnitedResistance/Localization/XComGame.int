@@ -1,1 +1,5 @@
 ; Localized text (UTF-8 here, converted to UTF-16 by the build)
+
+[PairProgrammingUnlock X2SoldierUnlockTemplate]
+DisplayName="Pair Programming"
+Summary="Specialists next to a hacking soldier, or next to the hacked target, add 20% of their own hacking to the hack. After it, success or not, each of them gains +1 hacking for good."
