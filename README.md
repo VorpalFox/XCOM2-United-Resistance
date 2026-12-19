@@ -124,6 +124,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 
 - 🤝 **Assists**: XP is shared among the soldiers who took part in the kill that turn (half a kill, split between the helpers; the killer keeps the kill).
 - 🪖 **Bigger missions**: the Guerrilla Tactics School sells Squad Size III (Captain, 100 supplies) and IV (Major, 150): up to 8 soldiers, the slots shared between the players. Squad Size I needs a Corporal, II a Sergeant. In return, for the whole campaign: enemies have 10% more HP and a kill gives 90% of its XP. Solo campaigns too.
+- 🗜️ **Pincer**: bought in the Guerrilla Tactics School (Sergeant, 75 supplies), an enemy caught between two players' soldiers (both see it and have it in range, over 120 degrees apart seen from the enemy, cover ignored) is Pincered: XCOM's attacks deal +20% base damage to it. A debuff on the enemy shows it. One of the host's tweaks.
 - 💞 **Cross-player bonds**: soldiers of different players bond 20% faster. A soldier given to another player loses their bond progress with that player's soldiers.
 
 Optional tweaks are switched on or off by the host with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default. A tweak switched off stops giving, but what it already gave stays.

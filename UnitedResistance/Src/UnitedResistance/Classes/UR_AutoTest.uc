@@ -868,6 +868,7 @@ function HostTick()
 					"host: the server was closed while the new mission was created, then opened again (" $ GetSpike().NumServerSuspends $ ")");
 				Check(CountAliens() > 0, "host: the new mission has enemies (" $ CountAliens() $ "; units by team: " $ TeamCounts() $ ")");
 				CheckEnemyHPBonus("host");
+	CheckPincer("host");
 			}
 			NextPhase();
 		}
@@ -1874,6 +1875,7 @@ function ClientTick()
 		if (FromAvenger)
 		{
 			CheckEnemyHPBonus("client");
+	CheckPincer("client");
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
@@ -5956,7 +5958,7 @@ function CheckTweaksWindow()
 	bAllOn = true;
 	for (Tweak = 0; Tweak < class'UR_Tweaks'.const.NUM_TWEAKS; ++Tweak)
 		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
-	Check(bAllOn && HasAcademyUnlock(), "host: a line per tweak, every one on, Pair Programming in the GTS");
+	Check(bAllOn && HasAcademyUnlock() && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: a line per tweak, every one on, Pair Programming and Pincer in the GTS");
 	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING), false));
 	Button.OnClickedDelegate(Button);
 	Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "PairProgramming"
@@ -5965,11 +5967,17 @@ function CheckTweaksWindow()
 	Button.OnClickedDelegate(Button);
 	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "" && HasAcademyUnlock(),
 		"host: Pair Programming switched on again, back in the GTS");
+	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PINCER), false));
+	Button.OnClickedDelegate(Button);
+	Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) && class'UR_Settings'.default.DisabledTweaks == "Pincer"
+		&& !HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK) && HasAcademyUnlock(), "host: Pincer switched off: out of the GTS, Pair Programming still in ('" $ class'UR_Settings'.default.DisabledTweaks $ "')");
+	Button.OnClickedDelegate(Button);
+	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: Pincer switched on again, back in the GTS");
 	Window.CloseScreen();
 }
 
-/// Pair Programming in the GTS's list (every difficulty's template).
-static function bool HasAcademyUnlock()
+/// A mod's unlock (Pair Programming by default) in the GTS's list (every difficulty's template).
+static function bool HasAcademyUnlock(optional name Unlock = class'UR_HackAssist'.const.PAIR_PROGRAMMING)
 {
 	local array<X2DataTemplate> Templates;
 	local X2DataTemplate Template;
@@ -5977,7 +5985,7 @@ static function bool HasAcademyUnlock()
 	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
 	foreach Templates(Template)
 	{
-		if (X2FacilityTemplate(Template) == none || X2FacilityTemplate(Template).SoldierUnlockTemplates.Find(class'UR_HackAssist'.const.PAIR_PROGRAMMING) == INDEX_NONE)
+		if (X2FacilityTemplate(Template) == none || X2FacilityTemplate(Template).SoldierUnlockTemplates.Find(Unlock) == INDEX_NONE)
 			return false;
 	}
 	return Templates.Length > 0;
@@ -8931,6 +8939,8 @@ function CheckSquadSizeUnlocks()
 		$ " " $ II.Requirements.RequiredHighestSoldierRank $ " " $ III.Requirements.RequiredHighestSoldierRank $ " " $ IV.Requirements.RequiredHighestSoldierRank $ ")");
 	Check(Academy.SoldierUnlockTemplates.Find(III.DataName) != INDEX_NONE && Academy.SoldierUnlockTemplates.Find(IV.DataName) != INDEX_NONE,
 		"avenger: Squad Size III and IV listed in the GTS");
+	Check(X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)) != none
+		&& Academy.SoldierUnlockTemplates.Find(class'UR_Pincer'.const.PINCER_UNLOCK) != INDEX_NONE, "avenger: Pincer listed in the GTS");
 }
 
 /// #96: Squad Size III and IV bought, as the GTS does.
@@ -8941,14 +8951,16 @@ function BuySquadSizeUnlocks()
 	local XComGameState_HeadquartersXCom XComHQ;
 
 	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
-	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Squad Size III and IV bought");
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Squad Size III and IV, Pincer bought");
 	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
 	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK)), true);
+	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_Pincer'.const.PINCER_UNLOCK))
+		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)), true);
 	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK)), true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
-	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2, "avenger: Squad Size III and IV bought for the test (" $ AvBaseSlots $ " slots before)");
+	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2 && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size III and IV, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
 }
 
 /// #96, the squad screen with Squad Size III and IV: the mission's +2 sitrep (unless its squad is fixed or limited), its
@@ -9002,6 +9014,30 @@ function CheckEnemyHPBonus(string Who)
 	Check(NumEnemies > 0 && NumBonus == NumEnemies && NumRounded == NumBonus, Who $ ": every enemy has +" $ class'UR_BiggerMissions'.default.HPBonusPercent
 		$ "% HP (" $ NumBonus $ " of " $ NumEnemies $ ", " $ NumRounded $ " rounded right)");
 	Info(Who $ ": enemies' max HP: " $ HPs);
+}
+
+/// #123: every enemy carries the Pincer rule (Pincer bought: active), the angle measured right; the Pincered enemies
+/// listed (the positions decide: the same list expected on the host and the clients).
+function CheckPincer(string Who)
+{
+	local XComGameState_Unit Unit;
+	local string Pincered;
+	local int NumEnemies, NumRule;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if ((Unit.GetTeam() != eTeam_Alien && Unit.GetTeam() != eTeam_TheLost) || !Unit.IsAlive() || Unit.bRemovedFromPlay)
+			continue;
+		++NumEnemies;
+		if (Unit.IsUnitAffectedByEffectName(class'UR_Pincer'.const.PINCER_ABILITY))
+			++NumRule;
+		if (class'UR_Pincer'.static.IsPincered(Unit))
+			Pincered $= (Pincered != "" ? " " : "") $ Unit.ObjectID;
+	}
+	Check(NumEnemies > 0 && NumRule == NumEnemies && class'UR_Pincer'.static.IsActive(), Who $ ": every enemy carries the Pincer rule, active (" $ NumRule $ " of " $ NumEnemies $ ")");
+	Check(Round(class'UR_Pincer'.static.AngleBetween(vect(1, 0, 0), vect(-1, 0, 0))) == 180 && Round(class'UR_Pincer'.static.AngleBetween(vect(1, 0, 0), vect(0, 1, 0))) == 90
+		&& class'UR_Pincer'.static.DamageBonus(5, true) == 1 && class'UR_Pincer'.static.DamageBonus(10, false) == 2, Who $ ": Pincer's angles (180, 90) and damage bonus (5: +1, 10: +2) right");
+	Info(Who $ ": Pincered enemies: " $ (Pincered != "" ? Pincered : "none"));
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.

@@ -5,7 +5,9 @@
 //           - Pair Programming (#111, UR_HackAssist): +1 hacking after each hack, the Specialists' help, and its GTS
 //             unlock (off: hidden from the GTS; already bought, it does nothing);
 //           - cross-player bonds (#112, UR_CrossPlayerBonds): faster cohesion between two players' soldiers, and the
-//             cohesion lost when a soldier is given.
+//             cohesion lost when a soldier is given;
+//           - Pincer (#123, UR_Pincer): more damage on an enemy caught between two players' soldiers, and its GTS
+//             unlock (off: hidden from the GTS; already bought, it does nothing).
 //           What a tweak already gave stays (hacking points, cohesion): off, it only stops giving.
 //           The host's choice rules (its rules run there): kept in its settings (UR_Settings.DisabledTweaks), sent to
 //           every player with the roster and at each change (CMD_TWEAKS), read by the clients for what they show
@@ -16,7 +18,8 @@ class UR_Tweaks extends Object;
 
 const TWEAK_PAIR_PROGRAMMING = 0;
 const TWEAK_CROSS_BONDS = 1;
-const NUM_TWEAKS = 2;
+const TWEAK_PINCER = 2;
+const NUM_TWEAKS = 3;
 
 const CMD_TWEAKS = "UR_Tweaks"; // H -> C (all): string the tweaks switched off (their keys, comma separated)
 
@@ -30,6 +33,7 @@ static function string KeyOf(int Tweak)
 	{
 	case TWEAK_PAIR_PROGRAMMING: return "PairProgramming";
 	case TWEAK_CROSS_BONDS: return "CrossPlayerBonds";
+	case TWEAK_PINCER: return "Pincer";
 	}
 	return "";
 }
@@ -72,19 +76,36 @@ static function ApplyAcademy()
 	local array<X2DataTemplate> Templates;
 	local X2DataTemplate Template;
 	local X2FacilityTemplate Facility;
-	local bool bOn;
+	local name Unlock;
+	local int Tweak;
 
-	bOn = IsOn(TWEAK_PAIR_PROGRAMMING);
 	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
 	foreach Templates(Template)
 	{
 		Facility = X2FacilityTemplate(Template);
 		if (Facility == none)
 			continue;
-		Facility.SoldierUnlockTemplates.RemoveItem(class'UR_HackAssist'.const.PAIR_PROGRAMMING);
-		if (bOn)
-			Facility.SoldierUnlockTemplates.AddItem(class'UR_HackAssist'.const.PAIR_PROGRAMMING);
+		for (Tweak = 0; Tweak < NUM_TWEAKS; ++Tweak)
+		{
+			Unlock = AcademyUnlockOf(Tweak);
+			if (Unlock == '')
+				continue;
+			Facility.SoldierUnlockTemplates.RemoveItem(Unlock);
+			if (IsOn(Tweak))
+				Facility.SoldierUnlockTemplates.AddItem(Unlock);
+		}
 	}
+}
+
+/// A tweak's GTS unlock ('' if none).
+static function name AcademyUnlockOf(int Tweak)
+{
+	switch (Tweak)
+	{
+	case TWEAK_PAIR_PROGRAMMING: return class'UR_HackAssist'.const.PAIR_PROGRAMMING;
+	case TWEAK_PINCER: return class'UR_Pincer'.const.PINCER_UNLOCK;
+	}
+	return '';
 }
 
 /// Host: the tweaks to every player (with the roster: on every arrival and change of the players; and at each change).

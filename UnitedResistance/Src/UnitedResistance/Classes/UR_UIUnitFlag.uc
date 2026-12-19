@@ -5,12 +5,18 @@
 //           by the other player show a "PARTNER" tag next to their nickname, so that each player sees
 //           at a glance which soldiers are theirs. With more than 2 players, the tag is the owner's
 //           number instead ("PLAYER 3"). Unchanged elsewhere.
+//           #123: an enemy's debuff realized again twice a second, the Pincer rule's (UR_Effect_Pincer) following the
+//           units' moves (the base flag realizes it only when the enemy's own state changes).
 //---------------------------------------------------------------------------------------
 
 class UR_UIUnitFlag extends UIUnitFlag;
 
 var localized string m_strPartnerTag;
 var localized string m_strPlayerTag; // "PLAYER %N"
+
+const DEBUFF_REFRESH_SECONDS = 0.5;
+
+var float NextDebuffRefresh;
 
 simulated function SetNames(string unitName, string unitNickName)
 {
@@ -23,6 +29,19 @@ simulated function SetNames(string unitName, string unitNickName)
 		unitNickName = (unitNickName == "") ? OwnerTag : (unitNickName @ "-" @ OwnerTag);
 	}
 	super.SetNames(unitName, unitNickName);
+}
+
+simulated function Update(XGUnit kNewActiveUnit)
+{
+	local XComGameState_Unit Unit;
+
+	super.Update(kNewActiveUnit);
+	if (WorldInfo.TimeSeconds < NextDebuffRefresh)
+		return;
+	NextDebuffRefresh = WorldInfo.TimeSeconds + DEBUFF_REFRESH_SECONDS;
+	Unit = XComGameState_Unit(History.GetGameStateForObjectID(StoredObjectID));
+	if (Unit != none && (Unit.GetTeam() == eTeam_Alien || Unit.GetTeam() == eTeam_TheLost) && class'UR_Pincer'.static.IsActive())
+		RealizeDebuffs(Unit);
 }
 
 static function int CountPlayers()

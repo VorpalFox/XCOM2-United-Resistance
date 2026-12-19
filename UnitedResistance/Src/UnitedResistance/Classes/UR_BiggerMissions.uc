@@ -277,17 +277,31 @@ static function FitSlotList(UISquadSelect Screen)
 
 //#region Tougher enemies
 
-/// A mission leaves the Avenger (XGStrategy, the tactical start state being built): the enemies' HP bonus sitrep. In
-/// the mission site's sitreps: the battle data takes them again when the mission starts (XComTacticalMissionManager).
-static function AddTougherEnemies(XComGameState StartGameState, XComGameState_MissionSite MissionState)
+/// A mission leaves the Avenger (XGStrategy, the tactical start state being built): the enemies' HP bonus sitrep, and the
+/// Pincer rule's (#123, checked when an attack hits: on every mission, bought or not yet).
+static function AddMissionSitReps(XComGameState StartGameState, XComGameState_MissionSite MissionState)
+{
+	if (default.HPBonusPercent > 0 && AddHiddenSitRep(StartGameState, MissionState, TOUGHER_ENEMIES_SITREP))
+		class'UR_Log'.static.Add("BiggerMissions: mission " $ MissionState.GeneratedMission.Mission.MissionName $ ", enemies +" $ default.HPBonusPercent $ "% HP");
+	AddHiddenSitRep(StartGameState, MissionState, class'UR_Pincer'.const.PINCER_SITREP);
+}
+
+/// In the mission site's sitreps (if not there yet): the battle data takes them again when the mission starts
+/// (XComTacticalMissionManager).
+static function bool AddHiddenSitRep(XComGameState StartGameState, XComGameState_MissionSite MissionState, name SitRep)
 {
 	local XComGameState_MissionSite Mission;
 
-	if (default.HPBonusPercent <= 0 || MissionState == none || MissionState.GeneratedMission.SitReps.Find(TOUGHER_ENEMIES_SITREP) != INDEX_NONE)
-		return;
+	if (MissionState == none)
+		return false;
+	Mission = XComGameState_MissionSite(StartGameState.GetGameStateForObjectID(MissionState.ObjectID));
+	if (Mission == none)
+		Mission = MissionState;
+	if (Mission.GeneratedMission.SitReps.Find(SitRep) != INDEX_NONE)
+		return false;
 	Mission = XComGameState_MissionSite(StartGameState.ModifyStateObject(class'XComGameState_MissionSite', MissionState.ObjectID));
-	Mission.GeneratedMission.SitReps.AddItem(TOUGHER_ENEMIES_SITREP);
-	class'UR_Log'.static.Add("BiggerMissions: mission " $ Mission.GeneratedMission.Mission.MissionName $ ", enemies +" $ default.HPBonusPercent $ "% HP");
+	Mission.GeneratedMission.SitReps.AddItem(SitRep);
+	return true;
 }
 
 //#endregion

@@ -5,6 +5,9 @@
 //           - Pair Programming (#111): the Specialists help the hacks of the soldiers next to them (UR_HackAssist).
 //             A Specialist unlock, Corporal, 60 supplies: early in the campaign. Nothing given to the soldiers: the
 //             rule checks the purchase (XComHQ.HasSoldierUnlockTemplate).
+//           - Pincer (#123): XCOM's attacks deal more damage on an enemy caught between two players' soldiers
+//             (UR_Pincer). Every class, Sergeant, 75 supplies: once the squads have their first moves. Checked by the
+//             rule as Pair Programming.
 //           - Squad Size III and IV (#96): one more soldier each, Captain and Major. The game only counts Squad Size
 //             I and II by name: these work through a sitrep the host adds to the mission (UR_BiggerMissions).
 //---------------------------------------------------------------------------------------
@@ -13,8 +16,10 @@ class UR_AcademyUnlocks extends X2StrategyElement;
 
 const CORPORAL_RANK = 2;
 const CAPTAIN_RANK = 5;
+const SERGEANT_RANK = 3;
 const MAJOR_RANK = 6;
 const PAIR_PROGRAMMING_COST = 60;
+const PINCER_COST = 75;
 const SQUAD_SIZE_III_COST = 100;
 const SQUAD_SIZE_IV_COST = 150;
 
@@ -23,6 +28,7 @@ static function array<X2DataTemplate> CreateTemplates()
 	local array<X2DataTemplate> Templates;
 
 	Templates.AddItem(PairProgrammingUnlock());
+	Templates.AddItem(PincerUnlock());
 	Templates.AddItem(SquadSizeUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK, CAPTAIN_RANK, SQUAD_SIZE_III_COST));
 	Templates.AddItem(SquadSizeUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK, MAJOR_RANK, SQUAD_SIZE_IV_COST));
 	return Templates;
@@ -47,6 +53,26 @@ static function X2SoldierUnlockTemplate PairProgrammingUnlock()
 	// Cost
 	Resources.ItemTemplateName = 'Supplies';
 	Resources.Quantity = PAIR_PROGRAMMING_COST;
+	Template.Cost.ResourceCosts.AddItem(Resources);
+
+	return Template;
+}
+
+static function X2SoldierUnlockTemplate PincerUnlock()
+{
+	local X2SoldierUnlockTemplate Template;
+	local ArtifactCost Resources;
+
+	`CREATE_X2TEMPLATE(class'X2SoldierUnlockTemplate', Template, class'UR_Pincer'.const.PINCER_UNLOCK);
+
+	Template.bAllClasses = true;
+	Template.strImage = "img:///UILibrary_StrategyImages.GTS.GTS_Vengeance";
+
+	Template.Requirements.RequiredHighestSoldierRank = SERGEANT_RANK;
+	Template.Requirements.bVisibleIfSoldierRankGatesNotMet = true;
+
+	Resources.ItemTemplateName = 'Supplies';
+	Resources.Quantity = PINCER_COST;
 	Template.Cost.ResourceCosts.AddItem(Resources);
 
 	return Template;

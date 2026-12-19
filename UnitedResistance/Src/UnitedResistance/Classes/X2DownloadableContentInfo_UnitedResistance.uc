@@ -32,10 +32,10 @@ static event OnLoadedSavedGameToStrategy()
 	class'UR_BiggerMissions'.static.RegisterSquadListener();
 }
 
-/// A mission leaves the Avenger (XGStrategy, host or solo): its tougher enemies (#96).
+/// A mission leaves the Avenger (XGStrategy, host or solo): its tougher enemies (#96), the Pincer rule (#123).
 static event OnPreMission(XComGameState StartGameState, XComGameState_MissionSite MissionState)
 {
-	class'UR_BiggerMissions'.static.AddTougherEnemies(StartGameState, MissionState);
+	class'UR_BiggerMissions'.static.AddMissionSitReps(StartGameState, MissionState);
 }
 
 /// Back on the Avenger after a mission (XComGameStateContext_StrategyGameRule.CompleteStrategyFromTacticalTransfer).
@@ -73,7 +73,8 @@ static event OnPostTemplatesCreated()
 static function AddAcademyUnlocks()
 {
 	class'UR_Tweaks'.static.ApplyAcademy();
-	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)"),, 'UnitedResistance');
+	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)")
+		$ ", Pincer " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) ? "added" : "left out (tweak off)"),, 'UnitedResistance');
 }
 
 /// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).
