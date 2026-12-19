@@ -301,6 +301,7 @@ function OnInviteAccepted(const out OnlineGameSearchResult InviteResult, bool bW
 {
 	local OnlineGameInterface Games;
 	local UR_NetSpike Spike;
+	local bool bJoinedResult;
 
 	Games = GameInterface();
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
@@ -320,10 +321,13 @@ function OnInviteAccepted(const out OnlineGameSearchResult InviteResult, bool bW
 	bInviteLobbyWait = true;
 	class'UR_SteamP2P'.static.GameInterface().AddJoinLobbyCompleteDelegate(OnInviteLobbyJoined);
 	class'UR_SteamP2P'.static.GameInterface().AddLobbySettingsUpdateDelegate(OnLobbySettingsChanged);
+	// both, as Dragonpunk did (AcceptGameInvite joins the lobby; the invite's result joined is what may resolve to
+	// the host's game server)
 	bJoiningSession = Games.AcceptGameInvite(0, SESSION_NAME);
-	if (!bJoiningSession)
-		bJoiningSession = Games.JoinOnlineGame(0, SESSION_NAME, InviteResult);
-	class'UR_Log'.static.Add("SteamSession: joining the inviting host's online session -> " $ (bJoiningSession ? "started" : "could not start"));
+	bJoinedResult = Games.JoinOnlineGame(0, SESSION_NAME, InviteResult);
+	class'UR_Log'.static.Add("SteamSession: joining the inviting host's online session -> accept " $ (bJoiningSession ? "started" : "could not start")
+		$ ", invite's result " $ (bJoinedResult ? "started" : "could not start"));
+	bJoiningSession = bJoiningSession || bJoinedResult;
 	if (!bJoiningSession)
 	{
 		Games.ClearJoinOnlineGameCompleteDelegate(OnInviteJoined);
