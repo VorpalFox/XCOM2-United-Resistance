@@ -9,7 +9,7 @@
 //           soldiers are under the same XCOM player): this comes on top.
 //           Host only, from the 'UnitDied' event (X2EventListener_UnitedResistance): the new values reach the players
 //           with the history, no command of our own.
-//           XP, the whole campaign, solo too (#96): each kill credits KillCreditScale of a kill to its killer, through
+//           XP, the whole co-op campaign, the host alone too (#96, not in a plain solo game): each kill credits KillCreditScale of a kill to its killer, through
 //           the same fractions (the game's whole kill taken back from KillCount).
 //---------------------------------------------------------------------------------------
 
@@ -32,7 +32,7 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 	Killer = FindKiller(Dead, GameState);
 	if (Killer == none)
 		return ELR_NoInterrupt; // nobody got the kill (environment, a unit that earns none): nothing to share
-	if (default.KillCreditScale > 0 && default.KillCreditScale < 1 && IsCampaignHostOrSolo())
+	if (default.KillCreditScale > 0 && default.KillCreditScale < 1 && IsCampaignHost())
 		ScaleKillCredit(Dead, Killer);
 	if (default.AssistKillShare <= 0 || !class'UR_Session'.static.IsCoopHostActive())
 		return ELR_NoInterrupt;
@@ -42,13 +42,14 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 	return ELR_NoInterrupt;
 }
 
-/// A campaign mission, on the host or solo (the rules run there; a client gets the history).
-static function bool IsCampaignHostOrSolo()
+/// A campaign mission on the host of a hosted game, alone or not (the rules run there; a client gets the history).
+static function bool IsCampaignHost()
 {
 	local X2TacticalGameRuleset Rules;
 
 	Rules = `TACTICALRULES;
-	return Rules != none && X2TacticalMPGameRuleset(Rules) == none && !class'X2TacticalGameRulesetDataStructures'.static.TacticalOnlyGameMode();
+	return Rules != none && X2TacticalMPGameRuleset(Rules) == none && !class'X2TacticalGameRulesetDataStructures'.static.TacticalOnlyGameMode()
+		&& class'UR_Session'.static.IsHosted();
 }
 
 /// #96: the killer gets KillCreditScale of the kill instead of the game's whole kill, through the fractions as the

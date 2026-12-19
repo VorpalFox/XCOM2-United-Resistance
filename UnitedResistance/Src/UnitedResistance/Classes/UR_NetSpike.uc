@@ -360,6 +360,7 @@ function bool Host(int Port)
 		return false;
 	}
 	class'UR_Players'.static.ResetRoster();
+	class'UR_Tweaks'.static.ApplyAcademy(); // (a hosted game: the co-op GTS unlocks, UR_Session.IsHosted)
 	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the joiners' Steam sessions accepted
 	if (ServerURL.Op.Length > 0)
 		GetSteamSession().HostAdvertise(); // #108: the game's Steam game server, which the joiners reach
@@ -787,6 +788,7 @@ function Leave()
 		OwnedUnitOwners.Length = 0;
 		bOwnershipSet = false;
 	}
+	class'UR_Tweaks'.static.ApplyAcademy(); // (not hosted any more)
 	class'UR_Log'.static.Add("Leave: disconnected");
 }
 

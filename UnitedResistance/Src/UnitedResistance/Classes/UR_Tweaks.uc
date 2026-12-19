@@ -7,8 +7,8 @@
 //           - cross-player bonds (#112, UR_CrossPlayerBonds): faster cohesion between two players' soldiers, and the
 //             cohesion lost when a soldier is given;
 //           - Pincer (#123, UR_Pincer): more damage on an enemy caught between two players' soldiers, and its GTS
-//             unlock (off: hidden from the GTS; already bought, it does nothing). Hidden in a solo campaign too: one
-//             player, never Pincered.
+//             unlock (off: hidden from the GTS; already bought, it does nothing). Hidden in a plain solo game too (not
+//             hosted: UR_Session.IsHosted): one player, never Pincered.
 //           What a tweak already gave stays (hacking points, cohesion): off, it only stops giving.
 //           The host's choice rules (its rules run there): kept in its settings (UR_Settings.DisabledTweaks), sent to
 //           every player with the roster and at each change (CMD_TWEAKS), read by the clients for what they show
@@ -72,7 +72,7 @@ static function SetOn(int Tweak, bool bOn)
 }
 
 /// The mod's GTS unlocks in the GTS's list or not, as the tweaks are (read by the GTS screen when it opens); Pincer only
-/// in a co-op session (again as a save is loaded on the Avenger: the session is known then).
+/// in a hosted game (again as a save is loaded on the Avenger: hosted or not is known then).
 static function ApplyAcademy()
 {
 	local array<X2DataTemplate> Templates;
@@ -82,6 +82,8 @@ static function ApplyAcademy()
 	local int Tweak;
 
 	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
+	// (the campaign's own copy too: not among them once a save is loaded)
+	Templates.AddItem(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate('OfficerTrainingSchool'));
 	foreach Templates(Template)
 	{
 		Facility = X2FacilityTemplate(Template);
@@ -93,10 +95,11 @@ static function ApplyAcademy()
 			if (Unlock == '')
 				continue;
 			Facility.SoldierUnlockTemplates.RemoveItem(Unlock);
-			if (IsOn(Tweak) && (Tweak != TWEAK_PINCER || class'UR_Session'.static.IsCoopSessionOrLoading()))
+			if (IsOn(Tweak) && (Tweak != TWEAK_PINCER || class'UR_Session'.static.IsHosted()))
 				Facility.SoldierUnlockTemplates.AddItem(Unlock);
 		}
 	}
+	class'UR_Log'.static.Add("Tweaks: GTS unlocks applied (" $ Templates.Length $ " templates; hosted: " $ class'UR_Session'.static.IsHosted() $ ", role " $ class'UR_NetSpike'.static.GetRole() $ ")");
 }
 
 /// A tweak's GTS unlock ('' if none).

@@ -1,6 +1,6 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_BiggerMissions.uc
-//  PURPOSE: Bigger missions (#96), solo campaigns too (an extra, not a co-op rule).
+//  PURPOSE: Bigger missions (#96). Squad Size III and IV in solo campaigns too; the tougher enemies (and the XP,//           UR_SharedKills) only in a hosted game, the host alone too (UR_Session.IsHosted).
 //           - GTS: Squad Size I at Corporal, II at Sergeant (the game's templates changed at startup); III and IV
 //             (UR_AcademyUnlocks) +1 soldier each. The game's GetMaxSoldiersAllowedOnMission only knows I and II by
 //             name: the host (or the solo player) adds a sitrep of ours (UR_SitReps, +1 or +2 soldiers, hidden, never
@@ -12,7 +12,7 @@
 //             this is done from outside it): 8 slots displayed, the slots' order for 8 pawns (6 between 4 and 1, 7
 //             between 3 and 5), the scene's two missing pawn locations added by code, a step behind the line between
 //             their neighbours; the slot list scaled down to fit the screen (UR_BigSquadListener).
-//           - Tougher enemies, the whole campaign: every mission launched from the Avenger gets the sitrep
+//           - Tougher enemies, the whole co-op campaign: every mission launched from the Avenger gets the sitrep
 //             UR_TougherEnemies (OnPreMission), whose ability gives the enemies HPBonusPercent more HP
 //             (UR_Effect_HPBonus, random rounding). The XP side (each kill credits 0.9 kill) is UR_SharedKills.
 //---------------------------------------------------------------------------------------
@@ -278,9 +278,11 @@ static function FitSlotList(UISquadSelect Screen)
 //#region Tougher enemies
 
 /// A mission leaves the Avenger (XGStrategy, the tactical start state being built): the enemies' HP bonus sitrep, and the
-/// Pincer rule's (#123, checked when an attack hits: on every mission, bought or not yet).
+/// Pincer rule's (#123, checked when an attack hits: on every mission, bought or not yet). A hosted game only.
 static function AddMissionSitReps(XComGameState StartGameState, XComGameState_MissionSite MissionState)
 {
+	if (!class'UR_Session'.static.IsHosted())
+		return; // (co-op only: a plain solo game keeps the game's enemies)
 	if (default.HPBonusPercent > 0 && AddHiddenSitRep(StartGameState, MissionState, TOUGHER_ENEMIES_SITREP))
 		class'UR_Log'.static.Add("BiggerMissions: mission " $ MissionState.GeneratedMission.Mission.MissionName $ ", enemies +" $ default.HPBonusPercent $ "% HP");
 	AddHiddenSitRep(StartGameState, MissionState, class'UR_Pincer'.const.PINCER_SITREP);

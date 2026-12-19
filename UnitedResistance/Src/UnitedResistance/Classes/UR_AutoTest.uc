@@ -8941,7 +8941,17 @@ function CheckSquadSizeUnlocks()
 	Check(Academy.SoldierUnlockTemplates.Find(III.DataName) != INDEX_NONE && Academy.SoldierUnlockTemplates.Find(IV.DataName) != INDEX_NONE,
 		"avenger: Squad Size III and IV listed in the GTS");
 	Check(X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)) != none
-		&& Academy.SoldierUnlockTemplates.Find(class'UR_Pincer'.const.PINCER_UNLOCK) != INDEX_NONE, "avenger: Pincer listed in the GTS");
+		&& Academy.SoldierUnlockTemplates.Find(class'UR_Pincer'.const.PINCER_UNLOCK) != INDEX_NONE, "avenger: Pincer listed in the GTS (" $ Academy.DataName $ "/" $ Academy.Name $ ": " $ JoinNames(Academy.SoldierUnlockTemplates) $ "; all difficulties: " $ HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK) $ ")");
+}
+
+static function string JoinNames(array<name> Names)
+{
+	local string Text;
+	local name Item;
+
+	foreach Names(Item)
+		Text $= (Text != "" ? " " : "") $ Item;
+	return Text;
 }
 
 /// #96: Squad Size III and IV bought, as the GTS does.
