@@ -29,7 +29,6 @@ const DEFAULT_BINARIES = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\XCO
 const PUBLISH_ROUND = 2; // host: the UR_SteamP2P round publishing the game server (it runs a second or two after hosting)
 const ANNOUNCE_ROUNDS = 10; // host: rounds after the publication trying to put the game server in the lobby
 const SERVER_KEY = "UR_Server"; // the lobby setting carrying the host's game server id
-const SELF_SESSION = 'URSelf'; // host: the session its own game server's search result is joined as, for its address
 const EMPTY_STEAM_ID = "72057594037927936"; // 0x0100000000000000, measured (2026-12-19) from GetServerUniqueId: no server
 
 var int HostRounds;       // host: UR_SteamP2P rounds this hosting
@@ -41,8 +40,7 @@ var bool bLobbyRejoined;  // client: the host's lobby left and joined again once
 var bool bListeningInvites; // the accepted Steam invites come to us (ListenInvites)
 var string InviteHost;    // client: the account whose invite was accepted ("" none)
 var bool bServerAnnounced; // host: its game server put in its lobby this hosting
-var bool bSelfSearch;      // host: the search running looks for its own game server (AnnounceServer)
-var bool bSelfSearched;    // host: that search done this hosting
+var bool bSessionStarted;  // host: its online session started (StartOnlineGame) this hosting
 var bool bInviteLobbyWait; // client: an accepted invite's lobby awaited (OnInviteLobbyJoined)
 
 //#region Host
@@ -55,7 +53,7 @@ function HostAdvertise()
 
 	HostRounds = 0;
 	bServerAnnounced = false;
-	bSelfSearched = false;
+	bSessionStarted = false;
 	Games = GameInterface();
 	if (Games == none)
 		return;
@@ -119,9 +117,43 @@ function HostRound()
 	if (Games == none || Games.GetGameSettings(SESSION_NAME) == none)
 		return;
 	if (HostRounds == PUBLISH_ROUND)
+	{
 		class'UR_Log'.static.Add("SteamSession: game server published -> " $ Games.PublishSteamServer());
+		StartSession(Games);
+	}
 	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced)
 		AnnounceServer(Games, HostRounds == PUBLISH_ROUND + ANNOUNCE_ROUNDS);
+}
+
+/// Host: its online session started, as the game's multiplayer does when its match begins (measured 2026-12-19: the
+/// search of the sessions only gives lobbies, and the game server's id is known only to the game: it may put it in the
+/// lobby itself once the session starts, OnSteamLobbyGameCreated in the log).
+function StartSession(OnlineGameInterfaceXCom Games)
+{
+	if (bSessionStarted)
+		return;
+	bSessionStarted = true;
+	Games.AddStartOnlineGameCompleteDelegate(OnSessionStarted);
+	if (!Games.StartOnlineGame(SESSION_NAME))
+	{
+		Games.ClearStartOnlineGameCompleteDelegate(OnSessionStarted);
+		class'UR_Log'.static.Add("SteamSession: online session start could not start");
+		return;
+	}
+	class'UR_Log'.static.Add("SteamSession: starting the online session");
+}
+
+function OnSessionStarted(name SessionName, bool bWasSuccessful)
+{
+	local OnlineGameInterfaceXCom Games;
+	local OnlineSubsystemSteamworks Steam;
+	local UniqueNetId ZeroId;
+
+	Games = class'UR_SteamP2P'.static.GameInterface();
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	Games.ClearStartOnlineGameCompleteDelegate(OnSessionStarted);
+	class'UR_Log'.static.Add("SteamSession: online session " $ SessionName $ " started -> " $ (bWasSuccessful ? "OK" : "FAILED")
+		$ ", game server id now '" $ (Games.CurrentGameServerId != ZeroId ? Steam.UniqueNetIdToInt64(Games.CurrentGameServerId) : "") $ "'");
 }
 
 /// Host: its game server's id put in its lobby, as the game's multiplayer does once everyone is ready (SetLobbyServer: the
@@ -152,16 +184,13 @@ function AnnounceServer(OnlineGameInterfaceXCom Games, bool bLastTry)
 		GameServer = ValidServer(FromAuth, Account);
 	if (GameServer == "")
 		GameServer = ValidServer(FromSession, Account);
-	// none given: the game's own search of the online sessions, for ours (its result's address is our game server)
-	if (GameServer == "" && !bSelfSearched && !bSelfSearch)
-		StartSelfSearch(Account);
 	if (GameServer == "" && !bLastTry)
 		return;
 	class'UR_Log'.static.Add("SteamSession: host's game server id: variable '" $ FromVar $ "', auth '" $ FromAuth $ "' (IP " $ ServerIP $ ":" $ ServerPort
 		$ "), session '" $ FromSession $ "', account " $ Account $ " -> " $ (GameServer != "" ? GameServer : "none found, the lobby gets no server"));
 	if (GameServer == "")
 	{
-		bServerAnnounced = bSelfSearched && !bSelfSearch; // the search's answer may still come
+		bServerAnnounced = true;
 		return;
 	}
 	PutServerInLobby(GameServer);
@@ -182,56 +211,6 @@ function PutServerInLobby(string GameServer)
 	Steam.Int64ToUniqueNetId(GameServer, ServerId);
 	class'UR_Log'.static.Add("SteamSession: game server " $ GameServer $ " put in the lobby -> setting " $ Games.SetLobbySetting(Games.ActiveLobbies[0].LobbyUID, SERVER_KEY, GameServer)
 		$ ", lobby server " $ Games.SetLobbyServer(Games.ActiveLobbies[0].LobbyUID, ServerId, ""));
-}
-
-/// Host: the game's own search of the online sessions, for its own (OnSearchComplete, bSelfSearch).
-function StartSelfSearch(string Account)
-{
-	LookedUpHost = Account;
-	bSelfSearch = true;
-	StartSearch();
-	if (Search == none)
-	{
-		bSelfSearch = false;
-		bSelfSearched = true;
-	}
-}
-
-/// Host: its own session found: joined as SELF_SESSION, only for its address (OnSelfJoined).
-function JoinSelf(const out OnlineGameSearchResult Result)
-{
-	local OnlineGameInterface Games;
-
-	Games = GameInterface();
-	if (Games.GetGameSettings(SELF_SESSION) != none)
-		Games.DestroyOnlineGame(SELF_SESSION);
-	Games.AddJoinOnlineGameCompleteDelegate(OnSelfJoined);
-	if (!Games.JoinOnlineGame(0, SELF_SESSION, Result))
-	{
-		Games.ClearJoinOnlineGameCompleteDelegate(OnSelfJoined);
-		class'UR_Log'.static.Add("SteamSession: our own session's join for its address could not start");
-	}
-}
-
-function OnSelfJoined(name SessionName, bool bWasSuccessful)
-{
-	local OnlineGameInterface Games;
-	local string Address, GameServer;
-
-	if (SessionName != SELF_SESSION)
-		return;
-	Games = GameInterface();
-	Games.ClearJoinOnlineGameCompleteDelegate(OnSelfJoined);
-	Games.GetResolvedConnectString(SELF_SESSION, Address);
-	Games.DestroyOnlineGame(SELF_SESSION);
-	GameServer = Repl(Address, "steam.", "");
-	if (InStr(GameServer, ":") != INDEX_NONE)
-		GameServer = Left(GameServer, InStr(GameServer, ":"));
-	GameServer = ValidServer(GameServer, LookedUpHost);
-	class'UR_Log'.static.Add("SteamSession: our own session joined for its address -> " $ (bWasSuccessful ? "OK" : "FAILED") $ ", address '" $ Address $ "'"
-		$ (GameServer != "" ? "" : ", no game server in it"));
-	if (GameServer != "")
-		PutServerInLobby(GameServer);
 }
 
 /// Host: the Steam overlay to invite a friend into the online session.
@@ -450,16 +429,6 @@ function OnSearchComplete(bool bWasSuccessful)
 		Owners $= " " $ OwnerId;
 		if (OwnerId == LookedUpHost && Found == INDEX_NONE)
 			Found = Idx;
-	}
-	if (bSelfSearch)
-	{
-		bSelfSearch = false;
-		bSelfSearched = true;
-		class'UR_Log'.static.Add("SteamSession: host's search of its own session: " $ Done.Results.Length $ " found" $ (bWasSuccessful ? "" : " (search failed)")
-			$ ", owners:" $ Owners $ (Found == INDEX_NONE ? ", not ours" : ", ours at " $ Found));
-		if (Found != INDEX_NONE)
-			JoinSelf(Done.Results[Found]);
-		return;
 	}
 	class'UR_Log'.static.Add("SteamSession: " $ Done.Results.Length $ " online sessions found" $ (bWasSuccessful ? "" : " (search failed)")
 		$ ", owners:" $ Owners $ (Found == INDEX_NONE ? ", none of the host (searched again at the next connection)" : ""));
