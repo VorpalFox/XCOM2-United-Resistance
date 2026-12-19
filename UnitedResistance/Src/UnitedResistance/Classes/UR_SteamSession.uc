@@ -124,6 +124,7 @@ function HostRound()
 	{
 		class'UR_Log'.static.Add("SteamSession: game server published -> " $ Games.PublishSteamServer());
 		StartSession(Games);
+		MarkServerReady(Games);
 	}
 	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced && !bServerInLobby)
 		AnnounceServer(Games, HostRounds == PUBLISH_ROUND + ANNOUNCE_ROUNDS);
@@ -166,6 +167,22 @@ function StartSession(OnlineGameInterfaceXCom Games)
 		return;
 	}
 	class'UR_Log'.static.Add("SteamSession: starting the online session");
+}
+
+/// Host: its session's settings marked as its server ready, as Dragonpunk did once its server ran (SetServerReady,
+/// UpdateOnlineGame): what the game may wait for to give its server to the lobby's members.
+function MarkServerReady(OnlineGameInterfaceXCom Games)
+{
+	local XComOnlineGameSettings Settings;
+
+	Settings = XComOnlineGameSettings(Games.GetGameSettings(SESSION_NAME));
+	if (Settings == none)
+	{
+		class'UR_Log'.static.Add("SteamSession: no XCOM settings in the online session to mark the server ready");
+		return;
+	}
+	Settings.SetServerReady(true);
+	class'UR_Log'.static.Add("SteamSession: online session marked as its server ready -> " $ Games.UpdateOnlineGame(SESSION_NAME, Settings, true));
 }
 
 function OnSessionStarted(name SessionName, bool bWasSuccessful)
