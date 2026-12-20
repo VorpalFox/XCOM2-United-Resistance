@@ -8,20 +8,21 @@
 //           - Pincer (#123): XCOM's attacks deal more damage on an enemy caught between two players' soldiers
 //             (UR_Pincer). Every class, Sergeant, 75 supplies: once the squads have their first moves. Checked by the
 //             rule as Pair Programming.
-//           - Squad Size III and IV (#96): one more soldier each, Captain and Major. The game only counts Squad Size
-//             I and II by name: these work through a sitrep the host adds to the mission (UR_BiggerMissions).
+//           - Squad Size 0 and III (#96): one more soldier each, Corporal (25 supplies) and Major (100), around the
+//             game's I and II. Their cost doubled on Legend, as the game's I and II (difficulty variants, the Legend
+//             one's cost in XComStrategyTuning.ini). The game only counts Squad Size I and II by name: these work
+//             through a sitrep the host adds to the mission (UR_BiggerMissions).
 //---------------------------------------------------------------------------------------
 
 class UR_AcademyUnlocks extends X2StrategyElement;
 
 const CORPORAL_RANK = 2;
-const CAPTAIN_RANK = 5;
 const SERGEANT_RANK = 3;
 const MAJOR_RANK = 6;
 const PAIR_PROGRAMMING_COST = 60;
 const PINCER_COST = 75;
+const SQUAD_SIZE_0_COST = 25;
 const SQUAD_SIZE_III_COST = 100;
-const SQUAD_SIZE_IV_COST = 150;
 
 static function array<X2DataTemplate> CreateTemplates()
 {
@@ -29,8 +30,8 @@ static function array<X2DataTemplate> CreateTemplates()
 
 	Templates.AddItem(PairProgrammingUnlock());
 	Templates.AddItem(PincerUnlock());
-	Templates.AddItem(SquadSizeUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK, CAPTAIN_RANK, SQUAD_SIZE_III_COST));
-	Templates.AddItem(SquadSizeUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK, MAJOR_RANK, SQUAD_SIZE_IV_COST));
+	Templates.AddItem(SquadSizeUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK, CORPORAL_RANK, SQUAD_SIZE_0_COST, "GTS_SquadSize1"));
+	Templates.AddItem(SquadSizeUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK, MAJOR_RANK, SQUAD_SIZE_III_COST, "GTS_SquadSize2"));
 	return Templates;
 }
 
@@ -78,16 +79,17 @@ static function X2SoldierUnlockTemplate PincerUnlock()
 	return Template;
 }
 
-/// As the game's Squad Size I and II (X2StrategyElement_AcademyUnlocks), with their picture.
-static function X2SoldierUnlockTemplate SquadSizeUnlock(name TemplateName, int Rank, int Cost)
+/// As the game's Squad Size I and II (X2StrategyElement_AcademyUnlocks), with their pictures; one template per difficulty.
+static function X2SoldierUnlockTemplate SquadSizeUnlock(name TemplateName, int Rank, int Cost, string Image)
 {
 	local X2SoldierUnlockTemplate Template;
 	local ArtifactCost Resources;
 
 	`CREATE_X2TEMPLATE(class'X2SoldierUnlockTemplate', Template, TemplateName);
 
+	Template.bShouldCreateDifficultyVariants = true;
 	Template.bAllClasses = true;
-	Template.strImage = "img:///UILibrary_StrategyImages.GTS.GTS_SquadSize2";
+	Template.strImage = "img:///UILibrary_StrategyImages.GTS." $ Image;
 
 	Template.Requirements.RequiredHighestSoldierRank = Rank;
 	Template.Requirements.bVisibleIfSoldierRankGatesNotMet = true;

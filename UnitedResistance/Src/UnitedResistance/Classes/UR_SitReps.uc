@@ -2,7 +2,7 @@
 //  FILE:    UR_SitReps.uc
 //  PURPOSE: The mod's sitreps (#96, UR_BiggerMissions), all hidden (bExcludeFromStrategy: never drawn at random, not
 //           listed on the mission screens nor in the mission) and added by code:
-//           - UR_SquadSizePlus1 / UR_SquadSizePlus2: Squad Size III / III and IV bought, one or two more soldiers;
+//           - UR_SquadSizePlus1 / UR_SquadSizePlus2: Squad Size 0 or III / 0 and III bought, one or two more soldiers;
 //           - UR_TougherEnemies: the enemies' HP bonus, every mission of a campaign;
 //           - UR_PincerRule (#123): the Pincer rule on the enemies, every mission of a campaign (UR_Pincer).
 //---------------------------------------------------------------------------------------

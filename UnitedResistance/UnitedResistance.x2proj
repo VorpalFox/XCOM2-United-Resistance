@@ -28,6 +28,7 @@
     <Content Include="Config\XComEditor.ini" />
     <Content Include="Config\XComEngine.ini" />
     <Content Include="Config\XComGame.ini" />
+    <Content Include="Config\XComStrategyTuning.ini" />
     <Content Include="Src\UnitedResistance\Classes\UR_SquadSelectListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_SquadReady.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HistorySender.uc" />

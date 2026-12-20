@@ -1,8 +1,8 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_BiggerMissions.uc
-//  PURPOSE: Bigger missions (#96). Squad Size III and IV in solo campaigns too; the tougher enemies (and the XP,//           UR_SharedKills) only in a hosted game, the host alone too (UR_Session.IsHosted).
-//           - GTS: Squad Size I at Corporal, II at Sergeant (the game's templates changed at startup); III and IV
-//             (UR_AcademyUnlocks) +1 soldier each. The game's GetMaxSoldiersAllowedOnMission only knows I and II by
+//  PURPOSE: Bigger missions (#96). Squad Size 0 and III in solo campaigns too; the tougher enemies (and the XP,//           UR_SharedKills) only in a hosted game, the host alone too (UR_Session.IsHosted).
+//           - GTS: the game's Squad Size I and II untouched; 0 (Corporal) and III (Major) (UR_AcademyUnlocks) +1
+//             soldier each. The game's GetMaxSoldiersAllowedOnMission only knows I and II by
 //             name: the host (or the solo player) adds a sitrep of ours (UR_SitReps, +1 or +2 soldiers, hidden, never
 //             drawn at random) to the mission as its squad screen opens ('EnterSquadSelect', before the screen counts
 //             its slots). None on a mission with a fixed squad (MaxSoldiers) or a sitrep that limits the squad
@@ -21,10 +21,8 @@ class UR_BiggerMissions extends Object config(Game);
 
 const SQUAD_SIZE_I_UNLOCK = 'SquadSizeIUnlock';
 const SQUAD_SIZE_II_UNLOCK = 'SquadSizeIIUnlock';
+const SQUAD_SIZE_0_UNLOCK = 'UR_SquadSizeIVUnlock';   // the former Squad Size IV's name: the campaigns that bought it keep their soldier
 const SQUAD_SIZE_III_UNLOCK = 'UR_SquadSizeIIIUnlock';
-const SQUAD_SIZE_IV_UNLOCK = 'UR_SquadSizeIVUnlock';
-const SQUAD_SIZE_I_RANK = 2;  // Corporal (the game: Sergeant)
-const SQUAD_SIZE_II_RANK = 3; // Sergeant (the game: Captain)
 const ACADEMY = 'OfficerTrainingSchool';
 
 const SQUAD_PLUS_1_SITREP = 'UR_SquadSizePlus1';
@@ -43,7 +41,7 @@ var config int HPBonusPercent; // the enemies' extra HP, in percent of their HP 
 
 //#region Startup
 
-/// Squad Size I and II need a lower rank; III and IV in the GTS's list, after II (OnPostTemplatesCreated).
+/// Squad Size 0 in the GTS's list before I, III after II (OnPostTemplatesCreated).
 static function PatchAcademy()
 {
 	local X2StrategyElementTemplateManager Manager;
@@ -53,8 +51,6 @@ static function PatchAcademy()
 	local int Idx;
 
 	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
-	SetUnlockRank(Manager, SQUAD_SIZE_I_UNLOCK, SQUAD_SIZE_I_RANK);
-	SetUnlockRank(Manager, SQUAD_SIZE_II_UNLOCK, SQUAD_SIZE_II_RANK);
 	Manager.FindDataTemplateAllDifficulties(ACADEMY, Templates);
 	foreach Templates(Template)
 	{
@@ -62,26 +58,13 @@ static function PatchAcademy()
 		if (Facility == none)
 			continue;
 		Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_III_UNLOCK);
-		Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_IV_UNLOCK);
+		Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_0_UNLOCK);
 		Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK);
-		Idx = (Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx + 1;
-		Facility.SoldierUnlockTemplates.InsertItem(Idx, SQUAD_SIZE_IV_UNLOCK);
-		Facility.SoldierUnlockTemplates.InsertItem(Idx, SQUAD_SIZE_III_UNLOCK);
+		Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx + 1, SQUAD_SIZE_III_UNLOCK);
+		Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK);
+		Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx, SQUAD_SIZE_0_UNLOCK);
 	}
-	`log("GTS: Squad Size I at rank " $ SQUAD_SIZE_I_RANK $ ", II at rank " $ SQUAD_SIZE_II_RANK $ ", III and IV added",, 'UnitedResistance');
-}
-
-static function SetUnlockRank(X2StrategyElementTemplateManager Manager, name UnlockName, int Rank)
-{
-	local array<X2DataTemplate> Templates;
-	local X2DataTemplate Template;
-
-	Manager.FindDataTemplateAllDifficulties(UnlockName, Templates);
-	foreach Templates(Template)
-	{
-		if (X2SoldierUnlockTemplate(Template) != none)
-			X2SoldierUnlockTemplate(Template).Requirements.RequiredHighestSoldierRank = Rank;
-	}
+	`log("GTS: Squad Size 0 and III added",, 'UnitedResistance');
 }
 
 //#endregion
@@ -197,7 +180,7 @@ static function ApplySquadSizeSitRep(UISquadSelect Screen, XComGameState NewGame
 			Mission.GeneratedMission.SitReps.AddItem(Wanted);
 	}
 	Screen.SoldierSlotCount = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission);
-	class'UR_Log'.static.Add("BiggerMissions: squad screen, Squad Size III/IV bonus " $ SquadSizeBonus() $ ", sitrep " $ (Wanted != '' ? string(Wanted) : "none")
+	class'UR_Log'.static.Add("BiggerMissions: squad screen, Squad Size 0/III bonus " $ SquadSizeBonus() $ ", sitrep " $ (Wanted != '' ? string(Wanted) : "none")
 		$ (CanGrowSquad(Mission) ? "" : " (fixed or limited squad)") $ ", " $ Screen.SoldierSlotCount $ " slots");
 }
 
@@ -225,7 +208,7 @@ static function bool HasOnlySitRep(XComGameState_MissionSite Mission, name Wante
 	return Wanted == SQUAD_PLUS_2_SITREP || SitReps.Find(SQUAD_PLUS_2_SITREP) == INDEX_NONE;
 }
 
-/// Squad Size III and IV bought: the soldiers they add.
+/// Squad Size 0 and III bought: the soldiers they add.
 static function int SquadSizeBonus()
 {
 	local XComGameState_HeadquartersXCom XComHQ;
@@ -236,7 +219,7 @@ static function int SquadSizeBonus()
 		return 0;
 	if (XComHQ.SoldierUnlockTemplates.Find(SQUAD_SIZE_III_UNLOCK) != INDEX_NONE)
 		++Bonus;
-	if (XComHQ.SoldierUnlockTemplates.Find(SQUAD_SIZE_IV_UNLOCK) != INDEX_NONE)
+	if (XComHQ.SoldierUnlockTemplates.Find(SQUAD_SIZE_0_UNLOCK) != INDEX_NONE)
 		++Bonus;
 	return Bonus;
 }
