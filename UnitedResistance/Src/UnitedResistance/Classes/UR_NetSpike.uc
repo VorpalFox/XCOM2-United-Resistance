@@ -254,6 +254,7 @@ var float StallSince;                 // client: RealTimeSeconds since we are be
 var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
 var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
 var float LastSilenceCheckTime;       // client: RealTimeSeconds of the last Avenger silence check (UR_Latency.CheckHostSilenceOnAvenger)
+var bool bShowedReceiving;            // client: the campaign's reception shown in the main menu box (automated test)
 var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
 var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
 var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)

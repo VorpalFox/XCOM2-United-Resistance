@@ -19,6 +19,7 @@
 class UR_ShellListener extends UIScreenListener;
 
 const POLL_INTERVAL = 0.5;
+const RECEIVING_STEP = 5; // percent: the campaign's reception shown by steps (each one a new box, logged)
 const BOX_WIDTH = 400;
 const REPORT_Y = 8;            // the report button, on the top line, right
 const TITLE_Y = 32;            // the mod's name and version, under it (a gap of about a fifth of the title's size)
@@ -37,6 +38,8 @@ var localized string m_strHosting;       // "%PORT"
 var localized string m_strConnecting;    // "%ADDRESS"
 var localized string m_strReconnecting;  // the connection to the host's session was lost: joining it again
 var localized string m_strConnected;     // "%ADDRESS", "%N": our player number
+var localized string m_strReceiving;     // the host's campaign on its way ("%P": percent), then its Avenger opening
+var localized string m_strOpeningAvenger;
 var localized string m_strYourSoldiers;  // header of the soldiers the host planned for us (campaign squad screen)
 var localized string m_strClientBlocked; // tooltip of the main menu's game buttons while a client is in a session
 var localized string m_strLoading;
@@ -325,6 +328,7 @@ function Poll()
 	{
 		bInSession = true;
 		Status = Repl(Repl(m_strConnected, "%ADDRESS", Spike.JoinAddress), "%N", string(Spike.LocalSlot + 1));
+		Status $= ReceivingLine();
 	}
 	else if (JoinState == "reconnecting")
 	{
@@ -369,6 +373,23 @@ function Poll()
 	NumLines = CountLines(Roster);
 	ShowBox(bInSession, Status, StatusState, Roster, NumLines);
 	class'UR_Log'.static.Add("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (Roster != "" ? ", players: " $ Roster : ""));
+}
+
+/// Client: the host's campaign on its way after JOIN (some 20 s for a long campaign): "<br/>Receiving the campaign: 45%"
+/// by RECEIVING_STEP, then the Avenger opening; "" otherwise.
+function string ReceivingLine()
+{
+	local UR_HistoryReceiver Receiver;
+	local int Percent;
+
+	if (GetSpike().bIsStrategyClient && `XCOMHISTORY.GetNumGameStates() > 1)
+		return "<br/>" $ m_strOpeningAvenger;
+	Receiver = class'UR_HistoryReceiver'.static.Find();
+	if (Receiver == none || !Receiver.bTracking || Receiver.XferKind != 0 || Receiver.XferTotal <= 0)
+		return "";
+	Percent = Min(99, Receiver.Count * 100 / Receiver.XferTotal / RECEIVING_STEP * RECEIVING_STEP);
+	GetSpike().bShowedReceiving = true;
+	return "<br/>" $ Repl(m_strReceiving, "%P", string(Percent));
 }
 
 /// The players' text set again if it changed (UR_Latency's values: same lines, no new layout nor log line).

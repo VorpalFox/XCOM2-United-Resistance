@@ -3231,6 +3231,7 @@ function ClientHostScreenTick(XComPlayerController PC)
 			return;
 		bCheckedHostScreenShown = true;
 		Pass("client avenger: the host's ADVENT operations are shown here");
+		Info("client avenger: the campaign's reception was shown in the main menu box: " $ GetSpike().bShowedReceiving);
 		return;
 	}
 	// the host closes its own: ours stays (rule of playtest 3), we close it with our CLOSE button
