@@ -11,7 +11,8 @@
 //           - The squad screen with up to 8 slots, host's and client's alike (the host's is the game's own class, so
 //             this is done from outside it): 8 slots displayed, the slots' order for 8 pawns (6 between 4 and 1, 7
 //             between 3 and 5), the scene's two missing pawn locations added by code, a step behind the line between
-//             their neighbours; the slot list scaled down to fit the screen (UR_BigSquadListener).
+//             their neighbours. The slot list keeps the game's size, with its scroll bar on a narrow screen: scaled down, it
+//             hung the clients' games on the squad screen (3.6 autotest).
 //           - Tougher enemies, the whole co-op campaign: every mission launched from the Avenger gets the sitrep
 //             UR_TougherEnemies (OnPreMission), whose ability gives the enemies HPBonusPercent more HP
 //             (UR_Effect_HPBonus, random rounding). The XP side (each kill credits 0.9 kill) is UR_SharedKills.
@@ -32,8 +33,6 @@ const HP_BONUS_ABILITY = 'UR_EnemyHPBonus';
 const BIG_SQUAD_LISTENER = 'UR_BigSquad';
 
 const MAX_SQUAD_SLOTS = 8;
-const SLOT_WIDTH = 288;      // a slot of the squad screen with its padding (UISquadSelect_ListItem: 282 + 6)
-const SLOT_WIDTH_MARGIN = 8; // the slot list a little wider than its slots: they fit for sure (no scroll bar)
 const EXTRA_PAWN_BACK = 48;  // pawns 7 and 8 stand this far behind their neighbours (unreal units)
 const PAWN_LOCATIONS = 6;    // the scene's own pawn locations
 
@@ -237,30 +236,6 @@ static function bool CanGrowSquad(XComGameState_MissionSite Mission)
 			return false;
 	}
 	return true;
-}
-
-/// The slot list scaled down to fit the screen when it has more slots than the game's 6 (UR_BigSquadListener, once
-/// the list is ready): scaled from its top left corner, its top kept, so its bottom rises clear of the READY button
-/// (UR_SquadReady, bottom right; moved down to keep the bottom, the last slot's info went under it).
-static function FitSlotList(UISquadSelect Screen)
-{
-	local float Scale, ListWidth;
-	local int NumSlots;
-
-	if (Screen == none || Screen.m_kSlotList == none)
-		return;
-	NumSlots = Screen.GetTotalSlots();
-	if (NumSlots * SLOT_WIDTH <= Screen.Movie.UI_RES_X - 20)
-		return;
-	ListWidth = NumSlots * SLOT_WIDTH + Screen.m_kSlotList.ItemWidthBuffer + SLOT_WIDTH_MARGIN;
-	Scale = float(Screen.Movie.UI_RES_X - 20) / ListWidth;
-	// The list as wide as its slots (the game: the screen's width, before our scale): no scroll bar, nothing cut off on
-	// the right once scaled (playtest of 2026-12-20: the scaled mask ended before the screen's edge, a scroll bar to reach
-	// the last slots).
-	// (UIList: its slots fit, the mask and scroll bar are removed, the slots back at the start)
-	Screen.m_kSlotList.SetWidth(ListWidth);
-	Screen.m_kSlotList.SetPanelScale(Scale);
-	class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ NumSlots $ " slots, list scaled to " $ Scale);
 }
 
 //#endregion

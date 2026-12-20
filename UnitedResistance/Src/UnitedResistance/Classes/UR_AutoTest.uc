@@ -57,6 +57,7 @@ var config int MaxSeconds;     // watchdog: quit after this many seconds whateve
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
+var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bought (the mission's own slots)
 var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
@@ -8409,7 +8410,8 @@ function AvengerLaunchTick()
 		// #96: the GTS's squad sizes; 0 and III bought, the squad screen has their slots
 		CheckSquadSizeUnlocks();
 		AvBaseSlots = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Chosen);
-		BuySquadSizeUnlocks();
+		if (!NoBigSquad)
+			BuySquadSizeUnlocks();
 		Info("avenger: launching " $ Chosen.GetMissionSource().DataName $ " (" $ Chosen.GeneratedMission.Plot.MapName $ ")");
 		Chosen.SelectSquad();
 		AvStep = 1;
