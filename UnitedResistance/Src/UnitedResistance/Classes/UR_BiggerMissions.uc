@@ -35,6 +35,7 @@ const BIG_SQUAD_LISTENER = 'UR_BigSquad';
 
 const MAX_SQUAD_SLOTS = 8;
 const SLOT_WIDTH = 288;      // a slot of the squad screen with its padding (UISquadSelect_ListItem: 282 + 6)
+const SLOT_WIDTH_MARGIN = 8; // the slot list a little wider than its slots: they fit for sure (no scroll bar)
 const EXTRA_PAWN_BACK = 48;  // pawns 7 and 8 stand this far behind their neighbours (unreal units)
 const PAWN_LOCATIONS = 6;    // the scene's own pawn locations
 
@@ -260,7 +261,7 @@ static function bool CanGrowSquad(XComGameState_MissionSite Mission)
 /// (UR_SquadReady, bottom right; moved down to keep the bottom, the last slot's info went under it).
 static function FitSlotList(UISquadSelect Screen)
 {
-	local float Scale;
+	local float Scale, ListWidth;
 	local int NumSlots;
 
 	if (Screen == none || Screen.m_kSlotList == none)
@@ -268,7 +269,13 @@ static function FitSlotList(UISquadSelect Screen)
 	NumSlots = Screen.GetTotalSlots();
 	if (NumSlots * SLOT_WIDTH <= Screen.Movie.UI_RES_X - 20)
 		return;
-	Scale = float(Screen.Movie.UI_RES_X - 20) / float(NumSlots * SLOT_WIDTH);
+	ListWidth = NumSlots * SLOT_WIDTH + Screen.m_kSlotList.ItemWidthBuffer + SLOT_WIDTH_MARGIN;
+	Scale = float(Screen.Movie.UI_RES_X - 20) / ListWidth;
+	// The list as wide as its slots (the game: the screen's width, before our scale): no scroll bar, nothing cut off on
+	// the right once scaled (playtest of 2026-12-20: the scaled mask ended before the screen's edge, a scroll bar to reach
+	// the last slots).
+	// (UIList: its slots fit, the mask and scroll bar are removed, the slots back at the start)
+	Screen.m_kSlotList.SetWidth(ListWidth);
 	Screen.m_kSlotList.SetPanelScale(Scale);
 	class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ NumSlots $ " slots, list scaled to " $ Scale);
 }

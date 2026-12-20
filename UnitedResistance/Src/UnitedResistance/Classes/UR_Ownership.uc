@@ -423,24 +423,47 @@ static function int OwnerSlotOf(int UnitID)
 	return PlayerIdToSlot(GetStoredPlayerId(Unit));
 }
 
-/// The squad's slots are shared out between the players there (the host first, then each client in order, as evenly as
-/// possible: 4 slots, 2 players: host host P2 P2; 5 slots, 3 players: host host P2 P2 P3): the player of a slot.
+/// The squad's slots are shared out between the players there, by their place on the squad screen from the left (the host
+/// first, then each client in order, as evenly as possible: 4 slots, 2 players: host host P2 P2; 5 slots, 3 players: host
+/// host P2 P2 P3): the player of a slot. (By the squad's index, the screen's centre-out order split a player's slots
+/// around the others', playtest of 2026-12-20.)
 static function int SquadSlotOwner(int SlotIndex, int NumSlots)
 {
 	local array<int> Players;
-	local int Idx, Start, Count;
+	local int Idx, Start, Count, Place;
 
 	GetAssignableSlots(Players);
 	if (Players.Length == 0 || NumSlots <= 0)
 		return class'UR_Players'.const.HOST_SLOT;
+	Place = ScreenPlace(SlotIndex, NumSlots);
 	for (Idx = 0; Idx < Players.Length; ++Idx)
 	{
 		Count = NumSlots / Players.Length + (Idx < NumSlots % Players.Length ? 1 : 0);
-		if (SlotIndex < Start + Count)
+		if (Place < Start + Count)
 			return Players[Idx];
 		Start += Count;
 	}
 	return class'UR_Players'.const.HOST_SLOT;
+}
+
+/// A squad slot's place on the squad screen from the left, among NumSlots: the game's order (UISquadSelect.SlotListOrder,
+/// 4 1 0 2 3 5) with our two slots (UR_BiggerMissions.PrepareSlots: 6 between 4 and 1, 7 between 3 and 5), the slots
+/// beyond NumSlots left out.
+static function int ScreenPlace(int SlotIndex, int NumSlots)
+{
+	local array<int> Order;
+	local int Idx, Place;
+
+	Order.AddItem(4); Order.AddItem(6); Order.AddItem(1); Order.AddItem(0);
+	Order.AddItem(2); Order.AddItem(3); Order.AddItem(7); Order.AddItem(5);
+	for (Idx = 0; Idx < Order.Length; ++Idx)
+	{
+		if (Order[Idx] == SlotIndex)
+			return Place;
+		if (Order[Idx] < NumSlots)
+			++Place;
+	}
+	return SlotIndex; // (beyond 8: as the squad's index)
 }
 
 /// Host, Co-op screen out of a mission (squad screen): the soldier goes to the next player; the players learn it.
