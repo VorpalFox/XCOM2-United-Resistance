@@ -57,6 +57,7 @@ var config int MaxSeconds;     // watchdog: quit after this many seconds whateve
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
+var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
 var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
@@ -108,7 +109,7 @@ var int AvStep;           // -FromAvenger: mission launch from the Avenger (Aven
 var int AvMissionID;
 var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
-var int AvBaseSlots;          // -FromAvenger host: the mission's squad slots before Squad Size III and IV are bought (#96)
+var int AvBaseSlots;          // -FromAvenger host: the mission's squad slots before Squad Size 0 and III are bought (#96)
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var float AvRenameSeenTime;     // -FromAvenger host: when the player's renaming of its soldier came in (0: not yet)
@@ -8374,7 +8375,8 @@ function AvengerLaunchTick()
 				Info("avenger: mission " $ Mission.GetMissionSource().DataName $ " available, can launch: " $ Mission.CanLaunchMission(Reason)
 					$ (Reason != "" ? " (" $ Reason $ ")" : "") $ ", map " $ Mission.GeneratedMission.Plot.MapName);
 			Reason = "";
-			if (Chosen == none && Mission.Available && Mission.CanLaunchMission() && Mission.GetMissionSource().DataName != 'MissionSource_Final')
+			if (Mission.Available && Mission.CanLaunchMission() && (Mission.GetMissionSource().DataName != 'MissionSource_Final') != FinalMission
+				&& (Chosen == none || FinalMission))
 				Chosen = Mission;
 		}
 		if (Chosen == none && NumSpawnedMissions < 5)
@@ -8404,7 +8406,7 @@ function AvengerLaunchTick()
 			return;
 		}
 		AvMissionID = Chosen.ObjectID;
-		// #96: the GTS's squad sizes; III and IV bought, the squad screen has their slots
+		// #96: the GTS's squad sizes; 0 and III bought, the squad screen has their slots
 		CheckSquadSizeUnlocks();
 		AvBaseSlots = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Chosen);
 		BuySquadSizeUnlocks();
@@ -8952,30 +8954,49 @@ static function XComGameState_Unit GetUnitState(int ObjectID)
 	return XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
 }
 
-/// #96: Squad Size I at Corporal, II at Sergeant, III (100, Captain) and IV (150, Major) listed in the GTS.
+/// #96: the game's Squad Size I (Sergeant) and II (Captain), ours 0 (25, Corporal) and III (100, Major) listed in the GTS
+/// around them, 0 and III at twice the cost on Legend.
 function CheckSquadSizeUnlocks()
 {
 	local X2StrategyElementTemplateManager Manager;
 	local X2SoldierUnlockTemplate I, II, III, IV;
 	local X2FacilityTemplate Academy;
+	local array<X2DataTemplate> Variants;
+	local X2DataTemplate Variant;
+	local string LegendCosts;
 
 	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
 	I = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_I_UNLOCK));
 	II = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_II_UNLOCK));
 	III = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK));
-	IV = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK));
+	IV = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)); // (Squad Size 0)
 	Academy = X2FacilityTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.ACADEMY));
-	if (!Check(I != none && II != none && III != none && IV != none && Academy != none, "avenger: the GTS's Squad Size I to IV found"))
+	if (!Check(I != none && II != none && III != none && IV != none && Academy != none, "avenger: the GTS's Squad Size 0 to III found"))
 		return;
-	Check(I.Requirements.RequiredHighestSoldierRank == 2 && II.Requirements.RequiredHighestSoldierRank == 3
-		&& III.Requirements.RequiredHighestSoldierRank == 5 && IV.Requirements.RequiredHighestSoldierRank == 6
-		&& III.Cost.ResourceCosts.Length > 0 && III.Cost.ResourceCosts[0].Quantity == 100 && IV.Cost.ResourceCosts.Length > 0 && IV.Cost.ResourceCosts[0].Quantity == 150,
-		"avenger: GTS squad sizes: I at Corporal, II at Sergeant, III (100) at Captain, IV (150) at Major (ranks " $ I.Requirements.RequiredHighestSoldierRank
-		$ " " $ II.Requirements.RequiredHighestSoldierRank $ " " $ III.Requirements.RequiredHighestSoldierRank $ " " $ IV.Requirements.RequiredHighestSoldierRank $ ")");
-	Check(Academy.SoldierUnlockTemplates.Find(III.DataName) != INDEX_NONE && Academy.SoldierUnlockTemplates.Find(IV.DataName) != INDEX_NONE,
-		"avenger: Squad Size III and IV listed in the GTS");
+	Check(I.Requirements.RequiredHighestSoldierRank == 3 && II.Requirements.RequiredHighestSoldierRank == 5
+		&& IV.Requirements.RequiredHighestSoldierRank == 2 && III.Requirements.RequiredHighestSoldierRank == 6,
+		"avenger: GTS squad sizes: 0 at Corporal, I at Sergeant, II at Captain, III at Major (ranks " $ IV.Requirements.RequiredHighestSoldierRank
+		$ " " $ I.Requirements.RequiredHighestSoldierRank $ " " $ II.Requirements.RequiredHighestSoldierRank $ " " $ III.Requirements.RequiredHighestSoldierRank $ ")");
+	Check(Academy.SoldierUnlockTemplates.Find(IV.DataName) == Academy.SoldierUnlockTemplates.Find(I.DataName) - 1
+		&& Academy.SoldierUnlockTemplates.Find(III.DataName) == Academy.SoldierUnlockTemplates.Find(II.DataName) + 1,
+		"avenger: Squad Size 0 listed in the GTS before I, III after II");
+	// Each difficulty's template: Legend (_Diff_3) at twice the cost
+	Manager.FindDataTemplateAllDifficulties(IV.DataName, Variants);
+	foreach Variants(Variant)
+		LegendCosts $= " " $ Variant.Name $ "=" $ UnlockCost(X2SoldierUnlockTemplate(Variant));
+	Manager.FindDataTemplateAllDifficulties(III.DataName, Variants);
+	foreach Variants(Variant)
+		LegendCosts $= " " $ Variant.Name $ "=" $ UnlockCost(X2SoldierUnlockTemplate(Variant));
+	Check(InStr(LegendCosts, "UR_SquadSizeIVUnlock_Diff_1=25") != INDEX_NONE && InStr(LegendCosts, "UR_SquadSizeIVUnlock_Diff_3=50") != INDEX_NONE
+		&& InStr(LegendCosts, "UR_SquadSizeIIIUnlock_Diff_1=100") != INDEX_NONE && InStr(LegendCosts, "UR_SquadSizeIIIUnlock_Diff_3=200") != INDEX_NONE,
+		"avenger: Squad Size 0 and III cost 25 and 100, twice that on Legend (" $ LegendCosts $ " )");
 	Check(X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)) != none
 		&& Academy.SoldierUnlockTemplates.Find(class'UR_Pincer'.const.PINCER_UNLOCK) != INDEX_NONE, "avenger: Pincer listed in the GTS (" $ Academy.DataName $ "/" $ Academy.Name $ ": " $ JoinNames(Academy.SoldierUnlockTemplates) $ "; all difficulties: " $ HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK) $ ")");
+}
+
+static function int UnlockCost(X2SoldierUnlockTemplate Unlock)
+{
+	return (Unlock != none && Unlock.Cost.ResourceCosts.Length > 0) ? Unlock.Cost.ResourceCosts[0].Quantity : -1;
 }
 
 static function string JoinNames(array<name> Names)
@@ -8988,7 +9009,7 @@ static function string JoinNames(array<name> Names)
 	return Text;
 }
 
-/// #96: Squad Size III and IV bought, as the GTS does.
+/// #96: Squad Size 0 and III bought, as the GTS does.
 function BuySquadSizeUnlocks()
 {
 	local X2StrategyElementTemplateManager Manager;
@@ -8996,19 +9017,19 @@ function BuySquadSizeUnlocks()
 	local XComGameState_HeadquartersXCom XComHQ;
 
 	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
-	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Squad Size III and IV, Pincer bought");
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Squad Size 0 and III, Pincer bought");
 	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
 	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK)), true);
 	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_Pincer'.const.PINCER_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)), true);
-	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK))
-		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_IV_UNLOCK)), true);
+	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK))
+		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)), true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
-	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2 && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size III and IV, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
+	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2 && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size 0 and III, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
 }
 
-/// #96, the squad screen with Squad Size III and IV: the mission's +2 sitrep (unless its squad is fixed or limited), its
+/// #96, the squad screen with Squad Size 0 and III: the mission's +2 sitrep (unless its squad is fixed or limited), its
 /// slots (ExpectedSlots, or from the mission: -1), up to 8 displayed in the 8 pawns' order, the scene's extra pawn locations.
 function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 {

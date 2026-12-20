@@ -11,6 +11,8 @@
 class UR_UISquadSelect extends UISquadSelect;
 
 var bool bClosedByHost; // UR_PostMission: the host left its squad screen (the only way out here)
+var bool bShownOnce;    // UpdateData done once: the pawns are there
+var bool bLoggedWalkUp; // a refresh put off during the walk-up, said once
 var bool bLockedReady;  // LockForClient: our slots locked as we were ready (#64)
 
 simulated function UpdateData(optional bool bFillSquad)
@@ -20,6 +22,16 @@ simulated function UpdateData(optional bool bFillSquad)
 		super.UpdateData(bFillSquad);
 		return;
 	}
+	// Not while the soldiers walk up: the pawns rebuilt in the middle of the walk-up hung the game (playtest of
+	// 2026-12-20, final mission, SPARKs). UR_PostMission.ClientTick shows the host's squad once they are in line.
+	if (bShownOnce && IsInState('Cinematic_PawnsWalkingUp'))
+	{
+		if (!bLoggedWalkUp)
+			class'UR_Log'.static.Add("SquadSelect: the host's squad shown once the soldiers are in line");
+		bLoggedWalkUp = true;
+		return;
+	}
+	bShownOnce = true;
 	ApplyHostSquad();
 	super.UpdateData(false); // the host fills its squad, not us
 	// UpdateData ends on a pending copy of the HQ, then drops it (StoreGameStateChanges: our changes are blocked): its
@@ -27,6 +39,14 @@ simulated function UpdateData(optional bool bFillSquad)
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 	class'UR_Log'.static.Add("SquadSelect: shown, squad of " $ XComHQ.Squad.Length $ " (" $ XComHQ.Name $ ", frame " $ `XCOMHISTORY.GetNumGameStates() $ ")");
 	LockForClient();
+}
+
+/// Client: the mission's warnings as the soldiers walk up (wounded soldiers allowed, Chosen stronghold) are the host's,
+/// shown here by UR_AlertSync: not twice (playtest of 2026-12-20: shown twice here, then the client's game hung).
+function CheckForWalkupAlerts()
+{
+	if (!class'UR_HQGame'.static.IsStrategyClient())
+		super.CheckForWalkupAlerts();
 }
 
 /// Client: the host's squad (UR_PostMission: its screen's pending squad, not in the history before the launch), written
