@@ -289,8 +289,8 @@ function bool IsActive(Actor Clock)
 		if (Role != "")
 		{
 			Now = GetNowString(Clock);
-			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike") && ValidUntil != "" && Now <= ValidUntil;
-			class'UR_Settings'.default.bUseSteamSockets = false; // the test clients run without Steam: direct IP (not saved)
+			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike" || Role == "steamprobe") && ValidUntil != "" && Now <= ValidUntil;
+			class'UR_Settings'.default.bUseSteamSockets = Role == "steamprobe"; // the test clients run without Steam: direct IP (not saved)
 			class'UR_Log'.static.Add("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
 				@ "-> " $ (bActive ? "ACTIVE" : "ignored"));
 			if (MaxSeconds <= 0)
@@ -354,8 +354,33 @@ function Tick(float DeltaTime, Actor Runner)
 		HostTick();
 	else if (Role == "reportspike")
 		ReportSpikeTick(Runner);
+	else if (Role == "steamprobe")
+		SteamProbeTick();
 	else
 		ClientTick();
+}
+
+/// #108, -SteamProbe, the host's game alone, Steam logged on, SteamServerIdWatch running: HOST with Steam sockets; the
+/// game server's id must reach the lobby without a manual step (the watcher copies it, UR_SteamSession.CheckClipboard).
+function SteamProbeTick()
+{
+	switch (Step)
+	{
+	case 0:
+		if (WaitTime < 15 || !`ONLINEEVENTMGR.bHasProfileSettings || class'UR_ShellListener'.static.FindBox() == none)
+			return;
+		class'UR_ShellListener'.static.FindBoxButton('UR_HostButton').OnClickedDelegate(class'UR_ShellListener'.static.FindBoxButton('UR_HostButton'));
+		Check(GetSpike().bHostingServer, "steam probe: HOST opens the session (Steam sockets " $ class'UR_Settings'.default.bUseSteamSockets $ ", Steam id " $ class'UR_NetSpike'.static.GetLocalSteamId() $ ")");
+		Step = 1;
+		NextPhase();
+		return;
+	case 1:
+		if (!GetSpike().GetSteamSession().bServerInLobby && WaitTime < 60)
+			return;
+		Check(GetSpike().GetSteamSession().bServerInLobby, "steam: the game server's id put in the lobby without a manual step (" $ int(WaitTime) $ " s)");
+		Finish();
+		return;
+	}
 }
 
 //---------------------------------------------------------------------------------------
