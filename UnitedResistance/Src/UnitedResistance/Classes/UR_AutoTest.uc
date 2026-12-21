@@ -57,6 +57,7 @@ var config int MaxSeconds;     // watchdog: quit after this many seconds whateve
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
+var string InstantEvents;       // #132: the game's events during the instant purchase
 var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bought (the mission's own slots)
 var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
@@ -7865,8 +7866,47 @@ function HostCovertTick(XComPlayerController PC)
 	}
 }
 
+/// #132: an event of the instant project, noted.
+function EventListenerReturn OnInstantProjectEvent(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
+{
+	InstantEvents $= (InstantEvents != "" ? ", " : "") $ Event;
+	return ELR_NoInterrupt;
+}
+
+/// #132: the ammo tech after the purchase, and its projects still in the HQ's list.
+static function string DescribeAmmoProject(XComGameState_Tech Tech)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersProjectResearch Project;
+	local string Text;
+	local int Idx;
+
+	Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Tech.ObjectID));
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Text = "tech researched " $ Tech.TimesResearched $ " time(s), " $ Tech.ItemRewards.Length $ " reward(s), instant " $ Tech.IsInstant();
+	for (Idx = 0; Idx < XComHQ.Projects.Length; ++Idx)
+	{
+		Project = XComGameState_HeadquartersProjectResearch(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Projects[Idx].ObjectID));
+		if (Project != none && Project.ProjectFocus.ObjectID == Tech.ObjectID)
+			Text $= ", project still listed (instant " $ Project.bInstant $ ", " $ Project.ProjectPointsRemaining $ " points)";
+	}
+	return Text;
+}
+
+/// #132: every alert made, on the stack or not.
+static function string DescribeAlertActors(Actor Any)
+{
+	local UIAlert Alert;
+	local string Names;
+
+	foreach Any.AllActors(class'UIAlert', Alert)
+		Names $= (Names != "" ? ", " : "") $ Alert.eAlertName $ (Alert.bIsRemoved ? " (removed)" : "");
+	return Names != "" ? Names : "none";
+}
+
 /// Host (playtest of 2026-12-14): an experimental ammo started from the game's proving ground screen while a resistance
 /// order makes it instant (XComHQ.bInstantRandomAmmo): its "item received" window here, the players told.
+/// #132 (the window sometimes never made, the item given): what the purchase did, logged for the next failure.
 function HostInstantTick(XComPlayerController PC)
 {
 	local XComGameState NewGameState;
@@ -7875,6 +7915,7 @@ function HostInstantTick(XComPlayerController PC)
 	local XComGameState_Tech Tech;
 	local UIAlert Alert;
 	local int Idx;
+	local Object ThisObj;
 
 	if (HostInstantStep >= 3 || HostOrdersStep < 3)
 		return;
@@ -7915,7 +7956,16 @@ function HostInstantTick(XComPlayerController PC)
 		HostInstantNotices = GetSpike().NumHostNoticesSent;
 		Info("avenger: experimental ammo bought, instant: " $ Tech.IsInstant() $ " (order flag " $ class'UIUtilities_Strategy'.static.GetXComHQ().bInstantRandomAmmo
 			$ ", paused project: " $ class'UIUtilities_Strategy'.static.GetXComHQ().HasPausedProject(Screen.m_arrRefs[Idx]) $ ", affordable: " $ Screen.CanAffordItem(Idx) $ ")");
+		// #132: the game's steps between the project's end and its window (the research report comes right before it)
+		ThisObj = self;
+		InstantEvents = "";
+		`XEVENTMGR.RegisterForEvent(ThisObj, 'ResearchCompleted', OnInstantProjectEvent, ELD_Immediate);
+		`XEVENTMGR.RegisterForEvent(ThisObj, 'OnResearchReport', OnInstantProjectEvent, ELD_Immediate);
 		Screen.OnPurchaseClicked(Screen.List, Idx);
+		`XEVENTMGR.UnRegisterFromEvent(ThisObj, 'ResearchCompleted');
+		`XEVENTMGR.UnRegisterFromEvent(ThisObj, 'OnResearchReport');
+		Info("avenger: after the instant purchase: events " $ (InstantEvents != "" ? InstantEvents : "none") $ ", " $ DescribeAmmoProject(Tech)
+			$ ", alerts made: " $ DescribeAlertActors(PC) $ ", screens: " $ DescribeScreenStack() $ ", queued: " $ DescribeQueuedPopups());
 		HostInstantStep = 1;
 		HostInstantTime = Elapsed;
 		return;
