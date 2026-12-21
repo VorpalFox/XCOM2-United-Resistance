@@ -768,6 +768,59 @@ function EnableControls(UIPanel Panel, int Depth)
 	}
 }
 
+/// #133, the loadout screen at a sync: whether the history frames since its last redraw change its soldier, an item
+/// the soldier holds (or held), the HQ's storage list or an item in it. Another soldier, or the resources alone: kept.
+static function bool LoadoutTouched(UIArmory_Loadout Screen)
+{
+	local UR_NetSpike Spike;
+	local XComGameStateHistory History;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState GameState;
+	local XComGameState_Item Item;
+	local XComGameState_Unit Unit;
+	local array<int> Storage;
+	local int UnitID, Idx, Last;
+	local bool bTouched;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	History = `XCOMHISTORY;
+	UnitID = Screen.GetUnitRef().ObjectID;
+	Last = History.GetCurrentHistoryIndex();
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	for (Idx = 0; Idx < XComHQ.Inventory.Length; ++Idx)
+		Storage.AddItem(XComHQ.Inventory[Idx].ObjectID);
+	// another soldier, or a history that went back (a load): redrawn
+	bTouched = Spike == none || Spike.ClientLoadoutUnit != UnitID || Spike.ClientLoadoutHistory <= 0 || Spike.ClientLoadoutHistory > Last + 1
+		|| Spike.ClientLoadoutStorage.Length != Storage.Length;
+	for (Idx = 0; !bTouched && Idx < Storage.Length; ++Idx)
+		bTouched = Spike.ClientLoadoutStorage.Find(Storage[Idx]) == INDEX_NONE;
+	for (Idx = (Spike != none ? Spike.ClientLoadoutHistory : Last + 1); !bTouched && Idx <= Last; ++Idx)
+	{
+		GameState = History.GetGameStateFromHistory(Idx);
+		if (GameState == none)
+			continue;
+		foreach GameState.IterateByClassType(class'XComGameState_Unit', Unit)
+		{
+			if (Unit.ObjectID == UnitID)
+				bTouched = true;
+		}
+		foreach GameState.IterateByClassType(class'XComGameState_Item', Item)
+		{
+			if (Item.OwnerStateObject.ObjectID == UnitID || Storage.Find(Item.ObjectID) != INDEX_NONE
+				|| XComGameState_Item(History.GetPreviousGameStateForObject(Item)) != none
+				&& XComGameState_Item(History.GetPreviousGameStateForObject(Item)).OwnerStateObject.ObjectID == UnitID)
+				bTouched = true;
+		}
+	}
+	if (Spike != none)
+	{
+		Spike.ClientLoadoutUnit = UnitID;
+		Spike.ClientLoadoutHistory = Last + 1;
+		Spike.ClientLoadoutStorage = Storage;
+	}
+	return bTouched;
+}
+
 /// The armory screen rebuilt by the game (its own greyed entries come back).
 static function RefreshArmoryScreen(UIScreen Screen)
 {
@@ -1062,7 +1115,16 @@ static function bool RedrawScreen(UIScreen Screen)
 	local UIList List;
 	local int Selected;
 
-	if (UIArmory(Screen) != none)
+	if (UIArmory_Loadout(Screen) != none)
+	{
+		if (!LoadoutTouched(UIArmory_Loadout(Screen)))
+		{
+			class'UR_Log'.static.Add("Perf: UIArmory_Loadout kept (the sync changed neither its soldier nor the storage)");
+			return false; // #133: ~90 ms, only when the sync changed this soldier or the storage
+		}
+		RefreshArmoryScreen(Screen);
+	}
+	else if (UIArmory(Screen) != none)
 	{
 		RefreshArmoryScreen(Screen);
 	}
