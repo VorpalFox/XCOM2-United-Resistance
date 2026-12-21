@@ -358,6 +358,7 @@ static function StartRollCall()
 	Spike.RollCallAnswers.Length = 0;
 	Spike.RollCallStart = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	Spike.RollCallDeadline = Spike.RollCallStart + ROLL_CALL_DELAY;
+	Spike.RollCallWorld = PathName(class'WorldInfo'.static.GetWorldInfo());
 	Params.Length = 0;
 	SendToSlot(ALL_SLOTS, CMD_ROLL_CALL, Params);
 	class'UR_Log'.static.Add("Players: connection closed, roll call");
@@ -391,6 +392,14 @@ static function UpdatePresence()
 			OnPlayerLost(Slot);
 			bChanged = true;
 		}
+	}
+	// A roll call of another map is void: its times are on that map's clock. Playtest of 2026-12-21: called as the host
+	// left its Avenger for the final mission, it ended a minute into the mission, every player taken for gone.
+	if (Spike.RollCallDeadline > 0 && (Spike.RollCallWorld != PathName(class'WorldInfo'.static.GetWorldInfo())
+		|| class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < Spike.RollCallStart))
+	{
+		class'UR_Log'.static.Add("Players: the roll call of the previous map dropped");
+		Spike.RollCallDeadline = 0;
 	}
 	if (Spike.RollCallDeadline > 0 && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds >= Spike.RollCallDeadline)
 	{

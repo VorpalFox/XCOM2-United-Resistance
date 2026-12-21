@@ -291,6 +291,7 @@ var int LocalSlot;                   // our slot: 0 on the host, given by the ho
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
 var float RollCallStart;              // host: RealTimeSeconds when the roll call was sent
+var string RollCallWorld;             // host: the map of the roll call (its clock: RealTimeSeconds starts again with each map)
 var bool bHelloSent;                  // client: UR_Hello sent for this connection
 var string JoinRefusal;               // client: the host refused us (reason)
 
