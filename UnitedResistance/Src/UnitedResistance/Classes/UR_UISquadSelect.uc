@@ -191,6 +191,8 @@ function GoToGeoscape()
 		return;
 	}
 	class'UR_Log'.static.Add("SquadSelect: the departure is over here, the screen goes");
+	if (GetMissionState() != none && GetMissionState().GetMissionSource().DataName == 'MissionSource_Final')
+		class'UR_NarrativeSync'.static.PlayFinalDeparture();
 	`XCOMGRI.DoRemoteEvent('CIN_UnhideArmoryStaff');
 	bClosedByHost = true;
 	Movie.Stack.Pop(self);
