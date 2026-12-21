@@ -34,6 +34,17 @@ static function bool IsCoopSessionActive()
 	return IsCoopClientActive() || IsCoopHostActive();
 }
 
+/// A game hosted or joined through the mod, anywhere (main menu, Avenger, mission), the host alone too: the co-op
+/// campaign rules (#96 tougher enemies and XP, #123 Pincer) apply; a plain solo game stays the game's. The host's flag,
+/// not the connection: the server closes while a mission is created (UR_NetSpike.SuspendServer).
+static function bool IsHosted()
+{
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	return (Spike != none && Spike.bHostingServer) || class'UR_NetSpike'.static.GetRole() == "client";
+}
+
 /// Like IsCoopSessionActive, but also true while the client loads the shared mission (before its
 /// ruleset becomes interactive). Only for the visualizations rebuilt when a game is loaded
 /// ("sync" visualizations, UR_Visualizations): the client joins a mission exactly like loading a save.

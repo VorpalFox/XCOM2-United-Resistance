@@ -21,6 +21,8 @@
 #   -MissionEnd      instead of the scenario: the host leaves the mission from the pause menu, the clients go back to the
 #                    main menu and stay in the session (the host's server restarted if needed), the host loads the save
 #                    again and the second mission is shared with every client.
+#   -NoBigSquad      with -FromAvenger: Squad Size 0 and III not bought (the mission's own slots).
+#   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
 #   -HostQuits       instead of the second mission: the host quits the game (pause menu, Quit game, Accept); the clients
@@ -36,8 +38,10 @@
 #                    intents (notice, refusal), changes of their own soldiers applied by the host,
 #                    reactive screens, dismissing and giving a soldier, bonds with one and two players, pop-ups opened
 #                    with the host and closed freely); the host picks an ordinary mission on the geoscape (adds one if
-#                    there is none), opens the squad screen, prepares the players' soldiers, everybody presses READY,
-#                    the mission is shared; then as -CampaignEnd.
+#                    there is none), buys Squad Size III and IV and Pincer (#96: the GTS's squad sizes, then the squad's slots and
+#                    the extra pawns checked on both sides), opens the squad screen, prepares the players' soldiers,
+#                    everybody presses READY, the mission is shared (every enemy's HP bonus and Pincer rule checked on both sides, the militia's model and spawn tiles on the host); then
+#                    as -CampaignEnd.
 #                    With -Clients 2, first concurrency rounds: both players send conflicting intents at the same
 #                    moment (two researches, the host's and a player's, one engineer or one slot, one black market
 #                    item, one free room); the host's rules hold and every history ends the same.
@@ -46,6 +50,8 @@
 #                    the control ends and the soldier is back in the XCOM group with its action points.
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
+#   -SteamProbe      #108, the host's game alone, Steam logged on, UnitedResistance\SteamServerIdWatch running: HOST with
+#                    Steam sockets, the game server's id must reach the lobby without a manual step
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
@@ -64,6 +70,8 @@ param(
     [switch]$HostInMission,
     [switch]$MissionEnd,
     [switch]$LoadInMission,
+    [switch]$FinalMission,
+    [switch]$NoBigSquad,
     [switch]$HostQuits,
     [switch]$TransferCancel,
     [switch]$CampaignEnd,
@@ -71,6 +79,7 @@ param(
     [switch]$ContentDiff,
     [switch]$MindControl,
     [switch]$ReportSpike,
+    [switch]$SteamProbe,
     [switch]$ReportToWorker,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
@@ -83,7 +92,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($ReportSpike) { $Clients = 0 }
+if ($ReportSpike -or $SteamProbe) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
 $numBoxes = $Clients + $(if ($Latecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
@@ -137,6 +146,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "CampaignEnd=$(if ($CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "FromAvenger=$(if ($FromAvenger) { 'True' } else { 'False' })",
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
+        "FinalMission=$(if ($FinalMission) { 'True' } else { 'False' })",
+        "NoBigSquad=$(if ($NoBigSquad) { 'True' } else { 'False' })",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })"
@@ -162,7 +173,7 @@ if (-not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Sav
 # --- Test config (the host and each client get different files thanks to the sandbox overlay) ---
 $validUntil = (Get-Date).AddMinutes($TimeoutMinutes + 5).ToString("yyyyMMddHHmm")
 Remove-TestConfig
-Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } else { "host" }) $validUntil
+Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($SteamProbe) { "steamprobe" } else { "host" }) $validUntil
 # -TransferCancel: only the last client cancels; the others go on with the second mission
 for ($i = 0; $i -lt $clientBoxes.Count; $i++) { Write-TestConfig $clientBoxes[$i].TestIni $clientBoxes[$i].Role $validUntil ($i -eq $Clients - 1) }
 

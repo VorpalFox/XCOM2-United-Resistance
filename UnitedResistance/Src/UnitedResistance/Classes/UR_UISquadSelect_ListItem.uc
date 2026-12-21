@@ -2,7 +2,8 @@
 //  FILE:    UR_UISquadSelect_ListItem.uc
 //  PURPOSE: Replaces UISquadSelect_ListItem, a soldier's slot on the squad screen (ModClassOverrides in XComEngine.ini:
 //           a list entry, not a screen; the game finds it by IsA). Exactly the original, except in a co-op session:
-//           the soldier's name in its player's colour (playtest of 2026-12-05, C6), like the soldier lists.
+//           the soldier's name in its player's colour (playtest of 2026-12-05, C6), like the soldier lists. And always:
+//           the focus of a slot whose buttons are all disabled (#96).
 //---------------------------------------------------------------------------------------
 
 class UR_UISquadSelect_ListItem extends UISquadSelect_ListItem;
@@ -17,6 +18,25 @@ simulated function AS_SetFilled( string firstName, string lastName, string nickN
 		lastName = Recolor(lastName, class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.OwnerSlotOf(GetUnitRef().ObjectID)));
 	super.AS_SetFilled(firstName, lastName, nickName, classIcon, rankIcon, editLabel, dismissLabel, primaryWeaponLabel,
 		primaryWeaponDescription, heavyWeaponLabel, heavyWeaponDescription, promoteLabel, isPsiPromote, className);
+}
+
+/// The game's loop, bounded: it looked for an enabled button forever, and a co-op client's locked slot has none (edit,
+/// dismiss and loadout disabled, no soldier to promote or bond). The focus refresh of the selected slot (DelayedRefreshFocus,
+/// a timer) then hung the game at READY or at the departure (#96, 8 slots: found in a dump of a frozen client).
+simulated function ShiftButtonFocus(bool bDownward)
+{
+	local int Tries;
+
+	HandleButtonFocus(m_eActiveButton, false);
+	do
+	{
+		m_eActiveButton = ESquadSelectButton(LoopButtonIndex(int(m_eActiveButton), bDownward, ESquadSelectButton.EnumCount));
+		++Tries;
+	}
+	until (!IsActiveButtonDisabled() || Tries > ESquadSelectButton.EnumCount);
+	if (Tries > ESquadSelectButton.EnumCount)
+		return; // every button disabled: no button focused
+	HandleButtonFocus(m_eActiveButton, true);
 }
 
 /// The game's coloured text (UIUtilities_Text.GetColoredText: <font ... color='#RRGGBB'>) in another colour; plain text

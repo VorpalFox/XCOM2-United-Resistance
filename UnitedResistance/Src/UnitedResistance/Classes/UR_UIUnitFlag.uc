@@ -5,12 +5,23 @@
 //           by the other player show a "PARTNER" tag next to their nickname, so that each player sees
 //           at a glance which soldiers are theirs. With more than 2 players, the tag is the owner's
 //           number instead ("PLAYER 3"). Unchanged elsewhere.
+//           #123: an enemy's debuff realized again twice a second, the Pincer rule's (UR_Effect_Pincer) following the
+//           units' moves (the base flag realizes it only when the enemy's own state changes), and a short flyover above
+//           the enemy as it becomes Outflanked (each machine from its own history: the host and the clients alike).
 //---------------------------------------------------------------------------------------
 
 class UR_UIUnitFlag extends UIUnitFlag;
 
 var localized string m_strPartnerTag;
 var localized string m_strPlayerTag; // "PLAYER %N"
+
+const DEBUFF_REFRESH_SECONDS = 0.5;
+
+const FLYOVER_SECONDS = 2.0;
+
+var float NextDebuffRefresh;
+var bool bPincerKnown; // (the first look only notes the state: no flyover on a loaded mission)
+var bool bWasPincered;
 
 simulated function SetNames(string unitName, string unitNickName)
 {
@@ -23,6 +34,36 @@ simulated function SetNames(string unitName, string unitNickName)
 		unitNickName = (unitNickName == "") ? OwnerTag : (unitNickName @ "-" @ OwnerTag);
 	}
 	super.SetNames(unitName, unitNickName);
+}
+
+simulated function Update(XGUnit kNewActiveUnit)
+{
+	local XComGameState_Unit Unit;
+
+	super.Update(kNewActiveUnit);
+	if (WorldInfo.TimeSeconds < NextDebuffRefresh)
+		return;
+	NextDebuffRefresh = WorldInfo.TimeSeconds + DEBUFF_REFRESH_SECONDS;
+	Unit = XComGameState_Unit(History.GetGameStateForObjectID(StoredObjectID));
+	if (Unit != none && (Unit.GetTeam() == eTeam_Alien || Unit.GetTeam() == eTeam_TheLost) && class'UR_Pincer'.static.IsActive())
+	{
+		RealizeDebuffs(Unit);
+		ShowPincerChange(Unit);
+	}
+}
+
+/// The flyover as the enemy becomes Outflanked (UR_Pincer).
+simulated function ShowPincerChange(XComGameState_Unit Unit)
+{
+	local XGUnit Visualizer;
+	local bool bPincered;
+
+	bPincered = class'UR_Pincer'.static.IsPincered(Unit);
+	Visualizer = XGUnit(Unit.GetVisualizer());
+	if (bPincerKnown && bPincered && !bWasPincered && Visualizer != none)
+		`PRES.QueueWorldMessage(class'UR_Pincer'.default.m_strPincered, Visualizer.GetLocation(), Unit.GetReference(), eColor_Bad,,,,,, FLYOVER_SECONDS,, class'UR_Pincer'.const.PINCER_ICON);
+	bPincerKnown = true;
+	bWasPincered = bPincered;
 }
 
 static function int CountPlayers()

@@ -253,6 +253,8 @@ var int StallGoalFrames;              // client: frames the host had sent while 
 var float StallSince;                 // client: RealTimeSeconds since we are behind them
 var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
 var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
+var float LastSilenceCheckTime;       // client: RealTimeSeconds of the last Avenger silence check (UR_Latency.CheckHostSilenceOnAvenger)
+var bool bShowedReceiving;            // client: the campaign's reception shown in the main menu box (automated test)
 var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
 var int ExtraConnectionsLogged;       // host: connections beyond the players, last logged (UR_HostSync.CheckConnections)
 var float LastPingTime;               // RealTimeSeconds of our last ping (UR_Pings)
@@ -289,6 +291,7 @@ var int LocalSlot;                   // our slot: 0 on the host, given by the ho
 var array<int> RollCallAnswers;       // host: slots that answered the roll call
 var float RollCallDeadline;           // host: end of the roll call (0: none)
 var float RollCallStart;              // host: RealTimeSeconds when the roll call was sent
+var string RollCallWorld;             // host: the map of the roll call (its clock: RealTimeSeconds starts again with each map)
 var bool bHelloSent;                  // client: UR_Hello sent for this connection
 var string JoinRefusal;               // client: the host refused us (reason)
 
@@ -348,6 +351,11 @@ function bool Host(int Port)
 	StartListening();
 	ServerURL.Port = Port;
 	AddSteamSockets(ServerURL);
+	// #108: the online session first, then the server, as the old Dragonpunk co-op mod did (CreateOnlineGame, then
+	// CreateServer once it completes): the server is then the game's own for that session (measured: created
+	// before it, the game never put it in its lobby, and the invited friends never got its address)
+	if (ServerURL.Op.Length > 0)
+		GetSteamSession().HostAdvertise();
 	bOk = GetNetMgr().CreateServer(ServerURL, Error);
 	class'UR_Log'.static.Add("Host: CreateServer on port" @ Port @ (ServerURL.Op.Length > 0 ? "with Steam sockets (Steam id " $ GetLocalSteamId() $ ")" : "(no Steam)") @ "->" @ (bOk ? "OK" : "FAILED") @ Error);
 	bHostingServer = bOk;
@@ -356,13 +364,13 @@ function bool Host(int Port)
 	LastSessionMessage = bOk ? "" : "port " $ Port $ ": " $ Error;
 	if (!bOk)
 	{
+		GetSteamSession().HostStop();
 		StopListening();
 		return false;
 	}
 	class'UR_Players'.static.ResetRoster();
+	class'UR_Tweaks'.static.ApplyAcademy(); // (a hosted game: the co-op GTS unlocks, UR_Session.IsHosted)
 	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the joiners' Steam sessions accepted
-	if (ServerURL.Op.Length > 0)
-		GetSteamSession().HostAdvertise(); // #108: the game's Steam game server, which the joiners reach
 	if (`TACTICALRULES != none)
 		Say("Hosting: the players can join, this mission is shared with them as soon as they are connected");
 	return true;
@@ -787,6 +795,7 @@ function Leave()
 		OwnedUnitOwners.Length = 0;
 		bOwnershipSet = false;
 	}
+	class'UR_Tweaks'.static.ApplyAcademy(); // (not hosted any more)
 	class'UR_Log'.static.Add("Leave: disconnected");
 }
 
@@ -814,7 +823,10 @@ function RestartServer()
 	{
 		LastSessionMessage = "port " $ ServerURL.Port $ ": " $ Error;
 		Leave();
+		return;
 	}
+	if (ServerURL.Op.Length > 0)
+		GetSteamSession().EnsureAdvertised();
 }
 
 /// Host, when the game starts creating a new mission (UR_HostRuleset, state CreateTacticalGame): close the server.
@@ -1272,6 +1284,19 @@ function UR_HostNotices GetHostNotices()
 	if (HostNotices == none)
 		HostNotices = new class'UR_HostNotices';
 	return HostNotices;
+}
+
+/// Client on the host's Avenger, silent host (UR_Latency.CheckHostSilenceOnAvenger): as when the connection closes
+/// there (OnConnectionClosed), back to the main menu to join again.
+function OnHostSilentOnAvenger()
+{
+	if (!bIsStrategyClient || bOwnLeave || bRejoinPending || UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) == none)
+		return;
+	bRejoinPending = true;
+	TransferKind = 1;
+	HostPlace = -1;
+	Say("Connection to the host lost on the Avenger: back to the main menu to join again");
+	UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(1.0, false, 'ReturnToMainMenu');
 }
 
 function HostStrategyTick(float DeltaTime)

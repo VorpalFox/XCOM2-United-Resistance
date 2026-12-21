@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-3.5-blue" alt="Version 3.5">
+  <img src="https://img.shields.io/badge/version-3.6-blue" alt="Version 3.6">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -38,7 +38,6 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 ## 🗺️ Roadmap
 
 - 📋 **Full Steam integration** (invitations from Steam), when a second tester is available
-- 📋 **3.6 — Bigger missions** (Squad Size III and IV in the Guerrilla Tactics School: up to 8 soldiers, tougher enemies; enemies caught between two players take more damage; militia for a player who lost their squad)
 - 📋 **4.X — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
 
 The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
@@ -46,6 +45,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 <details>
 <summary><b>📜 Changelog</b></summary>
 
+- **3.6**: bigger missions. Squad Size 0 and III in the Guerrilla Tactics School (up to 8 soldiers, each player's slots side by side), in a co-op campaign enemies with 10% more HP and kills worth 90% of their XP; Flanking (more damage on an enemy caught between two players' soldiers); a Resistance militia for a player who lost their whole squad; the campaign's reception shown in percent after JOIN; a watcher that copies the Steam server id by itself; fixes from the playtests (the host's combat interface hidden after a load, a dead connection on the Avenger, a client frozen on the squad screen).
 - **3.5**: co-op extras. Specialists help the hacks next to them (Pair Programming in the GTS) and every hack teaches +1 hacking; a text chat; pings that say what they point at; a mission debrief with each player's highlights and statistics, campaign records, a career sheet for each soldier (the game's numbers, its highlights), and leaderboards of the highlights and careers in the Command room; a co-op poster of each player's best soldiers; the host switches the optional tweaks on or off.
 - **3.4**: bonds between soldiers of two players (the other player's confirmation opens by itself, bonds grow faster), the Avenger's slow screens measured, and a fix for endless skipped turns after a mind control.
 - **3.3**: in missions, a disc in each player's colour under their soldiers, pings, shared kills, and steadier games (a player who falls out of sync, or whose mission gets lost on the way, joins again by themselves; long missions with many shots stay smooth).
@@ -105,7 +105,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 3. **Host**: load your campaign or start a skirmish as usual. Every mission is shared automatically.
 4. Give soldiers to your friends: in a mission from the pause menu (**Co-op**), on the Avenger from a soldier's page (**PLAYER**).
 
-> **Steam (experimental)**: friends join with your game's Steam server id, which only the mod's `SteamServerId.bat` can read: **COPY SCRIPT PATH**, paste it in the Explorer, the id is in the clipboard (it changes at each game launch).
+> **Steam (experimental)**: friends join with your game's Steam server id, which only the mod's `SteamServerId.bat` can read: **COPY SCRIPT PATH**, paste it in the Explorer, the id is in the clipboard (it changes at each game launch). To skip that step, let SteamServerIdWatch.bat (same folder) copy the id by itself whenever you host: in Steam, the game's Properties, Launch options: `"<that folder>\SteamServerIdWatch.bat" -WithGame & %command%` (it stops with the game). Or put a shortcut to it in the Startup folder (Win+R, shell:startup) to run it with Windows.
 
 <details>
 <summary><b>📋 Requirements and good to know</b></summary>
@@ -123,6 +123,9 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 ## 🧩 Side features
 
 - 🤝 **Assists**: XP is shared among the soldiers who took part in the kill that turn (half a kill, split between the helpers; the killer keeps the kill).
+- 🪖 **Bigger missions**: the Guerrilla Tactics School sells Squad Size 0 (Corporal, 25 supplies) and III (Major, 100), twice the cost on Legend as the game's I and II: up to 8 soldiers, the slots shared between the players. In return, in a co-op campaign (a hosted game, the host alone too): enemies have 10% more HP and a kill gives 90% of its XP. Squad Size 0 and III are sold in solo campaigns too, without that cost.
+- 🗜️ **Flanking**: bought in the Guerrilla Tactics School (Sergeant, 75 supplies), an enemy caught between two players' soldiers (both see it and have it in range, over 120 degrees apart seen from the enemy, cover ignored) is Outflanked: XCOM's attacks deal +20% base damage to it. A short flyover and a debuff on the enemy show it. One of the host's tweaks; not offered in a plain solo game (not hosted).
+- 🛡️ **Resistance militia**: a player whose soldiers are all dead, unconscious or evacuated gets one Resistance militia at the start of the next XCOM turn, once per mission, near the other players' soldiers on the arrival point's side, with a banner, concealed if the squad hasn't been spotted yet. Its model follows the Volunteer Army's (better after Magnetic and Plasma weapons). Not after the player chose to evacuate their whole squad; no XP or loot, it leaves with the Resistance.
 - 💞 **Cross-player bonds**: soldiers of different players bond 20% faster. A soldier given to another player loses their bond progress with that player's soldiers.
 
 Optional tweaks are switched on or off by the host with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default. A tweak switched off stops giving, but what it already gave stays.

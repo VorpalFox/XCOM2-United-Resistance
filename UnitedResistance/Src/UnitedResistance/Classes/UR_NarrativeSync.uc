@@ -86,15 +86,36 @@ static function OnReceive(array<byte> Params)
 		class'UR_Log'.static.Add("NarrativeSync: the host's narrative " $ Path $ " not found here");
 		return;
 	}
-	// (the game makes the manager only in a standalone game)
-	if (Pres.m_kNarrativeUIMgr == none)
-		Pres.m_kNarrativeUIMgr = new(Pres) class'UINarrativeMgr';
-	if (Pres.m_kNarrativeUIMgr.AddConversation(name(Cue), none, none, Moment, none, vect(0, 0, 0), false, 0.5))
-		Pres.CheckNarrative();
+	Play(Pres, Moment, name(Cue));
 	if (Spike != none)
 	{
 		++Spike.NumNarrativesPlayed;
 		Spike.NarrativesPlayed.AddItem(Path);
 	}
 	class'UR_Log'.static.Add("NarrativeSync: playing the host's narrative " $ Path $ " (" $ Cue $ ")");
+}
+
+/// A narrative moment played here, without callback.
+static function Play(XComPresentationLayerBase Pres, XComNarrativeMoment Moment, optional name Cue)
+{
+	// (the game makes the manager only in a standalone game)
+	if (Pres.m_kNarrativeUIMgr == none)
+		Pres.m_kNarrativeUIMgr = new(Pres) class'UINarrativeMgr';
+	if (Pres.m_kNarrativeUIMgr.AddConversation(Cue, none, none, Moment, none, vect(0, 0, 0), false, 0.5))
+		Pres.CheckNarrative();
+}
+
+/// Client, the squad leaving for the final mission (UR_UISquadSelect.GoToGeoscape): the host's game plays the Dark
+/// Volunteer's movie as its squad screen closes, held by it for 100 s, too soon for HostTick to send it (playtest of
+/// 2026-12-21: the client saw nothing, then took the silent host for a dead connection). The same movie here, at the
+/// same moment (our game held as long: no silence counted, UR_Latency.OWN_FREEZE); the hallway's map for the
+/// host's next moments (sent once its movie is over).
+static function PlayFinalDeparture()
+{
+	if (`HQPRES == none)
+		return;
+	class'UR_Log'.static.Add("NarrativeSync: the final mission's departure movie played here, as on the host");
+	`MAPS.AddStreamingMap("CIN_TP_Dark_Volunteer_pt2_Hallway_Narr", vect(0, 0, 0), Rot(0, 0, 0), true, false, true);
+	class'Engine'.static.GetEngine().bDontSilenceGameAudioDuringBink = true; // (as the host: the movie's sound is a Wwise event)
+	Play(`HQPRES, XComNarrativeMoment'X2NarrativeMoments.Strategy.GP_DarkVolunteerPT2_a');
 }

@@ -27,6 +27,9 @@ const MAX_PLAYERS = 4;
 const SCRIPT_NAME = "SteamServerId.bat";
 const DEFAULT_BINARIES = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\XCOM 2\\XCom2-WarOfTheChosen\\Binaries\\Win64";
 const PUBLISH_ROUND = 2; // host: the UR_SteamP2P round publishing the game server (it runs a second or two after hosting)
+const ANNOUNCE_ROUNDS = 10; // host: rounds after the publication trying to put the game server in the lobby
+const SERVER_KEY = "UR_Server"; // the lobby setting carrying the host's game server id
+const EMPTY_STEAM_ID = "72057594037927936"; // 0x0100000000000000, measured (2026-12-19) from GetServerUniqueId: no server
 
 var int HostRounds;       // host: UR_SteamP2P rounds this hosting
 var string LookedUpHost;  // client: the account id looked up ("" none)
@@ -36,6 +39,11 @@ var bool bJoiningSession; // client: JoinOnlineGame running
 var bool bLobbyRejoined;  // client: the host's lobby left and joined again once (see RejoinLobby)
 var bool bListeningInvites; // the accepted Steam invites come to us (ListenInvites)
 var string InviteHost;    // client: the account whose invite was accepted ("" none)
+var bool bServerAnnounced; // host: its game server's sources read (AnnounceServer) this hosting
+var bool bServerInLobby;   // host: its game server put in its lobby this hosting
+var string ClipboardAtHost; // host: the clipboard as hosting started (an id already there is an old one)
+var bool bSessionStarted;  // host: its online session started (StartOnlineGame) this hosting
+var bool bInviteLobbyWait; // client: an accepted invite's lobby awaited (OnInviteLobbyJoined)
 
 //#region Host
 
@@ -45,7 +53,12 @@ function HostAdvertise()
 	local OnlineGameInterface Games;
 	local OnlineGameSettings Settings;
 
+	ClearClient(); // measured: a join that gave up left its delegates, and the host's own lobby server joined it
 	HostRounds = 0;
+	bServerAnnounced = false;
+	bServerInLobby = false;
+	bSessionStarted = false;
+	ClipboardAtHost = Clipboard();
 	Games = GameInterface();
 	if (Games == none)
 		return;
@@ -82,6 +95,20 @@ function HostAdvertise()
 	class'UR_Log'.static.Add("SteamSession: creating the online session");
 }
 
+/// Host, its server restarted (UR_NetSpike.RestartServer): the online session, and with it the Steam game server the
+/// players reach, is created again if it is gone (measured: a save loaded on the Avenger closed it, and the players
+/// that lost the host could not reconnect until it hosted again).
+function EnsureAdvertised()
+{
+	local OnlineGameInterface Games;
+
+	Games = GameInterface();
+	if (Games == none || Games.GetGameSettings(SESSION_NAME) != none)
+		return;
+	class'UR_Log'.static.Add("SteamSession: the online session is gone with the map change, created again");
+	HostAdvertise();
+}
+
 function OnOldSessionDestroyed(name SessionName, bool bWasSuccessful)
 {
 	GameInterface().ClearDestroyOnlineGameCompleteDelegate(OnOldSessionDestroyed);
@@ -109,7 +136,138 @@ function HostRound()
 	if (Games == none || Games.GetGameSettings(SESSION_NAME) == none)
 		return;
 	if (HostRounds == PUBLISH_ROUND)
+	{
 		class'UR_Log'.static.Add("SteamSession: game server published -> " $ Games.PublishSteamServer());
+		StartSession(Games);
+		MarkServerReady(Games);
+	}
+	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced && !bServerInLobby)
+		AnnounceServer(Games, HostRounds == PUBLISH_ROUND + ANNOUNCE_ROUNDS);
+	if (HostRounds > PUBLISH_ROUND && !bServerInLobby)
+		CheckClipboard();
+}
+
+/// Host: the game server's id, which only the game's log gives (SteamServerId.bat copies it): taken from the clipboard
+/// once it holds a new one (not what was there as hosting started), and put in the lobby for the invited friends.
+function CheckClipboard()
+{
+	local OnlineSubsystemSteamworks Steam;
+	local string Text, GameServer;
+
+	Text = Clipboard();
+	if (Text == ClipboardAtHost)
+		return;
+	ClipboardAtHost = Text; // looked at once
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	GameServer = ValidServer(Text, Steam != none ? Steam.UniqueNetIdToInt64(Steam.LoggedInPlayerId) : "");
+	if (GameServer == "")
+		return;
+	class'UR_Log'.static.Add("SteamSession: game server id taken from the clipboard: " $ GameServer);
+	PutServerInLobby(GameServer);
+}
+
+/// Host: its online session started, as the game's multiplayer does when its match begins (measured 2026-12-19: the
+/// search of the sessions only gives lobbies, and the game server's id is known only to the game: it may put it in the
+/// lobby itself once the session starts, OnSteamLobbyGameCreated in the log).
+function StartSession(OnlineGameInterfaceXCom Games)
+{
+	if (bSessionStarted)
+		return;
+	bSessionStarted = true;
+	Games.AddStartOnlineGameCompleteDelegate(OnSessionStarted);
+	if (!Games.StartOnlineGame(SESSION_NAME))
+	{
+		Games.ClearStartOnlineGameCompleteDelegate(OnSessionStarted);
+		class'UR_Log'.static.Add("SteamSession: online session start could not start");
+		return;
+	}
+	class'UR_Log'.static.Add("SteamSession: starting the online session");
+}
+
+/// Host: its session's settings marked as its server ready, as Dragonpunk did once its server ran (SetServerReady,
+/// UpdateOnlineGame): what the game may wait for to give its server to the lobby's members.
+function MarkServerReady(OnlineGameInterfaceXCom Games)
+{
+	local XComOnlineGameSettings Settings;
+
+	Settings = XComOnlineGameSettings(Games.GetGameSettings(SESSION_NAME));
+	if (Settings == none)
+	{
+		class'UR_Log'.static.Add("SteamSession: no XCOM settings in the online session to mark the server ready");
+		return;
+	}
+	Settings.SetServerReady(true);
+	class'UR_Log'.static.Add("SteamSession: online session marked as its server ready -> " $ Games.UpdateOnlineGame(SESSION_NAME, Settings, true));
+}
+
+function OnSessionStarted(name SessionName, bool bWasSuccessful)
+{
+	local OnlineGameInterfaceXCom Games;
+	local OnlineSubsystemSteamworks Steam;
+	local UniqueNetId ZeroId;
+
+	Games = class'UR_SteamP2P'.static.GameInterface();
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	Games.ClearStartOnlineGameCompleteDelegate(OnSessionStarted);
+	class'UR_Log'.static.Add("SteamSession: online session " $ SessionName $ " started -> " $ (bWasSuccessful ? "OK" : "FAILED")
+		$ ", game server id now '" $ (Games.CurrentGameServerId != ZeroId ? Steam.UniqueNetIdToInt64(Games.CurrentGameServerId) : "") $ "'");
+}
+
+/// Host: its game server's id put in its lobby, as the game's multiplayer does once everyone is ready (SetLobbyServer: the
+/// members are told the game started there, OnLobbyJoinGame), and as a lobby setting (SERVER_KEY) a member reads when it
+/// joins. The id from every place the game might give it, logged (2026-12-15: CurrentGameServerId read empty).
+function AnnounceServer(OnlineGameInterfaceXCom Games, bool bLastTry)
+{
+	local OnlineSubsystemSteamworks Steam;
+	local UniqueNetId ServerId, AuthId, ZeroId;
+	local string FromVar, FromAuth, FromSession, Account, GameServer;
+	local int ServerIP, ServerPort;
+
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	if (Steam == none || Games.ActiveLobbies.Length == 0)
+		return;
+	Account = Steam.UniqueNetIdToInt64(Steam.LoggedInPlayerId);
+	FromVar = Games.CurrentGameServerId != ZeroId ? Steam.UniqueNetIdToInt64(Games.CurrentGameServerId) : "";
+	if (Steam.AuthInterface != none && Steam.AuthInterface.GetServerUniqueId(AuthId) && AuthId != ZeroId)
+		FromAuth = Steam.UniqueNetIdToInt64(AuthId);
+	if (Steam.AuthInterface != none)
+		Steam.AuthInterface.GetServerAddr(ServerIP, ServerPort);
+	Games.GetResolvedConnectString(SESSION_NAME, FromSession);
+	FromSession = Repl(FromSession, "steam.", "");
+	if (InStr(FromSession, ":") != INDEX_NONE)
+		FromSession = Left(FromSession, InStr(FromSession, ":"));
+	GameServer = ValidServer(FromVar, Account);
+	if (GameServer == "")
+		GameServer = ValidServer(FromAuth, Account);
+	if (GameServer == "")
+		GameServer = ValidServer(FromSession, Account);
+	if (GameServer == "" && !bLastTry)
+		return;
+	class'UR_Log'.static.Add("SteamSession: host's game server id: variable '" $ FromVar $ "', auth '" $ FromAuth $ "' (IP " $ ServerIP $ ":" $ ServerPort
+		$ "), session '" $ FromSession $ "', account " $ Account $ " -> " $ (GameServer != "" ? GameServer : "none found, the lobby gets no server"));
+	if (GameServer == "")
+	{
+		bServerAnnounced = true;
+		return;
+	}
+	PutServerInLobby(GameServer);
+}
+
+/// Host: its game server's id put in its lobby (a lobby setting, and the lobby's game server: OnLobbyJoinGame).
+function PutServerInLobby(string GameServer)
+{
+	local OnlineGameInterfaceXCom Games;
+	local OnlineSubsystemSteamworks Steam;
+	local UniqueNetId ServerId;
+
+	Games = class'UR_SteamP2P'.static.GameInterface();
+	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
+	if (bServerInLobby || Games == none || Steam == none || Games.ActiveLobbies.Length == 0)
+		return;
+	bServerInLobby = true;
+	Steam.Int64ToUniqueNetId(GameServer, ServerId);
+	class'UR_Log'.static.Add("SteamSession: game server " $ GameServer $ " put in the lobby -> setting " $ Games.SetLobbySetting(Games.ActiveLobbies[0].LobbyUID, SERVER_KEY, GameServer)
+		$ ", lobby server " $ Games.SetLobbyServer(Games.ActiveLobbies[0].LobbyUID, ServerId, ""));
 }
 
 /// Host: the Steam overlay to invite a friend into the online session.
@@ -158,6 +316,7 @@ function OnInviteAccepted(const out OnlineGameSearchResult InviteResult, bool bW
 {
 	local OnlineGameInterface Games;
 	local UR_NetSpike Spike;
+	local bool bJoinedResult;
 
 	Games = GameInterface();
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
@@ -172,15 +331,56 @@ function OnInviteAccepted(const out OnlineGameSearchResult InviteResult, bool bW
 		Games.DestroyOnlineGame(SESSION_NAME);
 	Games.AddJoinOnlineGameCompleteDelegate(OnInviteJoined);
 	class'UR_SteamP2P'.static.GameInterface().AddLobbyJoinGameDelegate(OnLobbyJoinGame);
+	// measured (2026-12-19): the session's join only completes once the host starts the game in its lobby, which it
+	// never did: the lobby's join is the step we go on from (OnInviteLobbyJoined)
+	bInviteLobbyWait = true;
+	class'UR_SteamP2P'.static.GameInterface().AddJoinLobbyCompleteDelegate(OnInviteLobbyJoined);
+	class'UR_SteamP2P'.static.GameInterface().AddLobbySettingsUpdateDelegate(OnLobbySettingsChanged);
+	// both, as Dragonpunk did (AcceptGameInvite joins the lobby; the invite's result joined is what may resolve to
+	// the host's game server)
 	bJoiningSession = Games.AcceptGameInvite(0, SESSION_NAME);
-	if (!bJoiningSession)
-		bJoiningSession = Games.JoinOnlineGame(0, SESSION_NAME, InviteResult);
-	class'UR_Log'.static.Add("SteamSession: joining the inviting host's online session -> " $ (bJoiningSession ? "started" : "could not start"));
+	bJoinedResult = Games.JoinOnlineGame(0, SESSION_NAME, InviteResult);
+	class'UR_Log'.static.Add("SteamSession: joining the inviting host's online session -> accept " $ (bJoiningSession ? "started" : "could not start")
+		$ ", invite's result " $ (bJoinedResult ? "started" : "could not start"));
+	bJoiningSession = bJoiningSession || bJoinedResult;
 	if (!bJoiningSession)
 	{
 		Games.ClearJoinOnlineGameCompleteDelegate(OnInviteJoined);
+		bInviteLobbyWait = false;
 		StartInviteJoin(""); // through the host's account: the search (ServerFor)
 	}
+}
+
+/// Client: the inviting host's lobby joined. Its game server if the lobby carries it, else through the host's account
+/// (the search); a server the host puts there later still comes (OnLobbySettingsChanged, OnLobbyJoinGame).
+function OnInviteLobbyJoined(bool bWasSuccessful, const out array<OnlineGameInterfaceXCom_ActiveLobbyInfo> LobbyList, int LobbyIndex, UniqueNetId LobbyUID, string Error)
+{
+	local string GameServer;
+
+	class'UR_SteamP2P'.static.GameInterface().ClearJoinLobbyCompleteDelegate(OnInviteLobbyJoined);
+	if (!bInviteLobbyWait)
+		return;
+	bInviteLobbyWait = false;
+	GameServer = (LobbyIndex >= 0 && LobbyIndex < LobbyList.Length) ? LobbyServer(LobbyList[LobbyIndex]) : "";
+	class'UR_Log'.static.Add("SteamSession: inviting host's lobby joined -> " $ (bWasSuccessful ? "OK" : "FAILED " $ Error)
+		$ ", settings: " $ ((LobbyIndex >= 0 && LobbyIndex < LobbyList.Length) ? DescribeLobby(LobbyList[LobbyIndex]) : "(no lobby)")
+		$ " -> " $ (GameServer != "" ? "its game server " $ GameServer : "no game server in it"));
+	bJoiningSession = false; // the session's join may never complete: the search may run
+	StartInviteJoin(GameServer);
+}
+
+/// Client: the lobby's settings changed: the host's game server, once it puts it there.
+function OnLobbySettingsChanged(const out array<OnlineGameInterfaceXCom_ActiveLobbyInfo> LobbyList, int LobbyIndex)
+{
+	local string GameServer;
+
+	if (LobbyIndex < 0 || LobbyIndex >= LobbyList.Length || InviteHost == "")
+		return;
+	GameServer = LobbyServer(LobbyList[LobbyIndex]);
+	if (GameServer == "" || GameServer == FoundServer)
+		return;
+	class'UR_Log'.static.Add("SteamSession: the host's lobby now gives its game server " $ GameServer);
+	UseServer(GameServer);
 }
 
 function OnInviteJoined(name SessionName, bool bWasSuccessful)
@@ -217,13 +417,38 @@ function ClientStop()
 {
 	local OnlineGameInterface Games;
 
-	LookedUpHost = "";
-	FoundServer = "";
+	ClearClient();
 	Games = GameInterface();
 	if (Games == none || Games.GetGameSettings(SESSION_NAME) == none)
 		return;
 	Games.DestroyOnlineGame(SESSION_NAME);
 	class'UR_Log'.static.Add("SteamSession: left the host's online session");
+}
+
+/// No join left behind: the invite's host forgotten and every client delegate cleared (a later lobby server, even
+/// the player's own once hosting, then joins nothing).
+function ClearClient()
+{
+	local OnlineGameInterfaceXCom Lobbies;
+	local OnlineGameInterface Games;
+
+	InviteHost = "";
+	LookedUpHost = "";
+	FoundServer = "";
+	bInviteLobbyWait = false;
+	bJoiningSession = false;
+	Lobbies = class'UR_SteamP2P'.static.GameInterface();
+	if (Lobbies != none)
+	{
+		Lobbies.ClearLobbySettingsUpdateDelegate(OnLobbySettingsChanged);
+		Lobbies.ClearJoinLobbyCompleteDelegate(OnInviteLobbyJoined);
+		Lobbies.ClearLobbyJoinGameDelegate(OnLobbyJoinGame);
+	}
+	Games = GameInterface();
+	if (Games == none)
+		return;
+	Games.ClearJoinOnlineGameCompleteDelegate(OnInviteJoined);
+	Games.ClearJoinOnlineGameCompleteDelegate(OnSessionJoined);
 }
 
 /// Client, joining a Steam id: the game server to connect to (the host's, once found; as typed until then).
@@ -365,6 +590,45 @@ function UseServer(string Address)
 //#endregion
 
 //#region Statics
+
+/// The clipboard's text, trimmed ("" if no local player).
+static function string Clipboard()
+{
+	local PlayerController PC;
+
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	return PC != none ? Repl(Repl(Repl(PC.PasteFromClipboard(), " ", ""), Chr(13), ""), Chr(10), "") : "";
+}
+
+/// A game server id as read ("" if none, or the host's own account: not a game server).
+static function string ValidServer(string Id, string Account)
+{
+	return (class'UR_NetSpike'.static.IsSteamId(Id) && Id != Account && Id != "0" && Id != EMPTY_STEAM_ID) ? Id : "";
+}
+
+/// The game server a lobby carries (SERVER_KEY), "" if none.
+static function string LobbyServer(const out OnlineGameInterfaceXCom_ActiveLobbyInfo Lobby)
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < Lobby.LobbySettings.Length; Idx++)
+	{
+		if (Lobby.LobbySettings[Idx].Key == SERVER_KEY && ValidServer(Lobby.LobbySettings[Idx].Value, "") != "")
+			return Lobby.LobbySettings[Idx].Value;
+	}
+	return "";
+}
+
+/// A lobby's settings, for the log.
+static function string DescribeLobby(const out OnlineGameInterfaceXCom_ActiveLobbyInfo Lobby)
+{
+	local string Text;
+	local int Idx;
+
+	for (Idx = 0; Idx < Lobby.LobbySettings.Length; Idx++)
+		Text $= (Idx > 0 ? ", " : "") $ Lobby.LobbySettings[Idx].Key $ "=" $ Lobby.LobbySettings[Idx].Value;
+	return Text != "" ? Text : "(none)";
+}
 
 /// The path of SteamServerId.bat in the mod's folder (Workshop or local Mods), "" if not found.
 static function string GetScriptPath()

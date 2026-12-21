@@ -3,3 +3,15 @@
 [PairProgrammingUnlock X2SoldierUnlockTemplate]
 DisplayName="Pair Programming"
 Summary="Specialists next to a hacking soldier, or next to the hacked target, add 20% of their own hacking to the hack. After it, success or not, each of them gains +1 hacking for good."
+
+[PincerUnlock X2SoldierUnlockTemplate]
+DisplayName="Flanking"
+Summary="An enemy that two players' soldiers see from opposite sides (over 120 degrees apart, cover ignored) is Outflanked, and XCOM's attacks deal +20% base damage to it. An old trick of A.I.M. veterans."
+
+[UR_SquadSizeIIIUnlock X2SoldierUnlockTemplate]
+DisplayName="Squad Size III"
+Summary="Squad size increased by 1."
+
+[UR_SquadSizeIVUnlock X2SoldierUnlockTemplate]
+DisplayName="Squad Size 0"
+Summary="Squad size increased by 1."

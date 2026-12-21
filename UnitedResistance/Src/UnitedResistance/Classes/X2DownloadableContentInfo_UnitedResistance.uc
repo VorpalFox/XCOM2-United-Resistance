@@ -8,7 +8,7 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
-const MOD_VERSION = "3.5"; // shown on the main menu (UR_ShellListener)
+const MOD_VERSION = "3.6"; // shown on the main menu (UR_ShellListener)
 
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
@@ -24,6 +24,20 @@ static event OnLoadedSavedGame()
 
 static event InstallNewCampaign(XComGameState StartState)
 {}
+
+/// A save loaded on the Avenger (host, solo, or a client's copy of the host's Avenger): the game registers its strategy
+/// event listener templates only when coming back from a mission (XGStrategy.StartingFromTactical), ours too then.
+static event OnLoadedSavedGameToStrategy()
+{
+	class'UR_BiggerMissions'.static.RegisterSquadListener();
+	class'UR_Tweaks'.static.ApplyAcademy(); // (Pincer: solo or co-op known now)
+}
+
+/// A mission leaves the Avenger (XGStrategy, host or solo): its tougher enemies (#96), the Pincer rule (#123).
+static event OnPreMission(XComGameState StartGameState, XComGameState_MissionSite MissionState)
+{
+	class'UR_BiggerMissions'.static.AddMissionSitReps(StartGameState, MissionState);
+}
 
 /// Back on the Avenger after a mission (XComGameStateContext_StrategyGameRule.CompleteStrategyFromTacticalTransfer).
 static event OnPostMission()
@@ -52,6 +66,7 @@ static event OnPostTemplatesCreated()
 	PatchVisualizationTemplates();
 	PatchAbilityRules();
 	AddAcademyUnlocks();
+	class'UR_BiggerMissions'.static.PatchAcademy();
 }
 
 /// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template: those of the tweaks
@@ -59,7 +74,8 @@ static event OnPostTemplatesCreated()
 static function AddAcademyUnlocks()
 {
 	class'UR_Tweaks'.static.ApplyAcademy();
-	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)"),, 'UnitedResistance');
+	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)")
+		$ ", Pincer " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) ? "added" : "left out (tweak off)"),, 'UnitedResistance');
 }
 
 /// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).

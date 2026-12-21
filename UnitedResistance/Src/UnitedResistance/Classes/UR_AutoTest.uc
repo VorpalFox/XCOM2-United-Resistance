@@ -57,6 +57,8 @@ var config int MaxSeconds;     // watchdog: quit after this many seconds whateve
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
+var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bought (the mission's own slots)
+var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
 var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
@@ -108,6 +110,7 @@ var int AvStep;           // -FromAvenger: mission launch from the Avenger (Aven
 var int AvMissionID;
 var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
+var int AvBaseSlots;          // -FromAvenger host: the mission's squad slots before Squad Size 0 and III are bought (#96)
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
 var float AvRenameSeenTime;     // -FromAvenger host: when the player's renaming of its soldier came in (0: not yet)
@@ -288,8 +291,8 @@ function bool IsActive(Actor Clock)
 		if (Role != "")
 		{
 			Now = GetNowString(Clock);
-			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike") && ValidUntil != "" && Now <= ValidUntil;
-			class'UR_Settings'.default.bUseSteamSockets = false; // the test clients run without Steam: direct IP (not saved)
+			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike" || Role == "steamprobe") && ValidUntil != "" && Now <= ValidUntil;
+			class'UR_Settings'.default.bUseSteamSockets = Role == "steamprobe"; // the test clients run without Steam: direct IP (not saved)
 			class'UR_Log'.static.Add("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
 				@ "-> " $ (bActive ? "ACTIVE" : "ignored"));
 			if (MaxSeconds <= 0)
@@ -353,8 +356,33 @@ function Tick(float DeltaTime, Actor Runner)
 		HostTick();
 	else if (Role == "reportspike")
 		ReportSpikeTick(Runner);
+	else if (Role == "steamprobe")
+		SteamProbeTick();
 	else
 		ClientTick();
+}
+
+/// #108, -SteamProbe, the host's game alone, Steam logged on, SteamServerIdWatch running: HOST with Steam sockets; the
+/// game server's id must reach the lobby without a manual step (the watcher copies it, UR_SteamSession.CheckClipboard).
+function SteamProbeTick()
+{
+	switch (Step)
+	{
+	case 0:
+		if (WaitTime < 15 || !`ONLINEEVENTMGR.bHasProfileSettings || class'UR_ShellListener'.static.FindBox() == none)
+			return;
+		class'UR_ShellListener'.static.FindBoxButton('UR_HostButton').OnClickedDelegate(class'UR_ShellListener'.static.FindBoxButton('UR_HostButton'));
+		Check(GetSpike().bHostingServer, "steam probe: HOST opens the session (Steam sockets " $ class'UR_Settings'.default.bUseSteamSockets $ ", Steam id " $ class'UR_NetSpike'.static.GetLocalSteamId() $ ")");
+		Step = 1;
+		NextPhase();
+		return;
+	case 1:
+		if (!GetSpike().GetSteamSession().bServerInLobby && WaitTime < 60)
+			return;
+		Check(GetSpike().GetSteamSession().bServerInLobby, "steam: the game server's id put in the lobby without a manual step (" $ int(WaitTime) $ " s)");
+		Finish();
+		return;
+	}
 }
 
 //---------------------------------------------------------------------------------------
@@ -866,6 +894,9 @@ function HostTick()
 				Check(GetSpike().NumServerSuspends > 0 && !GetSpike().bServerSuspended,
 					"host: the server was closed while the new mission was created, then opened again (" $ GetSpike().NumServerSuspends $ ")");
 				Check(CountAliens() > 0, "host: the new mission has enemies (" $ CountAliens() $ "; units by team: " $ TeamCounts() $ ")");
+				CheckEnemyHPBonus("host");
+	CheckPincer("host");
+	CheckMilitia();
 			}
 			NextPhase();
 		}
@@ -1871,6 +1902,8 @@ function ClientTick()
 		Pass("mission end: client synchronized in the first mission");
 		if (FromAvenger)
 		{
+			CheckEnemyHPBonus("client");
+	CheckPincer("client");
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
@@ -3106,7 +3139,15 @@ function HostMissionEndTick()
 		return;
 	case 6:
 		if (WaitTime > 15)
+		{
+			// playtest of 2026-12-19: after a save loaded from the mission, the host had no combat interface until the
+			// next turn
+			if (LoadInMission)
+				Check(`PRES.m_kTacticalHUD != none && `PRES.m_kTacticalHUD.bIsVisible, "mission end: the save loaded from the mission, the host's combat interface is shown ("
+					$ class'UR_ClientRuleset'.static.VisibleCombatUI() $ ", turn overlay: other turn " $ `PRES.m_kTurnOverlay.IsShowingOtherTurn() $ ", alien turn " $ `PRES.m_kTurnOverlay.IsShowingAlienTurn()
+					$ ", wait for internal update " $ (`PRES.m_kTacticalHUD != none && `PRES.m_kTacticalHUD.m_bIgnoreShowUntilInternalUpdate) $ ")");
 			Finish();
+		}
 		return;
 	}
 }
@@ -3192,6 +3233,7 @@ function ClientHostScreenTick(XComPlayerController PC)
 			return;
 		bCheckedHostScreenShown = true;
 		Pass("client avenger: the host's ADVENT operations are shown here");
+		Info("client avenger: the campaign's reception was shown in the main menu box: " $ GetSpike().bShowedReceiving);
 		return;
 	}
 	// the host closes its own: ours stays (rule of playtest 3), we close it with our CLOSE button
@@ -3428,6 +3470,7 @@ function ClientSquadTick(XComPlayerController PC)
 			}
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
+		CheckBigSquad("client avenger", Squad, -1);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
 		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
 		class'UR_Ownership'.static.GetAssignableSlots(Players);
@@ -5952,7 +5995,7 @@ function CheckTweaksWindow()
 	bAllOn = true;
 	for (Tweak = 0; Tweak < class'UR_Tweaks'.const.NUM_TWEAKS; ++Tweak)
 		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
-	Check(bAllOn && HasAcademyUnlock(), "host: a line per tweak, every one on, Pair Programming in the GTS");
+	Check(bAllOn && HasAcademyUnlock() && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: a line per tweak, every one on, Pair Programming and Pincer in the GTS");
 	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING), false));
 	Button.OnClickedDelegate(Button);
 	Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "PairProgramming"
@@ -5961,11 +6004,17 @@ function CheckTweaksWindow()
 	Button.OnClickedDelegate(Button);
 	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) && class'UR_Settings'.default.DisabledTweaks == "" && HasAcademyUnlock(),
 		"host: Pair Programming switched on again, back in the GTS");
+	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PINCER), false));
+	Button.OnClickedDelegate(Button);
+	Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) && class'UR_Settings'.default.DisabledTweaks == "Pincer"
+		&& !HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK) && HasAcademyUnlock(), "host: Pincer switched off: out of the GTS, Pair Programming still in ('" $ class'UR_Settings'.default.DisabledTweaks $ "')");
+	Button.OnClickedDelegate(Button);
+	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: Pincer switched on again, back in the GTS");
 	Window.CloseScreen();
 }
 
-/// Pair Programming in the GTS's list (every difficulty's template).
-static function bool HasAcademyUnlock()
+/// A mod's unlock (Pair Programming by default) in the GTS's list (every difficulty's template).
+static function bool HasAcademyUnlock(optional name Unlock = class'UR_HackAssist'.const.PAIR_PROGRAMMING)
 {
 	local array<X2DataTemplate> Templates;
 	local X2DataTemplate Template;
@@ -5973,7 +6022,7 @@ static function bool HasAcademyUnlock()
 	class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindDataTemplateAllDifficulties('OfficerTrainingSchool', Templates);
 	foreach Templates(Template)
 	{
-		if (X2FacilityTemplate(Template) == none || X2FacilityTemplate(Template).SoldierUnlockTemplates.Find(class'UR_HackAssist'.const.PAIR_PROGRAMMING) == INDEX_NONE)
+		if (X2FacilityTemplate(Template) == none || X2FacilityTemplate(Template).SoldierUnlockTemplates.Find(Unlock) == INDEX_NONE)
 			return false;
 	}
 	return Templates.Length > 0;
@@ -8327,7 +8376,8 @@ function AvengerLaunchTick()
 				Info("avenger: mission " $ Mission.GetMissionSource().DataName $ " available, can launch: " $ Mission.CanLaunchMission(Reason)
 					$ (Reason != "" ? " (" $ Reason $ ")" : "") $ ", map " $ Mission.GeneratedMission.Plot.MapName);
 			Reason = "";
-			if (Chosen == none && Mission.Available && Mission.CanLaunchMission() && Mission.GetMissionSource().DataName != 'MissionSource_Final')
+			if (Mission.Available && Mission.CanLaunchMission() && (Mission.GetMissionSource().DataName != 'MissionSource_Final') != FinalMission
+				&& (Chosen == none || FinalMission))
 				Chosen = Mission;
 		}
 		if (Chosen == none && NumSpawnedMissions < 5)
@@ -8357,6 +8407,11 @@ function AvengerLaunchTick()
 			return;
 		}
 		AvMissionID = Chosen.ObjectID;
+		// #96: the GTS's squad sizes; 0 and III bought, the squad screen has their slots
+		CheckSquadSizeUnlocks();
+		AvBaseSlots = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Chosen);
+		if (!NoBigSquad)
+			BuySquadSizeUnlocks();
 		Info("avenger: launching " $ Chosen.GetMissionSource().DataName $ " (" $ Chosen.GeneratedMission.Plot.MapName $ ")");
 		Chosen.SelectSquad();
 		AvStep = 1;
@@ -8380,6 +8435,8 @@ function AvengerLaunchTick()
 		}
 		// The co-op split of the squad, given like the soldier page's PLAYER entry (UR_UIGiveSoldier.Give).
 		Check(SquadScreen.GetChildByName('UR_SquadCoopButton', false) == none, "avenger: no CO-OP SOLDIERS button on the squad screen any more");
+		CheckBigSquad("avenger", SquadScreen, Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS,
+			AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0)));
 		AvStep = 10;
 		NextPhase();
 		return;
@@ -8897,6 +8954,183 @@ static function int CountXComSkips(int AfterIndex)
 static function XComGameState_Unit GetUnitState(int ObjectID)
 {
 	return XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+}
+
+/// #96: the game's Squad Size I (Sergeant) and II (Captain), ours 0 (25, Corporal) and III (100, Major) listed in the GTS
+/// around them, 0 and III at twice the cost on Legend.
+function CheckSquadSizeUnlocks()
+{
+	local X2StrategyElementTemplateManager Manager;
+	local X2SoldierUnlockTemplate I, II, III, IV;
+	local X2FacilityTemplate Academy;
+	local array<X2DataTemplate> Variants;
+	local X2DataTemplate Variant;
+	local string LegendCosts;
+
+	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
+	I = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_I_UNLOCK));
+	II = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_II_UNLOCK));
+	III = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK));
+	IV = X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)); // (Squad Size 0)
+	Academy = X2FacilityTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.ACADEMY));
+	if (!Check(I != none && II != none && III != none && IV != none && Academy != none, "avenger: the GTS's Squad Size 0 to III found"))
+		return;
+	Check(I.Requirements.RequiredHighestSoldierRank == 3 && II.Requirements.RequiredHighestSoldierRank == 5
+		&& IV.Requirements.RequiredHighestSoldierRank == 2 && III.Requirements.RequiredHighestSoldierRank == 6,
+		"avenger: GTS squad sizes: 0 at Corporal, I at Sergeant, II at Captain, III at Major (ranks " $ IV.Requirements.RequiredHighestSoldierRank
+		$ " " $ I.Requirements.RequiredHighestSoldierRank $ " " $ II.Requirements.RequiredHighestSoldierRank $ " " $ III.Requirements.RequiredHighestSoldierRank $ ")");
+	Check(Academy.SoldierUnlockTemplates.Find(IV.DataName) == Academy.SoldierUnlockTemplates.Find(I.DataName) - 1
+		&& Academy.SoldierUnlockTemplates.Find(III.DataName) == Academy.SoldierUnlockTemplates.Find(II.DataName) + 1,
+		"avenger: Squad Size 0 listed in the GTS before I, III after II");
+	// Each difficulty's template: Legend (_Diff_3) at twice the cost
+	Manager.FindDataTemplateAllDifficulties(IV.DataName, Variants);
+	foreach Variants(Variant)
+		LegendCosts $= " " $ Variant.Name $ "=" $ UnlockCost(X2SoldierUnlockTemplate(Variant));
+	Manager.FindDataTemplateAllDifficulties(III.DataName, Variants);
+	foreach Variants(Variant)
+		LegendCosts $= " " $ Variant.Name $ "=" $ UnlockCost(X2SoldierUnlockTemplate(Variant));
+	Check(InStr(LegendCosts, "UR_SquadSizeIVUnlock_Diff_1=25") != INDEX_NONE && InStr(LegendCosts, "UR_SquadSizeIVUnlock_Diff_3=50") != INDEX_NONE
+		&& InStr(LegendCosts, "UR_SquadSizeIIIUnlock_Diff_1=100") != INDEX_NONE && InStr(LegendCosts, "UR_SquadSizeIIIUnlock_Diff_3=200") != INDEX_NONE,
+		"avenger: Squad Size 0 and III cost 25 and 100, twice that on Legend (" $ LegendCosts $ " )");
+	Check(X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)) != none
+		&& Academy.SoldierUnlockTemplates.Find(class'UR_Pincer'.const.PINCER_UNLOCK) != INDEX_NONE, "avenger: Pincer listed in the GTS (" $ Academy.DataName $ "/" $ Academy.Name $ ": " $ JoinNames(Academy.SoldierUnlockTemplates) $ "; all difficulties: " $ HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK) $ ")");
+}
+
+static function int UnlockCost(X2SoldierUnlockTemplate Unlock)
+{
+	return (Unlock != none && Unlock.Cost.ResourceCosts.Length > 0) ? Unlock.Cost.ResourceCosts[0].Quantity : -1;
+}
+
+static function string JoinNames(array<name> Names)
+{
+	local string Text;
+	local name Item;
+
+	foreach Names(Item)
+		Text $= (Text != "" ? " " : "") $ Item;
+	return Text;
+}
+
+/// #96: Squad Size 0 and III bought, as the GTS does.
+function BuySquadSizeUnlocks()
+{
+	local X2StrategyElementTemplateManager Manager;
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+
+	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Squad Size 0 and III, Pincer bought");
+	XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
+	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK))
+		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK)), true);
+	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_Pincer'.const.PINCER_UNLOCK))
+		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)), true);
+	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK))
+		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)), true);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2 && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size 0 and III, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
+}
+
+/// #96, the squad screen with Squad Size 0 and III: the mission's +2 sitrep (unless its squad is fixed or limited), its
+/// slots (ExpectedSlots, or from the mission: -1), up to 8 displayed in the 8 pawns' order, the scene's extra pawn locations.
+function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
+{
+	local XComGameState_MissionSite Mission;
+	local bool bGrows;
+
+	// (the history's HQ: a client's screen soon has none of its own, #102)
+	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID));
+	bGrows = class'UR_BiggerMissions'.static.CanGrowSquad(Mission);
+	Check((Mission.GeneratedMission.SitReps.Find(class'UR_BiggerMissions'.const.SQUAD_PLUS_2_SITREP) != INDEX_NONE) == bGrows,
+		Who $ ": the mission has the +2 soldiers sitrep: " $ (bGrows ? "yes" : "no, fixed or limited squad"));
+	if (ExpectedSlots < 0)
+		ExpectedSlots = Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS, class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission));
+	Check(Squad.SoldierSlotCount == ExpectedSlots && Squad.MaxDisplayedSlots == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS
+		&& Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.m_kSlotList.ItemCount >= Squad.SoldierSlotCount,
+		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Squad.m_kSlotList.ItemCount $ " in the list, up to "
+		$ Squad.MaxDisplayedSlots $ " displayed, slots' order of " $ Squad.SlotListOrder.Length);
+	if (Squad.SoldierSlotCount > class'UR_BiggerMissions'.const.PAWN_LOCATIONS)
+		Check(class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 6) != none && class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 7) != none,
+			Who $ ": the scene has pawn locations 7 and 8");
+}
+
+/// #96: every living enemy has the HP bonus, rounded to one of the two whole numbers around HPBonusPercent of its HP.
+/// The HP listed (host and client: the same).
+function CheckEnemyHPBonus(string Who)
+{
+	local XComGameState_Unit Unit;
+	local XComGameState_Effect Effect;
+	local string HPs;
+	local float Exact;
+	local int NumEnemies, NumBonus, NumRounded, Bonus;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if ((Unit.GetTeam() != eTeam_Alien && Unit.GetTeam() != eTeam_TheLost) || !Unit.IsAlive() || Unit.bRemovedFromPlay)
+			continue;
+		++NumEnemies;
+		Effect = Unit.GetUnitAffectedByEffectState(class'UR_BiggerMissions'.const.HP_BONUS_ABILITY);
+		if (Effect == none || Effect.StatChanges.Length == 0)
+			continue;
+		++NumBonus;
+		Bonus = Effect.StatChanges[0].StatAmount;
+		Exact = (Unit.GetMaxStat(eStat_HP) - Bonus) * class'UR_BiggerMissions'.default.HPBonusPercent / 100.0;
+		if (Bonus == FFloor(Exact) || Bonus == FFloor(Exact) + 1)
+			++NumRounded;
+		HPs $= (HPs != "" ? " " : "") $ Unit.ObjectID $ ":" $ int(Unit.GetMaxStat(eStat_HP)) $ "(+" $ Bonus $ ")";
+	}
+	Check(NumEnemies > 0 && NumBonus == NumEnemies && NumRounded == NumBonus, Who $ ": every enemy has +" $ class'UR_BiggerMissions'.default.HPBonusPercent
+		$ "% HP (" $ NumBonus $ " of " $ NumEnemies $ ", " $ NumRounded $ " rounded right)");
+	Info(Who $ ": enemies' max HP: " $ HPs);
+}
+
+/// #123: every enemy carries the Pincer rule (Pincer bought: active), the angle measured right; the Pincered enemies
+/// listed (the positions decide: the same list expected on the host and the clients).
+function CheckPincer(string Who)
+{
+	local XComGameState_Unit Unit;
+	local string Pincered;
+	local int NumEnemies, NumRule;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if ((Unit.GetTeam() != eTeam_Alien && Unit.GetTeam() != eTeam_TheLost) || !Unit.IsAlive() || Unit.bRemovedFromPlay)
+			continue;
+		++NumEnemies;
+		if (Unit.IsUnitAffectedByEffectName(class'UR_Pincer'.const.PINCER_ABILITY))
+			++NumRule;
+		if (class'UR_Pincer'.static.IsPincered(Unit))
+			Pincered $= (Pincered != "" ? " " : "") $ Unit.ObjectID;
+	}
+	Check(NumEnemies > 0 && NumRule == NumEnemies && class'UR_Pincer'.static.IsActive(), Who $ ": every enemy carries the Pincer rule, active (" $ NumRule $ " of " $ NumEnemies $ ")");
+	Check(Round(class'UR_Pincer'.static.AngleBetween(vect(1, 0, 0), vect(-1, 0, 0))) == 180 && Round(class'UR_Pincer'.static.AngleBetween(vect(1, 0, 0), vect(0, 1, 0))) == 90
+		&& class'UR_Pincer'.static.DamageBonus(5, true) == 1 && class'UR_Pincer'.static.DamageBonus(10, false) == 2, Who $ ": Pincer's angles (180, 90) and damage bonus (5: +1, 10: +2) right");
+	Info(Who $ ": Pincered enemies: " $ (Pincered != "" ? Pincered : "none"));
+}
+
+/// #124, host: the militia's model found, nobody needs one with every squad standing, and a free tile found for each
+/// player near the others' soldiers (not spawned: the mission goes on as the test plays it).
+function CheckMilitia()
+{
+	local array<int> Slots;
+	local vector Spot;
+	local string Spots;
+	local int Slot, NumNeed, NumSpots;
+
+	class'UR_Players'.static.GetPlayingSlots(Slots);
+	foreach Slots(Slot)
+	{
+		if (class'UR_Militia'.static.NeedsMilitia(Slot))
+			++NumNeed;
+		if (class'UR_Militia'.static.FindSpot(Slot, Spot) && class'UR_Militia'.static.IsFree(Spot))
+		{
+			++NumSpots;
+			Spots $= (Spots != "" ? ", " : "") $ Slot $ ":" $ int(Spot.X) $ "," $ int(Spot.Y);
+		}
+	}
+	Check(class'X2CharacterTemplateManager'.static.GetCharacterTemplateManager().FindCharacterTemplate(class'UR_Militia'.static.MilitiaTemplate()) != none
+		&& NumNeed == 0 && Slots.Length > 1 && NumSpots == Slots.Length, "host: militia: model " $ class'UR_Militia'.static.MilitiaTemplate()
+		$ " found, nobody needs one (" $ NumNeed $ "), a free tile for each of the " $ Slots.Length $ " players (" $ Spots $ ")");
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.
