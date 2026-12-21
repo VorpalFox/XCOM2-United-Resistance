@@ -3,7 +3,7 @@
 //  PURPOSE: Replaces UISquadSelect_ListItem, a soldier's slot on the squad screen (ModClassOverrides in XComEngine.ini:
 //           a list entry, not a screen; the game finds it by IsA). Exactly the original, except in a co-op session:
 //           the soldier's name in its player's colour (playtest of 2026-12-05, C6), like the soldier lists. And always:
-//           the focus of a slot whose buttons are all disabled (#96).
+//           the focus of a slot whose buttons are all disabled (#96), and a faction emblem left on a slot (#130).
 //---------------------------------------------------------------------------------------
 
 class UR_UISquadSelect_ListItem extends UISquadSelect_ListItem;
@@ -18,6 +18,32 @@ simulated function AS_SetFilled( string firstName, string lastName, string nickN
 		lastName = Recolor(lastName, class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.OwnerSlotOf(GetUnitRef().ObjectID)));
 	super.AS_SetFilled(firstName, lastName, nickName, classIcon, rankIcon, editLabel, dismissLabel, primaryWeaponLabel,
 		primaryWeaponDescription, heavyWeaponLabel, heavyWeaponDescription, promoteLabel, isPsiPromote, className);
+}
+
+/// #130: a faction hero's emblem stayed on a slot that showed another soldier. The game never clears it on an empty
+/// slot, and the emblem's images load late (img:///), so one asked for just before the slot changed could land after the
+/// clear. Cleared again on an empty slot, and once more shortly after, for any slot without a faction hero.
+simulated function UpdateData(optional int Index = -1, optional bool bDisableEdit, optional bool bDisableDismiss, optional bool bDisableLoadout, optional array<EInventorySlot> CannotEditSlotsList)
+{
+	super.UpdateData(Index, bDisableEdit, bDisableDismiss, bDisableLoadout, CannotEditSlotsList);
+	if (bDisabled || HasFactionHero())
+		return;
+	MC.FunctionVoid("clearUnitFactionIcon");
+	SetTimer(0.5, false, nameof(ClearLateFactionIcon));
+}
+
+function ClearLateFactionIcon()
+{
+	if (!HasFactionHero())
+		MC.FunctionVoid("clearUnitFactionIcon");
+}
+
+function bool HasFactionHero()
+{
+	local XComGameState_Unit Unit;
+
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(GetUnitRef().ObjectID));
+	return Unit != none && Unit.GetResistanceFaction() != none;
 }
 
 /// The game's loop, bounded: it looked for an enabled button forever, and a co-op client's locked slot has none (edit,
