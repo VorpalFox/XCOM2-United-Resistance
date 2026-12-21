@@ -3261,6 +3261,19 @@ function bool HostClosedOurCopy(UIScreen Screen)
 	return Idx != INDEX_NONE && GetSpike().ClientAlertHostIds[Idx] == "";
 }
 
+/// Client: the mission window opened here for the host's (UR_AlertSync), or the first mission window when none is.
+function UIMission FindHostMissionWindow(XComPlayerController PC)
+{
+	local UIScreen Screen;
+
+	foreach PC.Pres.ScreenStack.Screens(Screen)
+	{
+		if (UIMission(Screen) != none && GetSpike().ClientAlertScreenNames.Find(string(Screen.Name)) != INDEX_NONE)
+			return UIMission(Screen);
+	}
+	return UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission'));
+}
+
 /// Client: the host's mission window (G2) opens here (its launch greyed), then closes with the host's. Checked once.
 function ClientMissionWindowTick(XComPlayerController PC)
 {
@@ -3269,8 +3282,9 @@ function ClientMissionWindowTick(XComPlayerController PC)
 
 	if (bCheckedMissionWindowClosed)
 		return;
-	// only a window opened for the host's (UR_AlertSync): the test save's geoscape opens its final mission's by itself
-	Window = UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission_GOps'));
+	// only a window opened for the host's (UR_AlertSync): the test save's geoscape opens its final mission's by itself.
+	// Any mission window: the host may pick the final mission rather than a guerrilla op (UIMission_GoldenPath).
+	Window = FindHostMissionWindow(PC);
 	if (Window != none && GetSpike().ClientAlertScreenNames.Find(string(Window.Name)) == INDEX_NONE && !bCheckedMissionWindowShown)
 		Window = none;
 	if (!bCheckedMissionWindowShown)
