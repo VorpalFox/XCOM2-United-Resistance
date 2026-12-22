@@ -59,6 +59,8 @@ var config bool HostInMission; // host: load the save first, then host from the 
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
 var string InstantEvents;       // #132: the game's events during the instant purchase
 var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bought (the mission's own slots)
+var int HostSlotChanges, HostSlotIndex;   // #135: the host's own slot changes on the squad screen
+var StateObjectReference HostSlotUnit;
 var config bool SevenSlots;    // with FromAvenger: Squad Size III only (one slot more, 7 on a 6-soldier mission)
 var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
@@ -3440,11 +3442,14 @@ function ClientSquadTick(XComPlayerController PC)
 	local StateObjectReference NoUnit;
 	local int Idx, NumOurs, NumOursOk, NumOthers, NumOthersOk, Forwarded;
 	local array<int> Players;
+	local UIPersonnel_SquadSelect Picker;
+	local array<StateObjectReference> Units;
+	local UISquadSelect_ListItem OurFreeItem;
 
 	if (bCheckedSquad)
 		return;
 	Squad = UR_UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
-	if (Squad == none || !Squad.bIsVisible)
+	if (Squad == none || (!Squad.bIsVisible && SquadStep != 3)) // (3: the game's soldier list over it)
 	{
 		SquadSeenTime = 0;
 		return;
@@ -3475,6 +3480,8 @@ function ClientSquadTick(XComPlayerController PC)
 					SquadSlotTested = Item.SlotIndex;
 					SquadUnitTested = Item.GetUnitRef().ObjectID;
 				}
+				if (OurFreeItem == none && (Item.GetUnitRef().ObjectID <= 0 || !class'UR_StrategyClientListener'.static.IsOwnSoldier(Item.GetUnitRef().ObjectID)))
+					OurFreeItem = Item;
 			}
 			else
 			{
@@ -3499,6 +3506,16 @@ function ClientSquadTick(XComPlayerController PC)
 		Squad.m_iSelectedSlot = SquadHostSlot;
 		Squad.ChangeSlot(NoUnit);
 		Check(GetSpike().NumStrategyForwarded == Forwarded, "client avenger: a slot of the host cannot be changed here");
+		if (SquadSlotTested < 0 && OurFreeItem != none)
+		{
+			// none of ours in our slots (the final mission's plan): one put in through the game's soldier list, as a player
+			SquadSlotTested = OurFreeItem.SlotIndex;
+			SquadUnitTested = 0;
+			OurFreeItem.OnClickedSelectUnitButton();
+			SquadStep = 3;
+			SquadStepTime = Elapsed;
+			return;
+		}
 		if (SquadSlotTested < 0)
 		{
 			Info("client avenger: none of our soldiers in our slots, the slot change is not tested");
@@ -3522,9 +3539,55 @@ function ClientSquadTick(XComPlayerController PC)
 			return;
 		}
 		Pass("client avenger: our soldier taken out of our slot, done by the host (" $ int(Elapsed - SquadStepTime) $ " s)");
-		Squad.m_iSelectedSlot = SquadSlotTested;
-		NoUnit.ObjectID = SquadUnitTested;
-		Squad.ChangeSlot(NoUnit);
+		// put back through the game's soldier list, as a player clicks (#135: the playtest's boxes went empty after it)
+		for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+		{
+			Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
+			if (Item != none && Item.SlotIndex == SquadSlotTested)
+				break;
+		}
+		if (Idx >= Squad.m_kSlotList.ItemCount)
+		{
+			Squad.m_iSelectedSlot = SquadSlotTested;
+			NoUnit.ObjectID = SquadUnitTested;
+			Squad.ChangeSlot(NoUnit);
+			SquadStep = 2;
+		}
+		else
+		{
+			Item.OnClickedSelectUnitButton();
+			SquadStep = 3;
+		}
+		SquadStepTime = Elapsed;
+		return;
+	case 3:
+		Picker = UIPersonnel_SquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel_SquadSelect'));
+		if (Picker == none || !Picker.bIsInited || Elapsed - SquadStepTime < 2)
+		{
+			if (Elapsed - SquadStepTime > 15)
+			{
+				Fail("client avenger: the game's soldier list did not open from our slot");
+				bCheckedSquad = true;
+			}
+			return;
+		}
+		Units = Picker.GetCurrentData();
+		for (Idx = 0; SquadUnitTested == 0 && Idx < Units.Length; ++Idx)
+		{
+			if (class'UR_StrategyClientListener'.static.IsOwnSoldier(Units[Idx].ObjectID))
+				SquadUnitTested = Units[Idx].ObjectID;
+		}
+		Idx = Units.Find('ObjectID', SquadUnitTested);
+		if (!Check(Idx != INDEX_NONE, "client avenger: our soldier is in the game's soldier list of our slot"))
+		{
+			Picker.CloseScreen();
+			bCheckedSquad = true;
+			return;
+		}
+		// what a click on its row does (UIPersonnel.OnSoldierSelected), without its row (the list builds its rows later)
+		Picker.onSelectedDelegate(Units[Idx]);
+		if (Picker.m_bRemoveWhenUnitSelected)
+			Picker.CloseScreen();
 		SquadStep = 2;
 		SquadStepTime = Elapsed;
 		return;
@@ -3542,22 +3605,6 @@ function ClientSquadTick(XComPlayerController PC)
 		bCheckedSquad = true;
 		return;
 	}
-}
-
-/// The squad's soldiers whose box is drawn empty ("slot 2: 7151, ..."), "" if none.
-static function string DescribeEmptySquadBoxes(UISquadSelect Squad)
-{
-	local UR_UISquadSelect_ListItem Item;
-	local string Text;
-	local int Idx;
-
-	for (Idx = 0; Squad.m_kSlotList != none && Idx < Squad.m_kSlotList.ItemCount; ++Idx)
-	{
-		Item = UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
-		if (Item != none && !Item.bDisabled && Item.GetUnitRef().ObjectID > 0 && !Item.bShowsSoldier)
-			Text $= (Text != "" ? ", " : "") $ "slot " $ Item.SlotIndex $ ": " $ Item.GetUnitRef().ObjectID;
-	}
-	return Text;
 }
 
 /// Client, the host's squad screen (UR_SquadReady): once our slots are checked, READY (the host waits for us), then the
@@ -3582,7 +3629,7 @@ function ClientReadyTick(XComPlayerController PC)
 		}
 		Check(InStr(UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText, class'UR_Players'.static.SlotHtmlColor(0)) != INDEX_NONE,
 			"client avenger: the squad screen says who is ready and who is waited for (" $ UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText $ ")");
-		Check(DescribeEmptySquadBoxes(Squad) == "", "client avenger: every soldier of the host's squad shows in its box (shown empty: " $ DescribeEmptySquadBoxes(Squad) $ ")");
+		Check(UR_UISquadSelect(Squad).DescribeEmptyBoxes() == "", "client avenger: every soldier of the host's squad shows in its box (shown empty: " $ UR_UISquadSelect(Squad).DescribeEmptyBoxes() $ ")");
 		Ready.OnClickedDelegate(Ready);
 		bClickedReady = true;
 		ReadyClickedTime = Elapsed;
@@ -3603,6 +3650,7 @@ function ClientReadyTick(XComPlayerController PC)
 	if (DepartureSeenTime == 0)
 	{
 		// #102: shown again only when the host's squad changed (it was every second while waiting: ~50 here)
+		Check(GetSpike().NumEmptySquadBoxes == 0, "client avenger: no redraw of the squad screen left a soldier's box empty (" $ GetSpike().NumEmptySquadBoxes $ " did, see the log)");
 		Check(GetSpike().NumClientSquadRebuilds <= 10, "client avenger: the squad screen rebuilt for the host's squad " $ GetSpike().NumClientSquadRebuilds $ " time(s) (at most 10)");
 		if (ReadyLockStep < 3)
 			Info("client avenger: the mission left before the READY lock was checked (step " $ ReadyLockStep $ ")");
@@ -8659,6 +8707,9 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	case 11:
+		// #135: the host changes its own slots while the player looks (playtest of 2026-12-21: its boxes drawn empty)
+		if (WaitTime >= 12 + 6 * HostSlotChanges && HostSlotChanges < 6)
+			HostChangeOwnSlot(UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')));
 		if (WaitTime < 50) // the client gets the plan (UR_Plan) and shows it; it sees our squad screen and changes its slots (step 5)
 			return;
 		// The launch is everyone's READY (UR_SquadReady): ours, then the mission leaves once the player is ready too.
@@ -8706,6 +8757,35 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	}
+}
+
+/// #135: one of the host's own slots emptied, then its soldier put back (every other call), as a player clicks.
+function HostChangeOwnSlot(UISquadSelect Screen)
+{
+	local int Idx;
+
+	++HostSlotChanges;
+	if (Screen == none)
+		return;
+	for (Idx = 0; Idx < Screen.XComHQ.Squad.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.SquadSlotOwner(Idx, Screen.SoldierSlotCount) == 0 && (HostSlotUnit.ObjectID > 0 ? Idx == HostSlotIndex : Screen.XComHQ.Squad[Idx].ObjectID > 0))
+			break;
+	}
+	if (Idx >= Screen.XComHQ.Squad.Length)
+		return;
+	Screen.m_iSelectedSlot = Idx;
+	if (HostSlotUnit.ObjectID > 0)
+	{
+		Info("avenger: the host puts its soldier back in slot " $ Idx);
+		Screen.ChangeSlot(HostSlotUnit);
+		HostSlotUnit.ObjectID = 0;
+		return;
+	}
+	HostSlotIndex = Idx;
+	HostSlotUnit = Screen.XComHQ.Squad[Idx];
+	Info("avenger: the host empties its slot " $ Idx);
+	Screen.ChangeSlot();
 }
 
 /// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; its soldiers go round the players, player 2

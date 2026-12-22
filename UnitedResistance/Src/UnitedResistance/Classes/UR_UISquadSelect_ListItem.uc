@@ -3,7 +3,8 @@
 //  PURPOSE: Replaces UISquadSelect_ListItem, a soldier's slot on the squad screen (ModClassOverrides in XComEngine.ini:
 //           a list entry, not a screen; the game finds it by IsA). Exactly the original, except in a co-op session:
 //           the soldier's name in its player's colour (playtest of 2026-12-05, C6), like the soldier lists. And always:
-//           the focus of a slot whose buttons are all disabled (#96), and a faction emblem left on a slot (#130).
+//           the focus of a slot whose buttons are all disabled (#96), and a faction emblem left on a slot (#130). On a
+//           client's squad screen, the slot's soldier read in the history's HQ (#135).
 //---------------------------------------------------------------------------------------
 
 class UR_UISquadSelect_ListItem extends UISquadSelect_ListItem;
@@ -59,6 +60,22 @@ function bool HasFactionHero()
 
 	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(GetUnitRef().ObjectID));
 	return Unit != none && Unit.GetResistanceFaction() != none;
+}
+
+/// #135: a co-op client's squad screen loses its HQ (XComHQ none: the game's pending copy, dropped as our changes are
+/// the host's) in the middle of a redraw of its boxes, measured after the game's soldier list: every box after the first
+/// was drawn empty. The client's squad is the history's HQ (UR_UISquadSelect.ApplyHostSquad): read there.
+function StateObjectReference GetUnitRef()
+{
+	local XComGameState_HeadquartersXCom HQ;
+	local StateObjectReference NoUnit;
+
+	if (UR_UISquadSelect(Screen) == none || !class'UR_HQGame'.static.IsStrategyClient())
+		return super.GetUnitRef();
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (HQ == none || SlotIndex >= HQ.Squad.Length)
+		return NoUnit;
+	return HQ.Squad[SlotIndex];
 }
 
 /// The game's loop, bounded: it looked for an enabled button forever, and a co-op client's locked slot has none (edit,

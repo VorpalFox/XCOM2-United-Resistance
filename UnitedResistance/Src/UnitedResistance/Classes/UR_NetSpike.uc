@@ -239,6 +239,7 @@ var int ClientGeoscapeSent;             // client: our geoscape presence as sent
 var float ClientMapJoinTime;            // client: last time we joined it (forced)
 var float ClientMapExitTime;              // client: last time our geoscape was closed (the host not on it)
 var int NumClientSquadRebuilds;           // client: squad screen shown again for the host's squad (UR_PostMission; automated test, #102)
+var int NumEmptySquadBoxes;         // client: squad screen redraws that left a soldier's box empty (#135)
 var int ClientLoadoutUnit;           // client: the soldier of the loadout screen last redrawn at a sync (#133)
 var int ClientLoadoutHistory;        // client: the history's length then
 var array<int> ClientLoadoutStorage; // client: the HQ's storage then (item ids)
