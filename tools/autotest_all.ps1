@@ -44,7 +44,7 @@ foreach ($key in $Saves.Keys) { $saveNames[$key] = $Saves[$key] }
 # covers (-Area); Extra: only with -Only (its scenario is already played by player 2 of a bigger one).
 $scenarios = @(
     @{ Name = "Standard";      Args = @("-SaveFile", $saveNames.Skirmish);                         Games = 2; Areas = @("Tactical"); Extra = $true },
-    @{ Name = "Hacking";       Args = @("-SaveFile", $saveNames.Hacking, "-HostInMission");       Games = 2; Areas = @("Tactical") },
+    @{ Name = "Hacking";       Args = @("-SaveFile", $saveNames.Hacking, "-HostInMission", "-ClientLogReport");       Games = 2; Areas = @("Tactical") },
     @{ Name = "FourPlayers";   Args = @("-SaveFile", $saveNames.Skirmish, "-Clients", "2", "-Latecomer"); Games = 4; Areas = @("Tactical") },
     @{ Name = "MissionEnd";    Args = @("-SaveFile", $saveNames.Skirmish, "-MissionEnd", "-Clients", "2", "-TransferCancel"); Games = 3; Areas = @("Tactical", "Strategy") },
     @{ Name = "LoadInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-LoadInMission");       Games = 2; Areas = @("Tactical", "Strategy") },

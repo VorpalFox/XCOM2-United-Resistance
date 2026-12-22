@@ -5,6 +5,8 @@
 //           iterations: the history and the picture are packed a slice per frame (BYTES_PER_FRAME). The report waits
 //           for its picture first (UR_ScreenCapture, a few frames at most). One actor per report, it goes when done
 //           (or with the map).
+//           #63: a host's report waits for the connected players' logs first (UR_ClientLogs, WAIT_SECONDS at most),
+//           sent as a 5th section ("URC1", or empty).
 //---------------------------------------------------------------------------------------
 
 class UR_ReportSender extends Actor;
@@ -21,6 +23,9 @@ var UR_ReportLink Link;
 var string Title, Text, Host, Path;
 var bool bWithHistory, bCrash;
 var int Port;
+var UR_ClientLogs ClientLogs;  // host: the players' logs asked for this report
+var bool bWaitingLogs;
+var float LogWait;
 
 function Start(UR_BugReport InFlow, string InTitle, string InText, bool bInWithHistory, bool bInCrash, string InHost, int InPort, string InPath)
 {
@@ -34,7 +39,10 @@ function Start(UR_BugReport InFlow, string InTitle, string InText, bool bInWithH
 	Path = InPath != "" ? InPath : "/report";
 	Picture = bWithHistory ? Flow.Picture : none;
 	bWaitingPicture = Picture != none && Picture.IsPending();
-	if (!bWaitingPicture)
+	ClientLogs = new class'UR_ClientLogs';
+	bWaitingLogs = ClientLogs.Request();
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ReportClientLogs = ClientLogs;
+	if (!bWaitingPicture && !bWaitingLogs)
 		Build();
 }
 
@@ -48,7 +56,7 @@ function Build()
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Spike.LastReportPicture = Picture != none ? Picture.Describe() : "no";
 	AddByte(85); AddByte(82); AddByte(82); AddByte(49); // "URR1"
-	class'UR_BugReport'.static.AddUtf8(Section, class'UR_BugReport'.static.Summary(Title, Text, bWithHistory, bCrash, Picture));
+	class'UR_BugReport'.static.AddUtf8(Section, class'UR_BugReport'.static.Summary(Title, Text, bWithHistory, bCrash, Picture, ClientLogs.Describe()));
 	AddSection(Section);
 	Section.Length = 0;
 	for (Idx = 0; Idx < Spike.RecentLog.Length; ++Idx)
@@ -77,13 +85,18 @@ function Build()
 event Tick(float DeltaTime)
 {
 	super.Tick(DeltaTime);
-	if (bWaitingPicture)
+	if (bWaitingPicture || bWaitingLogs)
 	{
-		if (Picture == none || !Picture.IsPending())
-		{
+		if (bWaitingPicture && (Picture == none || !Picture.IsPending()))
 			bWaitingPicture = false;
-			Build();
+		LogWait += DeltaTime;
+		if (bWaitingLogs && (ClientLogs.IsComplete() || LogWait >= class'UR_ClientLogs'.const.WAIT_SECONDS))
+		{
+			bWaitingLogs = false;
+			class'UR_Log'.static.Add("ClientLogs: " $ ClientLogs.Describe() $ " after " $ int(LogWait * 1000) $ " ms");
 		}
+		if (!bWaitingPicture && !bWaitingLogs)
+			Build();
 		return;
 	}
 	if (bPacking)
@@ -177,6 +190,8 @@ function PackPicture()
 
 function SendNow()
 {
+	ClientLogs.AddSection(self);
+	class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ReportClientLogs = none;
 	class'UR_Log'.static.Add("ReportSender: report of " $ Body.Length $ " bytes ready");
 	Link = Spawn(class'UR_ReportLink');
 	Link.Send(Host, Port, Path, "application/octet-stream", Body);

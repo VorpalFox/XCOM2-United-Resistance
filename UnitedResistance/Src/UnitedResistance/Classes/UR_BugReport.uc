@@ -13,7 +13,8 @@
 //           Report ("URR1", what tools/reports/ur_reports.py reads): "URR1", then four sections, each a 4-byte
 //           little-endian length and its bytes: the summary (JSON, UTF-8: description and the session's state), the
 //           mod's last log lines (UR_Log), the game's history ("URH1", or empty), a picture of the game ("URI1", or
-//           empty: UR_ScreenCapture, taken when REPORT A BUG is clicked, sent with the history only).
+//           empty: UR_ScreenCapture, taken when REPORT A BUG is clicked, sent with the history only), and since 3.7 a
+//           fifth: the connected players' logs on the host ("URC1", or empty: UR_ClientLogs).
 //---------------------------------------------------------------------------------------
 
 class UR_BugReport extends Object config(Game);
@@ -242,7 +243,7 @@ function OnCrashAnswer(Name Action)
 //---------------------------------------------------------------------------------------
 
 /// The session's state, as JSON.
-static function string Summary(string InTitle, string InText, bool bWithHistory, bool bCrash, optional UR_ScreenCapture InPicture)
+static function string Summary(string InTitle, string InText, bool bWithHistory, bool bCrash, optional UR_ScreenCapture InPicture, optional string ClientLogsText = "none")
 {
 	local UR_NetSpike Spike;
 	local UIScreen Screen;
@@ -262,6 +263,7 @@ static function string Summary(string InTitle, string InText, bool bWithHistory,
 		$ "," $ Pair("slot", string(Spike.LocalSlot))
 		$ "," $ Pair("players", Players)
 		$ "," $ Pair("ping", class'UR_Latency'.static.ReportText())
+		$ "," $ Pair("client_logs", ClientLogsText)
 		$ "," $ Pair("mode", class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP")
 		$ "," $ Pair("where", Where())
 		$ "," $ Pair("screen", Screen != none ? string(Screen.Class.Name) : "none")

@@ -60,6 +60,8 @@
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
 #                    to the real report server (Config/XComGame.ini); the after-crash question at launch.
+#   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
+#                    server (started and stopped here, its output printed at the end): it must carry each client's log.
 #   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
 #   -BoxNames, -GamePath, -SandboxBase, -SandboxieStart, -GameArgs   paths and launch options of this PC.
 #
@@ -87,6 +89,7 @@ param(
     [switch]$ReportSpike,
     [switch]$SteamProbe,
     [switch]$ReportToWorker,
+    [switch]$ClientLogReport,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -159,7 +162,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "SevenSlots=$(if ($SevenSlots) { 'True' } else { 'False' })",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
-        "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })"
+        "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",
+        "ClientLogReport=$(if ($ClientLogReport) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
 
@@ -187,6 +191,13 @@ Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($Ste
 for ($i = 0; $i -lt $clientBoxes.Count; $i++) { Write-TestConfig $clientBoxes[$i].TestIni $clientBoxes[$i].Role $validUntil ($i -eq $Clients - 1) }
 
 $hostProc = $null
+$reportServer = $null
+$reportServerLog = Join-Path $env:TEMP "ur_report_server.log"
+if ($ClientLogReport) {
+    # -ClientLogReport: the test report server, started for the host's report (stopped at the end)
+    $reportServer = Start-Process -FilePath "python" -ArgumentList "-u", "`"$PSScriptRoot\reports\test_server.py`"", "`"$env:TEMP\ur_report`"" `
+        -RedirectStandardOutput $reportServerLog -RedirectStandardError "$reportServerLog.err" -WindowStyle Hidden -PassThru
+}
 try {
     Write-Host "Starting the host..."
     $hostProc = Start-Process -FilePath $exe -ArgumentList $GameArgs -PassThru
@@ -227,6 +238,12 @@ try {
 }
 finally {
     Remove-TestConfig
+    if ($null -ne $reportServer) {
+        Stop-Process -Id $reportServer.Id -Force -ErrorAction SilentlyContinue
+        Write-Host ""
+        Write-Host "===== TEST REPORT SERVER ====="
+        Get-Content $reportServerLog -ErrorAction SilentlyContinue | Write-Host
+    }
 }
 
 # --- Results ---

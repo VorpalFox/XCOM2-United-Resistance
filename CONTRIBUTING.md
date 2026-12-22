@@ -61,6 +61,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-FromAvenger` | The whole campaign loop, starting on the Avenger: the clients on the host's Avenger, the level 3 checks, research and proving ground intents, the squad screen, a mission, the way back. |
 | `-MindControl` | During the scenario, the host mind-controls one of its soldiers the way the Community Highlander does in multiplayer (#127): no XCOM turn may be skipped, and the soldier is back in the XCOM group once the control ends. |
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
+| `-ClientLogReport` | Once the clients are synchronized in the mission, the host sends a bug report to the test server, which the script starts and stops. The report must carry each client's whole log. |
 | `-ReportSpike` | Bug reports, the host's game alone. It needs the test server `tools/reports/test_server.py` started first; with `-ReportToWorker`, the real report server instead. Checks: the question after a crash, the history serialized and sent, the consent, the form, the report sent, and the game reopened from the history. |
 
 The script's header (`tools/autotest.ps1`) describes every option, and `UR_AutoTest.uc` the steps and their checks.

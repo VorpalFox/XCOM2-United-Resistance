@@ -72,6 +72,10 @@ var config bool AvengerLatecomer; // with FromAvenger: one more client joins whi
 var float AvLateTime;             // AvengerLatecomer: host, the latecomer's campaign sent; client, our Avenger open
 const AVENGER_LATE_END = 60.0;
 const AVENGER_LATE_JOIN = 45.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins
+var config bool ClientLogReport; // -ClientLogReport: the host sends a bug report to the test server (127.0.0.1:8099) once the clients are synchronized, with their logs (#63)
+var UR_ClientLogs TestClientLogs;
+var int ClientLogReportStep;
+var float ClientLogReportTime;
 var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real report goes to the real report server
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
 var config bool HostQuits;       // with MissionEnd: the host quits the game from the pause menu; the players go back to their main menu, out of the session
@@ -777,6 +781,8 @@ function HostTick()
 {
 	local XComGameStateNetworkManager NetMgr;
 	local int SaveID, NumLobby;
+
+	ClientLogReportTick();
 
 	if (MissionEnd && bShared)
 	{
@@ -9367,6 +9373,41 @@ function CheckEnemyHPBonus(string Who)
 	Check(NumEnemies > 0 && NumBonus == NumEnemies && NumRounded == NumBonus, Who $ ": every enemy has +" $ class'UR_BiggerMissions'.default.HPBonusPercent
 		$ "% HP (" $ NumBonus $ " of " $ NumEnemies $ ", " $ NumRounded $ " rounded right)");
 	Info(Who $ ": enemies' max HP: " $ HPs);
+}
+
+/// -ClientLogReport (#63), host: once every client is synchronized in the mission, a bug report sent as from the form
+/// (to the test server): it must carry each client's log, whole.
+function ClientLogReportTick()
+{
+	local UR_NetSpike Spike;
+	local UR_BugReport Flow;
+	local UIDialogueBox Dialog;
+
+	if (!ClientLogReport || ClientLogReportStep >= 2)
+		return;
+	Spike = GetSpike();
+	if (ClientLogReportStep == 0)
+	{
+		if (`TACTICALRULES == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients)
+			return;
+		Spike.LastReportResult = "";
+		Flow = new class'UR_BugReport';
+		Flow.Send("autotest", "client logs (#63)", false, false, "127.0.0.1", 8099);
+		TestClientLogs = Spike.ReportClientLogs;
+		ClientLogReportTime = Elapsed;
+		ClientLogReportStep = 1;
+		Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumClients, "report: the host asks its " $ NumClients $ " client(s) for their logs");
+		return;
+	}
+	if (Spike.LastReportResult == "" && Elapsed - ClientLogReportTime < 60)
+		return;
+	ClientLogReportStep = 2;
+	Dialog = UIDialogueBox(`PRES.ScreenStack.GetScreen(class'UIDialogueBox'));
+	if (Dialog != none && Dialog.ShowingDialog())
+		Dialog.OnAccept(); // (the report's "sent" window)
+	Check(Left(Spike.LastReportResult, 7) == "sent OK" && TestClientLogs != none && TestClientLogs.IsComplete() && InStr(TestClientLogs.Describe(), "no answer") < 0,
+		"report: sent with every client's whole log (" $ (TestClientLogs != none ? TestClientLogs.Describe() : "none") $ "; " $ Spike.LastReportResult
+		$ ", " $ int(Elapsed - ClientLogReportTime) $ " s)");
 }
 
 /// #123: every enemy carries the Pincer rule (Pincer bought: active), the angle measured right; the Pincered enemies
