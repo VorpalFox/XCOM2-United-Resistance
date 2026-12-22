@@ -9257,6 +9257,10 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 		&& Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.m_kSlotList.ItemCount >= Squad.SoldierSlotCount,
 		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Squad.m_kSlotList.ItemCount $ " in the list, up to "
 		$ Squad.MaxDisplayedSlots $ " displayed, slots' order of " $ Squad.SlotListOrder.Length);
+	// Scaled down to the screen's width (UR_BiggerMissions.FitSlotList): its middle on the screen's (anchored bottom center)
+	if (Squad.GetTotalSlots() * class'UR_BiggerMissions'.const.SLOT_WIDTH > Squad.Movie.UI_RES_X - 20)
+		Check(Abs(Squad.m_kSlotList.X + (Squad.Movie.UI_RES_X - 20) / 2.0) <= 1,
+			Who $ ": the scaled slot list centered on the screen (x " $ int(Squad.m_kSlotList.X) $ ", " $ -(Squad.Movie.UI_RES_X - 20) / 2 $ " expected)");
 	if (Squad.SoldierSlotCount > class'UR_BiggerMissions'.const.PAWN_LOCATIONS)
 		Check(class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 6) != none && class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 7) != none,
 			Who $ ": the scene has pawn locations 7 and 8");
