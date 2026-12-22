@@ -5913,6 +5913,14 @@ function AvengerClientTick(XComPlayerController PC)
 			if (UIMission(PC.Pres.ScreenStack.GetCurrentScreen()) != none)
 			{
 				Info("client avenger: the host's " $ PC.Pres.ScreenStack.GetCurrentClass() $ " over our soldier's detail, closed");
+				// the host's mission window came here (final mission: the game opens it on the host's geoscape by itself,
+				// the host test's then opens none): its check done, closed by the player rather than with the host's
+				if (!bCheckedMissionWindowShown && GetSpike().ClientAlertScreenNames.Find(string(PC.Pres.ScreenStack.GetCurrentScreen().Name)) != INDEX_NONE)
+				{
+					bCheckedMissionWindowShown = true;
+					bCheckedMissionWindowClosed = true;
+					Pass("client avenger: the host's mission window is shown here (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ", over our soldier's detail: the player closes it)");
+				}
 				PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
 			}
 			AvClientTime = Elapsed;
@@ -8658,7 +8666,9 @@ function AvengerLaunchTick()
 		if (GeoStaffInfoStep == 2 && WaitTime > 52)
 		{
 			GeoStaffInfoStep = 3;
-			Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none && PC.Pres.ScreenStack.IsInStack(class'UIStrategyMap')
+			// (final mission: closing its window, opened by the game on the geoscape, took the host back to the Avenger, measured)
+			Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none
+				&& (PC.Pres.ScreenStack.IsInStack(class'UIStrategyMap') || GeoStaffInfoUnder == 'UIFacilityGrid')
 				&& PC.Pres.ScreenStack.GetCurrentClass().Name == GeoStaffInfoUnder
 				&& PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused && PC.Pres.ScreenStack.GetCurrentScreen().bIsVisible,
 				"avenger: Escape closes the staff info, the screen under it has the input again, shown (" $ PC.Pres.ScreenStack.GetCurrentClass()
