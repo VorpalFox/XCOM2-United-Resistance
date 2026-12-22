@@ -8,6 +8,20 @@
 
 class UR_UISquadSelect_ListItem extends UISquadSelect_ListItem;
 
+var bool bShowsSoldier; // the box drawn with a soldier (AS_SetFilled), not empty (the automated test compares it with the squad)
+
+simulated function AS_SetEmpty(string label)
+{
+	bShowsSoldier = false;
+	super.AS_SetEmpty(label);
+}
+
+simulated function AS_SetBlank(string label)
+{
+	bShowsSoldier = false;
+	super.AS_SetBlank(label);
+}
+
 simulated function AS_SetFilled( string firstName, string lastName, string nickName,
 								 string classIcon, string rankIcon, string editLabel, string dismissLabel,
 								 string primaryWeaponLabel, string primaryWeaponDescription,
@@ -16,6 +30,7 @@ simulated function AS_SetFilled( string firstName, string lastName, string nickN
 {
 	if (class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession() && GetUnitRef().ObjectID > 0)
 		lastName = Recolor(lastName, class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.OwnerSlotOf(GetUnitRef().ObjectID)));
+	bShowsSoldier = true;
 	super.AS_SetFilled(firstName, lastName, nickName, classIcon, rankIcon, editLabel, dismissLabel, primaryWeaponLabel,
 		primaryWeaponDescription, heavyWeaponLabel, heavyWeaponDescription, promoteLabel, isPsiPromote, className);
 }

@@ -22,6 +22,7 @@
 #                    main menu and stay in the session (the host's server restarted if needed), the host loads the save
 #                    again and the second mission is shared with every client.
 #   -NoBigSquad      with -FromAvenger: Squad Size 0 and III not bought (the mission's own slots).
+#   -SevenSlots      with -FromAvenger: Squad Size III only (one slot more than the mission's).
 #   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
@@ -72,6 +73,7 @@ param(
     [switch]$LoadInMission,
     [switch]$FinalMission,
     [switch]$NoBigSquad,
+    [switch]$SevenSlots,
     [switch]$HostQuits,
     [switch]$TransferCancel,
     [switch]$CampaignEnd,
@@ -148,6 +150,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
         "FinalMission=$(if ($FinalMission) { 'True' } else { 'False' })",
         "NoBigSquad=$(if ($NoBigSquad) { 'True' } else { 'False' })",
+        "SevenSlots=$(if ($SevenSlots) { 'True' } else { 'False' })",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })"

@@ -59,6 +59,7 @@ var config bool HostInMission; // host: load the save first, then host from the 
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
 var string InstantEvents;       // #132: the game's events during the instant purchase
 var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bought (the mission's own slots)
+var config bool SevenSlots;    // with FromAvenger: Squad Size III only (one slot more, 7 on a 6-soldier mission)
 var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
@@ -3543,6 +3544,22 @@ function ClientSquadTick(XComPlayerController PC)
 	}
 }
 
+/// The squad's soldiers whose box is drawn empty ("slot 2: 7151, ..."), "" if none.
+static function string DescribeEmptySquadBoxes(UISquadSelect Squad)
+{
+	local UR_UISquadSelect_ListItem Item;
+	local string Text;
+	local int Idx;
+
+	for (Idx = 0; Squad.m_kSlotList != none && Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
+		if (Item != none && !Item.bDisabled && Item.GetUnitRef().ObjectID > 0 && !Item.bShowsSoldier)
+			Text $= (Text != "" ? ", " : "") $ "slot " $ Item.SlotIndex $ ": " $ Item.GetUnitRef().ObjectID;
+	}
+	return Text;
+}
+
 /// Client, the host's squad screen (UR_SquadReady): once our slots are checked, READY (the host waits for us), then the
 /// mission leaves and we follow the host to the geoscape.
 function ClientReadyTick(XComPlayerController PC)
@@ -3565,6 +3582,7 @@ function ClientReadyTick(XComPlayerController PC)
 		}
 		Check(InStr(UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText, class'UR_Players'.static.SlotHtmlColor(0)) != INDEX_NONE,
 			"client avenger: the squad screen says who is ready and who is waited for (" $ UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText $ ")");
+		Check(DescribeEmptySquadBoxes(Squad) == "", "client avenger: every soldier of the host's squad shows in its box (shown empty: " $ DescribeEmptySquadBoxes(Squad) $ ")");
 		Ready.OnClickedDelegate(Ready);
 		bClickedReady = true;
 		ReadyClickedTime = Elapsed;
@@ -9089,10 +9107,10 @@ function BuySquadSizeUnlocks()
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK)), true);
 	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_Pincer'.const.PINCER_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)), true);
-	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK))
+	if (!SevenSlots && !XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)), true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
-	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2 && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size 0 and III, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
+	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == (SevenSlots ? 1 : 2) && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size 0 and III, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
 }
 
 /// #96, the squad screen with Squad Size 0 and III: the mission's +2 sitrep (unless its squad is fixed or limited), its
@@ -9104,6 +9122,11 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 
 	// (the history's HQ: a client's screen soon has none of its own, #102)
 	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID));
+	if (SevenSlots)
+	{
+		Info(Who $ ": Squad Size III only, " $ Squad.SoldierSlotCount $ " squad slots, " $ Squad.m_kSlotList.ItemCount $ " in the list (the +2 checks are for 0 and III)");
+		return;
+	}
 	bGrows = class'UR_BiggerMissions'.static.CanGrowSquad(Mission);
 	Check((Mission.GeneratedMission.SitReps.Find(class'UR_BiggerMissions'.const.SQUAD_PLUS_2_SITREP) != INDEX_NONE) == bGrows,
 		Who $ ": the mission has the +2 soldiers sitrep: " $ (bGrows ? "yes" : "no, fixed or limited squad"));
