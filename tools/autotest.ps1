@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -16,6 +16,9 @@
 #                    players 3 and 4 a short one.
 #   -Latecomer       one more client, in the next box, started once the host's log shows the mission shared: it joins
 #                    during the mission and must get it, with no soldier.
+#   -AvengerLatecomer with -FromAvenger: one more client, in the next box, started with the others; it joins while they
+#                    open the host's Avenger: its campaign waits for their Avengers to open (no connection lost), then it leaves.
+#                    The scenario ends there (a player gone from the Avenger would hold the squad screen's READY).
 #   -HostInMission   the host loads the save first, then hosts from the mission (URHost) instead of the HOST button, a help
 #                    window open: the players get the mission without waiting for its click, and see it once loaded.
 #   -MissionEnd      instead of the scenario: the host leaves the mission from the pause menu, the clients go back to the
@@ -68,6 +71,7 @@ param(
     [int]$TimeoutMinutes = 15,
     [int]$Clients = 1,
     [switch]$Latecomer,
+    [switch]$AvengerLatecomer,
     [switch]$HostInMission,
     [switch]$MissionEnd,
     [switch]$LoadInMission,
@@ -96,7 +100,8 @@ $ErrorActionPreference = "Stop"
 
 if ($ReportSpike -or $SteamProbe) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
-$numBoxes = $Clients + $(if ($Latecomer) { 1 } else { 0 })
+if ($AvengerLatecomer -and -not $FromAvenger) { throw "-AvengerLatecomer needs -FromAvenger." }
+$numBoxes = $Clients + $(if ($Latecomer -or $AvengerLatecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
 $userGameDir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "My Games\XCOM2 War of the Chosen\XComGame"
 if ($SandboxBase -eq "") { $SandboxBase = "C:\Sandbox\$env:USERNAME" }
@@ -141,6 +146,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "MaxSeconds=$($TimeoutMinutes * 60 - 30)",
         "NumClients=$Clients",
         "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })",
+        "AvengerLatecomer=$(if ($AvengerLatecomer) { 'True' } else { 'False' })",
         "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
         "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $HostQuits -or $TransferCancel -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "HostQuits=$(if ($HostQuits) { 'True' } else { 'False' })",
@@ -184,7 +190,8 @@ $hostProc = $null
 try {
     Write-Host "Starting the host..."
     $hostProc = Start-Process -FilePath $exe -ArgumentList $GameArgs -PassThru
-    foreach ($box in ($clientBoxes | Where-Object { $_.Role -eq "client" })) {
+    # -AvengerLatecomer: the latecomer starts with the clients (it joins later by itself)
+    foreach ($box in ($clientBoxes | Where-Object { $_.Role -eq "client" -or $AvengerLatecomer })) {
         Start-Sleep -Seconds 5
         Write-Host "Starting a client in the '$($box.Name)' sandbox..."
         Start-Process -FilePath $SandboxieStart -ArgumentList "/box:$($box.Name) `"$exe`" $GameArgs" | Out-Null
@@ -193,7 +200,7 @@ try {
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $nextShot = (Get-Date).AddSeconds(60)
     $shot = 0
-    $lateBox = $clientBoxes | Where-Object { $_.Role -eq "latecomer" } | Select-Object -First 1
+    $lateBox = $clientBoxes | Where-Object { $_.Role -eq "latecomer" -and -not $AvengerLatecomer } | Select-Object -First 1
     Start-Sleep -Seconds 20
     while ((Get-Date) -lt $deadline) {
         if (-not (Get-Process XCom2 -ErrorAction SilentlyContinue)) { break }

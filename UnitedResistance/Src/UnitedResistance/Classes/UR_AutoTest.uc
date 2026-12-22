@@ -67,6 +67,11 @@ var config bool LoadInMission; // with MissionEnd: the host loads the save again
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
 var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
+var config bool AvengerLatecomer; // with FromAvenger: one more client joins while the others open the host's Avenger (it waits for them);
+                                  // the scenario ends once it has the Avenger (AVENGER_LATE_END later): a player gone from the Avenger blocks READY
+var float AvLateTime;             // AvengerLatecomer: host, the latecomer's campaign sent; client, our Avenger open
+const AVENGER_LATE_END = 60.0;
+const AVENGER_LATE_JOIN = 45.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins
 var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real report goes to the real report server
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
 var config bool HostQuits;       // with MissionEnd: the host quits the game from the pause menu; the players go back to their main menu, out of the session
@@ -1722,6 +1727,11 @@ function LatecomerTick()
 	local UR_NetSpike Spike;
 
 	Spike = GetSpike();
+	if (AvengerLatecomer)
+	{
+		AvengerLatecomerTick(Spike);
+		return;
+	}
 	if (`TACTICALRULES == none)
 	{
 		if (!bJoined)
@@ -1759,6 +1769,55 @@ function LatecomerTick()
 	Pass("latecomer: joined the mission while it was going on, synchronized");
 	Check(CountSoldiersOf(Spike.LocalSlot) == 0, "latecomer: no soldier given to it yet (" $ CountSoldiersOf(Spike.LocalSlot) $ ")");
 	Finish();
+}
+
+/// -AvengerLatecomer, host: once the latecomer's campaign is sent (the second share), nothing more; a while
+/// later the checks, then the end. True from that share on.
+function bool HostAvengerLatecomerTick()
+{
+	if (GetSpike().NumStrategyShares < 2)
+		return false;
+	if (AvLateTime == 0)
+		AvLateTime = Elapsed;
+	if (Elapsed - AvLateTime < 2 * AVENGER_LATE_END + 30) // (the clients end first: 2 * AVENGER_LATE_END after their Avenger opened)
+		return true;
+	Check(GetSpike().NumAvengerOpenWaits > 0, "host: the latecomer's campaign waited for the others' Avenger to open (" $ GetSpike().NumAvengerOpenWaits $ " wait(s))");
+	Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) >= NumClients,
+		"host: the other players still on the Avenger after the latecomer's campaign (" $ class'UR_Players'.static.DescribeStates() $ ")");
+	Finish();
+	return true;
+}
+
+/// -AvengerLatecomer: joins while the other players open the host's Avenger (AVENGER_LATE_JOIN), gets it once theirs is open
+/// (UR_NetSpike.WaitForAvengersOpening), then leaves the game.
+function AvengerLatecomerTick(UR_NetSpike Spike)
+{
+	local XComPlayerController PC;
+
+	if (!bJoined)
+	{
+		if (Elapsed >= AVENGER_LATE_JOIN && `ONLINEEVENTMGR.bHasProfileSettings && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none)
+		{
+			bJoined = true;
+			WaitTime = 0;
+			Info("latecomer: joins the session while the others open the host's Avenger");
+			Spike.StartJoin(HostAddress);
+		}
+		return;
+	}
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (Spike.bIsStrategyClient && PC != none && XComHQPresentationLayer(PC.Pres) != none && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
+	{
+		Pass("latecomer: on the host's Avenger after joining while the others opened it (" $ int(WaitTime) $ " s after joining)");
+		Check(Spike.NumAvengerSilences == 0, "latecomer: never lost the host on its Avenger (" $ Spike.NumAvengerSilences $ ")");
+		Finish();
+		return;
+	}
+	if (Spike.JoinRefusal != "" || WaitTime > 240)
+	{
+		Fail("latecomer: not on the host's Avenger 240 s after joining (" $ Spike.JoinRefusal $ ")");
+		Finish();
+	}
 }
 
 //---------------------------------------------------------------------------------------
@@ -1825,6 +1884,18 @@ function ClientTick()
 		{
 			bCheckedPlanShown = true;
 			Pass("client: the soldiers planned for us arrived (" $ Spike.MyPlannedSoldiers $ ")");
+		}
+		if (bCheckedAvenger && Spike.bIsStrategyClient && AvengerLatecomer)
+		{
+			// -AvengerLatecomer: only the latecomer's arrival, the host's Avenger kept the while
+			if (AvLateTime == 0)
+				AvLateTime = Elapsed;
+			if (Elapsed - AvLateTime > 2 * AVENGER_LATE_END)
+			{
+				Check(Spike.NumAvengerSilences == 0, "client: never lost the host on its Avenger while the latecomer joined (" $ Spike.NumAvengerSilences $ ")");
+				Finish();
+			}
+			return;
 		}
 		if (bCheckedAvenger && Spike.bIsStrategyClient)
 		{
@@ -8437,6 +8508,8 @@ function AvengerLaunchTick()
 	local string Reason;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (AvengerLatecomer && HostAvengerLatecomerTick())
+		return;
 	HostBondTick(PC);
 	// (once the host's Avenger runs: its states would not be added while it loads)
 	if (!bHostIntentSetup && AvStep == 0 && WaitTime > 4 && `HQPRES != none && `HQPRES.m_kAvengerHUD != none)

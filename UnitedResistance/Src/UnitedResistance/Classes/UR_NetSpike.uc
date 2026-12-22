@@ -24,6 +24,7 @@ const CMD_PING = "UR_Ping";
 const CMD_PONG = "UR_Pong";
 const CMD_LOAD_MISSION = "UR_LoadMission";
 const CMD_LOAD_STRATEGY = "UR_LoadStrategy"; // H -> C (slot): level 3, open the Avenger from the history just sent
+const CMD_AVENGER_OPEN = "UR_AvengerOpen"; // C -> H: the host's Avenger is open here (a later player's campaign waited for it)
 const CMD_CLIENT_READY = "UR_ClientReady";
 const CMD_MOVE_REQUEST = "UR_MoveRequest";
 const CMD_MOVE_RESULT = "UR_MoveResult";
@@ -102,6 +103,10 @@ var int NumDeltasUsed, NumDeltaFallbacks; // client: histories brought up to dat
 var int StrategySentStates;           // host: history size at the last strategy send
 var int StrategySeenStates;           // host: history size at the last check
 var float StrategySettle, StrategyShareWait;
+var array<byte> AvengerOpening;        // host, per slot: 1 from the campaign sent until the player's Avenger is open (CMD_AVENGER_OPEN)
+var float AvengerOpenWait;             // host: seconds a later player's campaign has waited for those Avengers
+var int NumAvengerOpenWaits;           // host: campaigns that waited for them (automated test)
+var int NumAvengerSilences;            // client: host silences on its Avenger (automated test)
 var int NumStrategyPartials;          // client: partial histories received on the Avenger
 var int NumScreenRefreshes;           // both: open strategy screens refreshed after a change of the other side (UR_StrategyClientListener.RefreshOpenScreens)
 var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
@@ -1263,6 +1268,7 @@ function StopWaitingForPlayers()
 //---------------------------------------------------------------------------------------
 
 const STRATEGY_SHARE_DELAY = 2.0;   // seconds a player waits on the main menu before the Avenger is sent
+const AVENGER_OPEN_TIMEOUT = 60.0;  // seconds at most a later player's campaign waits for the other players' Avengers to open
 const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged before a partial history is sent
 
 /// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
@@ -1297,6 +1303,7 @@ function OnHostSilentOnAvenger()
 	if (!bIsStrategyClient || bOwnLeave || bRejoinPending || UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) == none)
 		return;
 	bRejoinPending = true;
+	++NumAvengerSilences;
 	TransferKind = 1;
 	HostPlace = -1;
 	Say("Connection to the host lost on the Avenger: back to the main menu to join again");
@@ -1335,6 +1342,8 @@ function HostStrategyTick(float DeltaTime)
 			StrategyShareWait = 0;
 			return;
 		}
+		if (WaitForAvengersOpening(DeltaTime))
+			return;
 		StrategyShareWait += DeltaTime;
 		if (StrategyShareWait >= STRATEGY_SHARE_DELAY)
 		{
@@ -1377,6 +1386,52 @@ function bool HostStrategyReady()
 	return Pres.ScreenStack.GetScreen(class'UIAvengerHUD') != none || Pres.ScreenStack.GetScreen(class'UIStrategyMap') != none;
 }
 
+/// Host, a player waiting on the main menu: hold its campaign while another player opens the Avenger. The game sends a
+/// full history to every connection: a player loading the Avenger reads nothing, its connection overflows and closes
+/// silently (playtest of 2026-12-22: a third player joined while the two others loaded, both lost the host 30 s later).
+/// At most AVENGER_OPEN_TIMEOUT (a player of an older version never says it is open).
+function bool WaitForAvengersOpening(float DeltaTime)
+{
+	local int Slot, Opening;
+
+	for (Slot = 1; Slot < PlayerStates.Length && Slot < AvengerOpening.Length; ++Slot)
+	{
+		if (AvengerOpening[Slot] != 0 && PlayerStates[Slot] == class'UR_Players'.const.STATE_AVENGER)
+			++Opening;
+	}
+	if (Opening == 0 || AvengerOpenWait >= AVENGER_OPEN_TIMEOUT)
+	{
+		if (AvengerOpenWait > 0)
+			class'UR_Log'.static.Add("Strategy: the waiting player's campaign goes after " $ int(AvengerOpenWait) $ " s (" $ Opening $ " Avenger(s) still opening)");
+		AvengerOpenWait = 0;
+		AvengerOpening.Length = 0; // (at the timeout: not waited for again)
+		return false;
+	}
+	if (AvengerOpenWait == 0)
+	{
+		++NumAvengerOpenWaits;
+		class'UR_Log'.static.Add("Strategy: a player waits for its campaign, " $ Opening $ " player(s) still opening the Avenger");
+	}
+	AvengerOpenWait += DeltaTime;
+	return true;
+}
+
+function SetAvengerOpening(int Slot, byte Value)
+{
+	while (AvengerOpening.Length <= Slot)
+		AvengerOpening.AddItem(0);
+	AvengerOpening[Slot] = Value;
+}
+
+/// Host: a player's Avenger is open (CMD_AVENGER_OPEN).
+function OnAvengerOpen(int Slot)
+{
+	if (Slot <= 0 || Slot >= AvengerOpening.Length || AvengerOpening[Slot] == 0)
+		return;
+	SetAvengerOpening(Slot, 0);
+	class'UR_Log'.static.Add("Strategy: player " $ (Slot + 1) $ " has the Avenger open");
+}
+
 function ShareStrategy()
 {
 	local array<byte> Params;
@@ -1392,7 +1447,10 @@ function ShareStrategy()
 		return;
 	StartListening();
 	foreach Targets(Slot)
+	{
 		class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_AVENGER);
+		SetAvengerOpening(Slot, 1);
+	}
 	++NumStrategyShares;
 	class'UR_Log'.static.Add("Strategy: sending the campaign (" $ `XCOMHISTORY.GetNumGameStates() $ " frames) to " $ Targets.Length $ " player(s), they open the Avenger");
 	Params.Length = 0;
@@ -2566,6 +2624,11 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_HistorySender'.const.CMD_XFER_START)
 	{
 		class'UR_HistoryReceiver'.static.OnTransferStart(RawParams);
+	}
+	else if (Command == CMD_AVENGER_OPEN)
+	{
+		if (GetRole() == "host")
+			OnAvengerOpen(SenderSlot);
 	}
 	else if (Command == class'UR_PlayerPlaces'.const.CMD_PLACE)
 	{
