@@ -7954,10 +7954,18 @@ static function string DescribeAmmoProject(XComGameState_Tech Tech)
 	local XComGameState_HeadquartersProjectResearch Project;
 	local string Text;
 	local int Idx;
+	local array<string> Cards;
 
 	Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Tech.ObjectID));
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
-	Text = "tech researched " $ Tech.TimesResearched $ " time(s), " $ Tech.ItemRewards.Length $ " reward(s), instant " $ Tech.IsInstant();
+	Text = "tech researched " $ Tech.TimesResearched $ " time(s), " $ Tech.ItemRewards.Length $ " reward(s) (" $ (Tech.ItemRewards.Length > 0 ? string(Tech.ItemRewards[0].DataName) : "-")
+		$ "), instant " $ Tech.IsInstant();
+	if (Tech.GetMyTemplate().RewardDeck != '')
+	{
+		class'X2CardManager'.static.GetCardManager().GetAllCardsInDeck(Tech.GetMyTemplate().RewardDeck, Cards);
+		for (Idx = 0; Idx < Cards.Length; ++Idx)
+			Text $= (Idx == 0 ? ", deck: " : " ") $ Cards[Idx] $ (class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Cards[Idx])) == none ? "(no item)" : "");
+	}
 	for (Idx = 0; Idx < XComHQ.Projects.Length; ++Idx)
 	{
 		Project = XComGameState_HeadquartersProjectResearch(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Projects[Idx].ObjectID));
@@ -7965,6 +7973,28 @@ static function string DescribeAmmoProject(XComGameState_Tech Tech)
 			Text $= ", project still listed (instant " $ Project.bInstant $ ", " $ Project.ProjectPointsRemaining $ " points)";
 	}
 	return Text;
+}
+
+/// #132: the test save's experimental ammo deck holds cards of another mod's ammo (FlechetteRounds, ...): drawn, the game
+/// gives no item and shows no window (measured: half the runs). Those cards removed for the test.
+function RemoveMissingAmmoCards()
+{
+	local X2CardManager CardManager;
+	local array<string> Cards;
+	local string Removed;
+	local int Idx;
+
+	CardManager = class'X2CardManager'.static.GetCardManager();
+	CardManager.GetAllCardsInDeck('ExperimentalAmmoRewards', Cards);
+	for (Idx = 0; Idx < Cards.Length; ++Idx)
+	{
+		if (class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Cards[Idx])) != none)
+			continue;
+		CardManager.RemoveCardFromDeck('ExperimentalAmmoRewards', Cards[Idx]);
+		Removed $= (Removed != "" ? ", " : "") $ Cards[Idx];
+	}
+	if (Removed != "")
+		Info("avenger: experimental ammo cards without an item in the test save, removed: " $ Removed);
 }
 
 /// #132: every alert made, on the stack or not.
@@ -8006,6 +8036,7 @@ function HostInstantTick(XComPlayerController PC)
 			Alert.CloseScreen();
 			return;
 		}
+		RemoveMissingAmmoCards();
 		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: instant experimental ammo");
 		XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
