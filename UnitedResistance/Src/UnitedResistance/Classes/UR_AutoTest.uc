@@ -10041,9 +10041,20 @@ function bool LoadThroughScreen()
 			Finish();
 			return false;
 		}
-		Check(UR_UILoadGame(Screen) != none, "load screen: ours (UR_UILoadGame: the players are told the save's map)");
 		SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 		for (Idx = 0; Idx < Screen.GetNumSaves() && Screen.GetSaveID(Idx) != SaveID; ++Idx) {}
+		// The test games run with -review: the game hides the saves of another language (UILoadGame.FilterSaveGameList; series
+		// of 2026-12-22: the test games in English, the test saves made in French). Listed again with every language.
+		if (Idx >= Screen.GetNumSaves() && Screen.m_bBlockingSavesFromOtherLanguages)
+		{
+			Info("load screen: '" $ SaveFile $ "' not among the " $ Screen.GetNumSaves() $ " saves of our language (" $ GetLanguage() $ "), listed again with every language");
+			if (Dialog != none && Dialog.ShowingDialog())
+				Dialog.OnAccept(); // (the game's "other languages hidden" notice)
+			Screen.m_bBlockingSavesFromOtherLanguages = false;
+			Screen.OnReadSaveGameListComplete(true);
+			return false;
+		}
+		Check(UR_UILoadGame(Screen) != none, "load screen: ours (UR_UILoadGame: the players are told the save's map)");
 		if (!Check(Idx < Screen.GetNumSaves(), "load screen: '" $ SaveFile $ "' listed (" $ Screen.GetNumSaves() $ " saves)"))
 		{
 			for (Idx = 0; Idx < Screen.GetNumSaves(); ++Idx)
