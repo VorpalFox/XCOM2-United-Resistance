@@ -91,6 +91,15 @@ simulated function bool ShowsHostSquad()
 	return Key == class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey;
 }
 
+/// Client: the mission from the history's HQ: the screen's own XComHQ is lost (none, #135), and with it the final
+/// mission's departure movie here (GoToGeoscape, measured 2026-12-22: not played, the host's silence counted).
+simulated function XComGameState_MissionSite GetMissionState()
+{
+	if (!class'UR_HQGame'.static.IsStrategyClient())
+		return super.GetMissionState();
+	return XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID));
+}
+
 /// Client: the squad's slots are shared out between the players (UR_Ownership.SquadSlotOwner): in ours, the soldier
 /// can be removed or changed (for one of ours: the picker shows ours only) and edited; the other slots are locked. Once
 /// we are ready, ours too (#64: only our READY button takes it back, UR_SquadReady.ClientUpdate locks again).
