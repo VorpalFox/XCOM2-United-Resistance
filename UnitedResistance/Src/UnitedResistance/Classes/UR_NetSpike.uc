@@ -107,6 +107,8 @@ var array<byte> AvengerOpening;        // host, per slot: 1 from the campaign se
 var float AvengerOpenWait;             // host: seconds a later player's campaign has waited for those Avengers
 var int NumAvengerOpenWaits;           // host: campaigns that waited for them (automated test)
 var int NumAvengerSilences;            // client: host silences on its Avenger (automated test)
+var array<float> AvengerSilence;       // host, per slot: seconds on the Avenger without a latency answer (#138)
+var int NumAvengerGone;                // host: players removed from the Avenger that way (automated test)
 var int NumStrategyPartials;          // client: partial histories received on the Avenger
 var int NumScreenRefreshes;           // both: open strategy screens refreshed after a change of the other side (UR_StrategyClientListener.RefreshOpenScreens)
 var float StrategyWarningUntil;        // client: RealTimeSeconds until which "reserved to the host" shows (UR_StrategyClientListener)
@@ -1270,6 +1272,10 @@ function StopWaitingForPlayers()
 
 const STRATEGY_SHARE_DELAY = 2.0;   // seconds a player waits on the main menu before the Avenger is sent
 const AVENGER_OPEN_TIMEOUT = 60.0;  // seconds at most a later player's campaign waits for the other players' Avengers to open
+const AVENGER_GONE_DELAY = 45.0;    // seconds without a latency answer before a player on the Avenger is taken for gone (#138; its own
+                                    // silence rejoin comes after 30 s, UR_Latency.AVENGER_SILENCE_DELAY)
+const AVENGER_GONE_OPENING = 120.0; // the same while its Avenger is still opening (it answers nothing while it loads)
+const AVENGER_GONE_FREEZE = 5.0;    // a longer frame of ours: our own game was held (a movie), not counted
 const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged before a partial history is sent
 
 /// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
@@ -1320,6 +1326,7 @@ function HostStrategyTick(float DeltaTime)
 		return;
 	class'UR_PostMission'.static.HostTick(false); // the screens of the return from a mission
 	class'UR_Latency'.static.HostTick(); // the players' latency
+	CheckAvengerPlayersGone(DeltaTime);
 	GetHostNotices().Tick(); // what the host does itself, told to the players
 	// (every frame: the actors walked only while a probe or a send may run, the counts set right by the walk, #86)
 	if (NumServerProbes > 0)
@@ -1415,6 +1422,44 @@ function bool WaitForAvengersOpening(float DeltaTime)
 	}
 	AvengerOpenWait += DeltaTime;
 	return true;
+}
+
+/// Host on the Avenger: a player who stopped answering the latency measures for AVENGER_GONE_DELAY is gone (game
+/// closed, connection lost for good): removed, so that the squad screen's READY does not wait for it (#138). The roll
+/// call leaves the players on the Avenger alone (UR_Players). One that comes back joins as a new player.
+function CheckAvengerPlayersGone(float DeltaTime)
+{
+	local int Slot;
+
+	if (DeltaTime > AVENGER_GONE_FREEZE)
+		return;
+	for (Slot = 1; Slot < PlayerStates.Length; ++Slot)
+	{
+		while (AvengerSilence.Length <= Slot)
+			AvengerSilence.AddItem(0);
+		if (PlayerStates[Slot] != class'UR_Players'.const.STATE_AVENGER)
+		{
+			AvengerSilence[Slot] = 0;
+			continue;
+		}
+		AvengerSilence[Slot] += DeltaTime;
+		if (AvengerSilence[Slot] < ((Slot < AvengerOpening.Length && AvengerOpening[Slot] != 0) ? AVENGER_GONE_OPENING : AVENGER_GONE_DELAY))
+			continue;
+		AvengerSilence[Slot] = 0;
+		++NumAvengerGone;
+		SetAvengerOpening(Slot, 0);
+		Say("Player " $ (Slot + 1) $ " (" $ PlayerNames[Slot] $ ") left: no answer on the Avenger for " $ int(AVENGER_GONE_DELAY) $ " s");
+		class'UR_Players'.static.SetState(Slot, class'UR_Players'.const.STATE_EMPTY);
+		class'UR_Players'.static.SendRoster();
+	}
+}
+
+/// Host: a player answered a latency measure (UR_Latency.OnAnswer).
+function OnLatencyAnswer(int Slot)
+{
+	while (AvengerSilence.Length <= Slot)
+		AvengerSilence.AddItem(0);
+	AvengerSilence[Slot] = 0;
 }
 
 function SetAvengerOpening(int Slot, byte Value)

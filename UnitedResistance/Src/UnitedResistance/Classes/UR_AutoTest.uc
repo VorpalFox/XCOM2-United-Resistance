@@ -68,9 +68,12 @@ var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile)
 var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
 var config bool AvengerLatecomer; // with FromAvenger: one more client joins while the others open the host's Avenger (it waits for them);
-                                  // the scenario ends once it has the Avenger (AVENGER_LATE_END later): a player gone from the Avenger blocks READY
+                                  // it leaves once it has the Avenger, and the host removes it (#138)
 var float AvLateTime;             // AvengerLatecomer: host, the latecomer's campaign sent; client, our Avenger open
+var bool bAvengerAlivePassed; // client: alive on the host's Avenger after the mission (MEStep 7)
 const AVENGER_LATE_END = 60.0;
+const AVENGER_LATE_CHECK = 330.0; // AvengerLatecomer, host: seconds at most after the latecomer's campaign for its removal (#138)
+const AVENGER_STAY_END = 180.0; // client, after the mission: seconds at most on the host's Avenger while the host checks
 const AVENGER_LATE_JOIN = 45.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins
 var config bool PincerFlank;    // -PincerFlank (#139): Flanking on, the host puts a soldier of each player on both sides of an enemy: Outflanked on every machine
 var int PincerStep, PincerTries, PincerTargetID, PincerFirstFrame;
@@ -1790,11 +1793,14 @@ function bool HostAvengerLatecomerTick()
 		return false;
 	if (AvLateTime == 0)
 		AvLateTime = Elapsed;
-	if (Elapsed - AvLateTime < 2 * AVENGER_LATE_END + 30) // (the clients end first: 2 * AVENGER_LATE_END after their Avenger opened)
+	// (the latecomer leaves once on the Avenger: removed AVENGER_GONE_DELAY later, or AVENGER_GONE_OPENING before it said
+	// its Avenger open; the clients stay until we are done)
+	if (Elapsed - AvLateTime < 2 * AVENGER_LATE_END + 30 || (GetSpike().NumAvengerGone == 0 && Elapsed - AvLateTime < AVENGER_LATE_CHECK))
 		return true;
 	Check(GetSpike().NumAvengerOpenWaits > 0, "host: the latecomer's campaign waited for the others' Avenger to open (" $ GetSpike().NumAvengerOpenWaits $ " wait(s))");
-	Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) >= NumClients,
-		"host: the other players still on the Avenger after the latecomer's campaign (" $ class'UR_Players'.static.DescribeStates() $ ")");
+	Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == NumClients && GetSpike().NumAvengerGone == 1,
+		"host: the latecomer, gone from the Avenger, removed from the players (#138), the others still there (" $ class'UR_Players'.static.DescribeStates()
+		$ ", " $ GetSpike().NumAvengerGone $ " removed)");
 	Finish();
 	return true;
 }
@@ -1906,11 +1912,14 @@ function ClientTick()
 			// -AvengerLatecomer: only the latecomer's arrival, the host's Avenger kept the while
 			if (AvLateTime == 0)
 				AvLateTime = Elapsed;
-			if (Elapsed - AvLateTime > 2 * AVENGER_LATE_END)
+			if (Elapsed - AvLateTime > 2 * AVENGER_LATE_END && !bAvengerAlivePassed)
 			{
+				bAvengerAlivePassed = true;
 				Check(Spike.NumAvengerSilences == 0, "client: never lost the host on its Avenger while the latecomer joined (" $ Spike.NumAvengerSilences $ ")");
-				Finish();
 			}
+			// (then here until the host is done: a player gone from its Avenger is removed, #138)
+			if (bAvengerAlivePassed && (Elapsed - AvLateTime > 2 * AVENGER_LATE_END + AVENGER_STAY_END || !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection()))
+				Finish();
 			return;
 		}
 		if (bCheckedAvenger && Spike.bIsStrategyClient)
@@ -10091,7 +10100,15 @@ function ClientMissionEndTick()
 	case 7: // still alive on it (crash measured after Gatecrasher, while the rooms filled with the crew)
 		if (WaitTime < 35)
 			return;
-		Pass("mission end: still running on the host's Avenger 35 s later");
+		if (!bAvengerAlivePassed)
+		{
+			bAvengerAlivePassed = true;
+			Pass("mission end: still running on the host's Avenger 35 s later");
+		}
+		// (then here until the host is done, AVENGER_STAY_END at most: a player gone from its Avenger is removed, #138,
+		// and the host checks we are all still there)
+		if (WaitTime < AVENGER_STAY_END && class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+			return;
 		MEStep = 4;
 		NextPhase();
 		return;

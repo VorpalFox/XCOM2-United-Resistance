@@ -110,6 +110,7 @@ static function OnAnswer(int Slot, array<byte> Params)
 	}
 	Spike.PlayerPings[Slot] = Max(0, int((Now - Spike.LatencySendTimes[Id % KEPT_SENDS]) * 1000.0));
 	Spike.PlayerPingTimes[Slot] = Now;
+	Spike.OnLatencyAnswer(Slot);
 }
 
 static function bool HasClients(UR_NetSpike Spike)
