@@ -49,6 +49,7 @@ $scenarios = @(
     @{ Name = "MissionEnd";    Args = @("-SaveFile", $saveNames.Skirmish, "-MissionEnd", "-Clients", "2", "-TransferCancel"); Games = 3; Areas = @("Tactical", "Strategy") },
     @{ Name = "LoadInMission"; Args = @("-SaveFile", $saveNames.Skirmish, "-LoadInMission");       Games = 2; Areas = @("Tactical", "Strategy") },
     @{ Name = "CampaignEnd";   Args = @("-SaveFile", $saveNames.CampaignMission, "-CampaignEnd");  Games = 2; Areas = @("Tactical", "Strategy") },
+    @{ Name = "PincerFlank";   Args = @("-SaveFile", $saveNames.FinalMission, "-HostInMission", "-PincerFlank"); Games = 2; Areas = @("Tactical") },
     @{ Name = "CampaignEndFinal"; Args = @("-SaveFile", $saveNames.FinalMission, "-CampaignEnd");  Games = 2; Areas = @("Tactical", "Strategy") },
     @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2; Areas = @("Strategy"); Extra = $true },
     @{ Name = "AvengerThreePlayers"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-TimeoutMinutes", "20"); Games = 3; Areas = @("Strategy") },

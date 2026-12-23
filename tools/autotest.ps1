@@ -60,6 +60,8 @@
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
 #                    to the real report server (Config/XComGame.ini); the after-crash question at launch.
+#   -PincerFlank     #139, with -HostInMission: Flanking bought, the host puts a soldier of each player on both sides of
+#                    a visible enemy; it must be Outflanked on both machines and the client keep running.
 #   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
 #                    server (started and stopped here, its output printed at the end): it must carry each client's log.
 #   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
@@ -90,6 +92,7 @@ param(
     [switch]$SteamProbe,
     [switch]$ReportToWorker,
     [switch]$ClientLogReport,
+    [switch]$PincerFlank,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -163,7 +166,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",
-        "ClientLogReport=$(if ($ClientLogReport) { 'True' } else { 'False' })"
+        "ClientLogReport=$(if ($ClientLogReport) { 'True' } else { 'False' })",
+        "PincerFlank=$(if ($PincerFlank) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
 

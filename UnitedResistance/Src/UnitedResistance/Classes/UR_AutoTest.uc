@@ -72,6 +72,9 @@ var config bool AvengerLatecomer; // with FromAvenger: one more client joins whi
 var float AvLateTime;             // AvengerLatecomer: host, the latecomer's campaign sent; client, our Avenger open
 const AVENGER_LATE_END = 60.0;
 const AVENGER_LATE_JOIN = 45.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins
+var config bool PincerFlank;    // -PincerFlank (#139): Flanking on, the host puts a soldier of each player on both sides of an enemy: Outflanked on every machine
+var int PincerStep, PincerTries, PincerTargetID, PincerFirstFrame;
+var float PincerTime;
 var config bool ClientLogReport; // -ClientLogReport: the host sends a bug report to the test server (127.0.0.1:8099) once the clients are synchronized, with their logs (#63)
 var UR_ClientLogs TestClientLogs;
 var int ClientLogReportStep;
@@ -783,6 +786,8 @@ function HostTick()
 	local int SaveID, NumLobby;
 
 	ClientLogReportTick();
+	if (PincerFlank && HostPincerFlankTick())
+		return;
 
 	if (MissionEnd && bShared)
 	{
@@ -1841,6 +1846,11 @@ function ClientTick()
 		LatecomerTick();
 		return;
 	}
+	if (PincerFlank && PincerStep == 1)
+	{
+		ClientPincerFlankTick(); // (also once the host left)
+		return;
+	}
 	if (MissionEnd && MEStep > 0)
 	{
 		ClientMissionEndTick();
@@ -1968,6 +1978,11 @@ function ClientTick()
 	if (!class'UR_ClientRuleset'.static.IsCoopClientActive())
 	{
 		WaitTime = 0; // not synchronized yet
+		return;
+	}
+	if (PincerFlank)
+	{
+		ClientPincerFlankTick();
 		return;
 	}
 	if (HostInMission && !bClientHelpChecked)
@@ -9373,6 +9388,211 @@ function CheckEnemyHPBonus(string Who)
 	Check(NumEnemies > 0 && NumBonus == NumEnemies && NumRounded == NumBonus, Who $ ": every enemy has +" $ class'UR_BiggerMissions'.default.HPBonusPercent
 		$ "% HP (" $ NumBonus $ " of " $ NumEnemies $ ", " $ NumRounded $ " rounded right)");
 	Info(Who $ ": enemies' max HP: " $ HPs);
+}
+
+/// -PincerFlank (#139: a client crashed at its first move in a campaign mission; an enemy becoming Outflanked had never
+/// happened in a test), host: once the client is synchronized, Flanking bought, then a soldier of ours and one of the
+/// client's put on both sides of a visible enemy (the game's teleport cheat): Outflanked here, and the client must show it
+/// and keep running. True while it runs (the rest of the host's test waits).
+function bool HostPincerFlankTick()
+{
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Enemy;
+
+	if (`TACTICALRULES == none || PincerStep >= 4)
+		return PincerStep >= 4;
+	switch (PincerStep)
+	{
+	case 0:
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients || WaitTime < 10)
+			return false;
+		XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom'));
+		if (!XComHQ.HasSoldierUnlockTemplate(class'UR_Pincer'.const.PINCER_UNLOCK))
+		{
+			NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_AutoTest: Flanking bought");
+			XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+			XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager()
+				.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)), true);
+			`TACTICALRULES.SubmitGameState(NewGameState);
+		}
+		Check(class'UR_Pincer'.static.IsActive(), "pincer: Flanking active for the test (campaign mission, client synchronized)");
+		PincerFirstFrame = `XCOMHISTORY.GetNumGameStates();
+		PincerStep = 1;
+		NextPhase();
+		return true;
+	case 1:
+		if (WaitTime < 3)
+			return true;
+		if (PincerTries >= 12)
+		{
+			Fail("pincer: no enemy could be Outflanked in " $ PincerTries $ " tries");
+			PincerStep = 4;
+			Finish();
+			return true;
+		}
+		if (!PlacePincer(PincerTries++))
+		{
+			NextPhase();
+			return true;
+		}
+		PincerStep = 2;
+		NextPhase();
+		return true;
+	case 2:
+		if (WaitTime < 3)
+			return true;
+		Enemy = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PincerTargetID));
+		if (!class'UR_Pincer'.static.IsPincered(Enemy))
+		{
+			Info("pincer: enemy " $ PincerTargetID $ " not Outflanked after the move (try " $ PincerTries $ "), another try");
+			PincerStep = 1;
+			NextPhase();
+			return true;
+		}
+		Pass("pincer: enemy " $ PincerTargetID $ " (" $ Enemy.GetMyTemplateName() $ ") Outflanked on the host (try " $ PincerTries $ ")");
+		Check(CountQueuedAlertFrames(PincerFirstFrame) == 0, "pincer: its flyover added no game state to the history (" $ CountQueuedAlertFrames(PincerFirstFrame)
+			$ " 'Queued UI Alert' frame(s): the whole HQ sent to the players with the next move)");
+		PincerStep = 3;
+		NextPhase();
+		return true;
+	case 3:
+		if (WaitTime < 40)
+			return true;
+		Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == NumClients,
+			"pincer: the client still synchronized 40 s after the Outflanked enemy (" $ class'UR_Players'.static.DescribeStates() $ ")");
+		PincerStep = 4;
+		Finish();
+		return true;
+	}
+	return true;
+}
+
+/// -PincerFlank, host: a soldier of ours and one of the client's teleported on both sides of a visible enemy, the Nth
+/// enemy and side tried; false when nothing fits this try.
+function bool PlacePincer(int Try)
+{
+	local XComGameState_Unit Unit, Enemy, Ours, Theirs, Spare;
+	local array<XComGameState_Unit> Enemies;
+	local array<TTile> Offsets;
+	local TTile Offset, TileA, TileB;
+	local XComGameState NewGameState;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if ((Unit.GetTeam() == eTeam_Alien || Unit.GetTeam() == eTeam_TheLost) && Unit.IsAlive() && !Unit.bRemovedFromPlay && Unit.GetVisualizer() != none)
+			Enemies.AddItem(Unit);
+		else if (Unit.GetTeam() == eTeam_XCom && Unit.IsSoldier() && Unit.IsAlive() && !Unit.bRemovedFromPlay && !Unit.IsIncapacitated())
+		{
+			if (class'UR_Ownership'.static.GetOwner(Unit.ObjectID) == class'UR_Players'.const.HOST_SLOT)
+			{
+				if (Ours != none && Spare == none)
+					Spare = Unit;
+				Ours = Ours != none ? Ours : Unit;
+			}
+			else
+				Theirs = Theirs != none ? Theirs : Unit;
+		}
+	}
+	if (Theirs == none && Spare != none)
+	{
+		// (the save's soldiers all planned for the host: one given to the client)
+		Info("pincer: " $ Spare.GetFullName() $ " given to the client");
+		class'UR_Ownership'.static.GiveTo(Spare.ObjectID, 1);
+		return false;
+	}
+	if (Enemies.Length == 0 || Ours == none || Theirs == none)
+	{
+		Info("pincer: no enemy or no soldier of each player (" $ Enemies.Length $ " enemies, ours " $ (Ours != none) $ ", theirs " $ (Theirs != none) $ ")");
+		return false;
+	}
+	Enemy = Enemies[(Try / 4) % Enemies.Length];
+	Offset.X = 3; Offset.Y = 0; Offsets.AddItem(Offset);
+	Offset.X = 0; Offset.Y = 3; Offsets.AddItem(Offset);
+	Offset.X = 2; Offset.Y = 2; Offsets.AddItem(Offset);
+	Offset.X = 2; Offset.Y = -2; Offsets.AddItem(Offset);
+	Offset = Offsets[Try % 4];
+	TileA = Enemy.TileLocation; TileA.X += Offset.X; TileA.Y += Offset.Y;
+	TileB = Enemy.TileLocation; TileB.X -= Offset.X; TileB.Y -= Offset.Y;
+	if (!FreeFloorTile(TileA) || !FreeFloorTile(TileB))
+	{
+		Info("pincer: no free floor on both sides of enemy " $ Enemy.ObjectID $ " (try " $ Try $ ")");
+		return false;
+	}
+	PincerTargetID = Enemy.ObjectID;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_AutoTest: Pincer placement");
+	XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = class'XComCheatManager'.static.CheatTeleport_BuildVisualization;
+	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Ours.ObjectID));
+	Unit.bRequiresVisibilityUpdate = true;
+	Unit.SetVisibilityLocation(TileA);
+	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Theirs.ObjectID));
+	Unit.bRequiresVisibilityUpdate = true;
+	Unit.SetVisibilityLocation(TileB);
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	Info("pincer: " $ Ours.GetFullName() $ " (ours) and " $ Theirs.GetFullName() $ " (the client's) put on both sides of enemy " $ Enemy.ObjectID
+		$ " (" $ Enemy.GetMyTemplateName() $ ", offset " $ Offset.X $ "," $ Offset.Y $ ", try " $ Try $ ")");
+	return true;
+}
+
+/// The history's frames from FirstFrame on made by a queued UI popup (XComPresentationLayerBase.QueueDynamicPopup).
+function int CountQueuedAlertFrames(int FirstFrame)
+{
+	local int Idx, Count;
+
+	for (Idx = FirstFrame; Idx < `XCOMHISTORY.GetNumGameStates(); ++Idx)
+	{
+		if (InStr(`XCOMHISTORY.GetGameStateFromHistory(Idx).GetContext().SummaryString(), "Queued UI Alert") >= 0)
+			++Count;
+	}
+	return Count;
+}
+
+/// A floor tile a unit can stand on, with nobody there (the floor found at or below it).
+function bool FreeFloorTile(out TTile Tile)
+{
+	local vector Position;
+
+	Position = `XWORLD.GetPositionFromTileCoordinates(Tile);
+	if (!`XWORLD.GetFloorTileForPosition(Position, Tile, false))
+		return false;
+	return `XWORLD.CanUnitsEnterTile(Tile) && !`XWORLD.IsTileOccupied(Tile);
+}
+
+/// -PincerFlank, client: an enemy Outflanked here too (its flag's debuff and flyover, UR_UIUnitFlag), and the game still
+/// running a while later.
+function ClientPincerFlankTick()
+{
+	local XComGameState_Unit Unit;
+
+	if (PincerStep >= 2)
+		return;
+	if (PincerStep == 0)
+	{
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+		{
+			if (class'UR_Pincer'.static.IsPincered(Unit))
+			{
+				Pass("client: enemy " $ Unit.ObjectID $ " (" $ Unit.GetMyTemplateName() $ ") Outflanked here too");
+				PincerTargetID = Unit.ObjectID;
+				PincerTime = Elapsed;
+				PincerStep = 1;
+				return;
+			}
+		}
+		if (WaitTime > 240)
+		{
+			Fail("client: no enemy Outflanked here 240 s after synchronizing");
+			PincerStep = 2;
+			Finish();
+		}
+		return;
+	}
+	// (here until the host is done: it puts the soldiers around an enemy after our first Outflanked one, if any)
+	if (Elapsed - PincerTime < 150 && class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+		return;
+	Pass("client: still running " $ int(Elapsed - PincerTime) $ " s after the first Outflanked enemy, until the host was done (its flags refreshed every 0.5 s)");
+	PincerStep = 2;
+	Finish();
 }
 
 /// -ClientLogReport (#63), host: once every client is synchronized in the mission, a bug report sent as from the form

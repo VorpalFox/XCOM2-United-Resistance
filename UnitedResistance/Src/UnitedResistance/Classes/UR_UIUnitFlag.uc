@@ -52,7 +52,9 @@ simulated function Update(XGUnit kNewActiveUnit)
 	}
 }
 
-/// The flyover as the enemy becomes Outflanked (UR_Pincer).
+/// The flyover as the enemy becomes Outflanked (UR_Pincer), shown at once as the game's own flyovers are
+/// (X2Action_PlaySoundAndFlyOver): queued, it was a new game state holding XCOM's whole HQ (XComHQ.QueuedDynamicPopups),
+/// which the host sent to every player with the next move (#139: 180 KB to 760 KB more for a move).
 simulated function ShowPincerChange(XComGameState_Unit Unit)
 {
 	local XGUnit Visualizer;
@@ -61,7 +63,7 @@ simulated function ShowPincerChange(XComGameState_Unit Unit)
 	bPincered = class'UR_Pincer'.static.IsPincered(Unit);
 	Visualizer = XGUnit(Unit.GetVisualizer());
 	if (bPincerKnown && bPincered && !bWasPincered && Visualizer != none)
-		`PRES.QueueWorldMessage(class'UR_Pincer'.default.m_strPincered, Visualizer.GetLocation(), Unit.GetReference(), eColor_Bad,,,,,, FLYOVER_SECONDS,, class'UR_Pincer'.const.PINCER_ICON);
+		`PRES.QueueWorldMessage(class'UR_Pincer'.default.m_strPincered, Visualizer.GetLocation(), Unit.GetReference(), eColor_Bad,,,,,, FLYOVER_SECONDS,, class'UR_Pincer'.const.PINCER_ICON,,,,,,,, true);
 	bPincerKnown = true;
 	bWasPincered = bPincered;
 }
