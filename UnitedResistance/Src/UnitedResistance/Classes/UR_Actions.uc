@@ -52,6 +52,7 @@ static function bool HandleClientContext(XComGameStateContext Context, string Vi
 	{
 		// End turn, UI change containers... not handled yet (step 1c): log them to learn what the UI does.
 		class'UR_Log'.static.Add("Client action: NOT SENT (" $ Via $ ") " $ Context.Class.Name $ ": " $ Context.SummaryString());
+		class'UR_ModCompat'.static.Note("tactical action not sent: " $ class'UR_ModCompat'.static.DescribeClass(Context.Class) $ ": " $ Context.SummaryString());
 		return false;
 	}
 

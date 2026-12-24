@@ -115,6 +115,9 @@ var float StrategyWarningUntil;        // client: RealTimeSeconds until which "r
 var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
 var string StrategyForwardedWhat;       // client: the soldier of the last change sent to the host (named if it is refused)
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
+var array<string> CompatNotes;        // what another mod may have lost in a co-op game (UR_ModCompat), for the bug reports
+var array<int> CompatCounts;          // how many times, same places
+var int CompatLocalStates;            // client: history size at the last check that found frames not from the host
 var array<string> RecentLog;          // the mod's last log lines (UR_Log), for the bug reports
 var UR_BugReport ReportFlow;          // the bug report being made (its dialogs only hold delegates to it)
 var UR_ClientLogs ReportClientLogs;   // the other players' logs a report being built waits for (#63)

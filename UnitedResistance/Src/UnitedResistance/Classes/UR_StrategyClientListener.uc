@@ -38,6 +38,7 @@ var array<int> ArmoryUnitIDs;
 var float LastPollTime; // Poll: every screen has its timer, the work done once per POLL_INTERVAL (#74)
 var name FilledSquadScreen; // host: the squad screen whose slots were given to their players (FillSlotsWithOwners)
 var string FilledSquadPlayers; // host: the players the slots were shared out between then (UR_Ownership.GetAssignableSlots)
+var name ToldModScreen; // client: the last mod's screen said to be view only (TellModScreen)
 var string PendingIntentCategory; // client: a project confirmed while another runs, waiting for the switch window (OnSwitchConfirmed)
 var int PendingIntentID;
 var int PendingStaffSlotID; // client: the slot whose drop-down list is ours (HookStaffLists)
@@ -65,6 +66,8 @@ event OnInit(UIScreen Screen)
 			$ ", single player game " $ `XENGINE.IsSinglePlayerGame());
 	if (UIStrategyMap(Screen) != none && (IsCoopHost() || IsStrategyClient()))
 		DropOlderGeoscape(UIStrategyMap(Screen));
+	if ((IsCoopHost() || IsStrategyClient()) && class'UR_ModCompat'.static.IsModScreen(Screen))
+		class'UR_ModCompat'.static.Note("mod screen opened: " $ PathName(Screen.Class));
 	if (IsCoopHost())
 	{
 		HostApplyTo(Screen);
@@ -129,6 +132,7 @@ function Poll()
 	UpdateColourLegend(XComHQPresentationLayer(PC.Pres));
 	RestoreFactionContinue(XComHQPresentationLayer(PC.Pres)); // (the host's two popups come here too: playtest of 2026-12-11)
 	class'UR_BugReport'.static.MarkSharedGame("Avenger (client)");
+	class'UR_ModCompat'.static.CheckLocalHistory();
 }
 
 /// Screens left as they are: only for looking around (or closing).
@@ -212,7 +216,19 @@ function ApplyTo(UIScreen Screen)
 	Commodity = UISimpleCommodityScreen(Screen);
 	if (Commodity != none && Commodity.List != none)
 		Commodity.List.OnItemDoubleClicked = OnBlockedClick; // its entries' button and the keyboard use it
+	if (class'UR_ModCompat'.static.IsModScreen(Screen))
+		TellModScreen(Screen);
 	DisableControls(Screen, 0, BlockedText(Screen));
+}
+
+/// Another mod's screen on top (#28): its changes cannot reach the host, so it is view only here, said once per opening.
+function TellModScreen(UIScreen Screen)
+{
+	if (ToldModScreen == Screen.Name || Screen != Screen.Movie.Pres.ScreenStack.GetCurrentScreen())
+		return;
+	ToldModScreen = Screen.Name;
+	class'UR_Intents'.static.Banner(m_strHostOnly, class'UR_ModCompat'.default.m_strModScreen, eUIState_Warning);
+	class'UR_Log'.static.Add("StrategyClient: another mod's screen, view only here: " $ PathName(Screen.Class));
 }
 
 /// A second geoscape screen opened over the first (playtest of 2026-12-11, the faction reveal: each entry makes a new
@@ -331,13 +347,16 @@ function FillSlotsWithOwners(UISquadSelect Squad)
 	local bool bRankLimits;
 	local array<int> Players;
 	local string PlayersKey;
+	local array<UISquadSelect_ListItem> Items;
 
 	class'UR_Ownership'.static.GetAssignableSlots(Players);
 	for (Slot = 0; Slot < Players.Length; ++Slot)
 		PlayersKey $= (Slot == 0 ? "" : ",") $ Players[Slot];
-	if ((FilledSquadScreen == Squad.Name && FilledSquadPlayers == PlayersKey) || Squad.bLaunched || Squad.m_kSlotList == none
-		|| Squad.m_kSlotList.ItemCount == 0 || Squad.XComHQ == none)
+	if ((FilledSquadScreen == Squad.Name && FilledSquadPlayers == PlayersKey) || Squad.bLaunched || Squad.XComHQ == none)
 		return;
+	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
+	if (Items.Length == 0)
+		return; // (the screen is still building its slots)
 	if (FilledSquadScreen == Squad.Name)
 		class'UR_Log'.static.Add("SquadSelect: the players changed (" $ FilledSquadPlayers $ " -> " $ PlayersKey $ "), slots given again");
 	FilledSquadScreen = Squad.Name;
@@ -561,17 +580,13 @@ function OnShortcutClicked(UIButton Button)
 /// once the host is ready, its own slots neither (#64: only its READY button takes it back).
 static function LockOtherSlots(UISquadSelect Squad, bool bReady)
 {
+	local array<UISquadSelect_ListItem> Items;
 	local UISquadSelect_ListItem Item;
-	local int Idx;
 	local bool bOurs;
 
-	if (Squad.m_kSlotList == none)
-		return;
-	for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
+	foreach Items(Item)
 	{
-		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
-		if (Item == none)
-			continue;
 		bOurs = !bReady && class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner();
 		if (bOurs)
 		{
@@ -775,6 +790,8 @@ function EnableControls(UIPanel Panel, int Depth)
 			Child.EnableMouseHit();
 			Child.SetAlpha(100);
 		}
+		else if (class'UR_ModCompat'.static.IsClickablePanel(Child))
+			Child.EnableMouseHit();
 		EnableControls(Child, Depth + 1);
 	}
 }
@@ -1386,6 +1403,18 @@ function DisableControls(UIPanel Panel, int Depth, optional string Reason)
 		}
 		if (UICovertActionSlotContainer(Child) != none)
 			UICovertActionSlotContainer(Child).DisableAllSlots(); // its slots ("+ add soldier") are drawn by the movie
+		// #28: another mod's own controls (UR_ModCompat): not faded, their information stays readable
+		if (class'UR_ModCompat'.static.IsClickablePanel(Child))
+		{
+			if (!Child.bHitTestDisabled)
+				Child.DisableMouseHit();
+			continue;
+		}
+		if (UIList(Child) != none && UIArmory(Child.Screen) == none && class'UR_ModCompat'.static.IsModScreen(Child.Screen))
+		{
+			UIList(Child).OnItemClicked = OnBlockedClick; // (the keyboard and the gamepad use them)
+			UIList(Child).OnItemDoubleClicked = OnBlockedClick;
+		}
 		DisableControls(Child, Depth + 1, Reason);
 	}
 }
@@ -1478,6 +1507,9 @@ static function bool IsCloseButton(UIButton Button)
 	local string Text;
 
 	if (Button.MCName == 'IgnoreButton')
+		return true;
+	// (another mod's: its text may be its own, its name says it)
+	if (class'UR_ModCompat'.static.IsModScreen(Button.Screen) && InStr(Caps(Button.MCName), "CLOSE") != INDEX_NONE)
 		return true;
 	Mission = UIMission(Button.Screen);
 	if (Mission != none && (Button == Mission.LockedButton || (Button == Mission.Button2 && UIMission_GOps(Mission) == none)))

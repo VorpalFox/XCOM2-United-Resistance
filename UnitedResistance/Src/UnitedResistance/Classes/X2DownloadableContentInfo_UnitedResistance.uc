@@ -67,6 +67,7 @@ static event OnPostTemplatesCreated()
 	PatchAbilityRules();
 	AddAcademyUnlocks();
 	class'UR_BiggerMissions'.static.PatchAcademy();
+	class'UR_ModCompat'.static.LogSharedOverrides();
 }
 
 /// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template: those of the tweaks

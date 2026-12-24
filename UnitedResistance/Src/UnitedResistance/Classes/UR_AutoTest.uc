@@ -3689,6 +3689,7 @@ function ClientSquadTick(XComPlayerController PC)
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
 		CheckBigSquad("client avenger", Squad, -1);
+		CheckSquadItemsSearch("client avenger", Squad);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
 		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
 		class'UR_Ownership'.static.GetAssignableSlots(Players);
@@ -3910,6 +3911,39 @@ static function int CountScreens(XComPlayerController PC, class<UIScreen> Screen
 			++Count;
 	}
 	return Count;
+}
+
+/// #28, client: another mod's screen: its button greyed, its own clickable panel deaf, its close button left; then closed.
+function CheckModScreen(UR_TestModScreen Screen)
+{
+	local UIButton Action, CloseButton;
+
+	if (!Check(Screen != none, "client avenger: another mod's screen opens"))
+		return;
+	Action = UIButton(Screen.GetChildByName('TestAction', false));
+	CloseButton = UIButton(Screen.GetChildByName('TestClose', false));
+	Check(Action != none && Action.IsDisabled && Screen.GetChildByName('TestPanel').bHitTestDisabled, "client avenger: another mod's screen is view only (its button, its own panel)");
+	Check(CloseButton != none && !CloseButton.IsDisabled && !CloseButton.bHitTestDisabled, "client avenger: another mod's screen can still be closed");
+	Check(InStr(class'UR_ModCompat'.static.ReportText(), "mod screen opened: ") != INDEX_NONE, "client avenger: another mod's screen is in the compatibility journal");
+	Screen.CloseScreen();
+}
+
+/// #28: a squad screen's slots found among its panels (a mod's screen without the game's list): the same ones.
+function CheckSquadItemsSearch(string Who, UISquadSelect Squad)
+{
+	local array<UISquadSelect_ListItem> Listed, Found;
+	local UISquadSelect_ListItem Item;
+	local int NumSame;
+
+	class'UR_ModCompat'.static.GetSquadItems(Squad, Listed);
+	class'UR_ModCompat'.static.FindSquadItems(Squad, Found, 0);
+	foreach Listed(Item)
+	{
+		if (Found.Find(Item) != INDEX_NONE)
+			++NumSame;
+	}
+	Check(Listed.Length > 0 && NumSame == Listed.Length && Found.Length == Listed.Length,
+		Who $ ": the squad's slots found without the game's list (" $ Found.Length $ " of " $ Listed.Length $ ")");
 }
 
 /// Our slots on this squad screen all have their mouse off (bLocked), or all on.
@@ -5869,6 +5903,18 @@ function AvengerClientTick(XComPlayerController PC)
 		NumBlocked = GetSpike().NumStrategyBlocked;
 		SubmitHQOnly();
 		Check(GetSpike().NumStrategyBlocked == NumBlocked + 1, "client avenger: a change of the Avenger HQ alone is blocked by our game");
+		Found = class'UR_ModCompat'.static.ReportText();
+		Check(InStr(Found, "change blocked: ") != INDEX_NONE && InStr(Found, "AUTOTEST: HQ alone (XComGameState_HeadquartersXCom)") != INDEX_NONE,
+			"client avenger: the blocked change is in the bug reports' compatibility journal");
+		// #28: another mod's screen (UR_TestModScreen): view only here
+		PC.Pres.ScreenStack.Push(PC.Spawn(class'UR_TestModScreen', PC), PC.Pres.Get2DMovie());
+		AvClientStep = 87;
+		AvClientTime = Elapsed;
+		break;
+	case 87:
+		if (Elapsed - AvClientTime < 3)
+			return;
+		CheckModScreen(UR_TestModScreen(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_TestModScreen')));
 		// Our soldier's loadout, like the armory's button.
 		HQPres.UIArmory_Loadout(CrewSoldier(0).GetReference());
 		AvClientStep = 13;
@@ -8801,6 +8847,7 @@ function AvengerLaunchTick()
 		}
 		// The co-op split of the squad, given like the soldier page's PLAYER entry (UR_UIGiveSoldier.Give).
 		Check(SquadScreen.GetChildByName('UR_SquadCoopButton', false) == none, "avenger: no CO-OP SOLDIERS button on the squad screen any more");
+		CheckSquadItemsSearch("avenger", SquadScreen);
 		CheckBigSquad("avenger", SquadScreen, Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS,
 			AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0)));
 		AvStep = 10;
