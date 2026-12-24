@@ -23,7 +23,7 @@ event OnInit(UIScreen Screen)
 function OnSlotListInited(UIPanel Panel)
 {
 	Panel.ClearOnInitDelegate(OnSlotListInited);
-	class'UR_BiggerMissions'.static.FitSlotList(UISquadSelect(Panel.Screen));
+	class'UR_BiggerMissions'.static.FitSlotList(UISquadSelect(Panel.Screen), true);
 }
 
 defaultproperties

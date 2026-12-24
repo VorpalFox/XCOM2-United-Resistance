@@ -57,12 +57,31 @@ var config int MaxSeconds;     // watchdog: quit after this many seconds whateve
 var config int NumClients;     // host: number of clients to wait for before pressing Start co-op (default 1)
 var config bool HostInMission; // host: load the save first, then host from the mission (URHost): the clients join it there
 var config bool MissionEnd;    // the host leaves the first mission, then plays a second one (session kept)
+var string InstantEvents;       // #132: the game's events during the instant purchase
 var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bought (the mission's own slots)
+var int HostSlotChanges, HostSlotIndex;   // #135: the host's own slot changes on the squad screen
+var StateObjectReference HostSlotUnit;
+var config bool SevenSlots;    // with FromAvenger: Squad Size III only (one slot more, 7 on a 6-soldier mission)
 var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
 var config bool CampaignEnd;   // with MissionEnd: a campaign mission (SaveFile), the host wins it and goes back to the Avenger
 var config bool FromAvenger;   // with CampaignEnd: SaveFile is on the Avenger, the host launches a mission from there first
 var config int NumLatecomers;  // host: number of clients the script starts after the first share (they join the mission)
+var config bool AvengerLatecomer; // with FromAvenger: one more client joins while the others open the host's Avenger (it waits for them);
+                                  // it leaves once it has the Avenger, and the host removes it (#138)
+var float AvLateTime;             // AvengerLatecomer: host, the latecomer's campaign sent; client, our Avenger open
+var bool bAvengerAlivePassed; // client: alive on the host's Avenger after the mission (MEStep 7)
+const AVENGER_LATE_END = 60.0;
+const AVENGER_LATE_CHECK = 330.0; // AvengerLatecomer, host: seconds at most after the latecomer's campaign for its removal (#138)
+const AVENGER_STAY_END = 180.0; // client, after the mission: seconds at most on the host's Avenger while the host checks
+const AVENGER_LATE_JOIN = 45.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins
+var config bool PincerFlank;    // -PincerFlank (#139): Flanking on, the host puts a soldier of each player on both sides of an enemy: Outflanked on every machine
+var int PincerStep, PincerTries, PincerTargetID, PincerFirstFrame;
+var float PincerTime;
+var config bool ClientLogReport; // -ClientLogReport: the host sends a bug report to the test server (127.0.0.1:8099) once the clients are synchronized, with their logs (#63)
+var UR_ClientLogs TestClientLogs;
+var int ClientLogReportStep;
+var float ClientLogReportTime;
 var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real report goes to the real report server
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
 var config bool HostQuits;       // with MissionEnd: the host quits the game from the pause menu; the players go back to their main menu, out of the session
@@ -768,6 +787,10 @@ function HostTick()
 {
 	local XComGameStateNetworkManager NetMgr;
 	local int SaveID, NumLobby;
+
+	ClientLogReportTick();
+	if (PincerFlank && HostPincerFlankTick())
+		return;
 
 	if (MissionEnd && bShared)
 	{
@@ -1718,6 +1741,11 @@ function LatecomerTick()
 	local UR_NetSpike Spike;
 
 	Spike = GetSpike();
+	if (AvengerLatecomer)
+	{
+		AvengerLatecomerTick(Spike);
+		return;
+	}
 	if (`TACTICALRULES == none)
 	{
 		if (!bJoined)
@@ -1757,6 +1785,58 @@ function LatecomerTick()
 	Finish();
 }
 
+/// -AvengerLatecomer, host: once the latecomer's campaign is sent (the second share), nothing more; a while
+/// later the checks, then the end. True from that share on.
+function bool HostAvengerLatecomerTick()
+{
+	if (GetSpike().NumStrategyShares < 2)
+		return false;
+	if (AvLateTime == 0)
+		AvLateTime = Elapsed;
+	// (the latecomer leaves once on the Avenger: removed AVENGER_GONE_DELAY later, or AVENGER_GONE_OPENING before it said
+	// its Avenger open; the clients stay until we are done)
+	if (Elapsed - AvLateTime < 2 * AVENGER_LATE_END + 30 || (GetSpike().NumAvengerGone == 0 && Elapsed - AvLateTime < AVENGER_LATE_CHECK))
+		return true;
+	Check(GetSpike().NumAvengerOpenWaits > 0, "host: the latecomer's campaign waited for the others' Avenger to open (" $ GetSpike().NumAvengerOpenWaits $ " wait(s))");
+	Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == NumClients && GetSpike().NumAvengerGone == 1,
+		"host: the latecomer, gone from the Avenger, removed from the players (#138), the others still there (" $ class'UR_Players'.static.DescribeStates()
+		$ ", " $ GetSpike().NumAvengerGone $ " removed)");
+	Finish();
+	return true;
+}
+
+/// -AvengerLatecomer: joins while the other players open the host's Avenger (AVENGER_LATE_JOIN), gets it once theirs is open
+/// (UR_NetSpike.WaitForAvengersOpening), then leaves the game.
+function AvengerLatecomerTick(UR_NetSpike Spike)
+{
+	local XComPlayerController PC;
+
+	if (!bJoined)
+	{
+		if (Elapsed >= AVENGER_LATE_JOIN && `ONLINEEVENTMGR.bHasProfileSettings && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none)
+		{
+			bJoined = true;
+			WaitTime = 0;
+			Info("latecomer: joins the session while the others open the host's Avenger");
+			Spike.StartJoin(HostAddress);
+		}
+		return;
+	}
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (Spike.bIsStrategyClient && PC != none && XComHQPresentationLayer(PC.Pres) != none && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none)
+	{
+		Pass("latecomer: on the host's Avenger after joining while the others opened it (" $ int(WaitTime) $ " s after joining)");
+		Check(Spike.NumAvengerSilences == 0, "latecomer: never lost the host on its Avenger (" $ Spike.NumAvengerSilences $ ")");
+		Finish();
+		return;
+	}
+	if (Spike.JoinRefusal != "" || WaitTime > 240)
+	{
+		Fail("latecomer: not on the host's Avenger 240 s after joining (" $ Spike.JoinRefusal $ ")");
+		Finish();
+	}
+}
+
 //---------------------------------------------------------------------------------------
 // Client
 //---------------------------------------------------------------------------------------
@@ -1770,6 +1850,11 @@ function ClientTick()
 	if (Role == "latecomer")
 	{
 		LatecomerTick();
+		return;
+	}
+	if (PincerFlank && PincerStep == 1)
+	{
+		ClientPincerFlankTick(); // (also once the host left)
 		return;
 	}
 	if (MissionEnd && MEStep > 0)
@@ -1821,6 +1906,21 @@ function ClientTick()
 		{
 			bCheckedPlanShown = true;
 			Pass("client: the soldiers planned for us arrived (" $ Spike.MyPlannedSoldiers $ ")");
+		}
+		if (bCheckedAvenger && Spike.bIsStrategyClient && AvengerLatecomer)
+		{
+			// -AvengerLatecomer: only the latecomer's arrival, the host's Avenger kept the while
+			if (AvLateTime == 0)
+				AvLateTime = Elapsed;
+			if (Elapsed - AvLateTime > 2 * AVENGER_LATE_END && !bAvengerAlivePassed)
+			{
+				bAvengerAlivePassed = true;
+				Check(Spike.NumAvengerSilences == 0, "client: never lost the host on its Avenger while the latecomer joined (" $ Spike.NumAvengerSilences $ ")");
+			}
+			// (then here until the host is done: a player gone from its Avenger is removed, #138)
+			if (bAvengerAlivePassed && (Elapsed - AvLateTime > 2 * AVENGER_LATE_END + AVENGER_STAY_END || !class'UR_NetSpike'.static.GetNetMgr().HasClientConnection()))
+				Finish();
+			return;
 		}
 		if (bCheckedAvenger && Spike.bIsStrategyClient)
 		{
@@ -1887,6 +1987,11 @@ function ClientTick()
 	if (!class'UR_ClientRuleset'.static.IsCoopClientActive())
 	{
 		WaitTime = 0; // not synchronized yet
+		return;
+	}
+	if (PincerFlank)
+	{
+		ClientPincerFlankTick();
 		return;
 	}
 	if (HostInMission && !bClientHelpChecked)
@@ -3261,6 +3366,19 @@ function bool HostClosedOurCopy(UIScreen Screen)
 	return Idx != INDEX_NONE && GetSpike().ClientAlertHostIds[Idx] == "";
 }
 
+/// Client: the mission window opened here for the host's (UR_AlertSync), or the first mission window when none is.
+function UIMission FindHostMissionWindow(XComPlayerController PC)
+{
+	local UIScreen Screen;
+
+	foreach PC.Pres.ScreenStack.Screens(Screen)
+	{
+		if (UIMission(Screen) != none && GetSpike().ClientAlertScreenNames.Find(string(Screen.Name)) != INDEX_NONE)
+			return UIMission(Screen);
+	}
+	return UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission'));
+}
+
 /// Client: the host's mission window (G2) opens here (its launch greyed), then closes with the host's. Checked once.
 function ClientMissionWindowTick(XComPlayerController PC)
 {
@@ -3269,8 +3387,9 @@ function ClientMissionWindowTick(XComPlayerController PC)
 
 	if (bCheckedMissionWindowClosed)
 		return;
-	// only a window opened for the host's (UR_AlertSync): the test save's geoscape opens its final mission's by itself
-	Window = UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission_GOps'));
+	// only a window opened for the host's (UR_AlertSync): the test save's geoscape opens its final mission's by itself.
+	// Any mission window: the host may pick the final mission rather than a guerrilla op (UIMission_GoldenPath).
+	Window = FindHostMissionWindow(PC);
 	if (Window != none && GetSpike().ClientAlertScreenNames.Find(string(Window.Name)) == INDEX_NONE && !bCheckedMissionWindowShown)
 		Window = none;
 	if (!bCheckedMissionWindowShown)
@@ -3424,11 +3543,14 @@ function ClientSquadTick(XComPlayerController PC)
 	local StateObjectReference NoUnit;
 	local int Idx, NumOurs, NumOursOk, NumOthers, NumOthersOk, Forwarded;
 	local array<int> Players;
+	local UIPersonnel_SquadSelect Picker;
+	local array<StateObjectReference> Units;
+	local UISquadSelect_ListItem OurFreeItem;
 
 	if (bCheckedSquad)
 		return;
 	Squad = UR_UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
-	if (Squad == none || !Squad.bIsVisible)
+	if (Squad == none || (!Squad.bIsVisible && SquadStep != 3)) // (3: the game's soldier list over it)
 	{
 		SquadSeenTime = 0;
 		return;
@@ -3459,6 +3581,8 @@ function ClientSquadTick(XComPlayerController PC)
 					SquadSlotTested = Item.SlotIndex;
 					SquadUnitTested = Item.GetUnitRef().ObjectID;
 				}
+				if (OurFreeItem == none && (Item.GetUnitRef().ObjectID <= 0 || !class'UR_StrategyClientListener'.static.IsOwnSoldier(Item.GetUnitRef().ObjectID)))
+					OurFreeItem = Item;
 			}
 			else
 			{
@@ -3483,6 +3607,16 @@ function ClientSquadTick(XComPlayerController PC)
 		Squad.m_iSelectedSlot = SquadHostSlot;
 		Squad.ChangeSlot(NoUnit);
 		Check(GetSpike().NumStrategyForwarded == Forwarded, "client avenger: a slot of the host cannot be changed here");
+		if (SquadSlotTested < 0 && OurFreeItem != none)
+		{
+			// none of ours in our slots (the final mission's plan): one put in through the game's soldier list, as a player
+			SquadSlotTested = OurFreeItem.SlotIndex;
+			SquadUnitTested = 0;
+			OurFreeItem.OnClickedSelectUnitButton();
+			SquadStep = 3;
+			SquadStepTime = Elapsed;
+			return;
+		}
 		if (SquadSlotTested < 0)
 		{
 			Info("client avenger: none of our soldiers in our slots, the slot change is not tested");
@@ -3506,9 +3640,55 @@ function ClientSquadTick(XComPlayerController PC)
 			return;
 		}
 		Pass("client avenger: our soldier taken out of our slot, done by the host (" $ int(Elapsed - SquadStepTime) $ " s)");
-		Squad.m_iSelectedSlot = SquadSlotTested;
-		NoUnit.ObjectID = SquadUnitTested;
-		Squad.ChangeSlot(NoUnit);
+		// put back through the game's soldier list, as a player clicks (#135: the playtest's boxes went empty after it)
+		for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+		{
+			Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
+			if (Item != none && Item.SlotIndex == SquadSlotTested)
+				break;
+		}
+		if (Idx >= Squad.m_kSlotList.ItemCount)
+		{
+			Squad.m_iSelectedSlot = SquadSlotTested;
+			NoUnit.ObjectID = SquadUnitTested;
+			Squad.ChangeSlot(NoUnit);
+			SquadStep = 2;
+		}
+		else
+		{
+			Item.OnClickedSelectUnitButton();
+			SquadStep = 3;
+		}
+		SquadStepTime = Elapsed;
+		return;
+	case 3:
+		Picker = UIPersonnel_SquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIPersonnel_SquadSelect'));
+		if (Picker == none || !Picker.bIsInited || Elapsed - SquadStepTime < 2)
+		{
+			if (Elapsed - SquadStepTime > 15)
+			{
+				Fail("client avenger: the game's soldier list did not open from our slot");
+				bCheckedSquad = true;
+			}
+			return;
+		}
+		Units = Picker.GetCurrentData();
+		for (Idx = 0; SquadUnitTested == 0 && Idx < Units.Length; ++Idx)
+		{
+			if (class'UR_StrategyClientListener'.static.IsOwnSoldier(Units[Idx].ObjectID))
+				SquadUnitTested = Units[Idx].ObjectID;
+		}
+		Idx = Units.Find('ObjectID', SquadUnitTested);
+		if (!Check(Idx != INDEX_NONE, "client avenger: our soldier is in the game's soldier list of our slot"))
+		{
+			Picker.CloseScreen();
+			bCheckedSquad = true;
+			return;
+		}
+		// what a click on its row does (UIPersonnel.OnSoldierSelected), without its row (the list builds its rows later)
+		Picker.onSelectedDelegate(Units[Idx]);
+		if (Picker.m_bRemoveWhenUnitSelected)
+			Picker.CloseScreen();
 		SquadStep = 2;
 		SquadStepTime = Elapsed;
 		return;
@@ -3550,6 +3730,7 @@ function ClientReadyTick(XComPlayerController PC)
 		}
 		Check(InStr(UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText, class'UR_Players'.static.SlotHtmlColor(0)) != INDEX_NONE,
 			"client avenger: the squad screen says who is ready and who is waited for (" $ UIText(Squad.GetChildByName('UR_ReadyLine', false)).HtmlText $ ")");
+		Check(UR_UISquadSelect(Squad).DescribeEmptyBoxes() == "", "client avenger: every soldier of the host's squad shows in its box (shown empty: " $ UR_UISquadSelect(Squad).DescribeEmptyBoxes() $ ")");
 		Ready.OnClickedDelegate(Ready);
 		bClickedReady = true;
 		ReadyClickedTime = Elapsed;
@@ -3570,6 +3751,7 @@ function ClientReadyTick(XComPlayerController PC)
 	if (DepartureSeenTime == 0)
 	{
 		// #102: shown again only when the host's squad changed (it was every second while waiting: ~50 here)
+		Check(GetSpike().NumEmptySquadBoxes == 0, "client avenger: no redraw of the squad screen left a soldier's box empty (" $ GetSpike().NumEmptySquadBoxes $ " did, see the log)");
 		Check(GetSpike().NumClientSquadRebuilds <= 10, "client avenger: the squad screen rebuilt for the host's squad " $ GetSpike().NumClientSquadRebuilds $ " time(s) (at most 10)");
 		if (ReadyLockStep < 3)
 			Info("client avenger: the mission left before the READY lock was checked (step " $ ReadyLockStep $ ")");
@@ -5832,6 +6014,14 @@ function AvengerClientTick(XComPlayerController PC)
 			if (UIMission(PC.Pres.ScreenStack.GetCurrentScreen()) != none)
 			{
 				Info("client avenger: the host's " $ PC.Pres.ScreenStack.GetCurrentClass() $ " over our soldier's detail, closed");
+				// the host's mission window came here (final mission: the game opens it on the host's geoscape by itself,
+				// the host test's then opens none): its check done, closed by the player rather than with the host's
+				if (!bCheckedMissionWindowShown && GetSpike().ClientAlertScreenNames.Find(string(PC.Pres.ScreenStack.GetCurrentScreen().Name)) != INDEX_NONE)
+				{
+					bCheckedMissionWindowShown = true;
+					bCheckedMissionWindowClosed = true;
+					Pass("client avenger: the host's mission window is shown here (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ", over our soldier's detail: the player closes it)");
+				}
 				PC.Pres.ScreenStack.GetCurrentScreen().CloseScreen();
 			}
 			AvClientTime = Elapsed;
@@ -7851,8 +8041,77 @@ function HostCovertTick(XComPlayerController PC)
 	}
 }
 
+/// #132: an event of the instant project, noted.
+function EventListenerReturn OnInstantProjectEvent(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
+{
+	InstantEvents $= (InstantEvents != "" ? ", " : "") $ Event;
+	return ELR_NoInterrupt;
+}
+
+/// #132: the ammo tech after the purchase, and its projects still in the HQ's list.
+static function string DescribeAmmoProject(XComGameState_Tech Tech)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersProjectResearch Project;
+	local string Text;
+	local int Idx;
+	local array<string> Cards;
+
+	Tech = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Tech.ObjectID));
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Text = "tech researched " $ Tech.TimesResearched $ " time(s), " $ Tech.ItemRewards.Length $ " reward(s) (" $ (Tech.ItemRewards.Length > 0 ? string(Tech.ItemRewards[0].DataName) : "-")
+		$ "), instant " $ Tech.IsInstant();
+	if (Tech.GetMyTemplate().RewardDeck != '')
+	{
+		class'X2CardManager'.static.GetCardManager().GetAllCardsInDeck(Tech.GetMyTemplate().RewardDeck, Cards);
+		for (Idx = 0; Idx < Cards.Length; ++Idx)
+			Text $= (Idx == 0 ? ", deck: " : " ") $ Cards[Idx] $ (class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Cards[Idx])) == none ? "(no item)" : "");
+	}
+	for (Idx = 0; Idx < XComHQ.Projects.Length; ++Idx)
+	{
+		Project = XComGameState_HeadquartersProjectResearch(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Projects[Idx].ObjectID));
+		if (Project != none && Project.ProjectFocus.ObjectID == Tech.ObjectID)
+			Text $= ", project still listed (instant " $ Project.bInstant $ ", " $ Project.ProjectPointsRemaining $ " points)";
+	}
+	return Text;
+}
+
+/// #132: the test save's experimental ammo deck holds cards of another mod's ammo (FlechetteRounds, ...): drawn, the game
+/// gives no item and shows no window (measured: half the runs). Those cards removed for the test.
+function RemoveMissingAmmoCards()
+{
+	local X2CardManager CardManager;
+	local array<string> Cards;
+	local string Removed;
+	local int Idx;
+
+	CardManager = class'X2CardManager'.static.GetCardManager();
+	CardManager.GetAllCardsInDeck('ExperimentalAmmoRewards', Cards);
+	for (Idx = 0; Idx < Cards.Length; ++Idx)
+	{
+		if (class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Cards[Idx])) != none)
+			continue;
+		CardManager.RemoveCardFromDeck('ExperimentalAmmoRewards', Cards[Idx]);
+		Removed $= (Removed != "" ? ", " : "") $ Cards[Idx];
+	}
+	if (Removed != "")
+		Info("avenger: experimental ammo cards without an item in the test save, removed: " $ Removed);
+}
+
+/// #132: every alert made, on the stack or not.
+static function string DescribeAlertActors(Actor Any)
+{
+	local UIAlert Alert;
+	local string Names;
+
+	foreach Any.AllActors(class'UIAlert', Alert)
+		Names $= (Names != "" ? ", " : "") $ Alert.eAlertName $ (Alert.bIsRemoved ? " (removed)" : "");
+	return Names != "" ? Names : "none";
+}
+
 /// Host (playtest of 2026-12-14): an experimental ammo started from the game's proving ground screen while a resistance
 /// order makes it instant (XComHQ.bInstantRandomAmmo): its "item received" window here, the players told.
+/// #132 (the window sometimes never made, the item given): what the purchase did, logged for the next failure.
 function HostInstantTick(XComPlayerController PC)
 {
 	local XComGameState NewGameState;
@@ -7861,6 +8120,7 @@ function HostInstantTick(XComPlayerController PC)
 	local XComGameState_Tech Tech;
 	local UIAlert Alert;
 	local int Idx;
+	local Object ThisObj;
 
 	if (HostInstantStep >= 3 || HostOrdersStep < 3)
 		return;
@@ -7877,6 +8137,7 @@ function HostInstantTick(XComPlayerController PC)
 			Alert.CloseScreen();
 			return;
 		}
+		RemoveMissingAmmoCards();
 		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: instant experimental ammo");
 		XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
@@ -7901,7 +8162,16 @@ function HostInstantTick(XComPlayerController PC)
 		HostInstantNotices = GetSpike().NumHostNoticesSent;
 		Info("avenger: experimental ammo bought, instant: " $ Tech.IsInstant() $ " (order flag " $ class'UIUtilities_Strategy'.static.GetXComHQ().bInstantRandomAmmo
 			$ ", paused project: " $ class'UIUtilities_Strategy'.static.GetXComHQ().HasPausedProject(Screen.m_arrRefs[Idx]) $ ", affordable: " $ Screen.CanAffordItem(Idx) $ ")");
+		// #132: the game's steps between the project's end and its window (the research report comes right before it)
+		ThisObj = self;
+		InstantEvents = "";
+		`XEVENTMGR.RegisterForEvent(ThisObj, 'ResearchCompleted', OnInstantProjectEvent, ELD_Immediate);
+		`XEVENTMGR.RegisterForEvent(ThisObj, 'OnResearchReport', OnInstantProjectEvent, ELD_Immediate);
 		Screen.OnPurchaseClicked(Screen.List, Idx);
+		`XEVENTMGR.UnRegisterFromEvent(ThisObj, 'ResearchCompleted');
+		`XEVENTMGR.UnRegisterFromEvent(ThisObj, 'OnResearchReport');
+		Info("avenger: after the instant purchase: events " $ (InstantEvents != "" ? InstantEvents : "none") $ ", " $ DescribeAmmoProject(Tech)
+			$ ", alerts made: " $ DescribeAlertActors(PC) $ ", screens: " $ DescribeScreenStack() $ ", queued: " $ DescribeQueuedPopups());
 		HostInstantStep = 1;
 		HostInstantTime = Elapsed;
 		return;
@@ -8268,6 +8538,8 @@ function AvengerLaunchTick()
 	local string Reason;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (AvengerLatecomer && HostAvengerLatecomerTick())
+		return;
 	HostBondTick(PC);
 	// (once the host's Avenger runs: its states would not be added while it loads)
 	if (!bHostIntentSetup && AvStep == 0 && WaitTime > 4 && `HQPRES != none && `HQPRES.m_kAvengerHUD != none)
@@ -8528,7 +8800,9 @@ function AvengerLaunchTick()
 		if (GeoStaffInfoStep == 2 && WaitTime > 52)
 		{
 			GeoStaffInfoStep = 3;
-			Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none && PC.Pres.ScreenStack.IsInStack(class'UIStrategyMap')
+			// (final mission: closing its window, opened by the game on the geoscape, took the host back to the Avenger, measured)
+			Check(UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')) == none
+				&& (PC.Pres.ScreenStack.IsInStack(class'UIStrategyMap') || GeoStaffInfoUnder == 'UIFacilityGrid')
 				&& PC.Pres.ScreenStack.GetCurrentClass().Name == GeoStaffInfoUnder
 				&& PC.Pres.ScreenStack.GetCurrentScreen().bIsFocused && PC.Pres.ScreenStack.GetCurrentScreen().bIsVisible,
 				"avenger: Escape closes the staff info, the screen under it has the input again, shown (" $ PC.Pres.ScreenStack.GetCurrentClass()
@@ -8577,6 +8851,9 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	case 11:
+		// #135: the host changes its own slots while the player looks (playtest of 2026-12-21: its boxes drawn empty)
+		if (WaitTime >= 12 + 6 * HostSlotChanges && HostSlotChanges < 6)
+			HostChangeOwnSlot(UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')));
 		if (WaitTime < 50) // the client gets the plan (UR_Plan) and shows it; it sees our squad screen and changes its slots (step 5)
 			return;
 		// The launch is everyone's READY (UR_SquadReady): ours, then the mission leaves once the player is ready too.
@@ -8624,6 +8901,35 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	}
+}
+
+/// #135: one of the host's own slots emptied, then its soldier put back (every other call), as a player clicks.
+function HostChangeOwnSlot(UISquadSelect Screen)
+{
+	local int Idx;
+
+	++HostSlotChanges;
+	if (Screen == none)
+		return;
+	for (Idx = 0; Idx < Screen.XComHQ.Squad.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.SquadSlotOwner(Idx, Screen.SoldierSlotCount) == 0 && (HostSlotUnit.ObjectID > 0 ? Idx == HostSlotIndex : Screen.XComHQ.Squad[Idx].ObjectID > 0))
+			break;
+	}
+	if (Idx >= Screen.XComHQ.Squad.Length)
+		return;
+	Screen.m_iSelectedSlot = Idx;
+	if (HostSlotUnit.ObjectID > 0)
+	{
+		Info("avenger: the host puts its soldier back in slot " $ Idx);
+		Screen.ChangeSlot(HostSlotUnit);
+		HostSlotUnit.ObjectID = 0;
+		return;
+	}
+	HostSlotIndex = Idx;
+	HostSlotUnit = Screen.XComHQ.Squad[Idx];
+	Info("avenger: the host empties its slot " $ Idx);
+	Screen.ChangeSlot();
 }
 
 /// -FromAvenger, squad screen: the Co-op screen (planning mode) lists the squad; its soldiers go round the players, player 2
@@ -9025,10 +9331,10 @@ function BuySquadSizeUnlocks()
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_III_UNLOCK)), true);
 	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_Pincer'.const.PINCER_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)), true);
-	if (!XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK))
+	if (!SevenSlots && !XComHQ.HasSoldierUnlockTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK))
 		XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)), true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
-	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == 2 && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size 0 and III, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
+	Check(class'UR_BiggerMissions'.static.SquadSizeBonus() == (SevenSlots ? 1 : 2) && class'UR_Pincer'.static.IsActive(), "avenger: Squad Size 0 and III, Pincer bought for the test (" $ AvBaseSlots $ " slots before)");
 }
 
 /// #96, the squad screen with Squad Size 0 and III: the mission's +2 sitrep (unless its squad is fixed or limited), its
@@ -9040,6 +9346,11 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 
 	// (the history's HQ: a client's screen soon has none of its own, #102)
 	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID));
+	if (SevenSlots)
+	{
+		Info(Who $ ": Squad Size III only, " $ Squad.SoldierSlotCount $ " squad slots, " $ Squad.m_kSlotList.ItemCount $ " in the list (the +2 checks are for 0 and III)");
+		return;
+	}
 	bGrows = class'UR_BiggerMissions'.static.CanGrowSquad(Mission);
 	Check((Mission.GeneratedMission.SitReps.Find(class'UR_BiggerMissions'.const.SQUAD_PLUS_2_SITREP) != INDEX_NONE) == bGrows,
 		Who $ ": the mission has the +2 soldiers sitrep: " $ (bGrows ? "yes" : "no, fixed or limited squad"));
@@ -9049,6 +9360,10 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 		&& Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.m_kSlotList.ItemCount >= Squad.SoldierSlotCount,
 		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Squad.m_kSlotList.ItemCount $ " in the list, up to "
 		$ Squad.MaxDisplayedSlots $ " displayed, slots' order of " $ Squad.SlotListOrder.Length);
+	// Scaled down to the screen's width (UR_BiggerMissions.FitSlotList): its middle on the screen's (anchored bottom center)
+	if (Squad.GetTotalSlots() * class'UR_BiggerMissions'.const.SLOT_WIDTH > Squad.Movie.UI_RES_X - 20)
+		Check(Abs(Squad.m_kSlotList.X + (Squad.Movie.UI_RES_X - 20) / 2.0) <= 1,
+			Who $ ": the scaled slot list centered on the screen (x " $ int(Squad.m_kSlotList.X) $ ", " $ -(Squad.Movie.UI_RES_X - 20) / 2 $ " expected)");
 	if (Squad.SoldierSlotCount > class'UR_BiggerMissions'.const.PAWN_LOCATIONS)
 		Check(class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 6) != none && class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 7) != none,
 			Who $ ": the scene has pawn locations 7 and 8");
@@ -9082,6 +9397,246 @@ function CheckEnemyHPBonus(string Who)
 	Check(NumEnemies > 0 && NumBonus == NumEnemies && NumRounded == NumBonus, Who $ ": every enemy has +" $ class'UR_BiggerMissions'.default.HPBonusPercent
 		$ "% HP (" $ NumBonus $ " of " $ NumEnemies $ ", " $ NumRounded $ " rounded right)");
 	Info(Who $ ": enemies' max HP: " $ HPs);
+}
+
+/// -PincerFlank (#139: a client crashed at its first move in a campaign mission; an enemy becoming Outflanked had never
+/// happened in a test), host: once the client is synchronized, Flanking bought, then a soldier of ours and one of the
+/// client's put on both sides of a visible enemy (the game's teleport cheat): Outflanked here, and the client must show it
+/// and keep running. True while it runs (the rest of the host's test waits).
+function bool HostPincerFlankTick()
+{
+	local XComGameState NewGameState;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Enemy;
+
+	if (`TACTICALRULES == none || PincerStep >= 4)
+		return PincerStep >= 4;
+	switch (PincerStep)
+	{
+	case 0:
+		if (class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients || WaitTime < 10)
+			return false;
+		XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom'));
+		if (!XComHQ.HasSoldierUnlockTemplate(class'UR_Pincer'.const.PINCER_UNLOCK))
+		{
+			NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_AutoTest: Flanking bought");
+			XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));
+			XComHQ.AddSoldierUnlockTemplate(NewGameState, X2SoldierUnlockTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager()
+				.FindStrategyElementTemplate(class'UR_Pincer'.const.PINCER_UNLOCK)), true);
+			`TACTICALRULES.SubmitGameState(NewGameState);
+		}
+		Check(class'UR_Pincer'.static.IsActive(), "pincer: Flanking active for the test (campaign mission, client synchronized)");
+		PincerFirstFrame = `XCOMHISTORY.GetNumGameStates();
+		PincerStep = 1;
+		NextPhase();
+		return true;
+	case 1:
+		if (WaitTime < 3)
+			return true;
+		if (PincerTries >= 12)
+		{
+			Fail("pincer: no enemy could be Outflanked in " $ PincerTries $ " tries");
+			PincerStep = 4;
+			Finish();
+			return true;
+		}
+		if (!PlacePincer(PincerTries++))
+		{
+			NextPhase();
+			return true;
+		}
+		PincerStep = 2;
+		NextPhase();
+		return true;
+	case 2:
+		if (WaitTime < 3)
+			return true;
+		Enemy = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PincerTargetID));
+		if (!class'UR_Pincer'.static.IsPincered(Enemy))
+		{
+			Info("pincer: enemy " $ PincerTargetID $ " not Outflanked after the move (try " $ PincerTries $ "), another try");
+			PincerStep = 1;
+			NextPhase();
+			return true;
+		}
+		Pass("pincer: enemy " $ PincerTargetID $ " (" $ Enemy.GetMyTemplateName() $ ") Outflanked on the host (try " $ PincerTries $ ")");
+		Check(CountQueuedAlertFrames(PincerFirstFrame) == 0, "pincer: its flyover added no game state to the history (" $ CountQueuedAlertFrames(PincerFirstFrame)
+			$ " 'Queued UI Alert' frame(s): the whole HQ sent to the players with the next move)");
+		PincerStep = 3;
+		NextPhase();
+		return true;
+	case 3:
+		if (WaitTime < 40)
+			return true;
+		Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == NumClients,
+			"pincer: the client still synchronized 40 s after the Outflanked enemy (" $ class'UR_Players'.static.DescribeStates() $ ")");
+		PincerStep = 4;
+		Finish();
+		return true;
+	}
+	return true;
+}
+
+/// -PincerFlank, host: a soldier of ours and one of the client's teleported on both sides of a visible enemy, the Nth
+/// enemy and side tried; false when nothing fits this try.
+function bool PlacePincer(int Try)
+{
+	local XComGameState_Unit Unit, Enemy, Ours, Theirs, Spare;
+	local array<XComGameState_Unit> Enemies;
+	local array<TTile> Offsets;
+	local TTile Offset, TileA, TileB;
+	local XComGameState NewGameState;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if ((Unit.GetTeam() == eTeam_Alien || Unit.GetTeam() == eTeam_TheLost) && Unit.IsAlive() && !Unit.bRemovedFromPlay && Unit.GetVisualizer() != none)
+			Enemies.AddItem(Unit);
+		else if (Unit.GetTeam() == eTeam_XCom && Unit.IsSoldier() && Unit.IsAlive() && !Unit.bRemovedFromPlay && !Unit.IsIncapacitated())
+		{
+			if (class'UR_Ownership'.static.GetOwner(Unit.ObjectID) == class'UR_Players'.const.HOST_SLOT)
+			{
+				if (Ours != none && Spare == none)
+					Spare = Unit;
+				Ours = Ours != none ? Ours : Unit;
+			}
+			else
+				Theirs = Theirs != none ? Theirs : Unit;
+		}
+	}
+	if (Theirs == none && Spare != none)
+	{
+		// (the save's soldiers all planned for the host: one given to the client)
+		Info("pincer: " $ Spare.GetFullName() $ " given to the client");
+		class'UR_Ownership'.static.GiveTo(Spare.ObjectID, 1);
+		return false;
+	}
+	if (Enemies.Length == 0 || Ours == none || Theirs == none)
+	{
+		Info("pincer: no enemy or no soldier of each player (" $ Enemies.Length $ " enemies, ours " $ (Ours != none) $ ", theirs " $ (Theirs != none) $ ")");
+		return false;
+	}
+	Enemy = Enemies[(Try / 4) % Enemies.Length];
+	Offset.X = 3; Offset.Y = 0; Offsets.AddItem(Offset);
+	Offset.X = 0; Offset.Y = 3; Offsets.AddItem(Offset);
+	Offset.X = 2; Offset.Y = 2; Offsets.AddItem(Offset);
+	Offset.X = 2; Offset.Y = -2; Offsets.AddItem(Offset);
+	Offset = Offsets[Try % 4];
+	TileA = Enemy.TileLocation; TileA.X += Offset.X; TileA.Y += Offset.Y;
+	TileB = Enemy.TileLocation; TileB.X -= Offset.X; TileB.Y -= Offset.Y;
+	if (!FreeFloorTile(TileA) || !FreeFloorTile(TileB))
+	{
+		Info("pincer: no free floor on both sides of enemy " $ Enemy.ObjectID $ " (try " $ Try $ ")");
+		return false;
+	}
+	PincerTargetID = Enemy.ObjectID;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_AutoTest: Pincer placement");
+	XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = class'XComCheatManager'.static.CheatTeleport_BuildVisualization;
+	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Ours.ObjectID));
+	Unit.bRequiresVisibilityUpdate = true;
+	Unit.SetVisibilityLocation(TileA);
+	Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Theirs.ObjectID));
+	Unit.bRequiresVisibilityUpdate = true;
+	Unit.SetVisibilityLocation(TileB);
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	Info("pincer: " $ Ours.GetFullName() $ " (ours) and " $ Theirs.GetFullName() $ " (the client's) put on both sides of enemy " $ Enemy.ObjectID
+		$ " (" $ Enemy.GetMyTemplateName() $ ", offset " $ Offset.X $ "," $ Offset.Y $ ", try " $ Try $ ")");
+	return true;
+}
+
+/// The history's frames from FirstFrame on made by a queued UI popup (XComPresentationLayerBase.QueueDynamicPopup).
+function int CountQueuedAlertFrames(int FirstFrame)
+{
+	local int Idx, Count;
+
+	for (Idx = FirstFrame; Idx < `XCOMHISTORY.GetNumGameStates(); ++Idx)
+	{
+		if (InStr(`XCOMHISTORY.GetGameStateFromHistory(Idx).GetContext().SummaryString(), "Queued UI Alert") >= 0)
+			++Count;
+	}
+	return Count;
+}
+
+/// A floor tile a unit can stand on, with nobody there (the floor found at or below it).
+function bool FreeFloorTile(out TTile Tile)
+{
+	local vector Position;
+
+	Position = `XWORLD.GetPositionFromTileCoordinates(Tile);
+	if (!`XWORLD.GetFloorTileForPosition(Position, Tile, false))
+		return false;
+	return `XWORLD.CanUnitsEnterTile(Tile) && !`XWORLD.IsTileOccupied(Tile);
+}
+
+/// -PincerFlank, client: an enemy Outflanked here too (its flag's debuff and flyover, UR_UIUnitFlag), and the game still
+/// running a while later.
+function ClientPincerFlankTick()
+{
+	local XComGameState_Unit Unit;
+
+	if (PincerStep >= 2)
+		return;
+	if (PincerStep == 0)
+	{
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+		{
+			if (class'UR_Pincer'.static.IsPincered(Unit))
+			{
+				Pass("client: enemy " $ Unit.ObjectID $ " (" $ Unit.GetMyTemplateName() $ ") Outflanked here too");
+				PincerTargetID = Unit.ObjectID;
+				PincerTime = Elapsed;
+				PincerStep = 1;
+				return;
+			}
+		}
+		if (WaitTime > 240)
+		{
+			Fail("client: no enemy Outflanked here 240 s after synchronizing");
+			PincerStep = 2;
+			Finish();
+		}
+		return;
+	}
+	// (here until the host is done: it puts the soldiers around an enemy after our first Outflanked one, if any)
+	if (Elapsed - PincerTime < 150 && class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+		return;
+	Pass("client: still running " $ int(Elapsed - PincerTime) $ " s after the first Outflanked enemy, until the host was done (its flags refreshed every 0.5 s)");
+	PincerStep = 2;
+	Finish();
+}
+
+/// -ClientLogReport (#63), host: once every client is synchronized in the mission, a bug report sent as from the form
+/// (to the test server): it must carry each client's log, whole.
+function ClientLogReportTick()
+{
+	local UR_NetSpike Spike;
+	local UR_BugReport Flow;
+	local UIDialogueBox Dialog;
+
+	if (!ClientLogReport || ClientLogReportStep >= 2)
+		return;
+	Spike = GetSpike();
+	if (ClientLogReportStep == 0)
+	{
+		if (`TACTICALRULES == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients)
+			return;
+		Spike.LastReportResult = "";
+		Flow = new class'UR_BugReport';
+		Flow.Send("autotest", "client logs (#63)", false, false, "127.0.0.1", 8099);
+		TestClientLogs = Spike.ReportClientLogs;
+		ClientLogReportTime = Elapsed;
+		ClientLogReportStep = 1;
+		Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumClients, "report: the host asks its " $ NumClients $ " client(s) for their logs");
+		return;
+	}
+	if (Spike.LastReportResult == "" && Elapsed - ClientLogReportTime < 60)
+		return;
+	ClientLogReportStep = 2;
+	Dialog = UIDialogueBox(`PRES.ScreenStack.GetScreen(class'UIDialogueBox'));
+	if (Dialog != none && Dialog.ShowingDialog())
+		Dialog.OnAccept(); // (the report's "sent" window)
+	Check(Left(Spike.LastReportResult, 7) == "sent OK" && TestClientLogs != none && TestClientLogs.IsComplete() && InStr(TestClientLogs.Describe(), "no answer") < 0,
+		"report: sent with every client's whole log (" $ (TestClientLogs != none ? TestClientLogs.Describe() : "none") $ "; " $ Spike.LastReportResult
+		$ ", " $ int(Elapsed - ClientLogReportTime) $ " s)");
 }
 
 /// #123: every enemy carries the Pincer rule (Pincer bought: active), the angle measured right; the Pincered enemies
@@ -9545,7 +10100,15 @@ function ClientMissionEndTick()
 	case 7: // still alive on it (crash measured after Gatecrasher, while the rooms filled with the crew)
 		if (WaitTime < 35)
 			return;
-		Pass("mission end: still running on the host's Avenger 35 s later");
+		if (!bAvengerAlivePassed)
+		{
+			bAvengerAlivePassed = true;
+			Pass("mission end: still running on the host's Avenger 35 s later");
+		}
+		// (then here until the host is done, AVENGER_STAY_END at most: a player gone from its Avenger is removed, #138,
+		// and the host checks we are all still there)
+		if (WaitTime < AVENGER_STAY_END && class'UR_NetSpike'.static.GetNetMgr().HasClientConnection())
+			return;
 		MEStep = 4;
 		NextPhase();
 		return;
@@ -9833,9 +10396,20 @@ function bool LoadThroughScreen()
 			Finish();
 			return false;
 		}
-		Check(UR_UILoadGame(Screen) != none, "load screen: ours (UR_UILoadGame: the players are told the save's map)");
 		SaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
 		for (Idx = 0; Idx < Screen.GetNumSaves() && Screen.GetSaveID(Idx) != SaveID; ++Idx) {}
+		// The test games run with -review: the game hides the saves of another language (UILoadGame.FilterSaveGameList; series
+		// of 2026-12-22: the test games in English, the test saves made in French). Listed again with every language.
+		if (Idx >= Screen.GetNumSaves() && Screen.m_bBlockingSavesFromOtherLanguages)
+		{
+			Info("load screen: '" $ SaveFile $ "' not among the " $ Screen.GetNumSaves() $ " saves of our language (" $ GetLanguage() $ "), listed again with every language");
+			if (Dialog != none && Dialog.ShowingDialog())
+				Dialog.OnAccept(); // (the game's "other languages hidden" notice)
+			Screen.m_bBlockingSavesFromOtherLanguages = false;
+			Screen.OnReadSaveGameListComplete(true);
+			return false;
+		}
+		Check(UR_UILoadGame(Screen) != none, "load screen: ours (UR_UILoadGame: the players are told the save's map)");
 		if (!Check(Idx < Screen.GetNumSaves(), "load screen: '" $ SaveFile $ "' listed (" $ Screen.GetNumSaves() $ " saves)"))
 		{
 			for (Idx = 0; Idx < Screen.GetNumSaves(); ++Idx)

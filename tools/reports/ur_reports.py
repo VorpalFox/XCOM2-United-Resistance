@@ -17,12 +17,14 @@ game's history stay here.
 Standard library only; `gh` (GitHub CLI, with `--attach`) for approve. The Discord bot (bot/) runs approve and reject from
 its buttons. Config: ~/.config/ur-reports/config.json (mode 600).
 Reports: ~/ur-reports/{pending,approved,rejected}/<id>/ (report.bin, summary.json, description.txt, log.txt, history.urh,
-picture.png).
+picture.png, and from a host's report log_player<N>.txt per connected player).
 
 Report format "URR1" (UR_BugReport.uc): "URR1", then four sections, each a 4-byte little-endian length and its bytes:
 the summary (JSON, UTF-8), the mod's log (UTF-8), the game's history ("URH1", may be empty), a picture of the game
 ("URI1", width and height as 4-byte little-endian ints, then RGB bytes, rows from the top; may be empty). Reports of
-mods before 2.2 have no fourth section.
+mods before 2.2 have no fourth section. Since 3.7, a fifth: on a host's report, the connected players' logs ("URC1", their count,
+then per player its slot as a 4-byte int and its name and log, each a 4-byte length and UTF-8 bytes; may be empty or
+missing).
 """
 
 import getpass
@@ -73,15 +75,34 @@ def sections(data):
     if data[:4] != b"URR1":
         raise ValueError("not a URR1 report")
     pos, parts = 4, []
-    for index in range(4):
-        if index == 3 and pos >= len(data):  # (before 2.2: no picture)
+    for index in range(5):
+        if index >= 3 and pos >= len(data):  # (before 2.2: no picture; before 3.7: no players' logs)
             parts.append(b"")
-            break
+            continue
         (length,) = struct.unpack_from("<I", data, pos)
         pos += 4
         parts.append(data[pos:pos + length])
         pos += length
     return parts
+
+
+def client_logs(section):
+    """The report's players' logs section ("URC1") as [(slot, name, log bytes)]."""
+    if section[:4] != b"URC1":
+        return []
+    (count,) = struct.unpack_from("<I", section, 4)
+    pos, logs = 8, []
+    for _ in range(count):
+        (slot,) = struct.unpack_from("<I", section, pos)
+        pos += 4
+        texts = []
+        for _ in range(2):
+            (length,) = struct.unpack_from("<I", section, pos)
+            pos += 4
+            texts.append(section[pos:pos + length])
+            pos += length
+        logs.append((slot, texts[0].decode("utf-8", "replace"), texts[1]))
+    return logs
 
 
 def picture_png(picture):
@@ -118,7 +139,7 @@ def fetch():
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "report.bin").write_bytes(data)
         try:
-            summary, log, history, picture = sections(data)
+            summary, log, history, picture, players = sections(data)
             info = json.loads(summary.decode("utf-8", "replace"))
             (folder / "summary.json").write_text(json.dumps(info, indent=2, ensure_ascii=False))
             (folder / "description.txt").write_text(info.get("description", ""))
@@ -128,6 +149,8 @@ def fetch():
             png = picture_png(picture)
             if png:
                 (folder / "picture.png").write_bytes(png)
+            for slot, _name, player_log in client_logs(players):
+                (folder / f"log_player{slot + 1}.txt").write_bytes(player_log)
         except (ValueError, struct.error, json.JSONDecodeError) as error:
             (folder / "error.txt").write_text(f"Could not read the report: {error}\n")
         request(config, "DELETE", "/reports/" + rid)
@@ -167,6 +190,9 @@ def show(rid):
     if log.exists():
         print("\n--- log (last 40 lines) ---")
         print("\n".join(log.read_text(errors="replace").splitlines()[-40:]))
+    for player_log in sorted(folder.glob("log_player*.txt")):
+        print(f"\n--- {player_log.stem[4:]}'s log (last 40 lines) ---")
+        print("\n".join(player_log.read_text(errors="replace").splitlines()[-40:]))
 
 
 def approve(rid):

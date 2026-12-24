@@ -39,6 +39,7 @@ simulated function UpdateData(optional bool bFillSquad)
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 	class'UR_Log'.static.Add("SquadSelect: shown, squad of " $ XComHQ.Squad.Length $ " (" $ XComHQ.Name $ ", frame " $ `XCOMHISTORY.GetNumGameStates() $ ")");
 	LockForClient();
+	LogEmptyBoxes();
 }
 
 /// Client: the mission's warnings as the soldiers walk up (wounded soldiers allowed, Chosen stronghold) are the host's,
@@ -90,6 +91,15 @@ simulated function bool ShowsHostSquad()
 	return Key == class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey;
 }
 
+/// Client: the mission from the history's HQ: the screen's own XComHQ is lost (none, #135), and with it the final
+/// mission's departure movie here (GoToGeoscape, measured 2026-12-22: not played, the host's silence counted).
+simulated function XComGameState_MissionSite GetMissionState()
+{
+	if (!class'UR_HQGame'.static.IsStrategyClient())
+		return super.GetMissionState();
+	return XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID));
+}
+
 /// Client: the squad's slots are shared out between the players (UR_Ownership.SquadSlotOwner): in ours, the soldier
 /// can be removed or changed (for one of ours: the picker shows ours only) and edited; the other slots are locked. Once
 /// we are ready, ours too (#64: only our READY button takes it back, UR_SquadReady.ClientUpdate locks again).
@@ -120,6 +130,34 @@ simulated function LockForClient()
 			Item.SetAlpha(60);
 		}
 	}
+}
+
+/// #135 (playtest of 2026-12-21: only the first box filled, the squad right): a soldier's box drawn empty, logged.
+simulated function LogEmptyBoxes()
+{
+	local string Empty;
+
+	Empty = DescribeEmptyBoxes();
+	if (Empty == "")
+		return;
+	++class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().NumEmptySquadBoxes;
+	class'UR_Log'.static.Add("SquadSelect: soldiers' boxes drawn empty: " $ Empty $ " (" $ m_kSlotList.ItemCount $ " boxes)");
+}
+
+/// The squad's soldiers whose box is drawn empty ("slot 2: 7151, ..."), "" if none.
+simulated function string DescribeEmptyBoxes()
+{
+	local UR_UISquadSelect_ListItem Item;
+	local string Text;
+	local int Idx;
+
+	for (Idx = 0; m_kSlotList != none && Idx < m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UR_UISquadSelect_ListItem(m_kSlotList.GetItem(Idx));
+		if (Item != none && !Item.bDisabled && Item.GetUnitRef().ObjectID > 0 && !Item.bShowsSoldier)
+			Text $= (Text != "" ? ", " : "") $ "slot " $ Item.SlotIndex $ ": " $ Item.GetUnitRef().ObjectID;
+	}
+	return Text;
 }
 
 /// We are ready on the host's squad screen (UR_SquadReady).

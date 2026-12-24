@@ -242,9 +242,12 @@ static function bool CanGrowSquad(XComGameState_MissionSite Mission)
 /// The slot list scaled down to fit the screen when it has more slots than the game's 6 (UR_BigSquadListener, once
 /// the list is ready): scaled from its top left corner, its top kept, so its bottom rises clear of the READY button
 /// (UR_SquadReady, bottom right; moved down to keep the bottom, the last slot's info went under it).
-static function FitSlotList(UISquadSelect Screen)
+/// Centered on the screen. bBeforeInitPosition: called from the list's init delegates, before the game's
+/// UIList_SquadEditor.InitPosition, which then moves it left by half its width (a client's screen: its list was not
+/// ready at the screen's init, playtest of 2026-12-22: shifted left there, centered on the host).
+static function FitSlotList(UISquadSelect Screen, optional bool bBeforeInitPosition)
 {
-	local float Scale, ListWidth;
+	local float Scale, ListWidth, CenteredX;
 	local int NumSlots;
 
 	if (Screen == none || Screen.m_kSlotList == none)
@@ -260,7 +263,10 @@ static function FitSlotList(UISquadSelect Screen)
 	// (UIList: its slots fit, the mask and scroll bar are removed, the slots back at the start)
 	Screen.m_kSlotList.SetWidth(ListWidth);
 	Screen.m_kSlotList.SetPanelScale(Scale);
-	class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ NumSlots $ " slots, list scaled to " $ Scale);
+	// (anchored bottom center by the game: its X is from the screen's middle; the game's OnReceiveFocus sets the same)
+	CenteredX = -ListWidth * Scale / 2.0;
+	Screen.m_kSlotList.SetX(bBeforeInitPosition ? CenteredX + ListWidth / 2.0 : CenteredX);
+	class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ NumSlots $ " slots, list scaled to " $ Scale $ ", centered (x " $ int(CenteredX) $ ")");
 }
 
 //#endregion

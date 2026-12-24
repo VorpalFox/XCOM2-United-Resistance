@@ -13,7 +13,8 @@
 //           A synchronized client that gets no measure for SILENCE_DELAY joins again too: the host closed its
 //           connection (an overflow while it loaded the map, playtest 3.3) and the game did not tell this side.
 //           On the host's Avenger, AVENGER_SILENCE_DELAY: back to the main menu to join again (playtest of 2026-12-19:
-//           the connection died silently while a movie held both games, the client noticed only 8 minutes later).
+//           the connection died silently while a movie held both games, the client noticed only 8 minutes later); once the
+//           mission left, DEPARTURE_SILENCE_DELAY (the final mission's movie holds only the host's game).
 //---------------------------------------------------------------------------------------
 
 class UR_Latency extends Object;
@@ -25,6 +26,8 @@ const UNKNOWN = -1;
 const STALL_DELAY = 20.0;  // seconds a synchronized client may stay behind the frames sent before it joins again
 const SILENCE_DELAY = 30.0; // seconds a synchronized client may go without a measure before it joins again
 const AVENGER_SILENCE_DELAY = 30.0; // the same on the host's Avenger (measures every INTERVAL there too)
+const DEPARTURE_SILENCE_DELAY = 180.0; // there once the mission left (UR_PostMission.STAGE_DEPARTURE): the final mission's
+                                       // movie holds the host's game 100 s (measured), the client is not held
 const OWN_FREEZE = 5.0;    // seconds between two of our frames: our own game was held (a movie), not the host silent
 
 const CMD_LATENCY = "UR_Latency";              // H -> C (all): int measure id, int count, then int ms per slot (UNKNOWN: none),
@@ -107,6 +110,7 @@ static function OnAnswer(int Slot, array<byte> Params)
 	}
 	Spike.PlayerPings[Slot] = Max(0, int((Now - Spike.LatencySendTimes[Id % KEPT_SENDS]) * 1000.0));
 	Spike.PlayerPingTimes[Slot] = Now;
+	Spike.OnLatencyAnswer(Slot);
 }
 
 static function bool HasClients(UR_NetSpike Spike)
@@ -230,7 +234,7 @@ static function CheckHostSilenceOnAvenger()
 		return;
 	}
 	Spike.LastSilenceCheckTime = Now;
-	if (Now - Spike.LastMeasureTime < AVENGER_SILENCE_DELAY)
+	if (Now - Spike.LastMeasureTime < (Spike.ClientPostMissionTarget == class'UR_PostMission'.const.STAGE_DEPARTURE ? DEPARTURE_SILENCE_DELAY : AVENGER_SILENCE_DELAY))
 		return;
 	class'UR_Log'.static.Add("Latency: no measure from the host on its Avenger for " $ int(Now - Spike.LastMeasureTime) $ " s: connection lost");
 	Spike.LastMeasureTime = Now;

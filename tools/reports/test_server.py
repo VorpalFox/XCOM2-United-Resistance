@@ -5,7 +5,7 @@ keeps each body (report_<time>, its picture as report_<time>.png) and prints wha
 """
 import http.server, json, os, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ur_reports import picture_png, sections
+from ur_reports import client_logs, picture_png, sections
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
@@ -26,6 +26,10 @@ class H(http.server.BaseHTTPRequestHandler):
             if png:
                 open(sys.argv[1] + "_" + str(int(time.time())) + ".png", "wb").write(png)
             print("  picture:", len(parts[3]), "bytes, head", parts[3][:4], "| PNG", len(png) if png else 0, "bytes", flush=True)
+            for slot, name, player_log in client_logs(parts[4]):
+                print("  log of", name, "(slot", str(slot) + "):", player_log.count(b"\n"), "lines | last:",
+                      player_log.decode("utf-8", "replace").splitlines()[-1:], flush=True)
+            print("  players' logs:", len(parts[4]), "bytes, head", parts[4][:4], flush=True)
         self.send_response(200)
         body = b"OK test-" + str(int(time.time())).encode()
         self.send_header("Content-Length", str(len(body)))

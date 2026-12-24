@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -16,12 +16,16 @@
 #                    players 3 and 4 a short one.
 #   -Latecomer       one more client, in the next box, started once the host's log shows the mission shared: it joins
 #                    during the mission and must get it, with no soldier.
+#   -AvengerLatecomer with -FromAvenger: one more client, in the next box, started with the others; it joins while they
+#                    open the host's Avenger: its campaign waits for their Avengers to open (no connection lost), then it leaves.
+#                    The scenario ends there (a player gone from the Avenger would hold the squad screen's READY).
 #   -HostInMission   the host loads the save first, then hosts from the mission (URHost) instead of the HOST button, a help
 #                    window open: the players get the mission without waiting for its click, and see it once loaded.
 #   -MissionEnd      instead of the scenario: the host leaves the mission from the pause menu, the clients go back to the
 #                    main menu and stay in the session (the host's server restarted if needed), the host loads the save
 #                    again and the second mission is shared with every client.
 #   -NoBigSquad      with -FromAvenger: Squad Size 0 and III not bought (the mission's own slots).
+#   -SevenSlots      with -FromAvenger: Squad Size III only (one slot more than the mission's).
 #   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
@@ -56,6 +60,10 @@
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
 #                    to the real report server (Config/XComGame.ini); the after-crash question at launch.
+#   -PincerFlank     #139, with -HostInMission: Flanking bought, the host puts a soldier of each player on both sides of
+#                    a visible enemy; it must be Outflanked on both machines and the client keep running.
+#   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
+#                    server (started and stopped here, its output printed at the end): it must carry each client's log.
 #   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
 #   -BoxNames, -GamePath, -SandboxBase, -SandboxieStart, -GameArgs   paths and launch options of this PC.
 #
@@ -67,11 +75,13 @@ param(
     [int]$TimeoutMinutes = 15,
     [int]$Clients = 1,
     [switch]$Latecomer,
+    [switch]$AvengerLatecomer,
     [switch]$HostInMission,
     [switch]$MissionEnd,
     [switch]$LoadInMission,
     [switch]$FinalMission,
     [switch]$NoBigSquad,
+    [switch]$SevenSlots,
     [switch]$HostQuits,
     [switch]$TransferCancel,
     [switch]$CampaignEnd,
@@ -81,6 +91,8 @@ param(
     [switch]$ReportSpike,
     [switch]$SteamProbe,
     [switch]$ReportToWorker,
+    [switch]$ClientLogReport,
+    [switch]$PincerFlank,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -94,7 +106,8 @@ $ErrorActionPreference = "Stop"
 
 if ($ReportSpike -or $SteamProbe) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
-$numBoxes = $Clients + $(if ($Latecomer) { 1 } else { 0 })
+if ($AvengerLatecomer -and -not $FromAvenger) { throw "-AvengerLatecomer needs -FromAvenger." }
+$numBoxes = $Clients + $(if ($Latecomer -or $AvengerLatecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
 $userGameDir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "My Games\XCOM2 War of the Chosen\XComGame"
 if ($SandboxBase -eq "") { $SandboxBase = "C:\Sandbox\$env:USERNAME" }
@@ -139,6 +152,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "MaxSeconds=$($TimeoutMinutes * 60 - 30)",
         "NumClients=$Clients",
         "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })",
+        "AvengerLatecomer=$(if ($AvengerLatecomer) { 'True' } else { 'False' })",
         "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
         "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $HostQuits -or $TransferCancel -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "HostQuits=$(if ($HostQuits) { 'True' } else { 'False' })",
@@ -148,9 +162,12 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
         "FinalMission=$(if ($FinalMission) { 'True' } else { 'False' })",
         "NoBigSquad=$(if ($NoBigSquad) { 'True' } else { 'False' })",
+        "SevenSlots=$(if ($SevenSlots) { 'True' } else { 'False' })",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
-        "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })"
+        "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",
+        "ClientLogReport=$(if ($ClientLogReport) { 'True' } else { 'False' })",
+        "PincerFlank=$(if ($PincerFlank) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
 
@@ -178,10 +195,18 @@ Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($Ste
 for ($i = 0; $i -lt $clientBoxes.Count; $i++) { Write-TestConfig $clientBoxes[$i].TestIni $clientBoxes[$i].Role $validUntil ($i -eq $Clients - 1) }
 
 $hostProc = $null
+$reportServer = $null
+$reportServerLog = Join-Path $env:TEMP "ur_report_server.log"
+if ($ClientLogReport) {
+    # -ClientLogReport: the test report server, started for the host's report (stopped at the end)
+    $reportServer = Start-Process -FilePath "python" -ArgumentList "-u", "`"$PSScriptRoot\reports\test_server.py`"", "`"$env:TEMP\ur_report`"" `
+        -RedirectStandardOutput $reportServerLog -RedirectStandardError "$reportServerLog.err" -WindowStyle Hidden -PassThru
+}
 try {
     Write-Host "Starting the host..."
     $hostProc = Start-Process -FilePath $exe -ArgumentList $GameArgs -PassThru
-    foreach ($box in ($clientBoxes | Where-Object { $_.Role -eq "client" })) {
+    # -AvengerLatecomer: the latecomer starts with the clients (it joins later by itself)
+    foreach ($box in ($clientBoxes | Where-Object { $_.Role -eq "client" -or $AvengerLatecomer })) {
         Start-Sleep -Seconds 5
         Write-Host "Starting a client in the '$($box.Name)' sandbox..."
         Start-Process -FilePath $SandboxieStart -ArgumentList "/box:$($box.Name) `"$exe`" $GameArgs" | Out-Null
@@ -190,7 +215,7 @@ try {
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $nextShot = (Get-Date).AddSeconds(60)
     $shot = 0
-    $lateBox = $clientBoxes | Where-Object { $_.Role -eq "latecomer" } | Select-Object -First 1
+    $lateBox = $clientBoxes | Where-Object { $_.Role -eq "latecomer" -and -not $AvengerLatecomer } | Select-Object -First 1
     Start-Sleep -Seconds 20
     while ((Get-Date) -lt $deadline) {
         if (-not (Get-Process XCom2 -ErrorAction SilentlyContinue)) { break }
@@ -217,6 +242,12 @@ try {
 }
 finally {
     Remove-TestConfig
+    if ($null -ne $reportServer) {
+        Stop-Process -Id $reportServer.Id -Force -ErrorAction SilentlyContinue
+        Write-Host ""
+        Write-Host "===== TEST REPORT SERVER ====="
+        Get-Content $reportServerLog -ErrorAction SilentlyContinue | Write-Host
+    }
 }
 
 # --- Results ---
