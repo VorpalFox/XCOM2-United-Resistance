@@ -17,12 +17,12 @@ game's history stay here.
 Standard library only; `gh` (GitHub CLI, with `--attach`) for approve. The Discord bot (bot/) runs approve and reject from
 its buttons. Config: ~/.config/ur-reports/config.json (mode 600).
 Reports: ~/ur-reports/{pending,approved,rejected}/<id>/ (report.bin, summary.json, description.txt, log.txt, history.urh,
-picture.png, and from a host's report log_player<N>.txt per connected player).
+picture.png, and log_player<N>.txt per other connected player: log_player1.txt is the host's, on a player's report).
 
 Report format "URR1" (UR_BugReport.uc): "URR1", then four sections, each a 4-byte little-endian length and its bytes:
 the summary (JSON, UTF-8), the mod's log (UTF-8), the game's history ("URH1", may be empty), a picture of the game
 ("URI1", width and height as 4-byte little-endian ints, then RGB bytes, rows from the top; may be empty). Reports of
-mods before 2.2 have no fourth section. Since 3.7, a fifth: on a host's report, the connected players' logs ("URC1", their count,
+mods before 2.2 have no fourth section. Since 3.7, a fifth: the other connected players' logs (since 3.8 on a player's report too, the host's as slot 0) ("URC1", their count,
 then per player its slot as a 4-byte int and its name and log, each a 4-byte length and UTF-8 bytes; may be empty or
 missing).
 """

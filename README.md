@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-3.7-blue" alt="Version 3.7">
+  <img src="https://img.shields.io/badge/version-3.8-blue" alt="Version 3.8">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -45,6 +45,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 <details>
 <summary><b>📜 Changelog</b></summary>
 
+- **3.8**: bug reports. A player's report carries the host's and the other players' logs, as the host's does; a report tells where a connection fails (each join attempt, the connections the host received, mode and Steam state); a player arriving on the squad screen gets its slots emptied of the host's soldiers.
 - **3.7**: fixes. On a client's squad screen, the soldiers' boxes no longer go empty after picking a soldier; at the final mission's departure the client plays the host's movie and keeps its connection; a client's loadout screen is no longer redrawn at every sync; a faction emblem no longer stays on another soldier's slot; with 8 slots, the squad screen is centered on every player's screen; a player who joins while the others are still opening the Avenger no longer makes them lose the host. A player whose game closed on the Avenger no longer holds the squad screen's READY. An enemy becoming Outflanked no longer adds XCOM's whole headquarters to the next move sent to the players. A host's bug report also carries the connected players' last log lines.
 - **3.6**: bigger missions. Squad Size 0 and III in the Guerrilla Tactics School (up to 8 soldiers, each player's slots side by side), in a co-op campaign enemies with 10% more HP and kills worth 90% of their XP; Flanking (more damage on an enemy caught between two players' soldiers); a Resistance militia for a player who lost their whole squad; the campaign's reception shown in percent after JOIN; a watcher that copies the Steam server id by itself; fixes from the playtests (the host's combat interface hidden after a load, a dead connection on the Avenger, a client frozen on the squad screen).
 - **3.5**: co-op extras. Specialists help the hacks next to them (Pair Programming in the GTS) and every hack teaches +1 hacking; a text chat; pings that say what they point at; a mission debrief with each player's highlights and statistics, campaign records, a career sheet for each soldier (the game's numbers, its highlights), and leaderboards of the highlights and careers in the Command room; a co-op poster of each player's best soldiers; the host switches the optional tweaks on or off.
@@ -118,24 +119,22 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - **Campaign rules, not multiplayer rules**: the host runs XCOM 2's own rules, AI and randomness. Nothing is simplified.
 - **The campaign belongs to the host**: the host saves it, flies the Avenger on the geoscape and launches the missions. Anything that spends time stays the host's. What the others may do is set with **PLAYERS' RIGHTS**, in the co-op box once hosting.
 - **No pause** during a co-op session.
+- **If you keep crashing in missions**: disable the **Steam overlay** for XCOM 2 (in Steam, the game's Properties > General). Since a Steam client update of December 2026, the overlay can crash the game in a mission (often the host's, while another player loads the map), whatever the mod's version.
 
 </details>
 
 ## 🧩 Side features
 
-- 🤝 **Assists**: XP is shared among the soldiers who took part in the kill that turn (half a kill, split between the helpers; the killer keeps the kill).
-- 🪖 **Bigger missions**: the Guerrilla Tactics School sells Squad Size 0 (Corporal, 25 supplies) and III (Major, 100), twice the cost on Legend as the game's I and II: up to 8 soldiers, the slots shared between the players. In return, in a co-op campaign (a hosted game, the host alone too): enemies have 10% more HP and a kill gives 90% of its XP. Squad Size 0 and III are sold in solo campaigns too, without that cost.
-- 🗜️ **Flanking**: bought in the Guerrilla Tactics School (Sergeant, 75 supplies), an enemy caught between two players' soldiers (both see it and have it in range, over 120 degrees apart seen from the enemy, cover ignored) is Outflanked: XCOM's attacks deal +20% base damage to it. A short flyover and a debuff on the enemy show it. One of the host's tweaks; not offered in a plain solo game (not hosted).
-- 🛡️ **Resistance militia**: a player whose soldiers are all dead, unconscious or evacuated gets one Resistance militia at the start of the next XCOM turn, once per mission, near the other players' soldiers on the arrival point's side, with a banner, concealed if the squad hasn't been spotted yet. Its model follows the Volunteer Army's (better after Magnetic and Plasma weapons). Not after the player chose to evacuate their whole squad; no XP or loot, it leaves with the Resistance.
-- 💞 **Cross-player bonds**: soldiers of different players bond 20% faster. A soldier given to another player loses their bond progress with that player's soldiers.
+- 🤝 **Assists**: XP is shared among the soldiers taking part in the kill that turn.
+- 🪖 **Bigger missions**: the Guerrilla Tactics School sells Squad Size 0 and III. In a co-op campaign, enemies have more HP and give less XP. A player with no soldier left gets one Resistance militia, once per mission.
+- 🗜️ **Flanking**: bought in the Guerrilla Tactics School, an enemy caught between two players' soldiers is flanked (20% more damage).
+- 💻 **Pair Programming**: a hacker gets part of the hacking skill of any Specialist standing next to them. A hack gives +1 hacking to the hacker and the helpers.
 
-Optional tweaks are switched on or off by the host with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default. A tweak switched off stops giving, but what it already gave stays.
+The host switches Pair Programming, Flanking and cross-player bonds (soldiers of different players bond 20% faster) on or off with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default.
 
 ## 🐞 Found a bug?
 
-Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
-
-> **The game crashes in a mission** (often the host, while another player loads the map): disable the Steam overlay for XCOM 2 (in Steam, the game's **Properties**, **General**). Since a Steam client update of December 2026, the overlay can crash the game there, whatever the mod's version.
+Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. The report carries every connected player's mod log, whoever sends it. If the game crashed during a co-op session, the mod offers a report at the next launch. For a connection problem, the game's own log helps too: `Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log`, attached to an issue once the game is closed. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
 
 If you want to help: how the mod works in **[ARCHITECTURE.md](ARCHITECTURE.md)**, how to build and help in **[CONTRIBUTING.md](CONTRIBUTING.md)**.

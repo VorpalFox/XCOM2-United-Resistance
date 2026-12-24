@@ -5,7 +5,7 @@
 //           iterations: the history and the picture are packed a slice per frame (BYTES_PER_FRAME). The report waits
 //           for its picture first (UR_ScreenCapture, a few frames at most). One actor per report, it goes when done
 //           (or with the map).
-//           #63: a host's report waits for the connected players' logs first (UR_ClientLogs, WAIT_SECONDS at most),
+//           #63: a report waits for the other players' logs first (a player's: gathered by the host) (UR_ClientLogs, WAIT_SECONDS at most),
 //           sent as a 5th section ("URC1", or empty).
 //---------------------------------------------------------------------------------------
 
@@ -23,7 +23,7 @@ var UR_ReportLink Link;
 var string Title, Text, Host, Path;
 var bool bWithHistory, bCrash;
 var int Port;
-var UR_ClientLogs ClientLogs;  // host: the players' logs asked for this report
+var UR_ClientLogs ClientLogs;  // the other players' logs asked for this report
 var bool bWaitingLogs;
 var float LogWait;
 

@@ -18,7 +18,9 @@
 #                    during the mission and must get it, with no soldier.
 #   -AvengerLatecomer with -FromAvenger: one more client, in the next box, started with the others; it joins while they
 #                    open the host's Avenger: its campaign waits for their Avengers to open (no connection lost), then it leaves.
-#                    The scenario ends there (a player gone from the Avenger would hold the squad screen's READY).
+#                    It leaves once it has the Avenger, and the host removes it (#138).
+#   -SquadLatecomer  with -AvengerLatecomer: the latecomer joins later, once the host is on its squad screen (filled with
+#                    the host's soldiers): its slots must no longer hold them.
 #   -HostInMission   the host loads the save first, then hosts from the mission (URHost) instead of the HOST button, a help
 #                    window open: the players get the mission without waiting for its click, and see it once loaded.
 #   -MissionEnd      instead of the scenario: the host leaves the mission from the pause menu, the clients go back to the
@@ -64,6 +66,7 @@
 #                    a visible enemy; it must be Outflanked on both machines and the client keep running.
 #   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
 #                    server (started and stopped here, its output printed at the end): it must carry each client's log.
+#                    Then a client sends one: it must carry the host's and the other clients' logs, gathered by the host.
 #   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
 #   -BoxNames, -GamePath, -SandboxBase, -SandboxieStart, -GameArgs   paths and launch options of this PC.
 #
@@ -76,6 +79,7 @@ param(
     [int]$Clients = 1,
     [switch]$Latecomer,
     [switch]$AvengerLatecomer,
+    [switch]$SquadLatecomer,
     [switch]$HostInMission,
     [switch]$MissionEnd,
     [switch]$LoadInMission,
@@ -107,6 +111,7 @@ $ErrorActionPreference = "Stop"
 if ($ReportSpike -or $SteamProbe) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
 if ($AvengerLatecomer -and -not $FromAvenger) { throw "-AvengerLatecomer needs -FromAvenger." }
+if ($SquadLatecomer -and -not $AvengerLatecomer) { throw "-SquadLatecomer needs -AvengerLatecomer." }
 $numBoxes = $Clients + $(if ($Latecomer -or $AvengerLatecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
 $userGameDir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "My Games\XCOM2 War of the Chosen\XComGame"
@@ -153,6 +158,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "NumClients=$Clients",
         "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })",
         "AvengerLatecomer=$(if ($AvengerLatecomer) { 'True' } else { 'False' })",
+        "SquadLatecomer=$(if ($SquadLatecomer) { 'True' } else { 'False' })",
         "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
         "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $HostQuits -or $TransferCancel -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "HostQuits=$(if ($HostQuits) { 'True' } else { 'False' })",

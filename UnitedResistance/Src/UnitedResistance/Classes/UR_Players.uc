@@ -372,6 +372,8 @@ static function UpdatePresence()
 	local bool bChanged;
 
 	Spike = GetSpike();
+	if (Spike != none && Spike.bHostingServer)
+		Spike.GetConnectionDiag().HostTick(); // #108: "no connection received for N min"
 	if (Spike == none || class'UR_NetSpike'.static.GetRole() != "host")
 		return;
 	class'UR_Latency'.static.HostTick(); // the players' latency, measured again now and then
@@ -661,7 +663,8 @@ static function bool IsClientCommand(string Command)
 		|| Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER || Command == class'UR_Intents'.const.CMD_INTENT
 		|| Command == class'UR_CovertActions'.const.CMD_COVERT_VIEW || Command == class'UR_Pings'.const.CMD_PING_REQUEST
 		|| Command == class'UR_Chat'.const.CMD_CHAT_SEND || Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_HERE || Command == class'UR_CoopPoster'.const.CMD_POSTER_DONE
-		|| Command == class'UR_NetSpike'.const.CMD_AVENGER_OPEN || Command == class'UR_ClientLogs'.const.CMD_LOG_PART;
+		|| Command == class'UR_NetSpike'.const.CMD_AVENGER_OPEN || Command == class'UR_ClientLogs'.const.CMD_LOG_PART
+		|| Command == class'UR_ClientLogs'.const.CMD_LOG_ASK;
 }
 
 /// Commands sent by the host (prefixed with the slot they are for).
@@ -678,7 +681,7 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_Pings'.const.CMD_PING_SHOW || Command == class'UR_Chat'.const.CMD_CHAT_SHOW
 		|| Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER || Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END
 		|| Command == class'UR_CampaignRecords'.const.CMD_DEBRIEF_RECORD || Command == class'UR_CoopPoster'.const.CMD_POSTER
-		|| Command == class'UR_ClientLogs'.const.CMD_LOG_REQUEST;
+		|| Command == class'UR_ClientLogs'.const.CMD_LOG_REQUEST || Command == class'UR_ClientLogs'.const.CMD_LOG_RELAY;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then orange yellow, green, violet.

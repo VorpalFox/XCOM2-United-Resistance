@@ -37,6 +37,7 @@ var array<string> ArmoryScreenNames;
 var array<int> ArmoryUnitIDs;
 var float LastPollTime; // Poll: every screen has its timer, the work done once per POLL_INTERVAL (#74)
 var name FilledSquadScreen; // host: the squad screen whose slots were given to their players (FillSlotsWithOwners)
+var string FilledSquadPlayers; // host: the players the slots were shared out between then (UR_Ownership.GetAssignableSlots)
 var string PendingIntentCategory; // client: a project confirmed while another runs, waiting for the switch window (OnSwitchConfirmed)
 var int PendingIntentID;
 var int PendingStaffSlotID; // client: the slot whose drop-down list is ours (HookStaffLists)
@@ -317,9 +318,10 @@ function LockOthersInAfterAction(UIAfterAction AfterAction)
 	}
 }
 
-/// Host's squad screen, once per screen: the game filled the squad with the best soldiers, whoever's they are (C7). A
-/// slot holding another player's soldier gets its player's best soldier able to go, or stays empty. The soldiers the
-/// mission requires (special soldiers) stay.
+/// Host's squad screen, once per screen and again when the players there change (a player arriving on the screen: its
+/// slots held our soldiers, ours and its at once): the game filled the squad with the best soldiers, whoever's they are
+/// (C7). A slot holding another player's soldier gets its player's best soldier able to go, or stays empty. The soldiers
+/// the mission requires (special soldiers) stay.
 function FillSlotsWithOwners(UISquadSelect Squad)
 {
 	local XComGameState_MissionSite MissionState;
@@ -327,10 +329,19 @@ function FillSlotsWithOwners(UISquadSelect Squad)
 	local StateObjectReference EmptyRef;
 	local int Slot, SlotOwner, MinRank, MaxRank, NumChanged;
 	local bool bRankLimits;
+	local array<int> Players;
+	local string PlayersKey;
 
-	if (FilledSquadScreen == Squad.Name || Squad.bLaunched || Squad.m_kSlotList == none || Squad.m_kSlotList.ItemCount == 0 || Squad.XComHQ == none)
+	class'UR_Ownership'.static.GetAssignableSlots(Players);
+	for (Slot = 0; Slot < Players.Length; ++Slot)
+		PlayersKey $= (Slot == 0 ? "" : ",") $ Players[Slot];
+	if ((FilledSquadScreen == Squad.Name && FilledSquadPlayers == PlayersKey) || Squad.bLaunched || Squad.m_kSlotList == none
+		|| Squad.m_kSlotList.ItemCount == 0 || Squad.XComHQ == none)
 		return;
+	if (FilledSquadScreen == Squad.Name)
+		class'UR_Log'.static.Add("SquadSelect: the players changed (" $ FilledSquadPlayers $ " -> " $ PlayersKey $ "), slots given again");
 	FilledSquadScreen = Squad.Name;
+	FilledSquadPlayers = PlayersKey;
 	MissionState = Squad.GetMissionState();
 	bRankLimits = MissionState != none && MissionState.HasRankLimits(MinRank, MaxRank);
 	for (Slot = 0; Slot < Squad.SoldierSlotCount && Slot < Squad.XComHQ.Squad.Length; ++Slot)

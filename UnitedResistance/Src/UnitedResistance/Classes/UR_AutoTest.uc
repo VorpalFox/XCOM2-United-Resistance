@@ -70,17 +70,25 @@ var config int NumLatecomers;  // host: number of clients the script starts afte
 var config bool AvengerLatecomer; // with FromAvenger: one more client joins while the others open the host's Avenger (it waits for them);
                                   // it leaves once it has the Avenger, and the host removes it (#138)
 var float AvLateTime;             // AvengerLatecomer: host, the latecomer's campaign sent; client, our Avenger open
+var config bool SquadLatecomer;   // -SquadLatecomer, with AvengerLatecomer: the latecomer joins later (LATE_SQUAD_JOIN), once the host is on its squad screen
+var int LateSquadStep;            // SquadLatecomer, host: on the squad screen before the latecomer comes (1), its slots checked (2)
+var float LateSquadTime;
 var bool bAvengerAlivePassed; // client: alive on the host's Avenger after the mission (MEStep 7)
 const AVENGER_LATE_END = 60.0;
 const AVENGER_LATE_CHECK = 330.0; // AvengerLatecomer, host: seconds at most after the latecomer's campaign for its removal (#138)
 const AVENGER_STAY_END = 180.0; // client, after the mission: seconds at most on the host's Avenger while the host checks
-const AVENGER_LATE_JOIN = 45.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins
+const AVENGER_LATE_JOIN = 60.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins: while the
+                                  // others open the host's Avenger (its first share at 100-112 s, their Avenger open 30 s later; 45 s was
+                                  // sometimes before the share, 75 s after the opening)
+const LATE_SQUAD_JOIN = 200.0;    // SquadLatecomer: the same, the host's Avenger open and its squad screen shown by then
 var config bool PincerFlank;    // -PincerFlank (#139): Flanking on, the host puts a soldier of each player on both sides of an enemy: Outflanked on every machine
 var int PincerStep, PincerTries, PincerTargetID, PincerFirstFrame;
 var float PincerTime;
-var config bool ClientLogReport; // -ClientLogReport: the host sends a bug report to the test server (127.0.0.1:8099) once the clients are synchronized, with their logs (#63)
+var config bool ClientLogReport; // -ClientLogReport: the host sends a bug report to the test server (127.0.0.1:8099) once the clients are synchronized, with their logs (#63);
+                                 // then a client sends one, with the host's and the other clients' logs gathered by the host (3.8)
 var UR_ClientLogs TestClientLogs;
 var int ClientLogReportStep;
+const CLIENT_REPORT_DELAY = 25.0; // -ClientLogReport, client: seconds after its synchronization it sends its report (the host's sent by then)
 var float ClientLogReportTime;
 var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real report goes to the real report server
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
@@ -1789,6 +1797,8 @@ function LatecomerTick()
 /// later the checks, then the end. True from that share on.
 function bool HostAvengerLatecomerTick()
 {
+	if (SquadLatecomer && HostLateSquadTick())
+		return true;
 	if (GetSpike().NumStrategyShares < 2)
 		return false;
 	if (AvLateTime == 0)
@@ -1797,12 +1807,95 @@ function bool HostAvengerLatecomerTick()
 	// its Avenger open; the clients stay until we are done)
 	if (Elapsed - AvLateTime < 2 * AVENGER_LATE_END + 30 || (GetSpike().NumAvengerGone == 0 && Elapsed - AvLateTime < AVENGER_LATE_CHECK))
 		return true;
-	Check(GetSpike().NumAvengerOpenWaits > 0, "host: the latecomer's campaign waited for the others' Avenger to open (" $ GetSpike().NumAvengerOpenWaits $ " wait(s))");
+	if (!SquadLatecomer)
+		Check(GetSpike().NumAvengerOpenWaits > 0, "host: the latecomer's campaign waited for the others' Avenger to open (" $ GetSpike().NumAvengerOpenWaits $ " wait(s))");
+	if (LateSquadStep == 2)
+		CheckSquadSlotsOwned("the latecomer removed");
 	Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == NumClients && GetSpike().NumAvengerGone == 1,
 		"host: the latecomer, gone from the Avenger, removed from the players (#138), the others still there (" $ class'UR_Players'.static.DescribeStates()
 		$ ", " $ GetSpike().NumAvengerGone $ " removed)");
 	Finish();
 	return true;
+}
+
+/// -SquadLatecomer, host: our squad screen opened before the latecomer comes, the game filling every slot with our
+/// soldiers; once it is a player, its slots must no longer hold them (they were ours and its at once). True while that
+/// runs (the rest of our Avenger test waits).
+function bool HostLateSquadTick()
+{
+	local XComGameState_MissionSite Mission, Chosen;
+	local array<int> Players;
+
+	switch (LateSquadStep)
+	{
+	case 0:
+		if (WaitTime < 15 || `HQPRES == none || `HQPRES.m_kAvengerHUD == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients)
+			return false;
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
+		{
+			if (Mission.Available && Mission.CanLaunchMission() && Mission.GetMissionSource().DataName != 'MissionSource_Final')
+				Chosen = Mission;
+		}
+		if (Chosen == none && NumSpawnedMissions < 5)
+		{
+			// (as the launch step: a guerrilla op added like the SpawnMission cheat, looked for again 5 s later)
+			++NumSpawnedMissions;
+			Info("squad latecomer: no mission on the geoscape, adding a guerrilla op (SpawnMission cheat)");
+			SpawnGuerrillaOp();
+			WaitTime = 10;
+			return true;
+		}
+		if (Chosen == none)
+		{
+			Info("squad latecomer: no mission to open the squad screen with, skipped");
+			LateSquadStep = 3;
+			return false;
+		}
+		// (8 slots: 3 players get 3 3 2, 4 players 2 2 2 2: the latecomer takes one of ours)
+		BuySquadSizeUnlocks();
+		Info("squad latecomer: the host opens the squad screen before the latecomer joins (" $ Chosen.GetMissionSource().DataName $ ")");
+		Chosen.SelectSquad();
+		LateSquadStep = 1;
+		LateSquadTime = Elapsed;
+		return true;
+	case 1:
+		class'UR_Ownership'.static.GetAssignableSlots(Players);
+		if (Players.Length < NumClients + 2)
+		{
+			LateSquadTime = Elapsed;
+			return true;
+		}
+		if (Elapsed - LateSquadTime < 3)
+			return true;
+		CheckSquadSlotsOwned("the latecomer arrived on our squad screen");
+		LateSquadStep = 2;
+		return false;
+	}
+	return false;
+}
+
+/// Host's squad screen: every soldier in a slot belongs to that slot's player (UR_Ownership.SquadSlotOwner).
+function CheckSquadSlotsOwned(string When)
+{
+	local UISquadSelect Squad;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Unit Unit;
+	local int Slot, Owner, NumWrong;
+	local string Text;
+
+	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	if (!Check(Squad != none, "squad latecomer: the squad screen still open (" $ When $ ")"))
+		return;
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	for (Slot = 0; Slot < Squad.SoldierSlotCount && Slot < XComHQ.Squad.Length; ++Slot)
+	{
+		Owner = class'UR_Ownership'.static.SquadSlotOwner(Slot, Squad.SoldierSlotCount);
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Squad[Slot].ObjectID));
+		Text $= " " $ Slot $ ":" $ Owner $ "=" $ (Unit != none ? string(class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID)) : "-");
+		if (Unit != none && Unit.IsSoldier() && class'UR_Ownership'.static.OwnerSlotOf(Unit.ObjectID) != Owner)
+			++NumWrong;
+	}
+	Check(NumWrong == 0, "squad latecomer: every slot holds its player's soldier or none, " $ When $ " (slot:player=soldier's player," $ Text $ ")");
 }
 
 /// -AvengerLatecomer: joins while the other players open the host's Avenger (AVENGER_LATE_JOIN), gets it once theirs is open
@@ -1813,7 +1906,7 @@ function AvengerLatecomerTick(UR_NetSpike Spike)
 
 	if (!bJoined)
 	{
-		if (Elapsed >= AVENGER_LATE_JOIN && `ONLINEEVENTMGR.bHasProfileSettings && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none)
+		if (Elapsed >= (SquadLatecomer ? LATE_SQUAD_JOIN : AVENGER_LATE_JOIN) && `ONLINEEVENTMGR.bHasProfileSettings && class'UR_ShellListener'.static.FindBoxButton('UR_JoinButton') != none)
 		{
 			bJoined = true;
 			WaitTime = 0;
@@ -1989,6 +2082,7 @@ function ClientTick()
 		WaitTime = 0; // not synchronized yet
 		return;
 	}
+	ClientLogReportTick();
 	if (PincerFlank)
 	{
 		ClientPincerFlankTick();
@@ -9605,27 +9699,53 @@ function ClientPincerFlankTick()
 }
 
 /// -ClientLogReport (#63), host: once every client is synchronized in the mission, a bug report sent as from the form
-/// (to the test server): it must carry each client's log, whole.
+/// (to the test server): it must carry each client's log, whole. A client, CLIENT_REPORT_DELAY later (the host's done):
+/// its report must carry the host's and the other clients' logs, gathered by the host.
 function ClientLogReportTick()
 {
 	local UR_NetSpike Spike;
 	local UR_BugReport Flow;
 	local UIDialogueBox Dialog;
+	local int NumOthers, Slot;
+	local bool bHost;
 
 	if (!ClientLogReport || ClientLogReportStep >= 2)
 		return;
 	Spike = GetSpike();
+	bHost = class'UR_NetSpike'.static.GetRole() == "host";
 	if (ClientLogReportStep == 0)
 	{
-		if (`TACTICALRULES == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients)
+		if (`TACTICALRULES == none || (bHost && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients))
 			return;
+		if (!bHost)
+		{
+			// (a player: from our first synchronized frame on)
+			if (ClientLogReportTime == 0)
+				ClientLogReportTime = Elapsed;
+			if (Elapsed - ClientLogReportTime < CLIENT_REPORT_DELAY)
+				return;
+		}
 		Spike.LastReportResult = "";
 		Flow = new class'UR_BugReport';
-		Flow.Send("autotest", "client logs (#63)", false, false, "127.0.0.1", 8099);
+		Flow.Send("autotest", (bHost ? "host" : "client") $ " logs (#63)", false, false, "127.0.0.1", 8099);
 		TestClientLogs = Spike.ReportClientLogs;
 		ClientLogReportTime = Elapsed;
 		ClientLogReportStep = 1;
-		Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumClients, "report: the host asks its " $ NumClients $ " client(s) for their logs");
+		// #108: the connection diagnostics of the report
+		Check(bHost ? Spike.GetConnectionDiag().NumAccepted >= NumClients : InStr(Spike.GetConnectionDiag().LastAttempt, " welcomed ") >= 0,
+			"report: connection diagnostics (" $ Spike.GetConnectionDiag().ReportText() $ ")");
+		if (bHost)
+		{
+			Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumClients, "report: the host asks its " $ NumClients $ " client(s) for their logs");
+			return;
+		}
+		for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+		{
+			if (Slot != Spike.LocalSlot && class'UR_ClientLogs'.static.IsAskable(Spike, Slot))
+				++NumOthers;
+		}
+		Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumOthers && TestClientLogs.Logs.Find('Slot', 0) != INDEX_NONE,
+			"report: a player's report asks the host for the " $ NumOthers $ " other player(s)' logs, the host's included (" $ (TestClientLogs != none ? TestClientLogs.Logs.Length : -1) $ ")");
 		return;
 	}
 	if (Spike.LastReportResult == "" && Elapsed - ClientLogReportTime < 60)
@@ -9635,7 +9755,7 @@ function ClientLogReportTick()
 	if (Dialog != none && Dialog.ShowingDialog())
 		Dialog.OnAccept(); // (the report's "sent" window)
 	Check(Left(Spike.LastReportResult, 7) == "sent OK" && TestClientLogs != none && TestClientLogs.IsComplete() && InStr(TestClientLogs.Describe(), "no answer") < 0,
-		"report: sent with every client's whole log (" $ (TestClientLogs != none ? TestClientLogs.Describe() : "none") $ "; " $ Spike.LastReportResult
+		"report: sent with every " $ (bHost ? "client" : "other player") $ "'s whole log (" $ (TestClientLogs != none ? TestClientLogs.Describe() : "none") $ "; " $ Spike.LastReportResult
 		$ ", " $ int(Elapsed - ClientLogReportTime) $ " s)");
 }
 
