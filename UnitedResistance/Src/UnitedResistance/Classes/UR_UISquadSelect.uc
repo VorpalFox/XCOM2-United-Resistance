@@ -50,6 +50,15 @@ function CheckForWalkupAlerts()
 		super.CheckForWalkupAlerts();
 }
 
+/// Client: the game makes its pending copy from the screen's own XComHQ, soon none here (#102): it asked for an object 0
+/// each time a soldier list opened over the screen. The history's HQ, as UpdateData.
+simulated function CreatePendingStates()
+{
+	if (class'UR_HQGame'.static.IsStrategyClient())
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	super.CreatePendingStates();
+}
+
 /// Client: the host's squad (UR_PostMission: its screen's pending squad, not in the history before the launch), written
 /// in our copy of the Avenger HQ: what UpdateData shows. Our copy only: we never submit it, the host's next history
 /// replaces it.
