@@ -3,6 +3,7 @@
 //  PURPOSE: Compatibility with other mods, none of them known by name (#28):
 //           - a journal of what another mod may have lost in a co-op game (changes blocked, tactical changes dropped,
 //             changes made to a client's history behind the ruleset, mod screens opened), each thing once with its count.
+//             Of what is blocked, only what a mod had a part in (NoteBlocked); the game's own changes are just counted.
 //             It goes with the bug reports: the game's log lines alone are too many, the last ones only are sent;
 //           - the game classes both this mod and another one replace (ModClassOverrides: the engine keeps one);
 //           - what is a mod's screen or control: its class comes from a script package that is not the game's nor ours.
@@ -16,6 +17,7 @@ class UR_ModCompat extends Object;
 const MAX_NOTES = 60;   // different things noted (a report stays readable, its summary goes in one piece)
 const MAX_DEPTH = 40;   // as UR_StrategyClientListener
 const OUR_PACKAGE = "UnitedResistance";
+const GAME_PACKAGES = "|Core|Engine|GameFramework|GFxUI|GFxUIEditor|IpDrv|OnlineSubsystemSteamworks|AkAudio|UnrealEd|XComEditor|XComGame|TLE|XCom_DLC_Day0|X2WOTCCommunityHighlander|";
 
 var localized string m_strModScreen; // under "reserved to the host": this screen is another mod's
 
@@ -45,24 +47,80 @@ static function Note(string What)
 	class'UR_Log'.static.Add("ModCompat: " $ What);
 }
 
-/// A game state lost on this client: what the change calls itself, and what it holds.
-static function NoteState(string Kind, XComGameState NewState)
+/// A change or an order lost on this client. Noted if a mod had a part in it: it holds something of a mod's
+/// (bModContent), a mod's class called for it, or a mod's screen is on top. The game's own (its screens submit many) are
+/// counted only: their log line has the detail.
+static function NoteBlocked(string What, bool bModContent)
+{
+	local UR_NetSpike Spike;
+	local string Caller;
+
+	Caller = CallingModClass();
+	if (Caller != "" || bModContent || IsModScreenOnTop())
+	{
+		Note(What $ (Caller != "" ? " from " $ Caller : ""));
+		return;
+	}
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike != none)
+		++Spike.CompatGameBlocked;
+}
+
+static function NoteBlockedState(string Kind, XComGameState NewState)
+{
+	local string Text;
+	local int NumModClasses;
+
+	if (NewState == none)
+		return;
+	Text = DescribeState(NewState, NumModClasses);
+	NoteBlocked(Kind $ ": " $ Text, NumModClasses > 0);
+}
+
+/// The first class of another mod in the script's call stack ("Package.Class"), "" if none. The stack starts again at
+/// each call from the engine (a timer, an event's listener).
+static function string CallingModClass()
+{
+	local array<string> Lines;
+	local string Line;
+	local int Idx;
+
+	Lines = SplitString(GetScriptTrace(), Chr(10), true);
+	foreach Lines(Line)
+	{
+		// "	Function Package.Class:FunctionName"
+		Idx = InStr(Line, "Function ");
+		if (Idx == INDEX_NONE)
+			continue;
+		Line = Mid(Line, Idx + Len("Function "));
+		Idx = InStr(Line, ":");
+		if (Idx != INDEX_NONE)
+			Line = Left(Line, Idx);
+		if (IsModPath(Line))
+			return Line;
+	}
+	return "";
+}
+
+/// A game state: what the change calls itself, and what it holds (NumModClasses: how many of its classes are a mod's).
+static function string DescribeState(XComGameState NewState, optional out int NumModClasses)
 {
 	local XComGameState_BaseObject StateObject;
 	local array<string> Names;
 	local string Text, ClassText;
 
-	if (NewState == none)
-		return;
+	NumModClasses = (NewState.GetContext() != none && IsModClass(NewState.GetContext().Class)) ? 1 : 0;
 	foreach NewState.IterateByClassType(class'XComGameState_BaseObject', StateObject)
 	{
 		ClassText = DescribeClass(StateObject.Class);
 		if (Names.Find(ClassText) != INDEX_NONE)
 			continue;
 		Names.AddItem(ClassText);
+		if (IsModClass(StateObject.Class))
+			++NumModClasses;
 		Text $= (Text == "" ? "" : ", ") $ ClassText;
 	}
-	Note(Kind $ ": " $ (NewState.GetContext() != none ? NewState.GetContext().SummaryString() : "no context") $ " (" $ Text $ ")");
+	return (NewState.GetContext() != none ? NewState.GetContext().SummaryString() : "no context") $ " (" $ Text $ ")";
 }
 
 /// Client on the Avenger: only the host's histories add game states. More than it sent: something added its own without
@@ -70,6 +128,7 @@ static function NoteState(string Kind, XComGameState NewState)
 static function CheckLocalHistory()
 {
 	local UR_NetSpike Spike;
+	local XComGameState LastState;
 	local int NumStates;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
@@ -77,7 +136,9 @@ static function CheckLocalHistory()
 	if (Spike == none || Spike.ReceivedBaseStates <= 0 || NumStates <= Spike.ReceivedBaseStates || NumStates == Spike.CompatLocalStates)
 		return;
 	Spike.CompatLocalStates = NumStates;
-	NoteState("added to our history, not by the host", `XCOMHISTORY.GetGameStateFromHistory(`XCOMHISTORY.GetCurrentHistoryIndex()));
+	LastState = `XCOMHISTORY.GetGameStateFromHistory(`XCOMHISTORY.GetCurrentHistoryIndex());
+	if (LastState != none)
+		Note("added to our history, not by the host: " $ DescribeState(LastState));
 }
 
 /// The bug reports' "compat" line.
@@ -92,6 +153,8 @@ static function string ReportText()
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	for (Idx = 0; Idx < Spike.CompatNotes.Length; ++Idx)
 		Text $= Chr(10) $ Spike.CompatCounts[Idx] $ "x " $ Spike.CompatNotes[Idx];
+	if (Spike.CompatGameBlocked > 0)
+		Text $= Chr(10) $ Spike.CompatGameBlocked $ " changes of the game itself blocked";
 	return Text;
 }
 
@@ -149,16 +212,19 @@ static function LogSharedOverrides()
 /// A class from another mod: not the game's (the Highlander keeps its package's name), a DLC's or ours.
 static function bool IsModClass(class SomeClass)
 {
+	return SomeClass != none && IsModPath(PathName(SomeClass));
+}
+
+/// The same for a class's path, "Package.Class".
+static function bool IsModPath(string ClassPath)
+{
 	local string PackageName;
 
-	if (SomeClass == none)
-		return false;
-	if (SomeClass.Name == 'UR_TestModScreen')
+	if (ClassPath ~= (OUR_PACKAGE $ ".UR_TestModScreen"))
 		return true; // (automated test) ours, playing another mod's
-	PackageName = PathName(SomeClass);
-	PackageName = Left(PackageName, InStr(PackageName, "."));
-	return !(PackageName ~= "XComGame" || PackageName ~= OUR_PACKAGE || PackageName ~= "X2WOTCCommunityHighlander" || Left(PackageName, 4) ~= "DLC_"
-		|| PackageName ~= "TLE" || PackageName ~= "XCom_DLC_Day0");
+	PackageName = Left(ClassPath, InStr(ClassPath, "."));
+	return PackageName != "" && !(PackageName ~= OUR_PACKAGE) && !(Left(PackageName, 4) ~= "DLC_")
+		&& InStr(GAME_PACKAGES, "|" $ PackageName $ "|", false, true) == INDEX_NONE;
 }
 
 /// Its name, with its package for a mod's.

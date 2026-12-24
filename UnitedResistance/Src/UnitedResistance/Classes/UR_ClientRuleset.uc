@@ -355,7 +355,7 @@ simulated event bool SubmitGameState(XComGameState NewState)
 		return super.SubmitGameState(NewState);
 
 	class'UR_Log'.static.Add("ClientRuleset: dropped a direct game state from the UI: " $ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"));
-	class'UR_ModCompat'.static.NoteState("tactical change dropped", NewState);
+	class'UR_ModCompat'.static.NoteBlockedState("tactical change dropped", NewState);
 	if (NewState != none)
 		CachedHistory.CleanupPendingGameState(NewState);
 	return false;

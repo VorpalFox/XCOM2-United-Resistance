@@ -3926,6 +3926,10 @@ function CheckModScreen(UR_TestModScreen Screen)
 	Check(CloseButton != none && !CloseButton.IsDisabled && !CloseButton.bHitTestDisabled, "client avenger: another mod's screen can still be closed");
 	Check(InStr(class'UR_ModCompat'.static.ReportText(), "mod screen opened: ") != INDEX_NONE, "client avenger: another mod's screen is in the compatibility journal");
 	Screen.CloseScreen();
+	// its screen closed: only the call stack tells whose change it is
+	class'UR_TestModScreen'.static.SubmitChange();
+	Check(InStr(class'UR_ModCompat'.static.ReportText(), "change blocked: CC AUTOTEST: a mod's change (XComGameState_HeadquartersXCom) from UnitedResistance.UR_TestModScreen") != INDEX_NONE,
+		"client avenger: another mod's blocked change is listed in the compatibility journal, with its class");
 }
 
 /// #28: a squad screen's slots found among its panels (a mod's screen without the game's list): the same ones.
@@ -5904,8 +5908,8 @@ function AvengerClientTick(XComPlayerController PC)
 		SubmitHQOnly();
 		Check(GetSpike().NumStrategyBlocked == NumBlocked + 1, "client avenger: a change of the Avenger HQ alone is blocked by our game");
 		Found = class'UR_ModCompat'.static.ReportText();
-		Check(InStr(Found, "change blocked: ") != INDEX_NONE && InStr(Found, "AUTOTEST: HQ alone (XComGameState_HeadquartersXCom)") != INDEX_NONE,
-			"client avenger: the blocked change is in the bug reports' compatibility journal");
+		Check(InStr(Found, " changes of the game itself blocked") != INDEX_NONE && InStr(Found, "AUTOTEST: HQ alone") == INDEX_NONE,
+			"client avenger: the game's own blocked change is counted in the compatibility journal, not listed");
 		// #28: another mod's screen (UR_TestModScreen): view only here
 		PC.Pres.ScreenStack.Push(PC.Spawn(class'UR_TestModScreen', PC), PC.Pres.Get2DMovie());
 		AvClientStep = 87;

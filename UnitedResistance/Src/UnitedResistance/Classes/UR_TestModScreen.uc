@@ -17,6 +17,16 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	Spawn(class'UIButton', self).InitButton('TestClose', class'UIUtilities_Text'.default.m_strGenericCancel).SetPosition(300, 500);
 }
 
+/// A harmless change of its own, blocked on a client.
+static function SubmitChange()
+{
+	local XComGameState NewGameState;
+
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: a mod's change");
+	NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+}
+
 function OnPanelMouseEvent(UIPanel Panel, int Cmd)
 {
 }

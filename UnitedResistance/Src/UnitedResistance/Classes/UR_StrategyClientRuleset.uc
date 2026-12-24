@@ -35,7 +35,7 @@ simulated function bool SubmitGameStates(array<XComGameState> NewStates)
 			++Spike.NumStrategyBlocked;
 		class'UR_Log'.static.Add("StrategyClient: change blocked (the campaign is the host's): "
 			$ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"));
-		class'UR_ModCompat'.static.NoteState("change blocked", NewState);
+		class'UR_ModCompat'.static.NoteBlockedState("change blocked", NewState);
 		WarnOnModScreen();
 		if (NewState != none)
 			CachedHistory.CleanupPendingGameState(NewState);
@@ -75,7 +75,7 @@ simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool b
 		++Spike.NumStrategyBlocked;
 	class'UR_Log'.static.Add("StrategyClient: context blocked (the campaign is the host's): " $ (Context != none ? Context.SummaryString() : "none"));
 	if (Context != none)
-		class'UR_ModCompat'.static.Note("order blocked: " $ Context.SummaryString());
+		class'UR_ModCompat'.static.NoteBlocked("order blocked: " $ Context.SummaryString(), class'UR_ModCompat'.static.IsModClass(Context.Class));
 	WarnOnModScreen();
 	return false;
 }

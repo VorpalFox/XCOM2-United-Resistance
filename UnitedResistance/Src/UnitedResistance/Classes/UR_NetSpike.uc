@@ -117,6 +117,7 @@ var string StrategyForwardedWhat;       // client: the soldier of the last chang
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
 var array<string> CompatNotes;        // what another mod may have lost in a co-op game (UR_ModCompat), for the bug reports
 var array<int> CompatCounts;          // how many times, same places
+var int CompatGameBlocked;            // client: the game's own changes blocked, no mod had a part in them (UR_ModCompat.NoteBlocked)
 var int CompatLocalStates;            // client: history size at the last check that found frames not from the host
 var array<string> RecentLog;          // the mod's last log lines (UR_Log), for the bug reports
 var UR_BugReport ReportFlow;          // the bug report being made (its dialogs only hold delegates to it)
