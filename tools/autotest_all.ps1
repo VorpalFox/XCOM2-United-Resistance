@@ -54,6 +54,7 @@ $scenarios = @(
     @{ Name = "FromAvenger";   Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-TimeoutMinutes", "20");          Games = 2; Areas = @("Strategy"); Extra = $true },
     @{ Name = "AvengerThreePlayers"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-TimeoutMinutes", "20"); Games = 3; Areas = @("Strategy") },
     @{ Name = "AvengerLatecomer"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-AvengerLatecomer", "-TimeoutMinutes", "12"); Games = 4; Areas = @("Strategy") },
+    @{ Name = "SquadLatecomer"; Args = @("-SaveFile", $saveNames.Avenger, "-FromAvenger", "-Clients", "2", "-AvengerLatecomer", "-SquadLatecomer", "-TimeoutMinutes", "14"); Games = 4; Areas = @("Strategy") },
     @{ Name = "ContentDiff";   Args = @("-SaveFile", $saveNames.Skirmish, "-ContentDiff", "-HostQuits"); Games = 2; Areas = @("Tactical") },
     @{ Name = "MindControl";   Args = @("-SaveFile", $saveNames.Skirmish, "-MindControl");         Games = 2; Areas = @("Tactical") }
 )
