@@ -135,7 +135,7 @@ Optional tweaks are switched on or off by the host with **TWEAKS**, next to PLAY
 
 Click **REPORT A BUG** (main menu box, or the **Co-op** screen of the pause menu), write a line if you like, confirm. If the game crashed during a co-op session, the mod offers a report at the next launch. You can also open an [issue](https://github.com/VorpalFox/XCOM2-United-Resistance/issues).
 
-> **The game crashes in a mission** (often the host, while another player loads the map): disable the Steam overlay for XCOM 2 (in Steam, the game's **Properties**, **General**). Since a Steam client update of December 2026, the overlay can crash the game there, with or without the mod.
+> **The game crashes in a mission** (often the host, while another player loads the map): disable the Steam overlay for XCOM 2 (in Steam, the game's **Properties**, **General**). Since a Steam client update of December 2026, the overlay can crash the game there, whatever the mod's version.
 
 
 If you want to help: how the mod works in **[ARCHITECTURE.md](ARCHITECTURE.md)**, how to build and help in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
