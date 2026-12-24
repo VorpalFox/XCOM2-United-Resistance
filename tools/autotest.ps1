@@ -66,6 +66,7 @@
 #                    a visible enemy; it must be Outflanked on both machines and the client keep running.
 #   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
 #                    server (started and stopped here, its output printed at the end): it must carry each client's log.
+#                    Then a client sends one: it must carry the host's and the other clients' logs, gathered by the host.
 #   -ScreenshotDir   a full-screen screenshot every -ScreenshotSeconds (20 s). The whole desktop is captured.
 #   -BoxNames, -GamePath, -SandboxBase, -SandboxieStart, -GameArgs   paths and launch options of this PC.
 #

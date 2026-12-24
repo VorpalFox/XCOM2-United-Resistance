@@ -63,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-SaveF
 | `-ContentDiff` | The client pretends to have other DLCs and mods: the "different content" window. |
 | `-SquadLatecomer` | With `-AvengerLatecomer`: the latecomer joins later, once the host is on its 8-slot squad screen filled with its soldiers. The latecomer's slots must no longer hold them. |
 | `-PincerFlank` | With `-HostInMission`: Flanking bought, then the host puts a soldier of each player on both sides of a visible enemy. The enemy must be Outflanked on both machines, its flyover must add no game state to the history, and the client must keep running. |
-| `-ClientLogReport` | Once the clients are synchronized in the mission, the host sends a bug report to the test server, which the script starts and stops. The report must carry each client's whole log. |
+| `-ClientLogReport` | Once the clients are synchronized in the mission, the host sends a bug report to the test server, which the script starts and stops. The report must carry each client's whole log. Then a client sends one, which must carry the host's and the other clients' logs, gathered by the host. |
 | `-ReportSpike` | Bug reports, the host's game alone. It needs the test server `tools/reports/test_server.py` started first; with `-ReportToWorker`, the real report server instead. Checks: the question after a crash, the history serialized and sent, the consent, the form, the report sent, and the game reopened from the history. |
 
 The script's header (`tools/autotest.ps1`) describes every option, and `UR_AutoTest.uc` the steps and their checks.

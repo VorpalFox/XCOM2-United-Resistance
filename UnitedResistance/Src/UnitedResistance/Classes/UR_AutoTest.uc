@@ -84,9 +84,11 @@ const LATE_SQUAD_JOIN = 200.0;    // SquadLatecomer: the same, the host's Avenge
 var config bool PincerFlank;    // -PincerFlank (#139): Flanking on, the host puts a soldier of each player on both sides of an enemy: Outflanked on every machine
 var int PincerStep, PincerTries, PincerTargetID, PincerFirstFrame;
 var float PincerTime;
-var config bool ClientLogReport; // -ClientLogReport: the host sends a bug report to the test server (127.0.0.1:8099) once the clients are synchronized, with their logs (#63)
+var config bool ClientLogReport; // -ClientLogReport: the host sends a bug report to the test server (127.0.0.1:8099) once the clients are synchronized, with their logs (#63);
+                                 // then a client sends one, with the host's and the other clients' logs gathered by the host (3.8)
 var UR_ClientLogs TestClientLogs;
 var int ClientLogReportStep;
+const CLIENT_REPORT_DELAY = 25.0; // -ClientLogReport, client: seconds after its synchronization it sends its report (the host's sent by then)
 var float ClientLogReportTime;
 var config bool ReportToWorker;  // -ReportSpike -ReportToWorker: the real report goes to the real report server
 var config bool FakeContentDiff; // -ContentDiff: the client pretends other DLCs and mods (UR_ContentCheck popup)
@@ -2080,6 +2082,7 @@ function ClientTick()
 		WaitTime = 0; // not synchronized yet
 		return;
 	}
+	ClientLogReportTick();
 	if (PincerFlank)
 	{
 		ClientPincerFlankTick();
@@ -9696,27 +9699,50 @@ function ClientPincerFlankTick()
 }
 
 /// -ClientLogReport (#63), host: once every client is synchronized in the mission, a bug report sent as from the form
-/// (to the test server): it must carry each client's log, whole.
+/// (to the test server): it must carry each client's log, whole. A client, CLIENT_REPORT_DELAY later (the host's done):
+/// its report must carry the host's and the other clients' logs, gathered by the host.
 function ClientLogReportTick()
 {
 	local UR_NetSpike Spike;
 	local UR_BugReport Flow;
 	local UIDialogueBox Dialog;
+	local int NumOthers, Slot;
+	local bool bHost;
 
 	if (!ClientLogReport || ClientLogReportStep >= 2)
 		return;
 	Spike = GetSpike();
+	bHost = class'UR_NetSpike'.static.GetRole() == "host";
 	if (ClientLogReportStep == 0)
 	{
-		if (`TACTICALRULES == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients)
+		if (`TACTICALRULES == none || (bHost && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) < NumClients))
 			return;
+		if (!bHost)
+		{
+			// (a player: from our first synchronized frame on)
+			if (ClientLogReportTime == 0)
+				ClientLogReportTime = Elapsed;
+			if (Elapsed - ClientLogReportTime < CLIENT_REPORT_DELAY)
+				return;
+		}
 		Spike.LastReportResult = "";
 		Flow = new class'UR_BugReport';
-		Flow.Send("autotest", "client logs (#63)", false, false, "127.0.0.1", 8099);
+		Flow.Send("autotest", (bHost ? "host" : "client") $ " logs (#63)", false, false, "127.0.0.1", 8099);
 		TestClientLogs = Spike.ReportClientLogs;
 		ClientLogReportTime = Elapsed;
 		ClientLogReportStep = 1;
-		Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumClients, "report: the host asks its " $ NumClients $ " client(s) for their logs");
+		if (bHost)
+		{
+			Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumClients, "report: the host asks its " $ NumClients $ " client(s) for their logs");
+			return;
+		}
+		for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+		{
+			if (Slot != Spike.LocalSlot && class'UR_ClientLogs'.static.IsAskable(Spike, Slot))
+				++NumOthers;
+		}
+		Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumOthers && TestClientLogs.Logs.Find('Slot', 0) != INDEX_NONE,
+			"report: a player's report asks the host for the " $ NumOthers $ " other player(s)' logs, the host's included (" $ (TestClientLogs != none ? TestClientLogs.Logs.Length : -1) $ ")");
 		return;
 	}
 	if (Spike.LastReportResult == "" && Elapsed - ClientLogReportTime < 60)
@@ -9726,7 +9752,7 @@ function ClientLogReportTick()
 	if (Dialog != none && Dialog.ShowingDialog())
 		Dialog.OnAccept(); // (the report's "sent" window)
 	Check(Left(Spike.LastReportResult, 7) == "sent OK" && TestClientLogs != none && TestClientLogs.IsComplete() && InStr(TestClientLogs.Describe(), "no answer") < 0,
-		"report: sent with every client's whole log (" $ (TestClientLogs != none ? TestClientLogs.Describe() : "none") $ "; " $ Spike.LastReportResult
+		"report: sent with every " $ (bHost ? "client" : "other player") $ "'s whole log (" $ (TestClientLogs != none ? TestClientLogs.Describe() : "none") $ "; " $ Spike.LastReportResult
 		$ ", " $ int(Elapsed - ClientLogReportTime) $ " s)");
 }
 

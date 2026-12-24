@@ -14,7 +14,7 @@
 //           little-endian length and its bytes: the summary (JSON, UTF-8: description and the session's state), the
 //           mod's last log lines (UR_Log), the game's history ("URH1", or empty), a picture of the game ("URI1", or
 //           empty: UR_ScreenCapture, taken when REPORT A BUG is clicked, sent with the history only), and since 3.7 a
-//           fifth: the connected players' logs on the host ("URC1", or empty: UR_ClientLogs).
+//           fifth: the other players' logs ("URC1", a player's report has the host's as slot 0, or empty: UR_ClientLogs).
 //---------------------------------------------------------------------------------------
 
 class UR_BugReport extends Object config(Game);

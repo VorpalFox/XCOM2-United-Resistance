@@ -117,7 +117,8 @@ var string StrategyForwardedWhat;       // client: the soldier of the last chang
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
 var array<string> RecentLog;          // the mod's last log lines (UR_Log), for the bug reports
 var UR_BugReport ReportFlow;          // the bug report being made (its dialogs only hold delegates to it)
-var UR_ClientLogs ReportClientLogs;   // host: the players' logs a report being built waits for (#63)
+var UR_ClientLogs ReportClientLogs;   // the other players' logs a report being built waits for (#63)
+var array<int> LogRelayIds, LogRelaySlots; // host: the players' reports asking for everyone's log (request id, reporter; UR_ClientLogs.OnAsk)
 var bool bLastGameChecked;            // the first main menu checked whether the last co-op game stopped in the middle
 var string LastGameStopped;           // where it stopped, "" if it did not (UR_BugReport.CheckLastGame)
 var float QuitClickTime;              // the pause menu's quit was clicked (UR_BugReport.QuitClicked)
@@ -2677,13 +2678,25 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	}
 	else if (Command == class'UR_ClientLogs'.const.CMD_LOG_PART)
 	{
+		PingId = class'UR_Players'.static.GetInt(RawParams); // (request id)
+		DX = class'UR_Players'.static.GetInt(RawParams); // (part)
+		DY = class'UR_Players'.static.GetInt(RawParams); // (parts)
+		Message = class'UR_Players'.static.GetString(RawParams);
+		if (!class'UR_ClientLogs'.static.OnPartForRelay(SenderSlot, PingId, DX, DY, Message) && ReportClientLogs != none)
+			ReportClientLogs.OnPart(SenderSlot, PingId, DX, DY, Message);
+	}
+	else if (Command == class'UR_ClientLogs'.const.CMD_LOG_ASK)
+	{
+		class'UR_ClientLogs'.static.OnAsk(SenderSlot, class'UR_Players'.static.GetInt(RawParams));
+	}
+	else if (Command == class'UR_ClientLogs'.const.CMD_LOG_RELAY)
+	{
+		UnitObjectID = class'UR_Players'.static.GetInt(RawParams); // (source slot)
+		PingId = class'UR_Players'.static.GetInt(RawParams);
+		DX = class'UR_Players'.static.GetInt(RawParams);
+		DY = class'UR_Players'.static.GetInt(RawParams);
 		if (ReportClientLogs != none)
-		{
-			PingId = class'UR_Players'.static.GetInt(RawParams); // (request id)
-			DX = class'UR_Players'.static.GetInt(RawParams); // (part)
-			DY = class'UR_Players'.static.GetInt(RawParams); // (parts)
-			ReportClientLogs.OnPart(SenderSlot, PingId, DX, DY, class'UR_Players'.static.GetString(RawParams));
-		}
+			ReportClientLogs.OnPart(UnitObjectID, PingId, DX, DY, class'UR_Players'.static.GetString(RawParams));
 	}
 	else if (Command == CMD_AVENGER_OPEN)
 	{
