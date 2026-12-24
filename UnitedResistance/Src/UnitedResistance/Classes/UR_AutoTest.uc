@@ -3883,7 +3883,7 @@ function ClientReadyLockTick(UR_UISquadSelect Squad)
 	Ready = UIButton(Squad.GetChildByName('UR_ReadyButton', false));
 	if (ReadyLockStep == 0)
 	{
-		Check(Squad.bLockedReady && OwnSlotsLocked(Squad, true), "client avenger: READY locks our slots too");
+		Check(Squad.bLockedReady && SlotsLocked(Squad, true, true), "client avenger: READY locks our slots too");
 		ReadyLockStep = 1;
 		Ready.OnClickedDelegate(Ready); // taken back
 		ReadyClickedTime = Elapsed;
@@ -3891,7 +3891,7 @@ function ClientReadyLockTick(UR_UISquadSelect Squad)
 	}
 	if (ReadyLockStep == 1)
 	{
-		Check(!Squad.bLockedReady && OwnSlotsLocked(Squad, false), "client avenger: READY taken back unlocks our slots");
+		Check(!Squad.bLockedReady && SlotsLocked(Squad, true, false), "client avenger: READY taken back unlocks our slots");
 		ReadyLockStep = 2;
 		Ready.OnClickedDelegate(Ready); // ready again: the mission can leave
 		ReadyClickedTime = Elapsed;
@@ -3950,22 +3950,24 @@ function CheckSquadItemsSearch(string Who, UISquadSelect Squad)
 		Who $ ": the squad's slots found without the game's list (" $ Found.Length $ " of " $ Listed.Length $ ")");
 }
 
-/// Our slots on this squad screen all have their mouse off (bLocked), or all on.
-static function bool OwnSlotsLocked(UISquadSelect Squad, bool bLocked)
+/// Our slots on this squad screen (or the other players': bOurs false) all have their mouse off (bLocked), or all on.
+static function bool SlotsLocked(UISquadSelect Squad, bool bOurs, bool bLocked)
 {
+	local array<UISquadSelect_ListItem> Items;
 	local UISquadSelect_ListItem Item;
-	local int Idx, NumOurs;
+	local int NumChecked;
 
-	for (Idx = 0; Idx < Squad.m_kSlotList.ItemCount; ++Idx)
+	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
+	foreach Items(Item)
 	{
-		Item = UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(Idx));
-		if (Item == none || class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) != class'UR_Ownership'.static.GetLocalOwner())
+		if (Item.SlotIndex < 0 || Item.SlotIndex >= Squad.SoldierSlotCount
+			|| (class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount) == class'UR_Ownership'.static.GetLocalOwner()) != bOurs)
 			continue;
-		++NumOurs;
+		++NumChecked;
 		if (Item.bHitTestDisabled != bLocked)
 			return false;
 	}
-	return NumOurs > 0;
+	return NumChecked > 0;
 }
 
 /// Host, READY pressed (#64), once its squad screen applied it: our slots locked, the navigation help gone.
@@ -3976,7 +3978,7 @@ function HostCheckReadyLock(UISquadSelect Squad)
 	if (bHostCheckedReadyLock || !GetSpike().bHostNavHidden)
 		return;
 	bHostCheckedReadyLock = true;
-	Check(OwnSlotsLocked(Squad, true), "avenger: READY locks our own slots");
+	Check(SlotsLocked(Squad, true, true), "avenger: READY locks our own slots");
 	if (GetSpike().bSquadLaunched)
 		return; // (the launch changes the help)
 	NavHelp = `HQPRES.m_kAvengerHUD.NavHelp;
@@ -8851,7 +8853,9 @@ function AvengerLaunchTick()
 		}
 		// The co-op split of the squad, given like the soldier page's PLAYER entry (UR_UIGiveSoldier.Give).
 		Check(SquadScreen.GetChildByName('UR_SquadCoopButton', false) == none, "avenger: no CO-OP SOLDIERS button on the squad screen any more");
+		Info("avenger: the squad screen is " $ PathName(SquadScreen.Class) $ ", the game's slot list " $ (SquadScreen.m_kSlotList != none ? string(SquadScreen.m_kSlotList.ItemCount) : "none"));
 		CheckSquadItemsSearch("avenger", SquadScreen);
+		Check(SlotsLocked(SquadScreen, true, false) && SlotsLocked(SquadScreen, false, true), "avenger: on our squad screen, our slots answer, the other players' are locked");
 		CheckBigSquad("avenger", SquadScreen, Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS,
 			AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0)));
 		AvStep = 10;
@@ -9486,14 +9490,17 @@ function BuySquadSizeUnlocks()
 /// slots (ExpectedSlots, or from the mission: -1), up to 8 displayed in the 8 pawns' order, the scene's extra pawn locations.
 function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 {
+	local array<UISquadSelect_ListItem> Items;
 	local XComGameState_MissionSite Mission;
-	local bool bGrows;
+	local bool bGrows, bGameList;
 
+	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
+	bGameList = Squad.m_kSlotList != none && Squad.m_kSlotList.ItemCount > 0; // (else a mod's screen, which places its slots itself)
 	// (the history's HQ: a client's screen soon has none of its own, #102)
 	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID));
 	if (SevenSlots)
 	{
-		Info(Who $ ": Squad Size III only, " $ Squad.SoldierSlotCount $ " squad slots, " $ Squad.m_kSlotList.ItemCount $ " in the list (the +2 checks are for 0 and III)");
+		Info(Who $ ": Squad Size III only, " $ Squad.SoldierSlotCount $ " squad slots, " $ Items.Length $ " in the list (the +2 checks are for 0 and III)");
 		return;
 	}
 	bGrows = class'UR_BiggerMissions'.static.CanGrowSquad(Mission);
@@ -9501,12 +9508,12 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 		Who $ ": the mission has the +2 soldiers sitrep: " $ (bGrows ? "yes" : "no, fixed or limited squad"));
 	if (ExpectedSlots < 0)
 		ExpectedSlots = Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS, class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission));
-	Check(Squad.SoldierSlotCount == ExpectedSlots && Squad.MaxDisplayedSlots == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS
-		&& Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.m_kSlotList.ItemCount >= Squad.SoldierSlotCount,
-		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Squad.m_kSlotList.ItemCount $ " in the list, up to "
+	Check(Squad.SoldierSlotCount == ExpectedSlots && Items.Length >= Squad.SoldierSlotCount
+		&& (!bGameList || (Squad.MaxDisplayedSlots == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS)),
+		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Items.Length $ " in the list, up to "
 		$ Squad.MaxDisplayedSlots $ " displayed, slots' order of " $ Squad.SlotListOrder.Length);
 	// Scaled down to the screen's width (UR_BiggerMissions.FitSlotList): its middle on the screen's (anchored bottom center)
-	if (Squad.GetTotalSlots() * class'UR_BiggerMissions'.const.SLOT_WIDTH > Squad.Movie.UI_RES_X - 20)
+	if (bGameList && Squad.GetTotalSlots() * class'UR_BiggerMissions'.const.SLOT_WIDTH > Squad.Movie.UI_RES_X - 20)
 		Check(Abs(Squad.m_kSlotList.X + (Squad.Movie.UI_RES_X - 20) / 2.0) <= 1,
 			Who $ ": the scaled slot list centered on the screen (x " $ int(Squad.m_kSlotList.X) $ ", " $ -(Squad.Movie.UI_RES_X - 20) / 2 $ " expected)");
 	if (Squad.SoldierSlotCount > class'UR_BiggerMissions'.const.PAWN_LOCATIONS)
