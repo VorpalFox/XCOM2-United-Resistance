@@ -9731,6 +9731,9 @@ function ClientLogReportTick()
 		TestClientLogs = Spike.ReportClientLogs;
 		ClientLogReportTime = Elapsed;
 		ClientLogReportStep = 1;
+		// #108: the connection diagnostics of the report
+		Check(bHost ? Spike.GetConnectionDiag().NumAccepted >= NumClients : InStr(Spike.GetConnectionDiag().LastAttempt, " welcomed ") >= 0,
+			"report: connection diagnostics (" $ Spike.GetConnectionDiag().ReportText() $ ")");
 		if (bHost)
 		{
 			Check(TestClientLogs != none && TestClientLogs.Logs.Length == NumClients, "report: the host asks its " $ NumClients $ " client(s) for their logs");

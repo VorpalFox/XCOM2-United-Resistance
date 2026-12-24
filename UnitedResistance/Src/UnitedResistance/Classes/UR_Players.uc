@@ -372,6 +372,8 @@ static function UpdatePresence()
 	local bool bChanged;
 
 	Spike = GetSpike();
+	if (Spike != none && Spike.bHostingServer)
+		Spike.GetConnectionDiag().HostTick(); // #108: "no connection received for N min"
 	if (Spike == none || class'UR_NetSpike'.static.GetRole() != "host")
 		return;
 	class'UR_Latency'.static.HostTick(); // the players' latency, measured again now and then

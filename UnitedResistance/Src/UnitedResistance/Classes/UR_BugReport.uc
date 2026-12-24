@@ -265,6 +265,7 @@ static function string Summary(string InTitle, string InText, bool bWithHistory,
 		$ "," $ Pair("ping", class'UR_Latency'.static.ReportText())
 		$ "," $ Pair("client_logs", ClientLogsText)
 		$ "," $ Pair("mode", class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP")
+		$ "," $ Pair("connection", Spike.GetConnectionDiag().ReportText())
 		$ "," $ Pair("where", Where())
 		$ "," $ Pair("screen", Screen != none ? string(Screen.Class.Name) : "none")
 		$ "," $ Pair("frames", string(`XCOMHISTORY.GetNumGameStates()))
@@ -274,6 +275,7 @@ static function string Summary(string InTitle, string InText, bool bWithHistory,
 		$ "," $ Pair("dlcs", class'UR_ContentCheck'.static.LocalDlcs())
 		$ "," $ Pair("mods", class'UR_ContentCheck'.static.LocalMods())
 		$ "," $ Pair("language", GetLanguage())
+		$ "," $ Pair("launch_log", class'UR_ConnectionDiag'.static.LaunchLogHint())
 		$ "}";
 	return Json;
 }

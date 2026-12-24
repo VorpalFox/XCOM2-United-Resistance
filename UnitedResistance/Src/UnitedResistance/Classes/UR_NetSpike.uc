@@ -160,6 +160,7 @@ var UR_HostNotices HostNotices;       // host: what it does itself, told to the 
 var UR_SteamSession SteamSession;     // #108: the Steam online session, the game's own way (GetSteamSession)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
 var float HostNoticeTime;             // host: RealTimeSeconds when it happened
+var UR_ConnectionDiag ConnectionDiag; // #108 (GetConnectionDiag)
 var bool bServerSuspended;            // host: server closed while the game creates a new mission (SuspendServer)
 var int NumServerSuspends;            // host: SuspendServer calls (automated test)
 var bool bLostHost;                   // client: welcomed, then the connection closed on the main menu: reconnect (PollJoin)
@@ -381,6 +382,7 @@ function bool Host(int Port)
 		StopListening();
 		return false;
 	}
+	GetConnectionDiag().OnHosting();
 	class'UR_Players'.static.ResetRoster();
 	class'UR_Tweaks'.static.ApplyAcademy(); // (a hosted game: the co-op GTS unlocks, UR_Session.IsHosted)
 	class'UR_SteamP2P'.static.Ensure(); // #108: relay, the joiners' Steam sessions accepted
@@ -405,6 +407,7 @@ function Join(string Address, int Port)
 	bHelloSent = false;
 	HelloElapsed = 0;
 	HelloToken = Right("0000" $ ToHex(Rand(65536)), 4) $ Right("0000" $ ToHex(Rand(65536)), 4);
+	GetConnectionDiag().OnJoinAttempt(Address);
 	// a Steam id: through Steam (P2P, see AddSteamSockets), to the host's game server (#108, UR_SteamSession)
 	ClientURL.Host = IsSteamId(Address) ? "steam." $ GetSteamSession().ServerFor(Address) : Address;
 	ClientURL.Port = Port;
@@ -513,6 +516,7 @@ function string PollJoin(float DeltaTime)
 			bHelloSent = true;
 			HelloElapsed = 0;
 			class'UR_Players'.static.SendHello();
+			GetConnectionDiag().OnHelloSent();
 		}
 		// A connection made while the host changed map stays dead (the host accepts and closes it every second,
 		// no answer ever comes): start again with a new one.
@@ -530,6 +534,7 @@ function string PollJoin(float DeltaTime)
 		{
 			bJoining = false;
 			bReconnecting = false;
+			GetConnectionDiag().EndAttempt("timed out");
 			Leave();
 			return "failed"; // connected but never answered (host without the mod, or not hosting a co-op game)
 		}
@@ -541,6 +546,7 @@ function string PollJoin(float DeltaTime)
 	{
 		bJoining = false;
 		bReconnecting = false;
+		GetConnectionDiag().EndAttempt("timed out");
 		Leave();
 		return "failed";
 	}
@@ -1290,6 +1296,14 @@ function UR_MarketShortcut GetMarketShortcut()
 }
 
 /// Host: the notices of its own actions (created once).
+/// #108: the connection diagnostics of the reports.
+function UR_ConnectionDiag GetConnectionDiag()
+{
+	if (ConnectionDiag == none)
+		ConnectionDiag = new class'UR_ConnectionDiag';
+	return ConnectionDiag;
+}
+
 function UR_SteamSession GetSteamSession()
 {
 	if (SteamSession == none)
@@ -1945,9 +1959,18 @@ function OnReceiveGameState(XComGameState GameState)
 /// back (UR_HostSync shares the mission again when a client connects).
 /// Client, in a shared mission: stop intercepting, go back to the main menu and join the host again
 /// (UR_ClientRuleset.ReturnToMainMenu, then UR_ShellListener / OnBackToMainMenu).
+/// #108, host: the game accepted a connection (a join request reached us).
+function OnConnectionAccepted(int ConnectionIdx)
+{
+	if (bHostingServer)
+		GetConnectionDiag().OnAccepted(ConnectionIdx);
+}
+
 function OnConnectionClosed(int ConnectionIdx)
 {
 	class'UR_Log'.static.Add("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length);
+	if (bHostingServer)
+		GetConnectionDiag().OnClosed();
 	if (GetRole() == "host")
 		class'UR_Players'.static.StartRollCall(); // which player left? (UR_Players.UpdatePresence)
 	else if (bJoining && LocalSlot < 0 && IsOutOfMission() && !bOwnLeave && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastJoinTime > 0.2)
@@ -2422,6 +2445,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		if (PlayerId == class'UR_Settings'.static.GetPlayerId())
 		{
 			LocalSlot = class'UR_Players'.static.GetInt(RawParams);
+			GetConnectionDiag().EndAttempt("welcomed");
 			Say("Welcomed by the host: you are player " $ (LocalSlot + 1));
 			class'UR_ContentCheck'.static.ClientCheck("");
 			SendHistoryBase((bAvengerPreload || PreloadMapName != "") ? RestoreReceivedBase() : -1);
@@ -2442,6 +2466,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			else
 			{
 				JoinRefusal = Reason;
+				GetConnectionDiag().EndAttempt("refused (" $ Reason $ ")");
 				class'UR_ContentCheck'.static.ClientCheck(Reason);
 				Say("Refused by the host: " $ JoinRefusal);
 				bJoining = false;
@@ -2868,6 +2893,7 @@ function StartListening()
 		// Having at least one listener also disables the game's fallback, which sends everybody
 		// back to the main menu when a connection closes and nobody is listening.
 		GetNetMgr().AddNotifyConnectionClosedDelegate(OnConnectionClosed);
+		GetNetMgr().AddNotifyAcceptedConnectionDelegate(OnConnectionAccepted); // #108
 		bListening = true;
 	}
 }
@@ -2881,6 +2907,7 @@ function StopListening()
 		GetNetMgr().ClearReceivePartialHistoryDelegate(OnReceivePartialHistory);
 		GetNetMgr().ClearReceiveGameStateDelegate(OnReceiveGameState);
 		GetNetMgr().ClearNotifyConnectionClosedDelegate(OnConnectionClosed);
+		GetNetMgr().ClearNotifyAcceptedConnectionDelegate(OnConnectionAccepted);
 		bListening = false;
 	}
 }
