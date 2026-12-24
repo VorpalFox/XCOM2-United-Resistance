@@ -77,7 +77,9 @@ var bool bAvengerAlivePassed; // client: alive on the host's Avenger after the m
 const AVENGER_LATE_END = 60.0;
 const AVENGER_LATE_CHECK = 330.0; // AvengerLatecomer, host: seconds at most after the latecomer's campaign for its removal (#138)
 const AVENGER_STAY_END = 180.0; // client, after the mission: seconds at most on the host's Avenger while the host checks
-const AVENGER_LATE_JOIN = 45.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins
+const AVENGER_LATE_JOIN = 60.0;   // AvengerLatecomer: seconds after its runner started (started with the clients) it joins: while the
+                                  // others open the host's Avenger (its first share at 100-112 s, their Avenger open 30 s later; 45 s was
+                                  // sometimes before the share, 75 s after the opening)
 const LATE_SQUAD_JOIN = 200.0;    // SquadLatecomer: the same, the host's Avenger open and its squad screen shown by then
 var config bool PincerFlank;    // -PincerFlank (#139): Flanking on, the host puts a soldier of each player on both sides of an enemy: Outflanked on every machine
 var int PincerStep, PincerTries, PincerTargetID, PincerFirstFrame;
