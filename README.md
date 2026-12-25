@@ -119,7 +119,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - **Campaign rules, not multiplayer rules**: the host runs XCOM 2's own rules, AI and randomness. Nothing is simplified.
 - **The campaign belongs to the host**: the host saves it, flies the Avenger on the geoscape and launches the missions. Anything that spends time stays the host's. What the others may do is set with **PLAYERS' RIGHTS**, in the co-op box once hosting.
 - **No pause** during a co-op session.
-- **If you keep crashing in missions**: disable the **Steam overlay** for XCOM 2 (in Steam, the game's Properties > General). Since a Steam client update of December 2026, the overlay can crash the game in a mission (often the host's, while another player loads the map), whatever the mod's version.
+- **Crashes in a mission or when the map changes**, once a player has connected: most likely a bug of the game itself, worked around after version 3.8 ([#146](https://github.com/VorpalFox/XCOM2-United-Resistance/issues/146)). This page used to blame the Steam overlay: it was not loaded in the crashes of December 23 and 24, 2026 that we examined, so turning it off is not a known fix. If your game still crashes, please send a bug report.
 
 </details>
 
