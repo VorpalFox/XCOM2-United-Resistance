@@ -75,8 +75,10 @@ static function HostTick(bool bAlways)
 	class'UR_NarrativeSync'.static.HostTick(Spike);
 	class'UR_PlayerPlaces'.static.HostTick(Spike);
 	class'UR_CovertActions'.static.HostTick(Spike);
+	if (Stage != STAGE_SQUAD && Stage != STAGE_DEPARTURE)
+		class'UR_Ownership'.static.ClearSlotOrder();
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
-	SlotsKey = Stage == STAGE_SQUAD ? HostSlotsKey() : Spike.HostSquadSlotsKey; // (kept until the next squad screen)
+	SlotsKey = Stage == STAGE_SQUAD ? HostSlotsKey(Spike) : Spike.HostSquadSlotsKey; // (kept until the next squad screen)
 	// (the loot screen's items do not change while it is open: looked up once, #79)
 	if (Stage == STAGE_LOOT)
 		LootKey = (Spike.HostPostMissionStage == STAGE_LOOT && Spike.HostLootKey != "") ? Spike.HostLootKey : HostLootKey();
@@ -104,17 +106,33 @@ static function HostTick(bool bAlways)
 	class'UR_Players'.static.AddString(SquadKey, Params); // the squad screen's squad: not in the history before the launch
 	class'UR_Players'.static.AddString(LootKey, Params); // the loot screen's items: emptied in the history once it opened
 	class'UR_Players'.static.AddInt(Spike.bSquadLaunched ? 1 : 0, Params); // the mission left with everyone ready: the players follow to the geoscape (UR_SquadReady)
-	class'UR_Players'.static.AddString(SlotsKey, Params); // the squad screen's slots
+	class'UR_Players'.static.AddString(SlotsKey, Params); // the squad screen's slots: how many, from the left to the right
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_POST_MISSION, Params);
 }
 
-/// Host: how many slots its squad screen has.
-static function string HostSlotsKey()
+/// Host: its squad screen's slots, "count|slots from the left to the right" (none after the "|": the game's order).
+static function string HostSlotsKey(UR_NetSpike Spike)
 {
 	local UISquadSelect Squad;
 
 	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
-	return string(Squad != none ? Squad.SoldierSlotCount : 0);
+	return (Squad != none ? Squad.SoldierSlotCount : 0) $ "|" $ class'UR_Ownership'.static.JoinSlots(Spike.SquadSlotOrder);
+}
+
+/// Client: the slots of the host's squad screen (HostSlotsKey).
+static function ReadSlotsKey(UR_NetSpike Spike, string SlotsKey)
+{
+	local array<string> Parts, Slots;
+	local int Idx;
+
+	ParseStringIntoArray(SlotsKey, Parts, "|", false);
+	Spike.ClientSquadSlots = Parts.Length > 0 ? int(Parts[0]) : 0;
+	Spike.SquadSlotOrder.Length = 0;
+	if (Parts.Length < 2 || Parts[1] == "")
+		return;
+	ParseStringIntoArray(Parts[1], Slots, ",", true);
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+		Spike.SquadSlotOrder.AddItem(int(Slots[Idx]));
 }
 
 /// Host: the items of its loot screen (ObjectIDs, "," between them): XComHQ.LootRecovered, emptied right after the screen
@@ -248,7 +266,7 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientSquadKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientLootKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientSquadLaunched = class'UR_Players'.static.GetInt(Params) != 0;
-	Spike.ClientSquadSlots = int(class'UR_Players'.static.GetString(Params));
+	ReadSlotsKey(Spike, class'UR_Players'.static.GetString(Params));
 	// The host's way to the mission (2.0 #7): launched, until it cancels (back to a screen of the Avenger). Once it confirms on
 	// the Skyranger's arrival its screens go (stage none) and the launch flag with them: the mission still comes.
 	if (Spike.ClientSquadLaunched)

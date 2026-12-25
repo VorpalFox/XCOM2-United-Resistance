@@ -3691,6 +3691,7 @@ function ClientSquadTick(XComPlayerController PC)
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
 		CheckBigSquad("client avenger", Squad, GetSpike().ClientSquadSlots); // (the host's, not our settings')
+		CheckSlotsGrouped("client avenger", Squad);
 		CheckSquadItemsSearch("client avenger", Squad);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
 		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
@@ -3950,6 +3951,42 @@ function CheckSquadItemsSearch(string Who, UISquadSelect Squad)
 	}
 	Check(Listed.Length > 0 && NumSame == Listed.Length && Found.Length == Listed.Length,
 		Who $ ": the squad's slots found without the game's list (" $ Found.Length $ " of " $ Listed.Length $ ")");
+}
+
+/// Each player's slots side by side on this squad screen, the slot count and the owners in the log (host and clients alike).
+function CheckSlotsGrouped(string Who, UISquadSelect Squad)
+{
+	local array<UISquadSelect_ListItem> Items, Sorted;
+	local UISquadSelect_ListItem Item;
+	local array<int> Players;
+	local string Owners;
+	local int Idx, Owner, LastOwner, NumGroups;
+
+	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
+	foreach Items(Item)
+	{
+		if (Item.bDisabled || Item.SlotIndex < 0 || Item.SlotIndex >= Squad.SoldierSlotCount)
+			continue;
+		Idx = 0;
+		while (Idx < Sorted.Length && class'UR_ModCompat'.static.PlaceFromLeft(Sorted[Idx]) <= class'UR_ModCompat'.static.PlaceFromLeft(Item))
+		{
+			++Idx;
+		}
+		Sorted.InsertItem(Idx, Item);
+	}
+	LastOwner = -1;
+	foreach Sorted(Item)
+	{
+		Owner = class'UR_Ownership'.static.SquadSlotOwner(Item.SlotIndex, Squad.SoldierSlotCount);
+		if (Owner != LastOwner)
+			++NumGroups;
+		LastOwner = Owner;
+		Owners $= " " $ Item.SlotIndex $ ":" $ Owner;
+	}
+	class'UR_Ownership'.static.GetAssignableSlots(Players);
+	Info(Who $ ": slots from the left (slot:player), " $ Squad.SoldierSlotCount $ ":" $ Owners);
+	Check(Sorted.Length == Squad.SoldierSlotCount && NumGroups == Min(Players.Length, Squad.SoldierSlotCount),
+		Who $ ": each player's slots side by side on the squad screen (" $ NumGroups $ " groups, " $ Players.Length $ " players)");
 }
 
 /// Our slots on this squad screen (or the other players': bOurs false) all have their mouse off (bLocked), or all on.
@@ -8862,6 +8899,7 @@ function AvengerLaunchTick()
 		Check(SlotsLocked(SquadScreen, true, false) && SlotsLocked(SquadScreen, false, true), "avenger: on our squad screen, our slots answer, the other players' are locked");
 		CheckBigSquad("avenger", SquadScreen, Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS,
 			AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0)));
+		CheckSlotsGrouped("avenger", SquadScreen);
 		AvStep = 10;
 		NextPhase();
 		return;

@@ -446,24 +446,68 @@ static function int SquadSlotOwner(int SlotIndex, int NumSlots)
 	return class'UR_Players'.const.HOST_SLOT;
 }
 
-/// A squad slot's place on the squad screen from the left, among NumSlots: the game's order (UISquadSelect.SlotListOrder,
-/// 4 1 0 2 3 5) with our two slots (UR_BiggerMissions.PrepareSlots: 6 between 4 and 1, 7 between 3 and 5), the slots
-/// beyond NumSlots left out.
+/// Host (every 0.25 s): the slots' order on its squad screen, read once per screen (a mod's screen may move its entries
+/// as it scrolls); the clients get it with the squad (UR_PostMission), the same owners everywhere.
+static function UpdateSlotOrder(UISquadSelect Squad)
+{
+	local UR_NetSpike Spike;
+	local array<int> Order;
+
+	Spike = GetSpike();
+	if (Spike == none || Spike.SquadOrderScreen == Squad.Name || !class'UR_ModCompat'.static.GetSlotOrder(Squad, Order))
+		return;
+	Spike.SquadOrderScreen = Squad.Name;
+	Spike.SquadSlotOrder = Order;
+	class'UR_Log'.static.Add("Ownership: the squad screen's slots from the left: " $ JoinSlots(Order));
+}
+
+/// Host: no squad screen any more.
+static function ClearSlotOrder()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	Spike.SquadOrderScreen = '';
+	Spike.SquadSlotOrder.Length = 0;
+}
+
+static function string JoinSlots(array<int> Slots)
+{
+	local string Text;
+	local int Idx;
+
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+		Text $= (Idx > 0 ? "," : "") $ Slots[Idx];
+	return Text;
+}
+
+/// The slots from the left to the right on the game's own screen (UISquadSelect.SlotListOrder, 4 1 0 2 3 5) with our two
+/// (UR_BiggerMissions.PrepareSlots: 6 between 4 and 1, 7 between 3 and 5), the slots beyond NumSlots left out.
+static function GetGameSlotOrder(int NumSlots, out array<int> Order)
+{
+	local int Idx;
+
+	Order.Length = 0;
+	Order.AddItem(4); Order.AddItem(6); Order.AddItem(1); Order.AddItem(0);
+	Order.AddItem(2); Order.AddItem(3); Order.AddItem(7); Order.AddItem(5);
+	for (Idx = Order.Length - 1; Idx >= 0; --Idx)
+	{
+		if (Order[Idx] >= NumSlots)
+			Order.Remove(Idx, 1);
+	}
+}
+
+/// A squad slot's place from the left among NumSlots, on the host's squad screen (the game's order until it is known).
 static function int ScreenPlace(int SlotIndex, int NumSlots)
 {
 	local array<int> Order;
-	local int Idx, Place;
+	local int Place;
 
-	Order.AddItem(4); Order.AddItem(6); Order.AddItem(1); Order.AddItem(0);
-	Order.AddItem(2); Order.AddItem(3); Order.AddItem(7); Order.AddItem(5);
-	for (Idx = 0; Idx < Order.Length; ++Idx)
-	{
-		if (Order[Idx] == SlotIndex)
-			return Place;
-		if (Order[Idx] < NumSlots)
-			++Place;
-	}
-	return SlotIndex; // (beyond 8: as the squad's index)
+	Order = GetSpike().SquadSlotOrder;
+	if (Order.Length != NumSlots)
+		GetGameSlotOrder(NumSlots, Order);
+	Place = Order.Find(SlotIndex);
+	return Place != INDEX_NONE ? Place : SlotIndex; // (beyond 8: as the squad's index)
 }
 
 /// Host, Co-op screen out of a mission (squad screen): the soldier goes to the next player; the players learn it.

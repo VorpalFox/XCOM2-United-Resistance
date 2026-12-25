@@ -33,6 +33,7 @@ simulated function UpdateData(optional bool bFillSquad)
 	}
 	bShownOnce = true;
 	ApplyHostSquad();
+	ApplyHostOrder();
 	super.UpdateData(false); // the host fills its squad, not us
 	// UpdateData ends on a pending copy of the HQ, then drops it (StoreGameStateChanges: our changes are blocked): its
 	// XComHQ would be that emptied copy (measured: squad of 0, the entries without their soldier). Ours, with the host's squad.
@@ -80,6 +81,50 @@ simulated function ApplyHostSquad()
 		HQ.Squad[Idx] = UnitRef;
 	}
 	class'UR_Log'.static.Add("SquadSelect: the host's squad applied here: " $ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey $ " (" $ HQ.Squad.Length $ " slots, screen's HQ " $ (XComHQ == HQ ? "the same" : "another") $ ")");
+}
+
+/// Client: the slots from the left to the right as on the host's screen (a mod's may have its own order, #28): the
+/// players' slots, shared out by that order, stay side by side here too.
+simulated function ApplyHostOrder()
+{
+	local array<int> Order, Shown;
+	local UISquadSelect_ListItem Item;
+	local int Idx;
+
+	Order = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().SquadSlotOrder;
+	if (Order.Length != SoldierSlotCount)
+		class'UR_Ownership'.static.GetGameSlotOrder(SoldierSlotCount, Order);
+	for (Idx = 0; Idx < SlotListOrder.Length; ++Idx)
+	{
+		if (SlotListOrder[Idx] < SoldierSlotCount)
+			Shown.AddItem(SlotListOrder[Idx]);
+	}
+	if (class'UR_Ownership'.static.JoinSlots(Order) == class'UR_Ownership'.static.JoinSlots(Shown))
+		return;
+	SlotListOrder = Order;
+	class'UR_Log'.static.Add("SquadSelect: the slots from the left as on the host's screen: " $ class'UR_Ownership'.static.JoinSlots(Order));
+	for (Idx = 0; m_kSlotList != none && Idx < m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UISquadSelect_ListItem(m_kSlotList.GetItem(Idx));
+		if (Item != none)
+			Item.bDirty = true; // (another slot now)
+	}
+}
+
+/// Client: the soldier stands over its box: the scene's locations are in the game's order, the boxes in the host's.
+simulated function XComUnitPawn CreatePawn(StateObjectReference UnitRef, int index)
+{
+	local array<int> GameOrder;
+	local int Place;
+
+	if (class'UR_HQGame'.static.IsStrategyClient())
+	{
+		class'UR_Ownership'.static.GetGameSlotOrder(SoldierSlotCount, GameOrder);
+		Place = class'UR_Ownership'.static.ScreenPlace(index, SoldierSlotCount);
+		if (Place < GameOrder.Length)
+			index = GameOrder[Place];
+	}
+	return super.CreatePawn(UnitRef, index);
 }
 
 /// Client: the screen shows the host's squad (a history from the host brings its Avenger HQ again, with the squad of

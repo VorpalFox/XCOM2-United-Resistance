@@ -299,6 +299,60 @@ static function GetSquadItems(UISquadSelect Squad, out array<UISquadSelect_ListI
 		FindSquadItems(Squad, Items, 0);
 }
 
+/// The squad's slots (their indexes) from the left to the right on this screen: its own order with the game's list, else
+/// its entries' places. False while the screen builds them, or if its entries are not the squad's slots, once each.
+static function bool GetSlotOrder(UISquadSelect Squad, out array<int> Order)
+{
+	local array<UISquadSelect_ListItem> Items;
+	local UISquadSelect_ListItem Item;
+	local array<float> Places;
+	local float Place;
+	local int Idx;
+
+	Order.Length = 0;
+	if (Squad.m_kSlotList != none && Squad.m_kSlotList.ItemCount > 0)
+	{
+		for (Idx = 0; Idx < Squad.SlotListOrder.Length; ++Idx)
+		{
+			if (Squad.SlotListOrder[Idx] < Squad.SoldierSlotCount)
+				Order.AddItem(Squad.SlotListOrder[Idx]);
+		}
+	}
+	else
+	{
+		GetSquadItems(Squad, Items);
+		foreach Items(Item)
+		{
+			Place = PlaceFromLeft(Item);
+			Idx = 0;
+			while (Idx < Places.Length && Places[Idx] <= Place)
+			{
+				++Idx;
+			}
+			Places.InsertItem(Idx, Place);
+			Order.InsertItem(Idx, Item.SlotIndex);
+		}
+	}
+	for (Idx = 0; Idx < Squad.SoldierSlotCount; ++Idx)
+	{
+		if (Order.Find(Idx) == INDEX_NONE)
+			return false;
+	}
+	return Order.Length > 0 && Order.Length == Squad.SoldierSlotCount;
+}
+
+static function float PlaceFromLeft(UIPanel Panel)
+{
+	local float Place;
+
+	while (Panel != none && UIScreen(Panel) == none)
+	{
+		Place += Panel.X;
+		Panel = Panel.ParentPanel;
+	}
+	return Place;
+}
+
 static function FindSquadItems(UIPanel Panel, out array<UISquadSelect_ListItem> Items, int Depth)
 {
 	local UIPanel Child;
