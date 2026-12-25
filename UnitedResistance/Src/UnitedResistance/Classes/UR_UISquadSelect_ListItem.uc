@@ -29,7 +29,7 @@ simulated function AS_SetFilled( string firstName, string lastName, string nickN
 								 string heavyWeaponLabel, string heavyWeaponDescription,
 								 string promoteLabel, bool isPsiPromote, string className )
 {
-	if (class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession() && GetUnitRef().ObjectID > 0)
+	if (class'UR_Ownership'.static.IsCoopSession() && GetUnitRef().ObjectID > 0)
 		lastName = Recolor(lastName, class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.OwnerSlotOf(GetUnitRef().ObjectID)));
 	bShowsSoldier = true;
 	super.AS_SetFilled(firstName, lastName, nickName, classIcon, rankIcon, editLabel, dismissLabel, primaryWeaponLabel,

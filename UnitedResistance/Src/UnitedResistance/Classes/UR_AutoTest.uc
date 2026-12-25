@@ -6568,11 +6568,8 @@ function AvengerClientTick(XComPlayerController PC)
 		}
 		AvNumRefreshes = GetSpike().NumScreenRefreshes;
 		AvBarracksItem = BarracksFirstItem(PC);
-		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none, "client avenger: the soldier lists use our entry, the names in their player's colour ("
-			$ (AvBarracksItem != none ? string(AvBarracksItem.Class.Name) : "no entry") $ ")");
-		Check(UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none && UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText != ""
-,
-			"client avenger: each entry has its player's colour (" $ (UR_UIPersonnel_SoldierListItem(AvBarracksItem) != none ? UR_UIPersonnel_SoldierListItem(AvBarracksItem).OwnerText : "none") $ ")");
+		// (the entry's class stays the game's or a mod's, #28: its colour comes from a panel of ours added to it)
+		CheckOwnerTints(AvBarracksItem);
 		AvNumAbilities = Unit.m_SoldierProgressionAbilties.Length;
 		AvNumAccepted = GetSpike().NumStrategyAccepted;
 		if (!SubmitPromotion(Unit))
@@ -7224,6 +7221,32 @@ static function int CountVisibleScanButtons(UIPanel Panel, int Depth)
 			Count += CountVisibleScanButtons(Child, Depth + 1);
 	}
 	return Count;
+}
+
+/// Every soldier entry of the list of this one has its player's colour (UR_OwnerTint), the class left to the game's rules.
+function CheckOwnerTints(UIPanel FirstItem)
+{
+	local UIList List;
+	local UR_OwnerTint Tint;
+	local UIPersonnel_SoldierListItem Item;
+	local int Idx, NumItems, NumTinted;
+
+	if (!Check(UIPersonnel_SoldierListItem(FirstItem) != none && Left(PathName(FirstItem.Class), 17) != "UnitedResistance.",
+		"client avenger: the soldier lists keep the game's entry, or a mod's (" $ (FirstItem != none ? PathName(FirstItem.Class) : "no entry") $ ")"))
+		return;
+	List = UIPersonnel(FirstItem.Screen).m_kList;
+	for (Idx = 0; Idx < List.ItemCount; ++Idx)
+	{
+		Item = UIPersonnel_SoldierListItem(List.GetItem(Idx));
+		if (Item == none)
+			continue;
+		++NumItems;
+		Tint = class'UR_OwnerTint'.static.FindTint(Item);
+		if (Tint != none && Tint.OwnerText != ""
+			&& Tint.OwnerText == class'UR_Players'.static.SlotHtmlColor(class'UR_Ownership'.static.OwnerSlotOf(Item.UnitRef.ObjectID)))
+			++NumTinted;
+	}
+	Check(NumItems > 0 && NumTinted == NumItems, "client avenger: each entry has its player's colour (" $ NumTinted $ "/" $ NumItems $ ")");
 }
 
 /// The first entry of the open barracks list, none if not open.

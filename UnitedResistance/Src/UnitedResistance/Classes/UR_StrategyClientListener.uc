@@ -51,11 +51,11 @@ static function bool IsStrategyClient()
 	return class'UR_HQGame'.static.IsStrategyClient() && `TACTICALRULES == none;
 }
 
-/// The host with players on its Avenger (UR_UIPersonnel_SoldierListItem.IsCoopSession): its soldier screens follow the
+/// The host with players on its Avenger (UR_Ownership.IsCoopSession): its soldier screens follow the
 /// players' soldiers too (HostApplyTo).
 static function bool IsCoopHost()
 {
-	return !class'UR_HQGame'.static.IsStrategyClient() && `TACTICALRULES == none && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession();
+	return !class'UR_HQGame'.static.IsStrategyClient() && `TACTICALRULES == none && class'UR_Ownership'.static.IsCoopSession();
 }
 
 event OnInit(UIScreen Screen)
@@ -154,6 +154,8 @@ function ApplyTo(UIScreen Screen)
 
 	if (Screen == none || !Screen.bIsInited)
 		return;
+	if (UIPersonnel(Screen) != none)
+		class'UR_OwnerTint'.static.UpdateList(UIPersonnel(Screen));
 	UpdateJoinButton(Screen);
 	if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < START_DELAY)
 		return; // the map is still starting
@@ -283,6 +285,8 @@ function HostApplyTo(UIScreen Screen)
 
 	if (Screen == none || !Screen.bIsInited)
 		return;
+	if (UIPersonnel(Screen) != none)
+		class'UR_OwnerTint'.static.UpdateList(UIPersonnel(Screen));
 	if (UIArmory_MainMenu(Screen) != none)
 		UpdateGiveButton(UIArmory_MainMenu(Screen));
 	if (UIArmory(Screen) != none || UICustomize(Screen) != none)
@@ -488,7 +492,7 @@ function UpdateColourLegend(XComHQPresentationLayer Pres)
 
 	if (Pres == none || Pres.m_kAvengerHUD == none || !Pres.m_kAvengerHUD.bIsInited)
 		return;
-	bShow = UIPersonnel(Pres.ScreenStack.GetCurrentScreen()) != none && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession();
+	bShow = UIPersonnel(Pres.ScreenStack.GetCurrentScreen()) != none && class'UR_Ownership'.static.IsCoopSession();
 	LegendBox = class'UR_PlayerPlaces'.static.DirectChild(Pres.m_kAvengerHUD, 'UR_LegendBox'); // (direct child, #84)
 	if (LegendBox == none)
 	{
@@ -1947,7 +1951,7 @@ static function string OwnerColoredStaffName(int StaffSlotID, string Text)
 	local XComGameState_StaffSlot Slot;
 
 	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(StaffSlotID));
-	if (Text == "" || Slot == none || !Slot.IsSoldierSlot() || !Slot.IsSlotFilled() || !class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession())
+	if (Text == "" || Slot == none || !Slot.IsSoldierSlot() || !Slot.IsSlotFilled() || !class'UR_Ownership'.static.IsCoopSession())
 		return Text;
 	return class'UR_Players'.static.ColorForSlot(Text, class'UR_Ownership'.static.OwnerSlotOf(Slot.GetAssignedStaffRef().ObjectID));
 }

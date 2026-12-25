@@ -633,6 +633,27 @@ static function LogTable(string Why)
 	class'UR_NetSpike'.static.Say("Ownership (" $ Why $ "): " $ Text);
 }
 
+/// A co-op session with players on the Avenger: on a client on the host's Avenger, or the host with clients.
+static function bool IsCoopSession()
+{
+	local UR_NetSpike Spike;
+	local int Slot;
+
+	Spike = GetSpike();
+	if (Spike == none)
+		return false;
+	if (Spike.bIsStrategyClient)
+		return true;
+	if (!Spike.bHostingServer)
+		return false;
+	for (Slot = 1; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (IsAssignableSlot(Slot))
+			return true;
+	}
+	return false;
+}
+
 static function UR_NetSpike GetSpike()
 {
 	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();

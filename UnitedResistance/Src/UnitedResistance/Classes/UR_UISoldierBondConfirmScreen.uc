@@ -28,7 +28,7 @@ function ConfirmClicked(UIButton Button)
 
 	Soldier1State.GetBondData(Soldier2State.GetReference(), BondData);
 	// #104: the host's own two soldiers stay the game's
-	if (UnitSlotState != none && BondData.BondLevel != 0 && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession()
+	if (UnitSlotState != none && BondData.BondLevel != 0 && class'UR_Ownership'.static.IsCoopSession()
 		&& (class'UR_StrategyClientListener'.static.IsStrategyClient() || !class'UR_StrategyClientListener'.static.IsOwnSoldier(Soldier1State.ObjectID)
 		|| !class'UR_StrategyClientListener'.static.IsOwnSoldier(Soldier2State.ObjectID)))
 	{
@@ -37,7 +37,7 @@ function ConfirmClicked(UIButton Button)
 		CloseScreen();
 		return;
 	}
-	if (UnitSlotState != none || BondData.BondLevel != 0 || !class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession())
+	if (UnitSlotState != none || BondData.BondLevel != 0 || !class'UR_Ownership'.static.IsCoopSession())
 	{
 		super.ConfirmClicked(Button);
 		return;
