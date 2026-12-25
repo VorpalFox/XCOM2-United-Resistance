@@ -79,6 +79,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_ContentCheck.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Achievements.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AlertSync.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_NarrativeMgr.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_NarrativeSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_GeoscapeSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />

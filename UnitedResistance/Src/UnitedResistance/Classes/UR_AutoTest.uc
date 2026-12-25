@@ -82,6 +82,11 @@ const AVENGER_LATE_JOIN = 60.0;   // AvengerLatecomer: seconds after its runner 
                                   // others open the host's Avenger (its first share at 100-112 s, their Avenger open 30 s later; 45 s was
                                   // sometimes before the share, 75 s after the opening)
 const LATE_SQUAD_JOIN = 200.0;    // SquadLatecomer: the same, the host's Avenger open and its squad screen shown by then
+var config bool LongMovie;     // -LongMovie, with FromAvenger: movies that hold a game on the Avenger, then the host's game killed (HostLongMovieTick)
+var int LMStep, LMRound, LMShares;
+var float LMTime, LMStart, LMMeasure;
+var int LMWall; // (UR_HitchLogger.WallMs: the engine's clock stops while a movie holds the game)
+const LONG_MOVIE = "X2NarrativeMoments.Strategy.GP_WelcomeToTheResistance"; // 98 s
 var config bool PincerFlank;    // -PincerFlank (#139): Flanking on, the host puts a soldier of each player on both sides of an enemy: Outflanked on every machine
 var int PincerStep, PincerTries, PincerTargetID, PincerFirstFrame;
 var float PincerTime;
@@ -2189,6 +2194,11 @@ function ClientTick()
 		{
 			bCheckedPlanShown = true;
 			Pass("client: the soldiers planned for us arrived (" $ Spike.MyPlannedSoldiers $ ")");
+		}
+		if (bCheckedAvenger && LongMovie)
+		{
+			ClientLongMovieTick(Spike, PC);
+			return;
 		}
 		if (bCheckedAvenger && Spike.bIsStrategyClient && AvengerLatecomer)
 		{
@@ -9060,6 +9070,11 @@ function AvengerLaunchTick()
 	local string Reason;
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (LongMovie)
+	{
+		HostLongMovieTick(PC);
+		return;
+	}
 	if (AvengerLatecomer && HostAvengerLatecomerTick())
 		return;
 	HostBondTick(PC);
@@ -9995,6 +10010,192 @@ function CheckEnemyHPBonus(string Who)
 	Check(NumEnemies > 0 && NumBonus == NumEnemies && NumRounded == NumBonus, Who $ ": every enemy has +" $ class'UR_BiggerMissions'.default.HPBonusPercent
 		$ "% HP (" $ NumBonus $ " of " $ NumEnemies $ ", " $ NumRounded $ " rounded right)");
 	Info(Who $ ": enemies' max HP: " $ HPs);
+}
+
+/// -LongMovie, host: the same movie 1) as the game plays it, on both games, 2) here only, announced, 3) on the client's
+/// game only, 4) here without a word (what cut the client before UR_NarrativeMgr): it must come back by itself; then
+/// tools/autotest.ps1 kills our game, the client must notice as fast as ever.
+function HostLongMovieTick(XComPlayerController PC)
+{
+	local UR_NetSpike Spike;
+	local XComNarrativeMoment Moment;
+	local float Now;
+	local bool bAllHere;
+
+	Spike = GetSpike();
+	Now = PC.WorldInfo.RealTimeSeconds;
+	Moment = XComNarrativeMoment(DynamicLoadObject(LONG_MOVIE, class'XComNarrativeMoment'));
+	bAllHere = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == NumClients;
+	switch (LMStep)
+	{
+	case 0: // the client's Avenger open and calm
+		if (!bAllHere || LMTime == 0)
+		{
+			LMTime = Now;
+			if (WaitTime > 300)
+			{
+				Fail("long movie: the client did not get our Avenger");
+				Finish();
+			}
+			return;
+		}
+		if (Now - LMTime < 45)
+			return;
+		LMShares = Spike.NumStrategyShares;
+		++LMRound;
+		Info("long movie: " $ Moment.strBink $ ", round " $ LMRound);
+		if (LMRound == 2) // (as if already sent: the client does not play it)
+			Spike.HostNarrativeKeys.AddItem(PathName(Moment) $ "|None");
+		LMStart = Now;
+		LMWall = class'UR_HitchLogger'.static.WallMs(PC);
+		Check(PC.Pres.UINarrative(Moment), "long movie: round " $ LMRound $ ", the movie is queued");
+		LMStep = 1;
+		return;
+	case 1:
+		if (Now - LMStart < 2 || (IsMovieQueued(PC.Pres.m_kNarrativeUIMgr, Moment) && Now - LMStart < 240))
+			return;
+		LMWall = (class'UR_HitchLogger'.static.WallMs(PC) - LMWall) / 1000;
+		Check(LMWall > 45, "long movie: round " $ LMRound $ ", our game was held " $ LMWall $ " s");
+		LMTime = Now;
+		LMStep = 2;
+		return;
+	case 2: // longer than the host's own limit for a silent player
+		if (Now - LMTime < 50)
+			return;
+		Check(bAllHere && Spike.NumAvengerGone == 0 && Spike.NumStrategyShares == LMShares,
+			"long movie: round " $ LMRound $ ", the client is still on our Avenger 50 s later (" $ class'UR_Players'.static.DescribeStates() $ ")");
+		LMTime = Now;
+		LMStep = LMRound < 2 ? 0 : 3;
+		return;
+	case 3: // the client's own movie
+		if (Spike.PlayerHeld.Length > 1 && Spike.PlayerHeld[1] != 0)
+		{
+			LMStart = Now;
+			LMStep = 4;
+		}
+		else if (Now - LMTime > 90)
+		{
+			Fail("long movie: the client did not say that a movie holds its game");
+			LMStep = 5;
+			LMTime = Now;
+		}
+		return;
+	case 4:
+		if (Spike.PlayerHeld[1] != 0 && Now - LMStart < 200)
+			return;
+		Check(Now - LMStart > 45 && bAllHere && Spike.NumAvengerGone == 0, "long movie: the client's game held " $ int(Now - LMStart) $ " s, it stays in the session");
+		LMTime = Now;
+		LMStep = 5;
+		return;
+	case 5:
+		if (Now - LMTime < 15)
+			return;
+		LMShares = Spike.NumStrategyShares;
+		LMStart = Now;
+		LMWall = class'UR_HitchLogger'.static.WallMs(PC);
+		Info("long movie: played without a word");
+		PC.Pres.UIPlayMovie(Moment.strBink, true);
+		LMStep = 6;
+		return;
+	case 6:
+		if (!bAllHere || Spike.NumStrategyShares == LMShares)
+		{
+			if (Now - LMStart > 400)
+			{
+				Fail("long movie: the client cut by the movie did not come back (" $ class'UR_Players'.static.DescribeStates() $ ")");
+				Finish();
+			}
+			return;
+		}
+		Pass("long movie: the client cut by a movie without a word came back by itself, our Avenger sent again " $ (class'UR_HitchLogger'.static.WallMs(PC) - LMWall) / 1000 $ " s after its start");
+		LMTime = Now;
+		LMStep = 7;
+		return;
+	case 7:
+		if (Now - LMTime < 60)
+			return;
+		WriteResult();
+		class'UR_Log'.static.Add("AUTOTEST long movie: ready to be killed");
+		LMStep = 8;
+		return;
+	}
+}
+
+static function bool IsMovieQueued(UINarrativeMgr Mgr, XComNarrativeMoment Moment)
+{
+	local int Idx;
+
+	for (Idx = 0; Idx < Mgr.PendingConversations.Length; ++Idx)
+	{
+		if (Mgr.PendingConversations[Idx].NarrativeMoment == Moment)
+			return true;
+	}
+	for (Idx = 0; Idx < Mgr.m_arrConversations.Length; ++Idx)
+	{
+		if (Mgr.m_arrConversations[Idx].NarrativeMoment == Moment)
+			return true;
+	}
+	return false;
+}
+
+/// -LongMovie, client.
+function ClientLongMovieTick(UR_NetSpike Spike, XComPlayerController PC)
+{
+	local float Now;
+	local int Idx, NumPlayed;
+
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	switch (LMStep)
+	{
+	case 0: // the host's two movies
+		if (Spike.NumAvengerSilences == 0 && (Spike.NumHostHolds < 2 || Spike.bHostHeld))
+			return;
+		if (LMTime == 0)
+			LMTime = Now;
+		if (Now - LMTime < 60) // (the host's own check first)
+			return;
+		for (Idx = 0; Idx < Spike.NarrativesPlayed.Length; ++Idx)
+		{
+			if (Spike.NarrativesPlayed[Idx] ~= LONG_MOVIE)
+				++NumPlayed;
+		}
+		Check(NumPlayed == 1, "long movie: the host's first movie played here too, not the second (" $ NumPlayed $ ")");
+		Check(Spike.NumAvengerSilences == 0, "long movie: the host never taken for lost during its movies (" $ Spike.NumAvengerSilences $ ")");
+		Check(Spike.NumHeldNotices >= 3, "long movie: told that the host watches a movie (" $ Spike.NumHeldNotices $ " banner(s))");
+		class'UR_NarrativeSync'.static.Play(PC.Pres, XComNarrativeMoment(DynamicLoadObject(LONG_MOVIE, class'XComNarrativeMoment')));
+		LMStep = 1;
+		return;
+	case 1: // the host's movie without a word
+		if (Spike.NumAvengerSilences == 0 && !Spike.bRejoinPending)
+			return;
+		Info("long movie: the host silent without a word, taken for lost");
+		LMTime = Elapsed;
+		LMStep = 2;
+		return;
+	case 2:
+		if (Elapsed - LMTime > 400)
+		{
+			Fail("long movie: we did not get back on the host's Avenger");
+			Finish();
+			return;
+		}
+		if (PC == none || XComHQPresentationLayer(PC.Pres) == none || !class'UR_Latency'.static.IsOnOpenAvenger(Spike))
+			return;
+		Pass("long movie: back on the host's Avenger by ourselves " $ int(Elapsed - LMTime) $ " s after the cut");
+		LMMeasure = Now;
+		LMStep = 3;
+		return;
+	case 3: // the host's game killed
+		if (!Spike.bRejoinPending && class'UR_Latency'.static.IsOnOpenAvenger(Spike))
+		{
+			LMMeasure = Spike.LastMeasureTime;
+			return;
+		}
+		Check(Now - LMMeasure < 40, "long movie: the host's killed game noticed " $ int(Now - LMMeasure) $ " s after its last sign");
+		LMStep = 4;
+		Finish();
+		return;
+	}
 }
 
 /// -PincerFlank (#139: a client crashed at its first move in a campaign mission; an enemy becoming Outflanked had never

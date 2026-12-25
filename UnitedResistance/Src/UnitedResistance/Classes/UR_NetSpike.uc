@@ -280,6 +280,10 @@ var int NumStallRejoins;              // client: times we joined again after los
 var int NumHistoryGaps, NumHistoryRepairs; // client: partial histories that lost pieces, those made whole again (UR_HistoryReceiver)
 var int NumGapRejoins;                // client: times we joined again for lost changes since the last one received (RejoinAfterGap)
 var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
+var array<int> PlayerHeld;            // host, per slot: 1 while a movie holds that player's game (UR_Latency.OnClientHeld)
+var bool bHostHeld;                   // client: a movie holds the host's game (UR_Latency.OnHostHeld)
+var float HostHeldNoticeTime;         // client: RealTimeSeconds of the last banner about it (0: none yet)
+var int NumHostHolds, NumHeldNotices; // client: movies the host told us about, banners shown (automated test)
 var float LastSilenceCheckTime;       // client: RealTimeSeconds of the last Avenger silence check (UR_Latency.CheckHostSilenceOnAvenger)
 var bool bShowedReceiving;            // client: the campaign's reception shown in the main menu box (automated test)
 var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
@@ -1472,9 +1476,13 @@ function CheckAvengerPlayersGone(float DeltaTime)
 		if (PlayerStates[Slot] != class'UR_Players'.const.STATE_AVENGER)
 		{
 			AvengerSilence[Slot] = 0;
+			if (Slot < PlayerHeld.Length)
+				PlayerHeld[Slot] = 0;
 			continue;
 		}
 		AvengerSilence[Slot] += DeltaTime;
+		if (Slot < PlayerHeld.Length && PlayerHeld[Slot] != 0 && AvengerSilence[Slot] < class'UR_Latency'.const.HELD_SILENCE_DELAY)
+			continue;
 		if (AvengerSilence[Slot] < ((Slot < AvengerOpening.Length && AvengerOpening[Slot] != 0) ? AVENGER_GONE_OPENING : AVENGER_GONE_DELAY))
 			continue;
 		AvengerSilence[Slot] = 0;
@@ -1964,9 +1972,10 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 		return;
 	}
 	// (automated test client only) the host's new unit states bring back the DLC body parts (measured after Gatecrasher:
-	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier), see UR_DlcParts.
-	if (bIsStrategyClient && class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
-		class'UR_Log'.static.Add("Strategy: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced in the new frames");
+	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier; crash as the co-op
+	// poster took the soldiers of a won Gatecrasher), see UR_DlcParts.
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		class'UR_Log'.static.Add("Partial history: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced in the new frames");
 	if (bIsStrategyClient)
 	{
 		++NumStrategyPartials;
@@ -2216,6 +2225,7 @@ function JoinHostAgain()
 		StartJoin(JoinAddress $ (JoinPort > 0 ? ":" $ JoinPort : ""));
 	else
 		StartJoin(class'UR_Settings'.static.GetLastJoinAddress());
+	bReconnecting = true; // (the long delay: a movie of 98 s holding the host outlasted JOIN_TIMEOUT, the client stayed out, measured)
 }
 
 /// Host side: the live sync actor of the current tactical world (spawned on demand).
@@ -2552,6 +2562,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER)
 	{
 		class'UR_Latency'.static.OnAnswer(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_Latency'.const.CMD_HOST_HELD)
+	{
+		class'UR_Latency'.static.OnHostHeld(RawParams);
+	}
+	else if (Command == class'UR_Latency'.const.CMD_CLIENT_HELD)
+	{
+		class'UR_Latency'.static.OnClientHeld(SenderSlot, RawParams);
 	}
 	else if (Command == class'UR_Pings'.const.CMD_PING_REQUEST)
 	{

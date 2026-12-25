@@ -11,6 +11,7 @@
 
 class UR_NarrativeSync extends Object;
 
+const DEPARTURE_MOVIE = "X2NarrativeMoments.Strategy.GP_DarkVolunteerPT2_a"; // the final mission's departure (PlayFinalDeparture)
 const CMD_NARRATIVE = "UR_Narrative"; // H -> C (all): string path of the XComNarrativeMoment, string conversation (cue name)
 
 /// Host on the Avenger (UR_PostMission.HostTick): the moments that came in the narrative manager's queues since the last
@@ -73,6 +74,8 @@ static function OnReceive(array<byte> Params)
 
 	Path = class'UR_Players'.static.GetString(Params);
 	Cue = class'UR_Players'.static.GetString(Params);
+	if (Path ~= DEPARTURE_MOVIE)
+		return; // played as our own squad screen closes
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Pres = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres;
 	if (Pres == none || XComHQPresentationLayer(Pres) == none)
@@ -106,10 +109,10 @@ static function Play(XComPresentationLayerBase Pres, XComNarrativeMoment Moment,
 }
 
 /// Client, the squad leaving for the final mission (UR_UISquadSelect.GoToGeoscape): the host's game plays the Dark
-/// Volunteer's movie as its squad screen closes, held by it for 100 s, too soon for HostTick to send it (playtest of
-/// 2026-12-21: the client saw nothing, then took the silent host for a dead connection). The same movie here, at the
-/// same moment (our game held as long: no silence counted, UR_Latency.OWN_FREEZE); the hallway's map for the
-/// host's next moments (sent once its movie is over).
+/// Volunteer's movie as its squad screen closes, held by it for 100 s (playtest of 2026-12-21: the client saw
+/// nothing, then took the silent host for a dead connection). The same movie here, at the same moment (our game held as
+/// long: no silence counted, UR_Latency.OWN_FREEZE); the hallway's map for the host's next moments (sent once its movie
+/// is over).
 static function PlayFinalDeparture()
 {
 	if (`HQPRES == none)

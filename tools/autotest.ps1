@@ -66,6 +66,9 @@
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
 #                    to the real report server (Config/XComGame.ini); the after-crash question at launch.
+#   -LongMovie       with -FromAvenger, instead of its checks: a 98 s movie that holds the game, played on both games, then
+#                    on the host's alone, then on the client's alone: nobody dropped. Then on the host's without telling
+#                    the client: cut, it must come back by itself. Then the host's game is killed: noticed in 30 s or so.
 #   -PincerFlank     #139, with -HostInMission: Flanking bought, the host puts a soldier of each player on both sides of
 #                    a visible enemy; it must be Outflanked on both machines and the client keep running.
 #   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
@@ -103,6 +106,7 @@ param(
     [switch]$ReportToWorker,
     [switch]$ClientLogReport,
     [switch]$PincerFlank,
+    [switch]$LongMovie,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -117,6 +121,7 @@ $ErrorActionPreference = "Stop"
 if ($ReportSpike -or $SteamProbe -or $NewCampaign) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
 if ($AvengerLatecomer -and -not $FromAvenger) { throw "-AvengerLatecomer needs -FromAvenger." }
+if ($LongMovie -and -not $FromAvenger) { throw "-LongMovie needs -FromAvenger." }
 if ($SquadLatecomer -and -not $AvengerLatecomer) { throw "-SquadLatecomer needs -AvengerLatecomer." }
 $numBoxes = $Clients + $(if ($Latecomer -or $AvengerLatecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
@@ -180,6 +185,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",
         "ClientLogReport=$(if ($ClientLogReport) { 'True' } else { 'False' })",
+        "LongMovie=$(if ($LongMovie) { 'True' } else { 'False' })",
         "PincerFlank=$(if ($PincerFlank) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
@@ -229,6 +235,7 @@ try {
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $nextShot = (Get-Date).AddSeconds(60)
     $shot = 0
+    $hostKilled = -not $LongMovie
     $lateBox = $clientBoxes | Where-Object { $_.Role -eq "latecomer" -and -not $AvengerLatecomer } | Select-Object -First 1
     Start-Sleep -Seconds 20
     while ((Get-Date) -lt $deadline) {
@@ -239,6 +246,13 @@ try {
             Write-Host "Mission launched: starting the latecomer in the '$($lateBox.Name)' sandbox..."
             Start-Process -FilePath $SandboxieStart -ArgumentList "/box:$($lateBox.Name) `"$exe`" $GameArgs" | Out-Null
             $lateBox = $null
+        }
+        # -LongMovie: the host's game (the first one started) killed once it says so.
+        if (-not $hostKilled -and (Test-Path $hostLog) -and
+            (Select-String -Path $hostLog -Pattern "AUTOTEST long movie: ready to be killed" -SimpleMatch -Quiet)) {
+            Write-Host "Killing the host's game..."
+            Get-Process XCom2 | Sort-Object StartTime | Select-Object -First 1 | Stop-Process -Force
+            $hostKilled = $true
         }
         if ($ScreenshotDir -ne "" -and (Get-Date) -ge $nextShot) {
             New-Item -ItemType Directory -Force $ScreenshotDir | Out-Null
