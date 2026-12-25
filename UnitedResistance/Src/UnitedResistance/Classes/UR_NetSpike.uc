@@ -1916,7 +1916,11 @@ function bool StartClientReplay()
 		return true;
 	}
 	MPReplayMgr.ResumeReplay();
-	class'UR_Log'.static.Add("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")");
+	class'UR_Log'.static.Add("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ", the host's " $ ReceivedBaseStates $ ")");
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().Check(`XCOMHISTORY.GetNumGameStates() == ReceivedBaseStates,
+			"client: the mission's load added nothing of ours to the host's history (" $ `XCOMHISTORY.GetNumGameStates() $ " frames, " $ ReceivedBaseStates $ " received, "
+			$ (UR_ClientRuleset(`TACTICALRULES) != none ? UR_ClientRuleset(`TACTICALRULES).NumLoadBlocked : 0) $ " refused)");
 	Params.Length = 0;
 	class'UR_Players'.static.SendToHost(CMD_CLIENT_READY, Params);
 	class'UR_Log'.static.Add("Client replay: told the host we are ready");
@@ -1947,6 +1951,8 @@ function SetClientGameClass(string GameClass)
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
+	if (UR_ClientRuleset(`TACTICALRULES) != none)
+		UR_ClientRuleset(`TACTICALRULES).OnHostFrames(ReceivedBaseStates);
 	KeepReceivedBase();
 	NumGapRejoins = 0;
 	class'UR_HistoryReceiver'.static.OnHistoryArrived(false);

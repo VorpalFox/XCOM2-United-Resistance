@@ -62,6 +62,8 @@ The co-op session is not tied to a mission. The players join it on the main menu
    - the client sends `UR_ClientReady`;
    - its ruleset becomes interactive.
 
+   Until then, `UR_ClientRuleset` refuses every change of the client's own game. The map's own events (Kismet) can run between the end of the load and the replay: their frames would take the numbers of the host's next ones.
+
 ### Broadcasting (host to clients)
 
 `UR_HostSync`, an actor of the host's map, sends a partial history when all of these hold:
