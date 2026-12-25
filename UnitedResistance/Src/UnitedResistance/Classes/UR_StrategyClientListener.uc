@@ -1514,7 +1514,8 @@ static function int CountActiveControls(UIPanel Panel, out string Found, optiona
 		else if (UIStaffSlot(Child) != none || UIStrategyPolicy_Card(Child) != none || UIArmory_LoadoutItem(Child) != none || UIArmory_PromotionItem(Child) != none)
 			bActive = !Child.bHitTestDisabled;
 		else if (UIScanButton(Child) != none)
-			bActive = !Child.bHitTestDisabled; // visible: its meter, but deaf
+			bActive = !Child.bHitTestDisabled // visible: its meter, but deaf (the open market's opens its screen: DisableMapItems)
+				&& (UIStrategyMapItem_BlackMarket(Panel) == none || !IsMarketOpenHere(UIStrategyMapItem_BlackMarket(Panel)));
 		if (bActive == false && UIButton(Child) == none && UIMechaListItem(Child) == none && UIListItemString(Child) == none
 			&& UIStaffSlot(Child) == none && UIStrategyPolicy_Card(Child) == none && UIArmory_LoadoutItem(Child) == none
 			&& UIArmory_PromotionItem(Child) == none && UIScanButton(Child) == none)

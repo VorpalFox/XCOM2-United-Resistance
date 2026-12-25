@@ -3812,14 +3812,14 @@ function UIMission FindTestMissionWindow(string Id)
 	return UIMission(Idx != INDEX_NONE ? class'UR_AlertSync'.static.FindScreen(`HQPRES, GetSpike().ClientAlertScreenNames[Idx]) : none);
 }
 
-/// The geoscape, or a mission window or a dialog box over it, is what shows: no other check's screen is open over it.
+/// The geoscape, or a mission window, a faction's popup (young campaign) or a dialog box over it, is what shows: no other check's screen is open over it.
 static function bool IsGeoscapeOnTop(XComPlayerController PC)
 {
 	local UIScreen Top;
 
 	Top = PC.Pres.ScreenStack.GetCurrentScreen();
 	return PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') != none
-		&& (UIStrategyMap(Top) != none || UIMission(Top) != none || UIDialogueBox(Top) != none);
+		&& (UIStrategyMap(Top) != none || UIMission(Top) != none || UIFactionPopup(Top) != none || UIDialogueBox(Top) != none);
 }
 
 /// Client, then (#28): the host shows a mission in a window of a mod's own class: the same class here, nothing to launch in
