@@ -432,6 +432,12 @@ static function bool IsOverlayScreen(UIScreen Screen)
 		|| UIChosenLevelUp(Screen) != none || UIChosenFragmentRecovered(Screen) != none || UIStrategyPolicy(Screen) != none;
 }
 
+/// A mission window with its own way out (IsCloseButton); a mod's may have none we recognise: it gets our CLOSE button.
+static function bool IsGameMissionWindow(UIScreen Screen)
+{
+	return UIMission(Screen) != none && !class'UR_ModCompat'.static.IsModClass(Screen.Class);
+}
+
 /// Client: a CLOSE button for the overlay on top (IsOverlayScreen, or a window of the host: UR_AlertSync) that is not an
 /// alert (those have their own) nor a mission window. One button, on the 2D screen always there (the geoscape's map,
 /// else the Avenger's HUD), top centre: on the overlay itself it was not seen (3D screens: the loot screen, a research
@@ -447,7 +453,7 @@ function UpdateDismissButton(XComHQPresentationLayer Pres)
 	if (Pres == none || Spike == none)
 		return;
 	Top = Pres.ScreenStack.GetCurrentScreen();
-	bShow = Top != none && UIAlert(Top) == none && UIMission(Top) == none && !IsSharedOrders(Top)
+	bShow = Top != none && UIAlert(Top) == none && !IsGameMissionWindow(Top) && !IsSharedOrders(Top)
 		&& (IsOverlayScreen(Top) || Spike.ClientAlertScreenNames.Find(string(Top.Name)) != INDEX_NONE);
 	Holder = Pres.m_kAvengerHUD;
 	if (Pres.StrategyMap2D != none)
@@ -537,7 +543,7 @@ function OnClientAlertClose(UIButton Button)
 	Top = Button.Screen != none ? Button.Screen.Movie.Pres.ScreenStack.GetCurrentScreen() : none;
 	if (UIAlert(Button.Screen) != none)
 		Button.Screen.CloseScreen();
-	else if (Top != none && UIAlert(Top) == none && UIMission(Top) == none && (IsOverlayScreen(Top)
+	else if (Top != none && UIAlert(Top) == none && !IsGameMissionWindow(Top) && (IsOverlayScreen(Top)
 		|| class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientAlertScreenNames.Find(string(Top.Name)) != INDEX_NONE))
 		Top.CloseScreen();
 	UpdateDismissButton(XComHQPresentationLayer(Button.Screen.Movie.Pres));
@@ -1514,7 +1520,7 @@ static function bool IsCloseButton(UIButton Button)
 	if (class'UR_ModCompat'.static.IsModScreen(Button.Screen) && InStr(Caps(Button.MCName), "CLOSE") != INDEX_NONE)
 		return true;
 	Mission = UIMission(Button.Screen);
-	if (Mission != none && (Button == Mission.LockedButton || (Button == Mission.Button2 && UIMission_GOps(Mission) == none)))
+	if (IsGameMissionWindow(Mission) && (Button == Mission.LockedButton || (Button == Mission.Button2 && UIMission_GOps(Mission) == none)))
 		return true;
 	Text = Caps(Button.Text);
 	return (class'UIUtilities_Text'.default.m_strGenericCancel != "" && InStr(Text, Caps(class'UIUtilities_Text'.default.m_strGenericCancel)) != INDEX_NONE)

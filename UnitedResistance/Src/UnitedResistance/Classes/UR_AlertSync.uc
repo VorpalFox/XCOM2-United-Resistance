@@ -11,8 +11,11 @@
 //           G4, other screens of the geoscape opened by the game's functions with simple parameters (the end of the month:
 //           ADVENT operations, Chosen and faction events, resistance orders, rewards; a Chosen levelling up, a fragment
 //           recovered; a faction's popup): the host sends the class and the parameters, the client calls the same function
-//           (OpenHostScreen); their actions greyed (UR_StrategyClientListener); closed by each player, except the end of
+//           (OnReceiveHostScreen); their actions greyed (UR_StrategyClientListener); closed by each player, except the end of
 //           the month's resistance orders, shared: closed with the host's (#18, UR_UIStrategyPolicy).
+//           Another mod's windows (#28): a class that replaces one of the G4 screens is sent as the screen it replaces (each
+//           game opens its own version); a mission window of a mod's own class, which no function of the game opens, by its
+//           class (OpenModMissionWindow).
 //---------------------------------------------------------------------------------------
 
 class UR_AlertSync extends Object;
@@ -21,8 +24,8 @@ var localized string m_strClose; // client: the button that closes our copy of a
 
 const CMD_ALERT = "UR_Alert";           // H -> C (all): string id (the host's screen), the property set (WriteSet)
 const CMD_ALERT_CLOSE = "UR_AlertClose"; // H -> C (all): string id
-const CMD_MISSION_WINDOW = "UR_MissionWin"; // H -> C (all): string id (the host's screen), int the mission shown (G2)
-const CMD_HOST_SCREEN = "UR_HostScreen";  // H -> C (all): string id, string class, int object, int flags (G4: HostScreenParams)
+const CMD_MISSION_WINDOW = "UR_MissionWin"; // H -> C (all): string id (the host's screen), int the mission shown (G2), string its class if a mod's
+const CMD_HOST_SCREEN = "UR_HostScreen";  // H -> C (all): string id, string the game's class, int object, int flags (G4: HostScreenParams)
 const MAX_DEPTH = 6;                     // nested property arrays (ValueArray)
 
 //---------------------------------------------------------------------------------------
@@ -37,7 +40,7 @@ static function HostTick(UR_NetSpike Spike)
 	local UIMission Mission;
 	local array<string> Open;
 	local array<byte> Params;
-	local string Id, Key;
+	local string Id, Key, GameClass;
 	local int Idx, Object, Flags;
 
 	Pres = `HQPRES;
@@ -48,7 +51,7 @@ static function HostTick(UR_NetSpike Spike)
 	// closed with the host's before it was seen).
 	for (Idx = Pres.ScreenStack.Screens.Length - 1; Idx >= 0; --Idx)
 	{
-		if (HostScreenParams(Pres.ScreenStack.Screens[Idx], Object, Flags) && !Pres.ScreenStack.Screens[Idx].bIsRemoved)
+		if (HostScreenParams(Pres.ScreenStack.Screens[Idx], GameClass, Object, Flags) && !Pres.ScreenStack.Screens[Idx].bIsRemoved)
 		{
 			Id = string(Pres.ScreenStack.Screens[Idx].Name);
 			Open.AddItem(Id);
@@ -58,7 +61,7 @@ static function HostTick(UR_NetSpike Spike)
 			class'UR_Log'.static.Add("AlertSync: the host's screen " $ Pres.ScreenStack.Screens[Idx].Class.Name $ " to the players");
 			Params.Length = 0;
 			class'UR_Players'.static.AddString(Id, Params);
-			class'UR_Players'.static.AddString(string(Pres.ScreenStack.Screens[Idx].Class.Name), Params);
+			class'UR_Players'.static.AddString(GameClass, Params);
 			class'UR_Players'.static.AddInt(Object, Params);
 			class'UR_Players'.static.AddInt(Flags, Params);
 			class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_HOST_SCREEN, Params);
@@ -79,6 +82,7 @@ static function HostTick(UR_NetSpike Spike)
 			Params.Length = 0;
 			class'UR_Players'.static.AddString(Id, Params);
 			class'UR_Players'.static.AddInt(Mission.MissionRef.ObjectID, Params);
+			class'UR_Players'.static.AddString(class'UR_ModCompat'.static.IsModClass(Mission.Class) ? PathName(Mission.Class) : "", Params);
 			class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_MISSION_WINDOW, Params);
 			continue;
 		}
@@ -118,31 +122,54 @@ static function HostTick(UR_NetSpike Spike)
 	}
 }
 
-/// Host: a screen the clients get (G4), with its parameters: an object (a Chosen, a faction) and flags. False if not one.
-static function bool HostScreenParams(UIScreen Screen, out int Object, out int Flags)
+/// Host: a screen the clients get (G4): the game's class it is or replaces (ours or a mod's: its own class means nothing
+/// to the game's functions), with its parameters: an object (a Chosen, a faction) and flags. False if not one.
+static function bool HostScreenParams(UIScreen Screen, out string GameClass, out int Object, out int Flags)
 {
 	Object = 0;
 	Flags = 0;
+	GameClass = "";
 	if (UIAdventOperations(Screen) != none)
+	{
+		GameClass = "UIAdventOperations";
 		Flags = (UIAdventOperations(Screen).bResistanceReport ? 1 : 0) + (UIAdventOperations(Screen).bShowActiveEvents ? 2 : 0);
+	}
 	else if (UIResistanceReport_ChosenEvents(Screen) != none)
+	{
+		GameClass = "UIResistanceReport_ChosenEvents";
 		Flags = UIResistanceReport_ChosenEvents(Screen).bSimpleView ? 1 : 0;
+	}
 	else if (UIStrategyPolicy(Screen) != none)
+	{
+		GameClass = "UIStrategyPolicy";
 		Flags = UIStrategyPolicy(Screen).bResistanceReport ? 1 : 0;
+	}
 	else if (UIChosenLevelUp(Screen) != none)
+	{
+		GameClass = "UIChosenLevelUp";
 		Object = UIChosenLevelUp(Screen).ChosenRef.ObjectID;
+	}
 	else if (UIChosenFragmentRecovered(Screen) != none)
+	{
+		GameClass = "UIChosenFragmentRecovered";
 		Object = UIChosenFragmentRecovered(Screen).ChosenRef.ObjectID;
+	}
 	else if (UIResearchReport(Screen) != none)
+	{
+		GameClass = "UIResearchReport";
 		Object = LastResearchedTech(); // (the screen keeps no reference: the last research done, the one it reports)
+	}
 	else if (UIFactionPopup(Screen) != none)
 	{
+		GameClass = "UIFactionPopup";
 		Object = UIFactionPopup(Screen).FactionRef.ObjectID;
 		Flags = UIFactionPopup(Screen).bInfluenceIncreased ? 1 : 0;
 	}
-	else if (UIResistanceReport_FactionEvents(Screen) == none && UIRewardsRecap(Screen) == none)
-		return false;
-	return true;
+	else if (UIResistanceReport_FactionEvents(Screen) != none)
+		GameClass = "UIResistanceReport_FactionEvents";
+	else if (UIRewardsRecap(Screen) != none)
+		GameClass = "UIRewardsRecap";
+	return GameClass != "";
 }
 
 /// A soldier's promotion (new class, rank, training done): it concerns the player who promoted it, not shared (playtest 3:
@@ -281,13 +308,15 @@ static function OnReceiveMissionWindow(array<byte> Params)
 	local XComHQPresentationLayer Pres;
 	local XComGameState_MissionSite MissionSite;
 	local UIMission Window;
+	local class<UIMission> ModClass;
 	local array<name> Before;
-	local string Id;
+	local string Id, ModClassPath;
 	local int Idx;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Id = class'UR_Players'.static.GetString(Params);
 	MissionSite = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(class'UR_Players'.static.GetInt(Params)));
+	ModClassPath = class'UR_Players'.static.GetString(Params);
 	Pres = `HQPRES;
 	if (!Spike.bIsStrategyClient || Pres == none || Pres.ScreenStack == none || MissionSite == none)
 		return;
@@ -302,12 +331,30 @@ static function OnReceiveMissionWindow(array<byte> Params)
 		}
 	}
 	ListScreens(Pres, Before);
-	Pres.OnMissionSelected(MissionSite, true);
-	class'UR_Log'.static.Add("AlertSync: the host's mission window (mission " $ MissionSite.ObjectID $ ", " $ MissionSite.Source $ ") shown here");
+	if (ModClassPath != "")
+		ModClass = class<UIMission>(DynamicLoadObject(ModClassPath, class'Class', true));
+	if (ModClass != none)
+		OpenModMissionWindow(Pres, ModClass, MissionSite);
+	else
+		Pres.OnMissionSelected(MissionSite, true);
+	class'UR_Log'.static.Add("AlertSync: the host's mission window (mission " $ MissionSite.ObjectID $ ", " $ MissionSite.Source
+		$ (ModClassPath != "" ? ", " $ ModClassPath $ (ModClass != none ? "" : " not found here") : "") $ ") shown here");
 	Window = UIMission(BindNewScreen(Spike, Pres, Before, class'UIMission', Id));
 	// (under a dialog box, the game could not pick the guerrilla op itself: it asks the screen on top)
 	if (Window != none && Window.MissionRef.ObjectID != MissionSite.ObjectID)
 		Window.SelectMission(MissionSite);
+}
+
+/// Client: a mission window of another mod's own class: opened as the game's functions open theirs. What the mod may set on
+/// it before opening it is not known here: it shows the mission with its defaults, its actions greyed like the others'.
+static function OpenModMissionWindow(XComHQPresentationLayer Pres, class<UIMission> ModClass, XComGameState_MissionSite MissionSite)
+{
+	local UIMission Window;
+
+	Window = Pres.Spawn(ModClass, Pres);
+	Window.MissionRef = MissionSite.GetReference();
+	Window.bInstantInterp = true;
+	Pres.ScreenStack.Push(Window);
 }
 
 /// Client: the host opened one of the G4 screens: the same here, by the game's function.
@@ -335,8 +382,7 @@ static function OnReceiveHostScreen(array<byte> Params)
 	case "UIAdventOperations": ScreenClass = class'UIAdventOperations'; Pres.UIAdventOperations((Flags & 1) != 0, (Flags & 2) != 0); break;
 	case "UIResistanceReport_ChosenEvents": ScreenClass = class'UIResistanceReport_ChosenEvents'; Pres.UIResistanceReport_ChosenEvents((Flags & 1) != 0); break;
 	case "UIResistanceReport_FactionEvents": ScreenClass = class'UIResistanceReport_FactionEvents'; Pres.UIResistanceReport_FactionEvents(); break;
-	case "UIStrategyPolicy":
-	case "UR_UIStrategyPolicy": ScreenClass = class'UIStrategyPolicy'; Pres.UIStrategyPolicy((Flags & 1) != 0, true); break; // (#18: the host's class override)
+	case "UIStrategyPolicy": ScreenClass = class'UIStrategyPolicy'; Pres.UIStrategyPolicy((Flags & 1) != 0, true); break;
 	case "UIRewardsRecap": ScreenClass = class'UIRewardsRecap'; Pres.UIRewardsRecap(true); break;
 	case "UIChosenLevelUp": ScreenClass = class'UIChosenLevelUp'; Pres.UIChosenLevelUp(Ref); break;
 	case "UIResearchReport": ScreenClass = class'UIResearchReport'; if (Ref.ObjectID > 0) Pres.ResearchReportPopup(Ref, true); break;

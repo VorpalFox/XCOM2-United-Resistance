@@ -199,7 +199,7 @@ var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then close
 var bool bAvMissionWindowShown, bAvMissionWindowClosed; // -FromAvenger, host: a mission window on the geoscape (G2)
 var bool bCheckedMissionWindowShown, bCheckedMissionWindowClosed; // client: it came, then closed
 var int WindowMissionID; // client: the mission it showed (CheckWindowUnderDialog)
-var int WindowUnderDialogStep; // client: 0 to do, 1 open under our dialog box, 2 done
+var int WindowUnderDialogStep; // client: 0 to do, 1 open under our dialog box, 2 closed, 3 a mod's mission window open, 4 done
 var float WindowUnderDialogTime;
 var float MissionWindowSeenTime;
 var float MissionWindowGoneTime; // client: when a mission window seen went away before it was checked (a diagnosis)
@@ -2312,6 +2312,7 @@ function ClientTick()
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
 			Check(bCheckedGeoscape && bCheckedGeoscapeClosed, "client: followed the host's geoscape before the mission");
 			Check(bCheckedAlertShown && bCheckedAlertClosed, "client: saw the host's alert open and close before the mission");
+			Check(WindowUnderDialogStep == 4, "client: the host's mission window under a dialog box and a mod's were checked (step " $ WindowUnderDialogStep $ ")");
 			Check(bCheckedMissionWindowShown && bCheckedMissionWindowClosed, "client: saw the host's mission window open and close before the mission (shown "
 				$ bCheckedMissionWindowShown $ ", first seen at " $ int(MissionWindowSeenTime) $ " s, last gone at " $ int(MissionWindowGoneTime) $ " s)");
 			Check(bCheckedHostScreenShown && bCheckedHostScreenClosed, "client: saw the host's ADVENT operations open and close before the mission");
@@ -3624,6 +3625,26 @@ function HostCheckPlayerSoldierDetail(XComPlayerController PC)
 	Armory.CloseScreen();
 }
 
+/// Host: the ADVENT operations as another mod shows them, by its own class (#28): a mod's here if one replaces them, else
+/// the test's.
+function OpenModOperations(XComHQPresentationLayer Pres)
+{
+	local UIAdventOperations Screen;
+
+	if (class'Engine'.static.GetEngine().ModClassOverrides.Find('BaseGameClass', 'UIAdventOperations') != INDEX_NONE)
+	{
+		Pres.UIAdventOperations(false);
+	}
+	else
+	{
+		Screen = Pres.Spawn(class'UR_TestModOperations', Pres);
+		Pres.ScreenStack.Push(Screen, Pres.Get3DMovie());
+	}
+	Screen = UIAdventOperations(Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations'));
+	Check(Screen != none && class'UR_ModCompat'.static.IsModClass(Screen.Class), "avenger: the ADVENT operations open here in a mod's own class ("
+		$ (Screen != none ? string(Screen.Class.Name) : "none") $ ")");
+}
+
 /// Client: the host's ADVENT operations (G4) open here, then close with the host's. Checked once.
 function ClientHostScreenTick(XComPlayerController PC)
 {
@@ -3731,7 +3752,21 @@ function WindowUnderDialogTick(XComPlayerController PC)
 	local array<byte> Params;
 	local int Idx;
 
-	if (WindowUnderDialogStep == 2 || WindowMissionID <= 0 || UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission')) != none && WindowUnderDialogStep == 0)
+	if (WindowUnderDialogStep >= 2)
+	{
+		ModMissionWindowTick(PC);
+		return;
+	}
+	Window = WindowUnderDialogStep == 0 ? FindHostMissionWindow(PC) : none;
+	if (Window != none)
+	{
+		// (the host may show a second one, after the final mission's its game opens by itself: closed once the host's is)
+		WindowMissionID = Window.MissionRef.ObjectID;
+		if (HostClosedOurCopy(Window))
+			Window.CloseScreen();
+		return;
+	}
+	if (WindowMissionID <= 0)
 		return;
 	Dialog = UIDialogueBox(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIDialogueBox'));
 	if (WindowUnderDialogStep == 0)
@@ -3746,6 +3781,7 @@ function WindowUnderDialogTick(XComPlayerController PC)
 		PC.Pres.UIRaiseDialog(Data);
 		class'UR_Players'.static.AddString("AUTOTEST_Window", Params);
 		class'UR_Players'.static.AddInt(WindowMissionID, Params);
+		class'UR_Players'.static.AddString("", Params);
 		class'UR_AlertSync'.static.OnReceiveMissionWindow(Params);
 		Idx = GetSpike().ClientAlertHostIds.Find("AUTOTEST_Window");
 		Window = UIMission(Idx != INDEX_NONE ? class'UR_AlertSync'.static.FindScreen(`HQPRES, GetSpike().ClientAlertScreenNames[Idx]) : none);
@@ -3763,6 +3799,45 @@ function WindowUnderDialogTick(XComPlayerController PC)
 	if (Window != none)
 		Window.CloseScreen();
 	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission') == none, "client avenger: the window under the dialog box closed too");
+}
+
+/// Client, then (#28): the host shows a mission in a window of a mod's own class: the same class here, nothing to launch in
+/// it, our CLOSE button closes it.
+function ModMissionWindowTick(XComPlayerController PC)
+{
+	local UIMission Window;
+	local array<byte> Params;
+	local string Found;
+
+	if (WindowUnderDialogStep == 4)
+		return;
+	if (WindowUnderDialogStep == 2)
+	{
+		WindowUnderDialogStep = 3;
+		WindowUnderDialogTime = Elapsed;
+		class'UR_Players'.static.AddString("AUTOTEST_ModWindow", Params);
+		class'UR_Players'.static.AddInt(WindowMissionID, Params);
+		class'UR_Players'.static.AddString(PathName(class'UR_TestModMission'), Params);
+		class'UR_AlertSync'.static.OnReceiveMissionWindow(Params);
+		return;
+	}
+	if (Elapsed - WindowUnderDialogTime < 2)
+		return;
+	WindowUnderDialogStep = 4;
+	Window = UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission'));
+	if (!Check(UR_TestModMission(Window) != none && Window.MissionRef.ObjectID == WindowMissionID && GetSpike().ClientAlertHostIds.Find("AUTOTEST_ModWindow") != INDEX_NONE,
+		"client avenger: the host's mission window of a mod's own class opens here in that class (" $ (Window != none ? string(Window.Class.Name) : "none") $ ")"))
+		return;
+	Check(class'UR_StrategyClientListener'.static.CountActiveControls(Window, Found) == 0, "client avenger: nothing to launch in the mod's mission window (" $ Found $ ")");
+	if (PC.Pres.ScreenStack.GetCurrentScreen() != Window)
+	{
+		Info("client avenger: " $ PC.Pres.ScreenStack.GetCurrentClass() $ " over the mod's mission window, our CLOSE button not checked");
+		Window.CloseScreen();
+		return;
+	}
+	if (Check(class'UR_StrategyClientListener'.static.FindDismissButton() != none, "client avenger: the mod's mission window has our CLOSE button"))
+		class'UR_StrategyClientListener'.static.FindDismissButton().OnClickedDelegate(class'UR_StrategyClientListener'.static.FindDismissButton());
+	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission') == none, "client avenger: our CLOSE button closes the mod's mission window");
 }
 
 /// Client: the host's alert (G1, UR_AlertSync) opens here, then closes with the host's. Checked once.
@@ -9362,7 +9437,7 @@ function AvengerLaunchTick()
 		{
 			bAvHostScreenShown = true;
 			Info("avenger: the host opens the ADVENT operations");
-			XComHQPresentationLayer(PC.Pres).UIAdventOperations(false);
+			OpenModOperations(XComHQPresentationLayer(PC.Pres));
 		}
 		if (bAvHostScreenShown && !bAvHostScreenClosed && WaitTime > 44 && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations') != none)
 		{

@@ -220,7 +220,7 @@ static function bool IsModPath(string ClassPath)
 {
 	local string PackageName;
 
-	if (ClassPath ~= (OUR_PACKAGE $ ".UR_TestModScreen"))
+	if (Left(ClassPath, Len(OUR_PACKAGE $ ".UR_TestMod")) ~= (OUR_PACKAGE $ ".UR_TestMod"))
 		return true; // (automated test) ours, playing another mod's
 	PackageName = Left(ClassPath, InStr(ClassPath, "."));
 	return PackageName != "" && !(PackageName ~= OUR_PACKAGE) && !(Left(PackageName, 4) ~= "DLC_")
