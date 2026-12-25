@@ -40,6 +40,7 @@ const DEFAULT_PORT = 7777;
 const DEFAULT_ADDRESS = "127.0.0.1";
 
 var bool bListening;          // our remote-command delegate is registered
+var array<X2EventManager> KeptEventManagers; // each connection's own event manager, never destroyed (KeepConnectionEventManagers, #146)
 var int NextPingId;
 var array<float> PingSentTimes; // indexed by ping id
 
@@ -433,6 +434,7 @@ function Join(string Address, int Port)
 		bOk = GetNetMgr().ForceConnectionAttempt();
 		class'UR_Log'.static.Add("Join: ForceConnectionAttempt ->" @ (bOk ? "OK" : "FAILED"));
 	}
+	KeepConnectionEventManagers();
 }
 
 //---------------------------------------------------------------------------------------
@@ -1986,6 +1988,7 @@ function OnReceiveGameState(XComGameState GameState)
 /// #108, host: the game accepted a connection (a join request reached us).
 function OnConnectionAccepted(int ConnectionIdx)
 {
+	KeepConnectionEventManagers();
 	if (bHostingServer)
 		GetConnectionDiag().OnAccepted(ConnectionIdx);
 }
@@ -1993,6 +1996,7 @@ function OnConnectionAccepted(int ConnectionIdx)
 function OnConnectionClosed(int ConnectionIdx)
 {
 	class'UR_Log'.static.Add("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length);
+	KeepConnectionEventManagers(ConnectionIdx);
 	if (bHostingServer)
 		GetConnectionDiag().OnClosed();
 	if (GetRole() == "host")
@@ -2941,6 +2945,34 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 //---------------------------------------------------------------------------------------
 // Helpers
 //---------------------------------------------------------------------------------------
+
+/// #146, both sides. The game gives each connection its own event manager (ConnectionInfo.EventManagerMirror), built with
+/// the same lock as every other one: the first one destroyed deletes the lock, and the next garbage collections use it once
+/// freed (crash, often at a map change). So none is ever destroyed. Emptied once its connection is gone (or closing:
+/// ClosingIdx, still in the list then): its listeners would keep the map they come from in memory.
+function KeepConnectionEventManagers(optional int ClosingIdx = INDEX_NONE)
+{
+	local XComGameStateNetworkManager NetMgr;
+	local X2EventManager Kept;
+	local int Idx;
+
+	NetMgr = GetNetMgr();
+	for (Idx = 0; Idx < NetMgr.Connections.Length; ++Idx)
+	{
+		Kept = NetMgr.Connections[Idx].EventManagerMirror;
+		if (Kept != none && KeptEventManagers.Find(Kept) == INDEX_NONE)
+		{
+			KeptEventManagers.AddItem(Kept);
+			class'UR_Log'.static.Add("Connection " $ Idx $ ": its event manager kept (" $ KeptEventManagers.Length $ " since the game started)");
+		}
+	}
+	foreach KeptEventManagers(Kept)
+	{
+		Idx = NetMgr.Connections.Find('EventManagerMirror', Kept);
+		if (Idx == INDEX_NONE || Idx == ClosingIdx)
+			Kept.Clear();
+	}
+}
 
 function StartListening()
 {
