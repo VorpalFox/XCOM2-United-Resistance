@@ -70,7 +70,7 @@ The co-op session is not tied to a mission. The players join it on the main menu
 - no player is loading: frames sent during a load would be lost;
 - the previous send has been acknowledged (`HistoryReceived`, sent by the game's multiplayer ruleset).
 
-An acknowledgement missing after 10 s no longer blocks the host: it sends the next frames, and the player who lost frames rejoins by itself. Each latency measure (`UR_Latency`) also carries the number of frames the host has sent. If a synchronized client is still behind that number 20 s later, it takes the lost-connection path: it goes back to the main menu, joins the host again, and the host shares the mission again with the full history. During a load or a paced transfer, the host sends no number, so a client behind for those reasons is not sent back. A synchronized client that gets no measure at all for 30 s takes the same path: the host closed its connection, and the game does not tell the client. The host's log lists every connection when an acknowledgement is missing, and whenever there are more connections than connected players.
+An acknowledgement missing after 10 s no longer blocks the host: it sends the next frames, and the player who lost frames rejoins by itself. Each latency measure (`UR_Latency`) also carries the number of frames the host has sent. The same goes on the Avenger. If a synchronized client is still behind that number 20 s later, it takes the lost-connection path: it goes back to the main menu, joins the host again, and the host shares the mission again with the full history. During a load or a paced transfer, the host sends no number, so a client behind for those reasons is not sent back. A synchronized client that gets no measure at all for 30 s takes the same path: the host closed its connection, and the game does not tell the client. The host's log lists every connection when an acknowledgement is missing, and whenever there are more connections than connected players.
 
 Big histories go out through `UR_HistorySender`. The game puts all the pieces of a history in its network queue at once, and a campaign's history (about 7 MB) was lost on the way. `UR_HistorySender` hands the pieces to the queue little by little:
 
@@ -80,8 +80,10 @@ Big histories go out through `UR_HistorySender`. The game puts all the pieces of
 - beyond the window, the pieces go on at 300 KB/s, the pace of version 1, up to 240 unacknowledged: slow acknowledgements never make a transfer slower than version 1;
 - one transfer at a time: the next starts once every client has the previous one;
 - without acknowledgements (a client loading a map, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1;
+- a client that acknowledged before and stopped is frozen for a moment (it opens the Avenger, it applies a big change), not gone: the host never goes more than 240 pieces ahead of it, nor starts the next transfer, for 20 s at most. Beyond 256 pieces in flight, the engine drops the next ones;
 - a client loading a map reads nothing: a history sent to every connection would overflow its connection, which the game then closes. So the host shares the mission with newcomers only once nobody is loading;
-- one lost piece and the game drops all the next ones: the transfer never ends. A client on the main menu whose mission stops arriving for 30 s joins the host again, on a new connection.
+- one lost piece and the game drops all the next ones: the transfer never ends, and the next histories wait behind it. A client that sees such a gap in a partial history asks the host for the missing pieces (`UR_PiecesAsk`, answered to it alone by `UR_Piece`), puts them where they belong in `InGameData`, and the game goes on by itself. The host keeps the pieces of its last 12 partial histories for that;
+- if the pieces cannot be had, the client joins the host again, which sends the full history: twice in a row at most without a change received in between. A client on the main menu whose mission stops arriving for 30 s joins the host again too, on a new connection.
 
 The window and a ceiling are set in `Config/XComGame.ini` (`[UnitedResistance.UR_HistorySender]`).
 
@@ -216,7 +218,7 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `X2DownloadableContentInfo_UnitedResistance` | Entry point: console commands, template patches, holds `UR_NetSpike`. |
 | `UR_NetSpike` | Lives for the whole game (it survives map changes): connection, the dispatch of every remote command (`OnRemoteCommand`), sharing missions and the campaign. |
 | `UR_Players`, `UR_Latency`, `UR_Settings`, `UR_ContentCheck` | Players and slots, command addressing, roll call. Each player's latency. The player's own config. The DLC and mod comparison. |
-| `UR_HostSync`, `UR_HistorySender`, `UR_HistoryReceiver` | Host: broadcasting the history, sending it at the pace of the clients' acknowledgements. Client: counting and acknowledging the pieces. |
+| `UR_HostSync`, `UR_HistorySender`, `UR_HistoryReceiver` | Host: broadcasting the history, sending it at the pace of the clients' acknowledgements. Client: counting and acknowledging the pieces, asking for the lost ones. |
 | `UR_ClientRuleset`, `UR_MPTacticalController`, `UR_ClientTacticalListener` | Client in a mission: catches its actions, unlocks the interface during the replay, starts the replay. |
 | `UR_MPTacticalGRI`, `UR_PreloadWaiter`, `UR_UILoadGame` | Client: the mission's map (or the Avenger, `UR_HQGame`) opened in advance, waiting for the host's history; the host's load screen, which tells the save's map. |
 | `UR_Actions`, `UR_UIHackingScreen`, `UR_AbilityRules` | Client actions: network format, checks and execution on the host, hacking. |

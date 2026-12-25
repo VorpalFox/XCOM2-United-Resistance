@@ -137,6 +137,7 @@ var int AvStep;           // -FromAvenger: mission launch from the Avenger (Aven
 var int AvMissionID;
 var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
+var bool bLostPieces;           // -FromAvenger host: pieces of a partial history lost on purpose (LosePieces)
 var array<int> GearUnits;      // -FromAvenger host, squad screen: the soldiers whose gear is taken off (GearTakeOff)
 var array<string> GearBefore, GearAfter; // their gear before, and right after
 var int AvBaseSlots;          // -FromAvenger host: the mission's squad slots before Squad Size 0 and III are bought (#96)
@@ -2126,6 +2127,8 @@ function ClientTick()
 				Check(Spike.NumDeltasUsed >= 1 && Spike.NumDeltaFallbacks == 0, "client: on the way to the mission, only the history's changes came ("
 					$ Spike.NumDeltasUsed $ " used, " $ Spike.NumDeltaFallbacks $ " whole history asked)");
 			Check(AvClientStep >= AV_CLIENT_DONE, "client: the checks on the Avenger (read only, changes and equipment of our soldier) ran before the mission (step " $ AvClientStep $ ")");
+			Check(Spike.NumHistoryGaps >= 1 && Spike.NumHistoryRepairs == Spike.NumHistoryGaps && Spike.NumStallRejoins == 0, "client: the history's pieces lost on the way asked again and put back ("
+				$ Spike.NumHistoryGaps $ " gap(s), " $ Spike.NumHistoryRepairs $ " repaired)");
 			Check(Spike.NumStrategyPartials > 0, "client: the host's changes on the Avenger arrived (" $ Spike.NumStrategyPartials $ " partial histories, "
 				$ Spike.NumStrategyBlocked $ " change(s) of our game blocked)");
 			Check(CountSoldiersOf(Spike.LocalSlot) > 0, "client: the soldiers planned on the squad screen are ours from the start ("
@@ -3953,6 +3956,27 @@ function CheckSquadItemsSearch(string Who, UISquadSelect Squad)
 	}
 	Check(Listed.Length > 0 && NumSame == Listed.Length && Found.Length == Listed.Length,
 		Who $ ": the squad's slots found without the game's list (" $ Found.Length $ " of " $ Listed.Length $ ")");
+}
+
+/// Host (#144), a partial history starts (UR_HistorySender.StartTransfer): once, with every player on our open Avenger, 10
+/// of its pieces are not given to the network, as measured on 2026-12-25. The clients must ask for them and go on.
+function LosePieces(UR_HistorySender Sender)
+{
+	local UR_NetSpike Spike;
+	local int Slot;
+
+	Spike = GetSpike();
+	if (bLostPieces || !FromAvenger || `TACTICALRULES != none || Sender.XferTotal < 300 || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == 0)
+		return;
+	for (Slot = 1; Slot < Spike.AvengerOpening.Length; ++Slot)
+	{
+		if (Spike.AvengerOpening[Slot] != 0)
+			return;
+	}
+	bLostPieces = true;
+	Sender.TestLoseFrom = 100;
+	Sender.TestLoseCount = 10;
+	Info("avenger: 10 pieces of the history's transfer #" $ Sender.XferId $ " lost on purpose (100 to 109 of " $ Sender.XferTotal $ ")");
 }
 
 /// Each player's slots side by side on this squad screen, the slot count and the owners in the log (host and clients alike).

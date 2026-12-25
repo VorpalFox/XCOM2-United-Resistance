@@ -276,6 +276,8 @@ var float LatencySendTimes[16];       // host: the last measures' send times, by
 var int StallGoalFrames;              // client: frames the host had sent while we were behind (0: not behind; UR_Latency.CheckStall)
 var float StallSince;                 // client: RealTimeSeconds since we are behind them
 var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
+var int NumHistoryGaps, NumHistoryRepairs; // client: partial histories that lost pieces, those made whole again (UR_HistoryReceiver)
+var int NumGapRejoins;                // client: times we joined again for lost changes since the last one received (RejoinAfterGap)
 var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
 var float LastSilenceCheckTime;       // client: RealTimeSeconds of the last Avenger silence check (UR_Latency.CheckHostSilenceOnAvenger)
 var bool bShowedReceiving;            // client: the campaign's reception shown in the main menu box (automated test)
@@ -1293,6 +1295,7 @@ const AVENGER_GONE_DELAY = 45.0;    // seconds without a latency answer before a
                                     // silence rejoin comes after 30 s, UR_Latency.AVENGER_SILENCE_DELAY)
 const AVENGER_GONE_OPENING = 120.0; // the same while its Avenger is still opening (it answers nothing while it loads)
 const AVENGER_GONE_FREEZE = 5.0;    // a longer frame of ours: our own game was held (a movie), not counted
+const MAX_GAP_REJOINS = 2;          // RejoinAfterGap
 const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged before a partial history is sent
 
 /// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
@@ -1403,6 +1406,8 @@ function HostStrategyTick(float DeltaTime)
 	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
 		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	else
+		GetOrSpawnHistorySender().Keep(QueuedBefore);
 	OnHistorySent(false);
 	StrategySentStates = NumStates;
 }
@@ -1635,6 +1640,8 @@ function int SendHistoryTo(array<int> Targets)
 		$ (GetNetMgr().OutGameData.Length - QueuedBefore) $ " piece(s) instead of the whole history)");
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED || GetOrSpawnHistorySender().IsSending())
 		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	else
+		GetOrSpawnHistorySender().Keep(QueuedBefore);
 	OnHistorySent(false);
 	return NumStates;
 }
@@ -1941,6 +1948,7 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 {
 	class'UR_Log'.static.Add("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
 	KeepReceivedBase();
+	NumGapRejoins = 0;
 	class'UR_HistoryReceiver'.static.OnHistoryArrived(false);
 	if (ExpectedHistoryStates > 0)
 	{
@@ -2045,6 +2053,33 @@ function RejoinStalled()
 	TransferKind = 2;
 	Say("Out of sync with the host: back to the main menu to join again");
 	UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
+}
+
+/// Client: changes of the host's history are lost for good (UR_HistoryReceiver, UR_Latency.CheckStall): join it again, it
+/// sends its whole history. MAX_GAP_REJOINS times without a change received in between: no endless loop of whole histories.
+function RejoinAfterGap()
+{
+	if (bRejoinPending)
+		return;
+	if (NumGapRejoins >= MAX_GAP_REJOINS)
+	{
+		Say("Out of sync with the host, joining again did not help: quit and join again");
+		return;
+	}
+	if (UR_ClientRuleset(`TACTICALRULES) != none)
+	{
+		++NumGapRejoins;
+		RejoinStalled();
+		return;
+	}
+	if (!bIsStrategyClient || bOwnLeave || UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) == none)
+		return; // (on the main menu: its own delays, RejoinLostHistory, CheckHistoryDelta)
+	++NumGapRejoins;
+	bRejoinPending = true;
+	TransferKind = 1;
+	HostPlace = -1;
+	Say("Out of sync with the host on its Avenger: back to the main menu to join again");
+	UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(1.0, false, 'ReturnToMainMenu');
 }
 
 /// Client on the main menu, waiting for the mission's history (UR_HistoryReceiver.Tick): its transfer stopped. One
@@ -2702,6 +2737,15 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		// (2.0, issue #6) a client's count of the history pieces received: no log, it comes every frame of a transfer
 		if (GetRole() == "host" && FindHistorySender() != none)
 			FindHistorySender().OnAckParams(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_HistorySender'.const.CMD_PIECES_ASK)
+	{
+		if (GetRole() == "host")
+			GetOrSpawnHistorySender().OnPiecesAsked(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_HistorySender'.const.CMD_PIECE)
+	{
+		class'UR_HistoryReceiver'.static.Ensure().OnPiece(RawParams);
 	}
 	else if (Command == class'UR_HistorySender'.const.CMD_XFER_START)
 	{

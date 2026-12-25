@@ -664,7 +664,7 @@ static function bool IsClientCommand(string Command)
 		|| Command == class'UR_CovertActions'.const.CMD_COVERT_VIEW || Command == class'UR_Pings'.const.CMD_PING_REQUEST
 		|| Command == class'UR_Chat'.const.CMD_CHAT_SEND || Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_HERE || Command == class'UR_CoopPoster'.const.CMD_POSTER_DONE
 		|| Command == class'UR_NetSpike'.const.CMD_AVENGER_OPEN || Command == class'UR_ClientLogs'.const.CMD_LOG_PART
-		|| Command == class'UR_ClientLogs'.const.CMD_LOG_ASK;
+		|| Command == class'UR_ClientLogs'.const.CMD_LOG_ASK || Command == class'UR_HistorySender'.const.CMD_PIECES_ASK;
 }
 
 /// Commands sent by the host (prefixed with the slot they are for).
@@ -681,7 +681,8 @@ static function bool IsHostCommand(string Command)
 		|| Command == class'UR_Pings'.const.CMD_PING_SHOW || Command == class'UR_Chat'.const.CMD_CHAT_SHOW
 		|| Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_SOLDIER || Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_END
 		|| Command == class'UR_CampaignRecords'.const.CMD_DEBRIEF_RECORD || Command == class'UR_CoopPoster'.const.CMD_POSTER
-		|| Command == class'UR_ClientLogs'.const.CMD_LOG_REQUEST || Command == class'UR_ClientLogs'.const.CMD_LOG_RELAY;
+		|| Command == class'UR_ClientLogs'.const.CMD_LOG_REQUEST || Command == class'UR_ClientLogs'.const.CMD_LOG_RELAY
+		|| Command == class'UR_HistorySender'.const.CMD_PIECE;
 }
 
 /// The colour of each player (unit flags, turn status): host dark blue, then orange yellow, green, violet.

@@ -75,7 +75,7 @@ static function HostTick()
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_LATENCY, Params);
 }
 
-/// Host: the frames sent to the synchronized players of the shared mission (UR_HostSync), 0 outside one.
+/// Host: the frames sent to the synchronized players of the shared mission (UR_HostSync), or to those on the Avenger.
 /// Also 0 while a player loads the mission (live sync on hold) or a history is still on its way (paced): the
 /// players may be behind for a while then, not lost.
 static function int FramesSent()
@@ -85,6 +85,8 @@ static function int FramesSent()
 
 	HostSync = class'UR_NetSpike'.static.FindHostSync();
 	Sender = class'UR_NetSpike'.static.FindHistorySender();
+	if (HostSync == none && `TACTICALRULES == none && (Sender == none || !Sender.IsSending()))
+		return class'UR_Players'.static.GetSpike().StrategySentStates;
 	if (HostSync == none || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) > 0
 		|| (Sender != none && Sender.IsSending()))
 		return 0;
@@ -154,6 +156,7 @@ static function OnMeasure(array<byte> Params)
 	Spike.PlayerPings.Length = Count;
 	for (Slot = 0; Slot < Count; ++Slot)
 		Spike.PlayerPings[Slot] = class'UR_Players'.static.GetInt(Params);
+	class'UR_HistoryReceiver'.static.Ensure();
 	CheckStall(Spike, class'UR_Players'.static.GetInt(Params));
 }
 
@@ -165,7 +168,7 @@ static function CheckStall(UR_NetSpike Spike, int HostFrames)
 	local int OurFrames;
 	local float Now;
 
-	if (!IsSynchronized(Spike) || HostFrames <= 0)
+	if ((!IsSynchronized(Spike) && !IsOnOpenAvenger(Spike)) || HostFrames <= 0)
 	{
 		Spike.StallGoalFrames = 0;
 		return;
@@ -188,7 +191,7 @@ static function CheckStall(UR_NetSpike Spike, int HostFrames)
 	class'UR_Log'.static.Add("Latency: still " $ OurFrames $ " frames, the host had sent " $ Spike.StallGoalFrames
 		$ " " $ int(Now - Spike.StallSince) $ " s ago (now " $ HostFrames $ "): frames lost, joining again");
 	Spike.StallGoalFrames = 0;
-	Spike.RejoinStalled();
+	Spike.RejoinAfterGap();
 }
 
 /// Client, regularly in a mission (UR_TurnStatusListener): no measure from the host for SILENCE_DELAY while synchronized?
@@ -239,6 +242,13 @@ static function CheckHostSilenceOnAvenger()
 	class'UR_Log'.static.Add("Latency: no measure from the host on its Avenger for " $ int(Now - Spike.LastMeasureTime) $ " s: connection lost");
 	Spike.LastMeasureTime = Now;
 	Spike.OnHostSilentOnAvenger();
+}
+
+/// Client: on the host's Avenger, its changes coming (not once the mission left: the host's history is the mission's then).
+static function bool IsOnOpenAvenger(UR_NetSpike Spike)
+{
+	return Spike.bIsStrategyClient && !Spike.bRejoinPending && `TACTICALRULES == none && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none
+		&& Spike.ClientPostMissionTarget != class'UR_PostMission'.const.STAGE_DEPARTURE;
 }
 
 /// Client: in the shared mission, replay running (UR_NetSpike.StartClientReplay), mission not over.

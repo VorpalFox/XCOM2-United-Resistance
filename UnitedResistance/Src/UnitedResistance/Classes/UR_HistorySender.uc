@@ -25,6 +25,14 @@
 //           version, an unknown case), the transfer goes on at 300 KB/s, the pace of version 1: never worse than before.
 //           Small transfers (AckWindow pieces or fewer) go at once, without waiting: the window holds them.
 //
+//           A frozen client (it opens the Avenger, it applies a big change) acknowledges nothing for a few seconds, but its
+//           connection is alive: beyond 256 pieces in flight, Unreal drops the next ones, and one lost piece stops the
+//           client's history for good (#144). So a client that acknowledged before is waited for, HOLD_SECONDS at most:
+//           never more than MAX_IN_FLIGHT pieces ahead of it, no next transfer before it has this one.
+//
+//           The pieces of the last partial histories are kept (Sent): a client that lost some asks for them alone
+//           (UR_PiecesAsk, UR_HistoryReceiver), the other players get nothing again.
+//
 //           Settings: XComGame.ini, [UnitedResistance.UR_HistorySender] (a change needs no build, only a restart).
 //---------------------------------------------------------------------------------------
 
@@ -33,6 +41,14 @@ class UR_HistorySender extends Actor config(Game);
 const CMD_XFER_START = "UR_XferStart"; // H -> C (all): int transfer id, int pieces, int kind (0 full history, 1 partial)
 const CMD_XFER_ACK = "UR_XferAck";     // C -> H: int transfer id, int pieces received, int 1 once the whole transfer is in
 
+const CMD_PIECES_ASK = "UR_PiecesAsk"; // C -> H: int history index, int total, int first piece, int how many (a partial history's lost pieces)
+const CMD_PIECE = "UR_Piece";          // H -> C: int history index, int total, int piece, int answer (PIECE_...), int bunch offset, int order index, its bytes
+const PIECE_HERE = 0;
+const PIECE_LATER = 1;                 // not given yet: ask again
+const PIECE_UNKNOWN = 2;               // not kept any more
+
+const HOLD_SECONDS = 20.0;        // a client that acknowledged before and stopped is waited for this long
+const MAX_SENT = 12;              // partial histories kept for the clients that lost pieces
 const BYTES_PER_SECOND = 300000.0; // the pace without acknowledgements (version 1): about 14 s for a campaign's history
 const MAX_QUEUED = 64;            // pieces in the game's queue at most, at that pace (also: "big" partial history for UR_HostSync)
 const DEFAULT_ACK_WINDOW = 128;   // pieces given and not yet acknowledged, at most (78 KB): see AckWindow
@@ -67,6 +83,18 @@ var int XferExpected;               // clients expected to acknowledge (connecti
 // The clients' acknowledgements, by slot
 var array<int> AckXfer, AckCount;
 var array<byte> AckDone;
+var array<byte> Answers;            // it acknowledged before: waited for when it stops (GetSlowestAcked)
+var array<float> AckTime;           // RealTimeSeconds of its last progress
+
+/// A partial history given to the network, whole or in part.
+struct SentHistory
+{
+	var int HistoryIndex, Total;
+	var array<XComGameStateNetworkManager.PendingGameData> Pieces;
+};
+var array<SentHistory> Sent;        // the last ones, the oldest first
+
+var int TestLoseFrom, TestLoseCount; // (automated test) pieces of this transfer not given to the network, as if lost
 
 var int NumTransfers, NumPacedTransfers; // (automated test)
 var float LastTransferSeconds;      // (automated test) the last tracked transfer, from its start to every client having it
@@ -121,6 +149,105 @@ function TakeOver(int QueuedBefore)
 		class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHistorySenderBusy = true; // (HostStrategyTick, #86)
 	class'UR_Log'.static.Add("HistorySender: " $ Taken $ " history pieces taken over in " $ Series $ " series (" $ NumWaiting() $ " waiting), "
 		$ (UseAcks() ? "acknowledged window of " $ GetWindow() $ " pieces" : "sending at " $ int(BYTES_PER_SECOND / 1000) $ " KB/s"));
+}
+
+/// Right after a small SendPartialHistory, left in the game's queue: its pieces kept for a client that would lose some.
+function Keep(int QueuedBefore)
+{
+	local XComGameStateNetworkManager NetMgr;
+	local int Idx;
+
+	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
+	for (Idx = QueuedBefore; Idx < NetMgr.OutGameData.Length; ++Idx)
+	{
+		if (NetMgr.OutGameData[Idx].GameDataType == eGDT_HistoryDelta)
+			KeepPiece(NetMgr.OutGameData[Idx]);
+	}
+}
+
+function KeepPiece(XComGameStateNetworkManager.PendingGameData Piece)
+{
+	if (Piece.BunchOffset == 0)
+	{
+		if (Sent.Length >= MAX_SENT)
+			Sent.Remove(0, Sent.Length - MAX_SENT + 1);
+		Sent.Add(1);
+		Sent[Sent.Length - 1].HistoryIndex = Piece.HistoryIndex;
+		Sent[Sent.Length - 1].Total = Piece.TotalBunches;
+	}
+	if (Sent.Length > 0)
+		Sent[Sent.Length - 1].Pieces.AddItem(Piece);
+}
+
+/// Host: a client asks for pieces it lost (CMD_PIECES_ASK): to it alone.
+function OnPiecesAsked(int Slot, array<byte> Params)
+{
+	local array<byte> Answer;
+	local int HistoryIndex, Total, First, Count, SentIdx, Idx, B;
+
+	HistoryIndex = class'UR_Players'.static.GetInt(Params);
+	Total = class'UR_Players'.static.GetInt(Params);
+	First = class'UR_Players'.static.GetInt(Params);
+	Count = class'UR_Players'.static.GetInt(Params);
+	for (SentIdx = Sent.Length - 1; SentIdx >= 0; --SentIdx)
+	{
+		if (Sent[SentIdx].HistoryIndex == HistoryIndex && Sent[SentIdx].Total == Total)
+			break;
+	}
+	class'UR_Log'.static.Add("HistorySender: " $ class'UR_Players'.static.SlotName(Slot) $ " lost pieces of the changes from frame " $ HistoryIndex $ ", asks for "
+		$ First $ " to " $ Min(First + Count, Total) - 1 $ " of " $ Total $ (SentIdx < 0 ? " (not kept)" : ""));
+	// It answers, and nothing in flight is left for it before the lost piece: the transfer goes on.
+	if (bInTransfer && SentIdx == Sent.Length - 1 && SentIdx >= 0 && Total == XferTotal && Slot < AckXfer.Length)
+		OnAck(Slot, XferId, Sent[SentIdx].Pieces.Length, false);
+	for (Idx = First; Idx < Min(First + Count, Total); ++Idx)
+	{
+		Answer.Length = 0;
+		class'UR_Players'.static.AddInt(HistoryIndex, Answer);
+		class'UR_Players'.static.AddInt(Total, Answer);
+		class'UR_Players'.static.AddInt(Idx, Answer);
+		if (SentIdx < 0 || Idx >= Sent[SentIdx].Pieces.Length)
+		{
+			class'UR_Players'.static.AddInt((SentIdx >= 0 && bInTransfer && SentIdx == Sent.Length - 1) ? PIECE_LATER : PIECE_UNKNOWN, Answer);
+			class'UR_Players'.static.SendToSlot(Slot, CMD_PIECE, Answer);
+			return;
+		}
+		class'UR_Players'.static.AddInt(PIECE_HERE, Answer);
+		class'UR_Players'.static.AddInt(Sent[SentIdx].Pieces[Idx].BunchOffset, Answer);
+		class'UR_Players'.static.AddInt(Sent[SentIdx].Pieces[Idx].OrderIndex, Answer);
+		for (B = 0; B < Sent[SentIdx].Pieces[Idx].GameStateRaw.Length; ++B)
+			Answer.AddItem(Sent[SentIdx].Pieces[Idx].GameStateRaw[B]);
+		class'UR_Players'.static.SendToSlot(Slot, CMD_PIECE, Answer);
+	}
+}
+
+/// The pieces of this transfer the slowest client has, among those worth waiting for: they acknowledged before, and stopped
+/// less than HOLD_SECONDS ago. All of them if there is none.
+function int GetSlowestAcked()
+{
+	local int Slot, Acked, Slowest;
+	local float Now;
+
+	Slowest = XferTotal;
+	if (!bXferTracked || !bXferShared)
+		return Slowest;
+	Now = WorldInfo.RealTimeSeconds;
+	for (Slot = 1; Slot < Answers.Length; ++Slot)
+	{
+		if (Answers[Slot] == 0 || !class'UR_Latency'.static.IsConnected(Slot))
+			continue;
+		Acked = AckXfer[Slot] == XferId ? (AckDone[Slot] == 1 ? XferTotal : Min(AckCount[Slot], XferTotal - 1)) : 0;
+		if (Acked >= XferGiven && XferGiven < XferTotal)
+			AckTime[Slot] = Now; // (it has everything: another one is waited for)
+		if (Acked < XferTotal && Now - AckTime[Slot] > HOLD_SECONDS)
+		{
+			Answers[Slot] = 0;
+			class'UR_Log'.static.Add("HistorySender: transfer #" $ XferId $ ": " $ class'UR_Players'.static.SlotName(Slot) $ " stopped at " $ Acked $ "/" $ XferTotal
+				$ " pieces for " $ int(HOLD_SECONDS) $ " s, no longer waited for");
+			continue;
+		}
+		Slowest = Min(Slowest, Acked);
+	}
+	return Slowest;
 }
 
 /// Pieces taken over and not given yet.
@@ -200,12 +327,18 @@ function StartTransfer()
 	AckXfer.Length = class'UR_Players'.const.MAX_PLAYERS;
 	AckCount.Length = class'UR_Players'.const.MAX_PLAYERS;
 	AckDone.Length = class'UR_Players'.const.MAX_PLAYERS;
+	Answers.Length = class'UR_Players'.const.MAX_PLAYERS;
+	AckTime.Length = class'UR_Players'.const.MAX_PLAYERS;
 	for (Idx = 0; Idx < AckXfer.Length; ++Idx)
 	{
 		AckXfer[Idx] = 0;
 		AckCount[Idx] = 0;
 		AckDone[Idx] = 0;
+		AckTime[Idx] = XferStartTime;
 	}
+	TestLoseCount = 0;
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none && Pending[PendingHead].GameDataType == eGDT_HistoryDelta)
+		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().LosePieces(self);
 	if (bXferTracked)
 	{
 		class'UR_Players'.static.AddInt(XferId, Params);
@@ -237,8 +370,11 @@ function OnAck(int Slot, int Id, int Count, bool bDone)
 {
 	if (Slot <= 0 || Slot >= class'UR_Players'.const.MAX_PLAYERS || AckXfer.Length <= Slot)
 		return;
+	Answers[Slot] = 1;
 	if (Id != XferId || !bInTransfer)
 		return; // a late one, of a transfer already over
+	if (AckXfer[Slot] != Id || Count > AckCount[Slot] || bDone)
+		AckTime[Slot] = WorldInfo.RealTimeSeconds;
 	AckXfer[Slot] = Id;
 	AckCount[Slot] = Min(Count, XferTotal);
 	AckDone[Slot] = bDone ? 1 : 0;
@@ -304,6 +440,8 @@ function UpdateTransfer()
 		EndTransfer(true);
 		return;
 	}
+	if (XferGiven >= XferTotal && GetSlowestAcked() < XferTotal)
+		return; // (#144: the next transfer on top of what a frozen client has not read overflows its connection)
 	if (bXferPaced)
 	{
 		if (XferGiven >= XferTotal)
@@ -362,13 +500,14 @@ function EndTransfer(bool bAcknowledged)
 function GivePieces(float DeltaTime)
 {
 	local XComGameStateNetworkManager NetMgr;
-	local int WindowSize, InFlightCap;
+	local int WindowSize, InFlightCap, GiveLimit;
 
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
+	GiveLimit = Min(XferTotal, GetSlowestAcked() + MAX_IN_FLIGHT);
 	if (bXferPaced)
 	{
 		Budget = FMin(Budget + DeltaTime * BYTES_PER_SECOND, BYTES_PER_SECOND * 0.25);
-		while (XferGiven < XferTotal && NumWaiting() > 0 && Budget > 0 && NetMgr.OutGameData.Length < MAX_QUEUED)
+		while (XferGiven < GiveLimit && NumWaiting() > 0 && Budget > 0 && NetMgr.OutGameData.Length < MAX_QUEUED)
 		{
 			Budget -= Pending[PendingHead].GameStateRaw.Length;
 			GiveOne(NetMgr);
@@ -384,7 +523,7 @@ function GivePieces(float DeltaTime)
 	Budget = FMin(Budget + DeltaTime * BYTES_PER_SECOND, BYTES_PER_SECOND * 0.25);
 	if (MaxBytesPerSecond > 0)
 		CeilingBudget = FMin(CeilingBudget + DeltaTime * MaxBytesPerSecond, MaxBytesPerSecond * 0.25);
-	while (XferGiven < XferTotal && NumWaiting() > 0 && XferGiven - XferAcked < InFlightCap && NetMgr.OutGameData.Length < InFlightCap
+	while (XferGiven < GiveLimit && NumWaiting() > 0 && XferGiven - XferAcked < InFlightCap && NetMgr.OutGameData.Length < InFlightCap
 		&& (MaxBytesPerSecond <= 0 || CeilingBudget > 0))
 	{
 		if (XferGiven - XferAcked >= WindowSize)
@@ -402,7 +541,10 @@ function GivePieces(float DeltaTime)
 function GiveOne(XComGameStateNetworkManager NetMgr)
 {
 	XferBytes += Pending[PendingHead].GameStateRaw.Length;
-	NetMgr.OutGameData.AddItem(Pending[PendingHead]);
+	if (TestLoseCount == 0 || XferGiven < TestLoseFrom || XferGiven >= TestLoseFrom + TestLoseCount)
+		NetMgr.OutGameData.AddItem(Pending[PendingHead]);
+	if (Pending[PendingHead].GameDataType == eGDT_HistoryDelta)
+		KeepPiece(Pending[PendingHead]);
 	++PendingHead;
 	if (PendingHead == Pending.Length || PendingHead >= COMPACT_EVERY)
 	{
