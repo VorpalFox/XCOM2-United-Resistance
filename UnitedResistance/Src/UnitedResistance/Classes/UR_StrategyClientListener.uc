@@ -871,7 +871,8 @@ static function RefreshArmoryScreen(UIScreen Screen)
 /// Geoscape: its places (map items) do not answer the mouse (measured: a click selected a place, the camera flew there,
 /// the client stayed stuck: the travel is the host's). Its scan buttons stay to show the scan's progress (their meter:
 /// the scan's end, from the host's history, against the host's clock, UR_PostMission.ClientTimeTick) but no longer
-/// answer the mouse either (they fly the Avenger, scan; were hidden before). One walk for both (#85).
+/// answer the mouse either (they fly the Avenger, scan; were hidden before). One walk for both (#85). Another mod's
+/// buttons and panels there neither (#28, IsModMapControl).
 function DisableMapItems(UIPanel Panel, int Depth)
 {
 	local UIPanel Child;
@@ -912,8 +913,29 @@ function DisableMapItems(UIPanel Panel, int Depth)
 			if (!Child.bIsInited)
 				continue; // (a place's scan button: under it)
 		}
+		else if (IsModMapControl(Panel, Child))
+		{
+			if (!Child.bHitTestDisabled)
+				Child.DisableMouseHit();
+			continue;
+		}
 		DisableMapItems(Child, Depth + 1);
 	}
+}
+
+/// Another mod's control on the geoscape (#28): a panel of its own class that takes the clicks, or a plain button that is
+/// not one of the game's: the places', the keys' help at the bottom, the dark events, the Chosen and the resistance.
+static function bool IsModMapControl(UIPanel Parent, UIPanel Panel)
+{
+	local UIStrategyMap Map;
+
+	if (class'UR_ModCompat'.static.IsClickablePanel(Panel))
+		return true;
+	Map = UIStrategyMap(Panel.Screen);
+	if (UIButton(Panel) == none || Map == none || IsOurPanel(Panel) || UIStrategyMapItem(Parent) != none)
+		return false;
+	return Parent != Map.CenteredNavHelp && Panel != Map.DarkEventsButton
+		&& (Map.StrategyMapHUD == none || (Panel != Map.StrategyMapHUD.m_kChosenInfoButton && Panel != Map.StrategyMapHUD.m_kResistanceInfoButton));
 }
 
 /// Client, a partial history of the host arrived: the armory screens show the soldier again (our change came back).
@@ -1500,7 +1522,7 @@ static function int CountActiveControls(UIPanel Panel, out string Found, optiona
 		{
 			++Count;
 			if (InStr(Found, string(Child.Class.Name)) == INDEX_NONE)
-				Found $= (Found == "" ? "" : ", ") $ Child.Class.Name;
+				Found $= (Found == "" ? "" : ", ") $ Child.Class.Name $ " in " $ Panel.Class.Name;
 		}
 	}
 	return Count;

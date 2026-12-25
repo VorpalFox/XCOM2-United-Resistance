@@ -198,7 +198,7 @@ var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the
 var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then closed
 var bool bAvMissionWindowShown, bAvMissionWindowClosed; // -FromAvenger, host: a mission window on the geoscape (G2)
 var bool bCheckedMissionWindowShown, bCheckedMissionWindowClosed; // client: it came, then closed
-var int WindowMissionID; // client: the mission it showed (CheckWindowUnderDialog)
+var int WindowMissionID; // client: the mission it showed (WindowUnderDialogTick)
 var int WindowUnderDialogStep; // client: 0 to do, 1 open under our dialog box, 2 closed, 3 a mod's mission window open, 4 done
 var float WindowUnderDialogTime;
 var float MissionWindowSeenTime;
@@ -3750,7 +3750,6 @@ function WindowUnderDialogTick(XComPlayerController PC)
 	local UIDialogueBox Dialog;
 	local UIMission Window;
 	local array<byte> Params;
-	local int Idx;
 
 	if (WindowUnderDialogStep >= 2)
 	{
@@ -3760,13 +3759,18 @@ function WindowUnderDialogTick(XComPlayerController PC)
 	Window = WindowUnderDialogStep == 0 ? FindHostMissionWindow(PC) : none;
 	if (Window != none)
 	{
-		// (the host may show a second one, after the final mission's its game opens by itself: closed once the host's is)
-		WindowMissionID = Window.MissionRef.ObjectID;
+		// (the host may show a second one, a guerrilla op, after the final mission's its game opens by itself)
+		if (WindowMissionID <= 0 || UIMission_GOps(Window) != none)
+			WindowMissionID = Window.MissionRef.ObjectID;
 		if (HostClosedOurCopy(Window))
+		{
 			Window.CloseScreen();
-		return;
+			return;
+		}
+		if (UIMission_GOps(Window) != none)
+			return; // (still the host's)
 	}
-	if (WindowMissionID <= 0)
+	if (WindowUnderDialogStep == 0 && (WindowMissionID <= 0 || !bCheckedGeoscape || !IsGeoscapeOnTop(PC)))
 		return;
 	Dialog = UIDialogueBox(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIDialogueBox'));
 	if (WindowUnderDialogStep == 0)
@@ -3783,8 +3787,7 @@ function WindowUnderDialogTick(XComPlayerController PC)
 		class'UR_Players'.static.AddInt(WindowMissionID, Params);
 		class'UR_Players'.static.AddString("", Params);
 		class'UR_AlertSync'.static.OnReceiveMissionWindow(Params);
-		Idx = GetSpike().ClientAlertHostIds.Find("AUTOTEST_Window");
-		Window = UIMission(Idx != INDEX_NONE ? class'UR_AlertSync'.static.FindScreen(`HQPRES, GetSpike().ClientAlertScreenNames[Idx]) : none);
+		Window = FindTestMissionWindow("AUTOTEST_Window");
 		Check(UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()) != none, "client avenger: our dialog box stays above the host's mission window (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ")");
 		Check(Window != none && Window.MissionRef.ObjectID == WindowMissionID, "client avenger: under a dialog box, the host's mission window is the one followed ("
 			$ (Window != none ? Window.Class.Name $ ", mission " $ Window.MissionRef.ObjectID : "none") $ ")");
@@ -3795,10 +3798,28 @@ function WindowUnderDialogTick(XComPlayerController PC)
 	WindowUnderDialogStep = 2;
 	if (Dialog != none && Dialog.ShowingDialog())
 		Dialog.OnCancel();
-	Window = FindHostMissionWindow(PC);
+	Window = FindTestMissionWindow("AUTOTEST_Window");
 	if (Window != none)
 		Window.CloseScreen();
-	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission') == none, "client avenger: the window under the dialog box closed too");
+}
+
+/// Client: our copy of a mission window the test said the host opened, by its id.
+function UIMission FindTestMissionWindow(string Id)
+{
+	local int Idx;
+
+	Idx = GetSpike().ClientAlertHostIds.Find(Id);
+	return UIMission(Idx != INDEX_NONE ? class'UR_AlertSync'.static.FindScreen(`HQPRES, GetSpike().ClientAlertScreenNames[Idx]) : none);
+}
+
+/// The geoscape, or a mission window or a dialog box over it, is what shows: no other check's screen is open over it.
+static function bool IsGeoscapeOnTop(XComPlayerController PC)
+{
+	local UIScreen Top;
+
+	Top = PC.Pres.ScreenStack.GetCurrentScreen();
+	return PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyMap') != none
+		&& (UIStrategyMap(Top) != none || UIMission(Top) != none || UIDialogueBox(Top) != none);
 }
 
 /// Client, then (#28): the host shows a mission in a window of a mod's own class: the same class here, nothing to launch in
@@ -3824,8 +3845,8 @@ function ModMissionWindowTick(XComPlayerController PC)
 	if (Elapsed - WindowUnderDialogTime < 2)
 		return;
 	WindowUnderDialogStep = 4;
-	Window = UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission'));
-	if (!Check(UR_TestModMission(Window) != none && Window.MissionRef.ObjectID == WindowMissionID && GetSpike().ClientAlertHostIds.Find("AUTOTEST_ModWindow") != INDEX_NONE,
+	Window = FindTestMissionWindow("AUTOTEST_ModWindow");
+	if (!Check(UR_TestModMission(Window) != none && Window.MissionRef.ObjectID == WindowMissionID,
 		"client avenger: the host's mission window of a mod's own class opens here in that class (" $ (Window != none ? string(Window.Class.Name) : "none") $ ")"))
 		return;
 	Check(class'UR_StrategyClientListener'.static.CountActiveControls(Window, Found) == 0, "client avenger: nothing to launch in the mod's mission window (" $ Found $ ")");
@@ -3837,7 +3858,7 @@ function ModMissionWindowTick(XComPlayerController PC)
 	}
 	if (Check(class'UR_StrategyClientListener'.static.FindDismissButton() != none, "client avenger: the mod's mission window has our CLOSE button"))
 		class'UR_StrategyClientListener'.static.FindDismissButton().OnClickedDelegate(class'UR_StrategyClientListener'.static.FindDismissButton());
-	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission') == none, "client avenger: our CLOSE button closes the mod's mission window");
+	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_TestModMission') == none, "client avenger: our CLOSE button closes the mod's mission window");
 }
 
 /// Client: the host's alert (G1, UR_AlertSync) opens here, then closes with the host's. Checked once.
@@ -3881,6 +3902,7 @@ function ClientGeoscapeTick(XComPlayerController PC)
 {
 	local UR_NetSpike Spike;
 	local XGGeoscape Geoscape;
+	local UR_StrategyClientListener Listener;
 	local string ScanFound;
 	local XComGameState_ScanningSite PickedSite;
 
@@ -3908,13 +3930,22 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		{
 			GeoscapeSeenTime = Elapsed;
 			GeoscapeTimesBefore = Spike.NumHostTimes;
+			AddModMapControls(`HQPRES.StrategyMap2D);
 		}
 		if (Elapsed - GeoscapeSeenTime < 18)
 			return;
 		bCheckedGeoscape = true;
+		// under another window, the listener leaves it for when it is back on top: done here as then
+		Info("client avenger: the geoscape checked, top screen " $ PC.Pres.ScreenStack.GetCurrentClass() $ ", map visible " $ `HQPRES.StrategyMap2D.bIsVisible);
+		if (!`HQPRES.StrategyMap2D.bIsVisible)
+		{
+			Listener = new class'UR_StrategyClientListener';
+			Listener.ApplyTo(`HQPRES.StrategyMap2D);
+		}
 		Geoscape = `GAME.GetGeoscape();
 		Pass("client avenger: the host's geoscape opened here too");
 		ScanFound = "";
+		CheckModMapControls(`HQPRES.StrategyMap2D);
 		// a place picked here, like a click on it (playtest 5: the map stuck in flight): no flight, the map back (checked below)
 		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_ScanningSite', PickedSite)
 		{
@@ -7144,6 +7175,35 @@ static function StateObjectReference MakeRef(int ObjectID)
 
 	Ref.ObjectID = ObjectID;
 	return Ref;
+}
+
+/// #28, client, the geoscape just opened: a mod's own panel and its plain button among the map's (as a mod's listener adds
+/// them when the screen opens).
+function AddModMapControls(UIStrategyMap Map)
+{
+	local UR_TestModPanel Panel;
+
+	Panel = Map.Spawn(class'UR_TestModPanel', Map.StrategyMapHUD);
+	Panel.InitPanel('TestModPanel');
+	Map.Spawn(class'UIButton', Map.StrategyMapHUD).InitButton('TestModButton', "MOD").SetPosition(300, 300);
+}
+
+/// Then: they no longer take the clicks, the game's own information buttons still do.
+function CheckModMapControls(UIStrategyMap Map)
+{
+	local UIPanel Panel, Button;
+
+	Panel = Map.StrategyMapHUD.GetChildByName('TestModPanel', false);
+	Button = Map.StrategyMapHUD.GetChildByName('TestModButton', false);
+	if (!Check(Panel != none && Button != none, "client avenger: a mod's controls on the geoscape"))
+		return;
+	Check(Panel.bHitTestDisabled && Button.bHitTestDisabled, "client avenger: a mod's panel and button on the geoscape do not answer here ("
+		$ Panel.bHitTestDisabled $ ", " $ Button.bHitTestDisabled $ ")");
+	Check((Map.StrategyMapHUD.m_kChosenInfoButton == none || !Map.StrategyMapHUD.m_kChosenInfoButton.bHitTestDisabled)
+		&& (Map.StrategyMapHUD.m_kResistanceInfoButton == none || !Map.StrategyMapHUD.m_kResistanceInfoButton.bHitTestDisabled)
+		&& (Map.DarkEventsButton == none || !Map.DarkEventsButton.bHitTestDisabled), "client avenger: the geoscape's own information buttons still answer");
+	Panel.Remove();
+	Button.Remove();
 }
 
 /// The visible scan buttons of the panel's tree (UIScanButton).
