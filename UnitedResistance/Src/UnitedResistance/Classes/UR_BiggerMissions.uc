@@ -31,6 +31,7 @@ const TOUGHER_ENEMIES_SITREP = 'UR_TougherEnemies';
 const HP_BONUS_ABILITY = 'UR_EnemyHPBonus';
 const BIG_SQUAD_LISTENER = 'UR_BigSquad';
 
+const GAME_SQUAD_SIZE = 4;   // the game's squad before Squad Size I and II (XComGameData.ini, m_iMaxSoldiersOnMission)
 const MAX_SQUAD_SLOTS = 8;
 const SLOT_WIDTH = 288;      // a slot of the squad screen with its padding (UISquadSelect_ListItem: 282 + 6)
 const SLOT_WIDTH_MARGIN = 8; // the slot list a little wider than its slots: they fit for sure (no scroll bar)
@@ -41,30 +42,32 @@ var config int HPBonusPercent; // the enemies' extra HP, in percent of their HP 
 
 //#region Startup
 
-/// Squad Size 0 in the GTS's list before I, III after II (OnPostTemplatesCreated).
-static function PatchAcademy()
+/// Squad Size 0 in the GTS's list before I, III after II, or neither (UR_Tweaks.ApplyAcademy, per difficulty's template).
+static function ListSquadSizes(X2FacilityTemplate Facility, bool bListed)
 {
-	local X2StrategyElementTemplateManager Manager;
-	local array<X2DataTemplate> Templates;
-	local X2DataTemplate Template;
-	local X2FacilityTemplate Facility;
 	local int Idx;
 
-	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
-	Manager.FindDataTemplateAllDifficulties(ACADEMY, Templates);
-	foreach Templates(Template)
-	{
-		Facility = X2FacilityTemplate(Template);
-		if (Facility == none)
-			continue;
-		Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_III_UNLOCK);
-		Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_0_UNLOCK);
-		Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK);
-		Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx + 1, SQUAD_SIZE_III_UNLOCK);
-		Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK);
-		Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx, SQUAD_SIZE_0_UNLOCK);
-	}
-	`log("GTS: Squad Size 0 and III added",, 'UnitedResistance');
+	Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_III_UNLOCK);
+	Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_0_UNLOCK);
+	if (!bListed)
+		return;
+	Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK);
+	Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx + 1, SQUAD_SIZE_III_UNLOCK);
+	Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK);
+	Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx, SQUAD_SIZE_0_UNLOCK);
+}
+
+/// Another mod manages the squad size (#28; no mod known by name): the squad a campaign starts with is not the game's
+/// any more, or the game's Squad Size I or II is out of the GTS. Read each time: a mod may change either after us.
+static function bool IsSquadSizeModded()
+{
+	local X2FacilityTemplate Facility;
+
+	if (class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission != GAME_SQUAD_SIZE)
+		return true;
+	Facility = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(ACADEMY));
+	return Facility != none && (Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK) == INDEX_NONE
+		|| Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK) == INDEX_NONE);
 }
 
 //#endregion
@@ -210,7 +213,7 @@ static function ApplySquadSizeSitRep(UISquadSelect Screen, XComGameState NewGame
 	}
 	Screen.SoldierSlotCount = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission);
 	class'UR_Log'.static.Add("BiggerMissions: squad screen, Squad Size 0/III bonus " $ SquadSizeBonus() $ ", sitrep " $ (Wanted != '' ? string(Wanted) : "none")
-		$ (CanGrowSquad(Mission) ? "" : " (fixed or limited squad)") $ ", " $ Screen.SoldierSlotCount $ " slots");
+		$ (CanGrowSquad(Mission) ? "" : " (tweak off, fixed or limited squad)") $ ", " $ Screen.SoldierSlotCount $ " slots");
 }
 
 /// The squad size sitrep the mission should have ('' for none).
@@ -253,12 +256,12 @@ static function int SquadSizeBonus()
 	return Bonus;
 }
 
-/// No bonus on a mission with a fixed squad, or with a sitrep that limits the squad (Fireteam...).
+/// No bonus with the tweak off (another mod's squad size: UR_Tweaks.IsBlocked), on a mission with a fixed squad, or with a sitrep that limits the squad (Fireteam...).
 static function bool CanGrowSquad(XComGameState_MissionSite Mission)
 {
 	local X2SitRepEffect_SquadSize Effect;
 
-	if (Mission.GeneratedMission.Mission.MaxSoldiers > 0)
+	if (Mission.GeneratedMission.Mission.MaxSoldiers > 0 || !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE))
 		return false;
 	foreach class'X2SitRepTemplateManager'.static.IterateEffects(class'X2SitRepEffect_SquadSize', Effect, Mission.GeneratedMission.SitReps)
 	{

@@ -6660,7 +6660,7 @@ function CheckTweaksWindow()
 {
 	local UIButton Button;
 	local UR_UITweaks Window;
-	local int Tweak;
+	local int Tweak, SquadSize;
 	local bool bAllOn;
 
 	// (the tweaks a manual test left: the defaults tested)
@@ -6680,7 +6680,7 @@ function CheckTweaksWindow()
 		return;
 	bAllOn = true;
 	for (Tweak = 0; Tweak < class'UR_Tweaks'.const.NUM_TWEAKS; ++Tweak)
-		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
+		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) != class'UR_Tweaks'.static.IsBlocked(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
 	Check(bAllOn && HasAcademyUnlock() && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: a line per tweak, every one on, Pair Programming and Pincer in the GTS");
 	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING), false));
 	Button.OnClickedDelegate(Button);
@@ -6696,6 +6696,29 @@ function CheckTweaksWindow()
 		&& !HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK) && HasAcademyUnlock(), "host: Pincer switched off: out of the GTS, Pair Programming still in ('" $ class'UR_Settings'.default.DisabledTweaks $ "')");
 	Button.OnClickedDelegate(Button);
 	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: Pincer switched on again, back in the GTS");
+	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE), false));
+	if (class'UR_Tweaks'.static.IsBlocked(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE))
+		Check(Button.IsDisabled && Button.Text == Window.m_strOff && !HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK),
+			"host: another mod's squad size: our bigger squads blocked off, out of the GTS");
+	else
+	{
+		Button.OnClickedDelegate(Button);
+		Check(!HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK) && class'UR_Settings'.default.DisabledTweaks == "SquadSize", "host: bigger squads switched off: Squad Size 0 out of the GTS");
+		Button.OnClickedDelegate(Button);
+		Check(HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK) && class'UR_Settings'.default.DisabledTweaks == "", "host: bigger squads switched on again, Squad Size 0 back in the GTS");
+		// #28: as a mod that changes the squad size does
+		SquadSize = class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission;
+		class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = 10;
+		class'UR_Tweaks'.static.ApplyAcademy();
+		Window.UpdateButtons();
+		Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) && Button.IsDisabled && !HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)
+			&& class'UR_Settings'.default.DisabledTweaks == "", "host: a mod changes the squad size: bigger squads blocked off, the player's choice kept");
+		class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = SquadSize;
+		class'UR_Tweaks'.static.ApplyAcademy();
+		Window.UpdateButtons();
+		Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) && !Button.IsDisabled && HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK),
+			"host: the game's squad size again: bigger squads back");
+	}
 	Window.CloseScreen();
 }
 
@@ -9788,6 +9811,12 @@ function CheckSquadSizeUnlocks()
 	Academy = X2FacilityTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.ACADEMY));
 	if (!Check(I != none && II != none && III != none && IV != none && Academy != none, "avenger: the GTS's Squad Size 0 to III found"))
 		return;
+	if (class'UR_Tweaks'.static.IsBlocked(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE))
+	{
+		Check(Academy.SoldierUnlockTemplates.Find(III.DataName) == INDEX_NONE && Academy.SoldierUnlockTemplates.Find(IV.DataName) == INDEX_NONE,
+			"avenger: another mod's squad size: Squad Size 0 and III out of the GTS");
+		return;
+	}
 	Check(I.Requirements.RequiredHighestSoldierRank == 3 && II.Requirements.RequiredHighestSoldierRank == 5
 		&& IV.Requirements.RequiredHighestSoldierRank == 2 && III.Requirements.RequiredHighestSoldierRank == 6,
 		"avenger: GTS squad sizes: 0 at Corporal, I at Sergeant, II at Captain, III at Major (ranks " $ IV.Requirements.RequiredHighestSoldierRank
