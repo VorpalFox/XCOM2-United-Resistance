@@ -61,7 +61,7 @@
 //           #17: the covert actions (UR_CovertActions): one's own soldiers in the slots of the action one looks at
 //           (no right), its optional costs (the spending rights), its launch (a right: allowed or not).
 //
-//           #105: a soldier recruited (UIRecruitSoldiers, UR_UIRecruitSoldiers; object: the recruit). It belongs to the
+//           #105: a soldier recruited (UIRecruitSoldiers, UR_StrategyChanges.TryForwardRecruit; object: the recruit). It belongs to the
 //           player who recruited it.
 //
 //           Spending: on top of its own right, an intent that costs something needs the right of each currency it spends

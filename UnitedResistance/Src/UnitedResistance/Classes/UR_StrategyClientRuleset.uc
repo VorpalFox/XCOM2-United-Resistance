@@ -25,6 +25,12 @@ simulated function bool SubmitGameStates(array<XComGameState> NewStates)
 			CachedHistory.CleanupPendingGameState(NewState);
 			continue;
 		}
+		// #105: a recruit hired here is an intent
+		if (NewState != none && class'UR_StrategyChanges'.static.TryForwardRecruit(NewState))
+		{
+			CachedHistory.CleanupPendingGameState(NewState);
+			continue;
+		}
 		// Level 3, step 4: a change of our own soldiers goes to the host, which applies it (UR_StrategyChanges).
 		if (NewState != none && class'UR_StrategyChanges'.static.TryForward(NewState))
 		{

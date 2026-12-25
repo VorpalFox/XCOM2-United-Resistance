@@ -3978,8 +3978,8 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		return;
 	if (GeoscapeLeftTime == 0)
 		GeoscapeLeftTime = Elapsed;
-	if (Elapsed - GeoscapeLeftTime < 5)
-		return;
+	if (Elapsed - GeoscapeLeftTime < 5 || WindowUnderDialogStep < 4 && Elapsed - GeoscapeLeftTime < 15)
+		return; // (the mission windows' checks need it, WindowUnderDialogTick)
 	// the host left: ours stays (we leave when we want), and we leave
 	bCheckedGeoscapeClosed = true;
 	Check(`HQPRES.StrategyMap2D != none, "client avenger: our geoscape stays open after the host left it (we leave when we want)");
@@ -6223,8 +6223,8 @@ function AvengerClientTick(XComPlayerController PC)
 		if (Elapsed - AvClientTime < 2)
 			return;
 		RecruitScreen = UIRecruitSoldiers(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIRecruitSoldiers'));
-		if (!Check(UR_UIRecruitSoldiers(RecruitScreen) != none && class'UR_StrategyClientListener'.static.IsIntentScreen(RecruitScreen),
-			"client avenger: the recruitment screen opens, ours, active"))
+		if (!Check(RecruitScreen != none && class'UR_StrategyClientListener'.static.IsIntentScreen(RecruitScreen),
+			"client avenger: the recruitment screen opens, active (" $ (RecruitScreen != none ? PathName(RecruitScreen.Class) : "none") $ ")"))
 		{
 			AvClientStep = AV_CLIENT_DONE;
 			break;

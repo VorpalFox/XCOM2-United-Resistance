@@ -36,6 +36,34 @@ const MAX_ID_RESERVE = 10000;                    // ObjectIDs the host reserves 
 // Client
 //---------------------------------------------------------------------------------------
 
+/// Client: a recruit hired here (XComGameState_HeadquartersResistance.GiveRecruit, whatever the screen: the game's or
+/// another mod's, #28): an intent instead, the host hires it for this player (UR_Intents.Recruit). True if it was one, sent
+/// or refused.
+static function bool TryForwardRecruit(XComGameState NewState)
+{
+	local XComGameStateContext_ChangeContainer Context;
+	local XComGameState_Unit Recruit;
+
+	Context = XComGameStateContext_ChangeContainer(NewState.GetContext());
+	if (Context == none || Context.ChangeInfo != "Order Recruit")
+		return false;
+	foreach NewState.IterateByClassType(class'XComGameState_Unit', Recruit)
+	{
+		break; // (the only soldier in it)
+	}
+	if (Recruit == none)
+		return false;
+	if (class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_RECRUIT))
+	{
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_RECRUIT, class'UR_Intents'.const.VERB_START, Recruit.ObjectID);
+		return true;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+	class'UR_Intents'.static.Banner(class'UR_Intents'.default.m_strRefused,
+		class'UR_Intents'.static.ReasonText(class'UR_Intents'.const.REASON_NO_SPEND_SUPPLIES, ""), eUIState_Bad);
+	return true;
+}
+
 /// Client: a soldier class's intro cinematic seen here (X2StrategyGameRulesetDataStructures.ShowClassMovie, at its
 /// first promotion). The campaign's list of the cinematics seen is the host's: it records it (OnClassMovieSeen), else
 /// the player would see it again at each first promotion of that class (#67). True if sent.
