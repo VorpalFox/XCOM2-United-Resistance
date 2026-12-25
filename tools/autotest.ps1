@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-NewCampaign] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -56,6 +56,8 @@
 #                    the control ends and the soldier is back in the XCOM group with its action points.
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
+#   -NewCampaign     the host's game alone: a new campaign from the game's difficulty screen, its first mission won, then the
+#                    Avenger saved as -SaveFile (a name not used yet). For a mod that needs its own campaign (#28).
 #   -SteamProbe      #108, the host's game alone, Steam logged on, UnitedResistance\SteamServerIdWatch running: HOST with
 #                    Steam sockets, the game server's id must reach the lobby without a manual step
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
@@ -94,6 +96,7 @@ param(
     [switch]$MindControl,
     [switch]$ReportSpike,
     [switch]$SteamProbe,
+    [switch]$NewCampaign,
     [switch]$ReportToWorker,
     [switch]$ClientLogReport,
     [switch]$PincerFlank,
@@ -108,7 +111,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($ReportSpike -or $SteamProbe) { $Clients = 0 }
+if ($ReportSpike -or $SteamProbe -or $NewCampaign) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
 if ($AvengerLatecomer -and -not $FromAvenger) { throw "-AvengerLatecomer needs -FromAvenger." }
 if ($SquadLatecomer -and -not $AvengerLatecomer) { throw "-SquadLatecomer needs -AvengerLatecomer." }
@@ -191,12 +194,13 @@ function Save-Screenshot([string]$Path) {
 if (Get-Process XCom2 -ErrorAction SilentlyContinue) { throw "XCOM 2 is already running: close every game first." }
 if (-not (Test-Path $exe)) { throw "Game not found: $exe" }
 if (-not (Test-Path $SandboxieStart)) { throw "Sandboxie Start.exe not found: $SandboxieStart" }
-if (-not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Save not found: $SaveFile (in $userGameDir\SaveData)" }
+if ($NewCampaign -and (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "-NewCampaign never overwrites a save: $SaveFile exists." }
+if (-not $NewCampaign -and -not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Save not found: $SaveFile (in $userGameDir\SaveData)" }
 
 # --- Test config (the host and each client get different files thanks to the sandbox overlay) ---
 $validUntil = (Get-Date).AddMinutes($TimeoutMinutes + 5).ToString("yyyyMMddHHmm")
 Remove-TestConfig
-Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($SteamProbe) { "steamprobe" } else { "host" }) $validUntil
+Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($SteamProbe) { "steamprobe" } elseif ($NewCampaign) { "newcampaign" } else { "host" }) $validUntil
 # -TransferCancel: only the last client cancels; the others go on with the second mission
 for ($i = 0; $i -lt $clientBoxes.Count; $i++) { Write-TestConfig $clientBoxes[$i].TestIni $clientBoxes[$i].Role $validUntil ($i -eq $Clients - 1) }
 

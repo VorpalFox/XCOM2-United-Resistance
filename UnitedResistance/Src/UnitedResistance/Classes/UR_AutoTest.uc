@@ -321,7 +321,7 @@ function bool IsActive(Actor Clock)
 		if (Role != "")
 		{
 			Now = GetNowString(Clock);
-			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike" || Role == "steamprobe") && ValidUntil != "" && Now <= ValidUntil;
+			bActive = (Role == "host" || Role == "client" || Role == "latecomer" || Role == "reportspike" || Role == "steamprobe" || Role == "newcampaign") && ValidUntil != "" && Now <= ValidUntil;
 			class'UR_Settings'.default.bUseSteamSockets = Role == "steamprobe"; // the test clients run without Steam: direct IP (not saved)
 			class'UR_Log'.static.Add("AUTOTEST config: role=" $ Role @ "save=" $ SaveFile @ "validUntil=" $ ValidUntil @ "now=" $ Now
 				@ "-> " $ (bActive ? "ACTIVE" : "ignored"));
@@ -388,8 +388,190 @@ function Tick(float DeltaTime, Actor Runner)
 		ReportSpikeTick(Runner);
 	else if (Role == "steamprobe")
 		SteamProbeTick();
+	else if (Role == "newcampaign")
+		NewCampaignTick(Runner);
 	else
 		ClientTick();
+}
+
+/// Close the "first time" help window on top, if there is one.
+function CloseHelpWindow(XComPresentationLayerBase Pres)
+{
+	local UIScreen HelpWindow;
+
+	HelpWindow = Pres.ScreenStack.GetFirstInstanceOf(class'UITutorialBox');
+	if (HelpWindow == none)
+		return;
+	Info("a help window closed");
+	HelpWindow.CloseScreen();
+}
+
+/// -NewCampaign, the host's game alone, not hosted: a new campaign started from the game's own difficulty screen (or a
+/// mod's), its first mission won (EndBattle), then the Avenger saved as SaveFile. For the saves of a mod that needs its own campaign (#28).
+function NewCampaignTick(Actor Runner)
+{
+	local XComPlayerController PC;
+	local UIShellDifficulty Difficulty;
+	local XComGameState_MissionSite Mission;
+	local UIScreen Top;
+	local bool bXPackNarrative;
+
+	PC = XComPlayerController(Runner.WorldInfo.GetALocalPlayerController());
+	if (PC == none || PC.Pres == none || PC.Pres.ScreenStack == none)
+		return;
+	if (Elapsed - NetLogTime > 10)
+	{
+		NetLogTime = Elapsed;
+		Info("new campaign: step " $ Step $ ", screens: " $ DescribeScreenStack() $ (`TACTICALRULES != none ? ", ruleset " $ `TACTICALRULES.GetStateName() : "")
+			$ ", movie " $ class'XComEngine'.static.IsAnyMoviePlaying());
+	}
+	// the intro and the loading screens' movies, skipped like with a key once the map behind them runs
+	if (Step > 1 && WaitTime > 30 && class'XComEngine'.static.IsAnyMoviePlaying() && Elapsed - LoadScreenTime > 20)
+	{
+		LoadScreenTime = Elapsed;
+		Info("new campaign: a movie stopped");
+		`XENGINE.StopCurrentMovie();
+	}
+	// a help window keeps the visualizer busy: the mission would not end
+	if (Step > 1 && WaitTime > 3)
+		CloseHelpWindow(PC.Pres);
+	if (Step > 1 && WaitTime > 20 && !Runner.WorldInfo.bContinueToSeamlessTravelDestination)
+		Runner.WorldInfo.bContinueToSeamlessTravelDestination = true;
+
+	switch (Step)
+	{
+	case 0:
+		if (WaitTime < 8 || !`ONLINEEVENTMGR.bHasProfileSettings || class'UR_ShellListener'.static.FindBox() == none)
+			return;
+		if (!Check(`ONLINEEVENTMGR.SaveNameToID(SaveFile) < 0, "new campaign: no save named '" $ SaveFile $ "' yet"))
+		{
+			Quit(2);
+			return;
+		}
+		PC.Pres.UIDifficulty();
+		Step = 1;
+		NextPhase();
+		return;
+	case 1:
+		Difficulty = UIShellDifficulty(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIShellDifficulty'));
+		if (Difficulty == none || !Difficulty.bIsInited || WaitTime < 5)
+		{
+			if (WaitTime > 60)
+			{
+				Fail("new campaign: no difficulty screen after 60 s");
+				Quit(2);
+			}
+			return;
+		}
+		CloseDialogs(PC);
+		Info("new campaign: started from " $ Difficulty.Class.Name $ ", difficulty " $ Difficulty.m_iSelectedDifficulty);
+		Difficulty.ForceTutorialOff();
+		Difficulty.m_bShowedFirstTimeTutorialNotice = true;
+		// Gatecrasher, not the Lost and Abandoned start; the player's own choice put back at once
+		bXPackNarrative = `XPROFILESETTINGS.Data.m_bXPackNarrative;
+		`XPROFILESETTINGS.Data.m_bXPackNarrative = false;
+		Difficulty.OnDifficultyConfirm(Difficulty.m_StartButton);
+		`XPROFILESETTINGS.Data.m_bXPackNarrative = bXPackNarrative;
+		Step = 2;
+		NextPhase();
+		return;
+	case 2:
+		if (`TACTICALRULES == none || `TACTICALRULES.GetStateName() != 'TurnPhase_UnitActions')
+		{
+			if (WaitTime > 600)
+			{
+				Fail("new campaign: the first mission not started after 600 s");
+				Finish();
+			}
+			return;
+		}
+		Step = 3;
+		NextPhase();
+		return;
+	case 3:
+		if (WaitTime < 20 || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+			return;
+		Pass("new campaign: the first mission runs (" $ GetMissionSourceName() $ ", " $ class'UR_NetSpike'.static.GetPlotMapName() $ "; units by team: "
+			$ TeamCounts() $ "; " $ `XCOMHISTORY.GetNumGameStates() $ " frames)");
+		`TACTICALRULES.EndBattle(XGBattle_SP(`BATTLE).GetHumanPlayer());
+		Step = 4;
+		NextPhase();
+		return;
+	case 4:
+		if (XComHQPresentationLayer(PC.Pres) != none)
+		{
+			Pass("new campaign: back on the Avenger");
+			Step = 5;
+			NextPhase();
+			return;
+		}
+		if (MissionSummaryScreen() != none && WaitTime > 15)
+		{
+			MissionSummaryScreen().CloseScreenTakePhoto();
+			WaitTime = 0;
+		}
+		else if (WaitTime > 300)
+		{
+			Fail("new campaign: not on the Avenger 300 s after the victory");
+			Finish();
+		}
+		return;
+	case 5: // the after-action report, the loot, the first pop-ups: closed one after the other, until the Avenger stays free
+		Top = PC.Pres.ScreenStack.GetCurrentScreen();
+		if (Elapsed - AfterActionSince > 600 && AfterActionSince > 0)
+		{
+			Fail("new campaign: the Avenger still not free after 600 s (" $ DescribeScreenStack() $ ")");
+			Finish();
+			return;
+		}
+		if (AfterActionSince == 0)
+			AfterActionSince = Elapsed;
+		if (UIFacilityGrid(Top) != none || UIStrategyMap(Top) != none)
+		{
+			if (WaitTime < 25)
+				return;
+			Step = 6;
+			NextPhase();
+			return;
+		}
+		if (WaitTime < 15 || Top == none)
+			return;
+		WaitTime = 0;
+		Info("new campaign: closing " $ Top.Class.Name);
+		if (AfterActionScreen() == Top)
+			AfterActionScreen().OnContinue();
+		else if (UIDialogueBox(Top) != none)
+			CloseDialogs(PC);
+		else
+			Top.CloseScreen();
+		return;
+	case 6:
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
+		{
+			if (Mission.Available)
+				Info("new campaign: mission " $ Mission.GetMissionSource().DataName $ " (" $ Mission.GeneratedMission.Mission.MissionName $ "), "
+					$ class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission) $ " soldiers");
+		}
+		Info("new campaign: saving '" $ Mid(SaveFile, 5) $ "', " $ `XCOMHISTORY.GetNumGameStates() $ " frames, base squad size "
+			$ class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission);
+		`ONLINEEVENTMGR.SetPlayerDescription(Mid(SaveFile, 5)); // the file: "save_" and this name
+		`ONLINEEVENTMGR.SaveGame(`AUTOSAVEMGR.GetNextSaveID(), false, false, OnNewCampaignSaved);
+		Step = 7;
+		NextPhase();
+		return;
+	case 7:
+		if (WaitTime < 15)
+			return;
+		Check(`ONLINEEVENTMGR.SaveNameToID(SaveFile) >= 0, "new campaign: '" $ SaveFile $ "' saved");
+		Step = 8;
+		Finish();
+		return;
+	}
+}
+
+function OnNewCampaignSaved(bool bWasSuccessful)
+{
+	Check(bWasSuccessful, "new campaign: the game says the save is written");
 }
 
 /// #108, -SteamProbe, the host's game alone, Steam logged on, SteamServerIdWatch running: HOST with Steam sockets; the
@@ -898,6 +1080,9 @@ function HostTick()
 			Info("host: end of the loading screen, a key pressed to start the mission");
 			class'WorldInfo'.static.GetWorldInfo().bContinueToSeamlessTravelDestination = true;
 		}
+		// a mod's help window at the start of the mission keeps the visualizer busy: the mission would never be shared
+		if (!bHelpBoxOpened && WaitTime > 3 && `TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions')
+			CloseHelpWindow(`PRES);
 		if (HostInMission && !bHelpBoxOpened && `TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
 		{
@@ -9202,6 +9387,8 @@ function AvengerLaunchTick()
 		return;
 	case 2:
 		ArrivalScreen = UISkyrangerArrives(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives'));
+		if (ArrivalScreen == none && WaitTime > 3)
+			CloseHelpWindow(PC.Pres); // a mod's first time help keeps the Skyranger on the Avenger
 		if (ArrivalScreen == none && WaitTime > 20)
 		{
 			// The flight needs the geoscape's time to run (not on the Avenger's view): do what the arrival screen's
@@ -9215,6 +9402,7 @@ function AvengerLaunchTick()
 		if (ArrivalScreen == none || WaitTime < 3)
 			return;
 		Pass("avenger: the Skyranger reached the mission after " $ int(WaitTime) $ " s");
+		Info("avenger: the arrival screen's buttons: '" $ ArrivalScreen.Button1.Text $ "' / '" $ ArrivalScreen.Button2.Text $ "'");
 		ArrivalScreen.OnLaunchClicked(none);
 		AvStep = 3; // the mission loads: HostTick goes on in it
 		NextPhase();
