@@ -198,6 +198,9 @@ var bool bAvAlertShown, bAvAlertClosed;   // -FromAvenger, host: an alert on the
 var bool bCheckedAlertShown, bCheckedAlertClosed; // client: it came, then closed
 var bool bAvMissionWindowShown, bAvMissionWindowClosed; // -FromAvenger, host: a mission window on the geoscape (G2)
 var bool bCheckedMissionWindowShown, bCheckedMissionWindowClosed; // client: it came, then closed
+var int WindowMissionID; // client: the mission it showed (CheckWindowUnderDialog)
+var int WindowUnderDialogStep; // client: 0 to do, 1 open under our dialog box, 2 done
+var float WindowUnderDialogTime;
 var float MissionWindowSeenTime;
 var float MissionWindowGoneTime; // client: when a mission window seen went away before it was checked (a diagnosis)
 var bool bAvHostScreenShown, bAvHostScreenClosed; // -FromAvenger, host: the ADVENT operations on the geoscape (G4)
@@ -3683,7 +3686,10 @@ function ClientMissionWindowTick(XComPlayerController PC)
 	local string Found;
 
 	if (bCheckedMissionWindowClosed)
+	{
+		WindowUnderDialogTick(PC);
 		return;
+	}
 	// only a window opened for the host's (UR_AlertSync): the test save's geoscape opens its final mission's by itself.
 	// Any mission window: the host may pick the final mission rather than a guerrilla op (UIMission_GoldenPath).
 	Window = FindHostMissionWindow(PC);
@@ -3703,6 +3709,7 @@ function ClientMissionWindowTick(XComPlayerController PC)
 		if (Elapsed - MissionWindowSeenTime < 4)
 			return;
 		bCheckedMissionWindowShown = true;
+		WindowMissionID = Window.MissionRef.ObjectID;
 		Pass("client avenger: the host's mission window is shown here (" $ Window.Class.Name $ ", mission " $ Window.MissionRef.ObjectID $ ")");
 		Check(class'UR_StrategyClientListener'.static.CountActiveControls(Window, Found) == 0, "client avenger: nothing to launch in it (" $ Found $ ")");
 		return;
@@ -3712,6 +3719,50 @@ function ClientMissionWindowTick(XComPlayerController PC)
 	bCheckedMissionWindowClosed = true;
 	Pass("client avenger: the mission window stays here after the host closed its own (we close it)");
 	Window.CloseScreen();
+}
+
+/// Client, after the host's mission window: the same one again (as if the host opened it) while a dialog box is open
+/// here: the window under the dialog is the one followed, not the dialog.
+function WindowUnderDialogTick(XComPlayerController PC)
+{
+	local TDialogueBoxData Data;
+	local UIDialogueBox Dialog;
+	local UIMission Window;
+	local array<byte> Params;
+	local int Idx;
+
+	if (WindowUnderDialogStep == 2 || WindowMissionID <= 0 || UIMission(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission')) != none && WindowUnderDialogStep == 0)
+		return;
+	Dialog = UIDialogueBox(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIDialogueBox'));
+	if (WindowUnderDialogStep == 0)
+	{
+		if (Dialog != none && Dialog.ShowingDialog())
+			return; // (a dialog of another check: after it)
+		WindowUnderDialogStep = 1;
+		WindowUnderDialogTime = Elapsed;
+		Data.strTitle = "AUTOTEST";
+		Data.strText = "A window of the host opens under this one";
+		Data.strAccept = "OK";
+		PC.Pres.UIRaiseDialog(Data);
+		class'UR_Players'.static.AddString("AUTOTEST_Window", Params);
+		class'UR_Players'.static.AddInt(WindowMissionID, Params);
+		class'UR_AlertSync'.static.OnReceiveMissionWindow(Params);
+		Idx = GetSpike().ClientAlertHostIds.Find("AUTOTEST_Window");
+		Window = UIMission(Idx != INDEX_NONE ? class'UR_AlertSync'.static.FindScreen(`HQPRES, GetSpike().ClientAlertScreenNames[Idx]) : none);
+		Check(UIDialogueBox(PC.Pres.ScreenStack.GetCurrentScreen()) != none, "client avenger: our dialog box stays above the host's mission window (" $ PC.Pres.ScreenStack.GetCurrentClass() $ ")");
+		Check(Window != none && Window.MissionRef.ObjectID == WindowMissionID, "client avenger: under a dialog box, the host's mission window is the one followed ("
+			$ (Window != none ? Window.Class.Name $ ", mission " $ Window.MissionRef.ObjectID : "none") $ ")");
+		return;
+	}
+	if (Elapsed - WindowUnderDialogTime < 1)
+		return;
+	WindowUnderDialogStep = 2;
+	if (Dialog != none && Dialog.ShowingDialog())
+		Dialog.OnCancel();
+	Window = FindHostMissionWindow(PC);
+	if (Window != none)
+		Window.CloseScreen();
+	Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIMission') == none, "client avenger: the window under the dialog box closed too");
 }
 
 /// Client: the host's alert (G1, UR_AlertSync) opens here, then closes with the host's. Checked once.

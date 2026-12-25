@@ -191,8 +191,8 @@ static function OnReceiveAlert(array<byte> Params)
 	local UR_NetSpike Spike;
 	local DynamicPropertySet Set;
 	local XComHQPresentationLayer Pres;
+	local array<name> Before;
 	local string Id;
-	local int Before;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Id = class'UR_Players'.static.GetString(Params);
@@ -203,14 +203,40 @@ static function OnReceiveAlert(array<byte> Params)
 	// C11 (playtest of 2026-12-05): a button that only takes the player somewhere (to the labs...) does it here too: the
 	// game's own callback; the others' buttons are the host's (UR_StrategyClientListener.ArrangeClientAlert).
 	SetLocalCallback(Set, Pres);
-	Before = Pres.ScreenStack.Screens.Length;
+	ListScreens(Pres, Before);
 	Pres.CallUIAlert(Set);
 	class'UR_Log'.static.Add("AlertSync: the host's alert " $ Set.SecondaryRoutingKey $ " shown here");
-	if (Pres.ScreenStack.Screens.Length > Before && UIAlert(Pres.ScreenStack.GetCurrentScreen()) != none)
+	BindNewScreen(Spike, Pres, Before, class'UIAlert', Id);
+}
+
+/// Client: the names of the screens open before a window of the host opens here.
+static function ListScreens(XComHQPresentationLayer Pres, out array<name> Names)
+{
+	local UIScreen Screen;
+
+	Names.Length = 0;
+	foreach Pres.ScreenStack.Screens(Screen)
 	{
-		Spike.ClientAlertHostIds.AddItem(Id);
-		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));
+		Names.AddItem(Screen.Name);
 	}
+}
+
+/// Client: the screen of this class just opened, known from now on as the copy of the host's window; none if nothing
+/// opened. Not merely the screen on top: a dialog box stays above what opens under it (UIScreenStack.ForceStackOrder),
+/// and was taken for the window.
+static function UIScreen BindNewScreen(UR_NetSpike Spike, XComHQPresentationLayer Pres, const out array<name> Before, class<UIScreen> ScreenClass, string Id)
+{
+	local UIScreen Screen;
+
+	foreach Pres.ScreenStack.Screens(Screen)
+	{
+		if (Screen.bIsRemoved || !ClassIsChildOf(Screen.Class, ScreenClass) || Before.Find(Screen.Name) != INDEX_NONE)
+			continue;
+		Spike.ClientAlertHostIds.AddItem(Id);
+		Spike.ClientAlertScreenNames.AddItem(string(Screen.Name));
+		return Screen;
+	}
+	return none;
 }
 
 /// Client: the game's callback of an alert whose action only takes the player somewhere (a room, a soldier's promotion),
@@ -255,8 +281,9 @@ static function OnReceiveMissionWindow(array<byte> Params)
 	local XComHQPresentationLayer Pres;
 	local XComGameState_MissionSite MissionSite;
 	local UIMission Window;
+	local array<name> Before;
 	local string Id;
-	local int Idx, Before;
+	local int Idx;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Id = class'UR_Players'.static.GetString(Params);
@@ -274,14 +301,13 @@ static function OnReceiveMissionWindow(array<byte> Params)
 			return;
 		}
 	}
-	Before = Pres.ScreenStack.Screens.Length;
+	ListScreens(Pres, Before);
 	Pres.OnMissionSelected(MissionSite, true);
 	class'UR_Log'.static.Add("AlertSync: the host's mission window (mission " $ MissionSite.ObjectID $ ", " $ MissionSite.Source $ ") shown here");
-	if (Pres.ScreenStack.Screens.Length > Before && UIMission(Pres.ScreenStack.GetCurrentScreen()) != none)
-	{
-		Spike.ClientAlertHostIds.AddItem(Id);
-		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));
-	}
+	Window = UIMission(BindNewScreen(Spike, Pres, Before, class'UIMission', Id));
+	// (under a dialog box, the game could not pick the guerrilla op itself: it asks the screen on top)
+	if (Window != none && Window.MissionRef.ObjectID != MissionSite.ObjectID)
+		Window.SelectMission(MissionSite);
 }
 
 /// Client: the host opened one of the G4 screens: the same here, by the game's function.
@@ -290,8 +316,10 @@ static function OnReceiveHostScreen(array<byte> Params)
 	local UR_NetSpike Spike;
 	local XComHQPresentationLayer Pres;
 	local StateObjectReference Ref;
+	local class<UIScreen> ScreenClass;
+	local array<name> Before;
 	local string Id, ClassName;
-	local int Flags, Before;
+	local int Flags;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Id = class'UR_Players'.static.GetString(Params);
@@ -301,27 +329,23 @@ static function OnReceiveHostScreen(array<byte> Params)
 	Pres = `HQPRES;
 	if (!Spike.bIsStrategyClient || Pres == none || Pres.ScreenStack == none)
 		return;
-	Before = Pres.ScreenStack.Screens.Length;
+	ListScreens(Pres, Before);
 	switch (ClassName)
 	{
-	case "UIAdventOperations": Pres.UIAdventOperations((Flags & 1) != 0, (Flags & 2) != 0); break;
-	case "UIResistanceReport_ChosenEvents": Pres.UIResistanceReport_ChosenEvents((Flags & 1) != 0); break;
-	case "UIResistanceReport_FactionEvents": Pres.UIResistanceReport_FactionEvents(); break;
+	case "UIAdventOperations": ScreenClass = class'UIAdventOperations'; Pres.UIAdventOperations((Flags & 1) != 0, (Flags & 2) != 0); break;
+	case "UIResistanceReport_ChosenEvents": ScreenClass = class'UIResistanceReport_ChosenEvents'; Pres.UIResistanceReport_ChosenEvents((Flags & 1) != 0); break;
+	case "UIResistanceReport_FactionEvents": ScreenClass = class'UIResistanceReport_FactionEvents'; Pres.UIResistanceReport_FactionEvents(); break;
 	case "UIStrategyPolicy":
-	case "UR_UIStrategyPolicy": Pres.UIStrategyPolicy((Flags & 1) != 0, true); break; // (#18: the host's class override)
-	case "UIRewardsRecap": Pres.UIRewardsRecap(true); break;
-	case "UIChosenLevelUp": Pres.UIChosenLevelUp(Ref); break;
-	case "UIResearchReport": if (Ref.ObjectID > 0) Pres.ResearchReportPopup(Ref, true); break;
-	case "UIChosenFragmentRecovered": Pres.UIChosenFragmentRecovered(Ref); break;
-	case "UIFactionPopup": Pres.UIFactionPopup(XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)), (Flags & 1) != 0); break;
+	case "UR_UIStrategyPolicy": ScreenClass = class'UIStrategyPolicy'; Pres.UIStrategyPolicy((Flags & 1) != 0, true); break; // (#18: the host's class override)
+	case "UIRewardsRecap": ScreenClass = class'UIRewardsRecap'; Pres.UIRewardsRecap(true); break;
+	case "UIChosenLevelUp": ScreenClass = class'UIChosenLevelUp'; Pres.UIChosenLevelUp(Ref); break;
+	case "UIResearchReport": ScreenClass = class'UIResearchReport'; if (Ref.ObjectID > 0) Pres.ResearchReportPopup(Ref, true); break;
+	case "UIChosenFragmentRecovered": ScreenClass = class'UIChosenFragmentRecovered'; Pres.UIChosenFragmentRecovered(Ref); break;
+	case "UIFactionPopup": ScreenClass = class'UIFactionPopup'; Pres.UIFactionPopup(XComGameState_ResistanceFaction(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID)), (Flags & 1) != 0); break;
 	default: return;
 	}
 	class'UR_Log'.static.Add("AlertSync: the host's screen " $ ClassName $ " shown here");
-	if (Pres.ScreenStack.Screens.Length > Before)
-	{
-		Spike.ClientAlertHostIds.AddItem(Id);
-		Spike.ClientAlertScreenNames.AddItem(string(Pres.ScreenStack.GetCurrentScreen().Name));
-	}
+	BindNewScreen(Spike, Pres, Before, ScreenClass, Id);
 }
 
 static function UIScreen FindScreen(XComHQPresentationLayer Pres, string ScreenName)
