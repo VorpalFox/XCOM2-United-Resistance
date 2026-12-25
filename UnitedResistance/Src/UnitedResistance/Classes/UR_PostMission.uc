@@ -11,7 +11,7 @@
 
 class UR_PostMission extends Object;
 
-const CMD_POST_MISSION = "UR_PostMission"; // H -> C (all): int stage, int the host's history size then, string squad (HostSquadKey), string loot (HostLootKey)
+const CMD_POST_MISSION = "UR_PostMission"; // H -> C (all): int stage, int the host's history size then, string squad (HostSquadKey), string loot (HostLootKey), int launched, string slots (HostSlotsKey)
 const STAGE_NONE = 0;
 const STAGE_AFTER_ACTION = 1;
 const STAGE_LOOT = 2;
@@ -65,7 +65,7 @@ static function HostTick(bool bAlways)
 	local UR_NetSpike Spike;
 	local array<byte> Params;
 	local int Stage;
-	local string SquadKey, LootKey;
+	local string SquadKey, SlotsKey, LootKey;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Stage = HostStage();
@@ -76,6 +76,7 @@ static function HostTick(bool bAlways)
 	class'UR_PlayerPlaces'.static.HostTick(Spike);
 	class'UR_CovertActions'.static.HostTick(Spike);
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
+	SlotsKey = Stage == STAGE_SQUAD ? HostSlotsKey() : Spike.HostSquadSlotsKey; // (kept until the next squad screen)
 	// (the loot screen's items do not change while it is open: looked up once, #79)
 	if (Stage == STAGE_LOOT)
 		LootKey = (Spike.HostPostMissionStage == STAGE_LOOT && Spike.HostLootKey != "") ? Spike.HostLootKey : HostLootKey();
@@ -86,11 +87,12 @@ static function HostTick(bool bAlways)
 		Spike.bSquadLaunched = false; // the host cancelled the mission on the Skyranger's arrival: the players are free again
 		class'UR_Log'.static.Add("PostMission: the mission cancelled on the Skyranger's arrival");
 	}
-	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && LootKey == Spike.HostLootKey
+	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && SlotsKey == Spike.HostSquadSlotsKey && LootKey == Spike.HostLootKey
 		&& Spike.bSquadLaunched == Spike.HostSquadLaunchedSent && !bAlways)
 		return;
 	Spike.HostSquadLaunchedSent = Spike.bSquadLaunched;
 	Spike.HostSquadKey = SquadKey;
+	Spike.HostSquadSlotsKey = SlotsKey;
 	Spike.HostLootKey = LootKey;
 	if (SquadKey != "")
 		class'UR_Log'.static.Add("PostMission: the host's squad: " $ SquadKey);
@@ -102,7 +104,17 @@ static function HostTick(bool bAlways)
 	class'UR_Players'.static.AddString(SquadKey, Params); // the squad screen's squad: not in the history before the launch
 	class'UR_Players'.static.AddString(LootKey, Params); // the loot screen's items: emptied in the history once it opened
 	class'UR_Players'.static.AddInt(Spike.bSquadLaunched ? 1 : 0, Params); // the mission left with everyone ready: the players follow to the geoscape (UR_SquadReady)
+	class'UR_Players'.static.AddString(SlotsKey, Params); // the squad screen's slots
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_POST_MISSION, Params);
+}
+
+/// Host: how many slots its squad screen has.
+static function string HostSlotsKey()
+{
+	local UISquadSelect Squad;
+
+	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	return string(Squad != none ? Squad.SoldierSlotCount : 0);
 }
 
 /// Host: the items of its loot screen (ObjectIDs, "," between them): XComHQ.LootRecovered, emptied right after the screen
@@ -236,6 +248,7 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientSquadKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientLootKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientSquadLaunched = class'UR_Players'.static.GetInt(Params) != 0;
+	Spike.ClientSquadSlots = int(class'UR_Players'.static.GetString(Params));
 	// The host's way to the mission (2.0 #7): launched, until it cancels (back to a screen of the Avenger). Once it confirms on
 	// the Skyranger's arrival its screens go (stage none) and the launch flag with them: the mission still comes.
 	if (Spike.ClientSquadLaunched)

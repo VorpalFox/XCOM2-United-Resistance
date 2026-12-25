@@ -89,7 +89,7 @@ static function RegisterSquadListener()
 
 /// 'EnterSquadSelect' (ELD_Immediate, in UISquadSelect.InitScreen before it caps its slots and builds its list and
 /// pawns): the screen gets ready for 8 slots; host or solo, the mission gets its squad size sitrep and the screen the
-/// slot count with it. A client's screen counts its slots from the host's mission, sitrep included.
+/// slot count with it. A client's screen has the host's slot count.
 static function EventListenerReturn OnEnterSquadSelect(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
 	local UISquadSelect Screen;
@@ -98,9 +98,38 @@ static function EventListenerReturn OnEnterSquadSelect(Object EventData, Object 
 	if (Screen == none)
 		return ELR_NoInterrupt;
 	PrepareSlots(Screen);
-	if (!class'UR_HQGame'.static.IsStrategyClient())
+	if (class'UR_HQGame'.static.IsStrategyClient())
+		FollowHostSlots(Screen);
+	else
+	{
 		ApplySquadSizeSitRep(Screen, GameState);
+		CapCoopSlots(Screen);
+	}
 	return ELR_NoInterrupt;
+}
+
+/// Client: as many slots as the host's screen, whatever this game's own settings (a mod's squad size, #28).
+static function FollowHostSlots(UISquadSelect Screen)
+{
+	local int NumSlots;
+
+	NumSlots = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadSlots;
+	if (NumSlots <= 0)
+		return;
+	if (Screen.SoldierSlotCount != NumSlots)
+		class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ NumSlots $ " slots as the host's (" $ Screen.SoldierSlotCount $ " with our settings)");
+	Screen.SoldierSlotCount = NumSlots;
+}
+
+/// Hosted game: 8 slots at most, also when a mod allows more (#28). No hidden soldiers above them at the launch either
+/// (UISquadSelect.OnLaunchMission adds those beyond MaxDisplayedSlots). A solo game keeps the mod's size.
+static function CapCoopSlots(UISquadSelect Screen)
+{
+	if (!class'UR_Session'.static.IsHosted() || Screen.SoldierSlotCount <= MAX_SQUAD_SLOTS)
+		return;
+	class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ Screen.SoldierSlotCount $ " slots allowed, " $ MAX_SQUAD_SLOTS $ " in a co-op game");
+	Screen.MaxDisplayedSlots = Screen.SoldierSlotCount;
+	Screen.SoldierSlotCount = MAX_SQUAD_SLOTS;
 }
 
 static function UISquadSelect FindSquadScreen()

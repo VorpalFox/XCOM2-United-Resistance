@@ -3644,6 +3644,8 @@ function ClientSquadTick(XComPlayerController PC)
 	if (bCheckedSquad)
 		return;
 	Squad = UR_UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	if (Squad == none)
+		class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = 3; // (a mod's squad size of ours, not the host's: #28)
 	if (Squad == none || (!Squad.bIsVisible && SquadStep != 3)) // (3: the game's soldier list over it)
 	{
 		SquadSeenTime = 0;
@@ -3688,7 +3690,7 @@ function ClientSquadTick(XComPlayerController PC)
 			}
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
-		CheckBigSquad("client avenger", Squad, -1);
+		CheckBigSquad("client avenger", Squad, GetSpike().ClientSquadSlots); // (the host's, not our settings')
 		CheckSquadItemsSearch("client avenger", Squad);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
 		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
@@ -8827,6 +8829,8 @@ function AvengerLaunchTick()
 		AvMissionID = Chosen.ObjectID;
 		// #96: the GTS's squad sizes; 0 and III bought, the squad screen has their slots
 		CheckSquadSizeUnlocks();
+		if (!NoBigSquad && !SevenSlots)
+			class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = 7; // (a mod's squad size: more than 8 in all, 8 in co-op, #28)
 		AvBaseSlots = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Chosen);
 		if (!NoBigSquad)
 			BuySquadSizeUnlocks();
@@ -9509,7 +9513,7 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 	if (ExpectedSlots < 0)
 		ExpectedSlots = Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS, class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission));
 	Check(Squad.SoldierSlotCount == ExpectedSlots && Items.Length >= Squad.SoldierSlotCount
-		&& (!bGameList || (Squad.MaxDisplayedSlots == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS)),
+		&& (!bGameList || (Squad.MaxDisplayedSlots >= class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS)),
 		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Items.Length $ " in the list, up to "
 		$ Squad.MaxDisplayedSlots $ " displayed, slots' order of " $ Squad.SlotListOrder.Length);
 	// Scaled down to the screen's width (UR_BiggerMissions.FitSlotList): its middle on the screen's (anchored bottom center)
