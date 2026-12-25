@@ -482,22 +482,6 @@ static function string JoinSlots(array<int> Slots)
 	return Text;
 }
 
-/// The slots from the left to the right on the game's own screen (UISquadSelect.SlotListOrder, 4 1 0 2 3 5) with our two
-/// (UR_BiggerMissions.PrepareSlots: 6 between 4 and 1, 7 between 3 and 5), the slots beyond NumSlots left out.
-static function GetGameSlotOrder(int NumSlots, out array<int> Order)
-{
-	local int Idx;
-
-	Order.Length = 0;
-	Order.AddItem(4); Order.AddItem(6); Order.AddItem(1); Order.AddItem(0);
-	Order.AddItem(2); Order.AddItem(3); Order.AddItem(7); Order.AddItem(5);
-	for (Idx = Order.Length - 1; Idx >= 0; --Idx)
-	{
-		if (Order[Idx] >= NumSlots)
-			Order.Remove(Idx, 1);
-	}
-}
-
 /// A squad slot's place from the left among NumSlots, on the host's squad screen (the game's order until it is known).
 static function int ScreenPlace(int SlotIndex, int NumSlots)
 {
@@ -506,9 +490,9 @@ static function int ScreenPlace(int SlotIndex, int NumSlots)
 
 	Order = GetSpike().SquadSlotOrder;
 	if (Order.Length != NumSlots)
-		GetGameSlotOrder(NumSlots, Order);
+		class'UR_BiggerMissions'.static.GetSlotOrder(NumSlots, Order);
 	Place = Order.Find(SlotIndex);
-	return Place != INDEX_NONE ? Place : SlotIndex; // (beyond 8: as the squad's index)
+	return Place != INDEX_NONE ? Place : SlotIndex;
 }
 
 /// Host, Co-op screen out of a mission (squad screen): the soldier goes to the next player; the players learn it.

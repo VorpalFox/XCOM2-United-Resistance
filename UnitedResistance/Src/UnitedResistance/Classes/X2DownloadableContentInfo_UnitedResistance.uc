@@ -37,6 +37,7 @@ static event OnLoadedSavedGameToStrategy()
 static event OnPreMission(XComGameState StartGameState, XComGameState_MissionSite MissionState)
 {
 	class'UR_BiggerMissions'.static.AddMissionSitReps(StartGameState, MissionState);
+	class'UR_BiggerMissions'.static.WidenArrival();
 }
 
 /// Back on the Avenger after a mission (XComGameStateContext_StrategyGameRule.CompleteStrategyFromTacticalTransfer).

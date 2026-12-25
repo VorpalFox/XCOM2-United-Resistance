@@ -28,6 +28,8 @@
 #                    again and the second mission is shared with every client.
 #   -NoBigSquad      with -FromAvenger: Squad Size 0 and III not bought (the mission's own slots).
 #   -SevenSlots      with -FromAvenger: Squad Size III only (one slot more than the mission's).
+#   -SquadSlots 10   with -FromAvenger: a mod's squad size (#28), that many slots on the mission, a soldier in each; the
+#                    whole squad must be on the map. Our bigger squads are blocked off then.
 #   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
@@ -88,6 +90,7 @@ param(
     [switch]$FinalMission,
     [switch]$NoBigSquad,
     [switch]$SevenSlots,
+    [int]$SquadSlots = 0,
     [switch]$HostQuits,
     [switch]$TransferCancel,
     [switch]$CampaignEnd,
@@ -171,6 +174,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
         "FinalMission=$(if ($FinalMission) { 'True' } else { 'False' })",
         "NoBigSquad=$(if ($NoBigSquad) { 'True' } else { 'False' })",
+        "SquadSlots=$SquadSlots",
         "SevenSlots=$(if ($SevenSlots) { 'True' } else { 'False' })",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",

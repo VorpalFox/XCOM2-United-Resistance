@@ -93,7 +93,7 @@ simulated function ApplyHostOrder()
 
 	Order = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().SquadSlotOrder;
 	if (Order.Length != SoldierSlotCount)
-		class'UR_Ownership'.static.GetGameSlotOrder(SoldierSlotCount, Order);
+		class'UR_BiggerMissions'.static.GetSlotOrder(SoldierSlotCount, Order);
 	for (Idx = 0; Idx < SlotListOrder.Length; ++Idx)
 	{
 		if (SlotListOrder[Idx] < SoldierSlotCount)
@@ -119,7 +119,7 @@ simulated function XComUnitPawn CreatePawn(StateObjectReference UnitRef, int ind
 
 	if (class'UR_HQGame'.static.IsStrategyClient())
 	{
-		class'UR_Ownership'.static.GetGameSlotOrder(SoldierSlotCount, GameOrder);
+		class'UR_BiggerMissions'.static.GetSlotOrder(SoldierSlotCount, GameOrder);
 		Place = class'UR_Ownership'.static.ScreenPlace(index, SoldierSlotCount);
 		if (Place < GameOrder.Length)
 			index = GameOrder[Place];

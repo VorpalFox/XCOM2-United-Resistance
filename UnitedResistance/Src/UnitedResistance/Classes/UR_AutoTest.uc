@@ -61,6 +61,7 @@ var string InstantEvents;       // #132: the game's events during the instant pu
 var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bought (the mission's own slots)
 var int HostSlotChanges, HostSlotIndex;   // #135: the host's own slot changes on the squad screen
 var StateObjectReference HostSlotUnit;
+var config int SquadSlots;     // with FromAvenger: a mod's squad size, this many slots allowed on the mission (0: the game's), all of them filled
 var config bool SevenSlots;    // with FromAvenger: Squad Size III only (one slot more, 7 on a 6-soldier mission)
 var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
@@ -1131,6 +1132,7 @@ function HostTick()
 				"host: the players of the session are loading the mission (" $ NumSharedClients $ ")");
 			Pass("host: the mission was shared automatically after " $ int(WaitTime) $ " s (connections: " $ NetMgr.Connections.Length $ ")");
 			Info("host: IsMultiPlayerGame with a client connected = " $ `XENGINE.IsMultiPlayerGame() $ ", NetMode=" $ class'WorldInfo'.static.GetWorldInfo().NetMode);
+			CheckSquadOnMap("host");
 			if (FromAvenger)
 				Check(NumPlannedForClient > 0 && CountSoldiersOf(1) == NumPlannedForClient,
 					"host: the mission starts with the split planned on the squad screen (" $ CountSoldiersOf(1) $ " soldier(s) to player 2, " $ NumPlannedForClient $ " planned)");
@@ -2290,7 +2292,8 @@ function ClientTick()
 		if (FromAvenger)
 		{
 			CheckEnemyHPBonus("client");
-	CheckPincer("client");
+			CheckPincer("client");
+			CheckSquadOnMap("client");
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
 			Check(bCheckedAvenger, "client: was on the host's Avenger before the mission (level 3)");
 			Check(bCheckedSquad, "client: saw the host's squad screen before the mission (level 3, step 5)");
@@ -9200,8 +9203,8 @@ function AvengerLaunchTick()
 		AvMissionID = Chosen.ObjectID;
 		// #96: the GTS's squad sizes; 0 and III bought, the squad screen has their slots
 		CheckSquadSizeUnlocks();
-		if (!NoBigSquad && !SevenSlots)
-			class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = 7; // (a mod's squad size: more than 8 in all, 8 in co-op, #28)
+		if (SquadSlots > 0) // (as a mod that changes the squad size, #28)
+			class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission += SquadSlots - class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Chosen);
 		AvBaseSlots = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Chosen);
 		if (!NoBigSquad)
 			BuySquadSizeUnlocks();
@@ -9231,8 +9234,7 @@ function AvengerLaunchTick()
 		Info("avenger: the squad screen is " $ PathName(SquadScreen.Class) $ ", the game's slot list " $ (SquadScreen.m_kSlotList != none ? string(SquadScreen.m_kSlotList.ItemCount) : "none"));
 		CheckSquadItemsSearch("avenger", SquadScreen);
 		Check(SlotsLocked(SquadScreen, true, false) && SlotsLocked(SquadScreen, false, true), "avenger: on our squad screen, our slots answer, the other players' are locked");
-		CheckBigSquad("avenger", SquadScreen, Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS,
-			AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0)));
+		CheckBigSquad("avenger", SquadScreen, AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0));
 		CheckSlotsGrouped("avenger", SquadScreen);
 		GearTakeOff(SquadScreen);
 		AvStep = 10;
@@ -9373,6 +9375,8 @@ function AvengerLaunchTick()
 		if (WaitTime < 3)
 			return;
 		CheckGearTakenOff();
+		if (SquadSlots > 0)
+			FillSquad(UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')));
 		PlanSquadByGiving();
 		AvStep = 11;
 		NextPhase();
@@ -9431,6 +9435,59 @@ function AvengerLaunchTick()
 		NextPhase();
 		return;
 	}
+}
+
+/// -SquadSlots: a soldier in every empty slot, as a player clicks.
+function FillSquad(UISquadSelect Screen)
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState_Unit Unit;
+	local int Slot, NumFilled;
+
+	GetCrewUnits(Units);
+	for (Slot = 0; Slot < Screen.SoldierSlotCount; ++Slot)
+	{
+		if (Slot < Screen.XComHQ.Squad.Length && Screen.XComHQ.Squad[Slot].ObjectID > 0)
+		{
+			++NumFilled;
+			continue;
+		}
+		foreach Units(Unit)
+		{
+			if (!Unit.IsSoldier() || !Unit.CanGoOnMission() || Screen.XComHQ.Squad.Find('ObjectID', Unit.ObjectID) != INDEX_NONE)
+				continue;
+			Screen.m_iSelectedSlot = Slot;
+			Screen.ChangeSlot(Unit.GetReference());
+			++NumFilled;
+			break;
+		}
+	}
+	Check(NumFilled == SquadSlots, "avenger: a soldier in each of the " $ SquadSlots $ " slots (" $ NumFilled $ ")");
+}
+
+/// -SquadSlots, in the mission: the whole squad is there, each soldier alone on its tile, on the ground.
+function CheckSquadOnMap(string Who)
+{
+	local array<XComGameState_Unit> Units;
+	local array<string> Tiles;
+	local string Tile;
+	local TTile FloorTile;
+	local vector Position;
+	local int Idx, NumWrong;
+
+	if (SquadSlots <= 0)
+		return;
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		Tile = Units[Idx].TileLocation.X $ "," $ Units[Idx].TileLocation.Y $ "," $ Units[Idx].TileLocation.Z;
+		Position = `XWORLD.GetPositionFromTileCoordinates(Units[Idx].TileLocation);
+		if (Tiles.Find(Tile) != INDEX_NONE || !`XWORLD.GetFloorTileForPosition(Position, FloorTile) || Units[Idx].GetVisualizer() == none)
+			++NumWrong;
+		Tiles.AddItem(Tile);
+	}
+	JoinArray(Tiles, Tile, " ");
+	Check(Units.Length == SquadSlots && NumWrong == 0, Who $ ": the squad of " $ SquadSlots $ " on the map, each soldier on its own tile (" $ Units.Length $ ", " $ NumWrong $ " wrong: " $ Tile $ ")");
 }
 
 /// #135: one of the host's own slots emptied, then its soldier put back (every other call), as a player clicks.
@@ -9874,12 +9931,13 @@ function BuySquadSizeUnlocks()
 }
 
 /// #96, the squad screen with Squad Size 0 and III: the mission's +2 sitrep (unless its squad is fixed or limited), its
-/// slots (ExpectedSlots, or from the mission: -1), up to 8 displayed in the 8 pawns' order, the scene's extra pawn locations.
+/// slots (ExpectedSlots, or from the mission: -1), all displayed in the pawns' order, the scene's extra pawn locations.
 function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 {
 	local array<UISquadSelect_ListItem> Items;
 	local XComGameState_MissionSite Mission;
 	local bool bGrows, bGameList;
+	local int Slot;
 
 	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
 	bGameList = Squad.m_kSlotList != none && Squad.m_kSlotList.ItemCount > 0; // (else a mod's screen, which places its slots itself)
@@ -9891,21 +9949,22 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 		return;
 	}
 	bGrows = class'UR_BiggerMissions'.static.CanGrowSquad(Mission);
+	if (SquadSlots > 0 && class'UR_HQGame'.static.IsStrategyClient())
+		bGrows = false; // (the test's squad size is the host's only: its tweak is blocked there)
 	Check((Mission.GeneratedMission.SitReps.Find(class'UR_BiggerMissions'.const.SQUAD_PLUS_2_SITREP) != INDEX_NONE) == bGrows,
 		Who $ ": the mission has the +2 soldiers sitrep: " $ (bGrows ? "yes" : "no, fixed or limited squad"));
 	if (ExpectedSlots < 0)
-		ExpectedSlots = Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS, class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission));
+		ExpectedSlots = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission);
 	Check(Squad.SoldierSlotCount == ExpectedSlots && Items.Length >= Squad.SoldierSlotCount
-		&& (!bGameList || (Squad.MaxDisplayedSlots >= class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS && Squad.SlotListOrder.Length == class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS)),
+		&& (!bGameList || (Squad.MaxDisplayedSlots >= Squad.SoldierSlotCount && Squad.SlotListOrder.Length >= Squad.SoldierSlotCount)),
 		Who $ ": " $ Squad.SoldierSlotCount $ " squad slots (" $ ExpectedSlots $ " expected), " $ Items.Length $ " in the list, up to "
 		$ Squad.MaxDisplayedSlots $ " displayed, slots' order of " $ Squad.SlotListOrder.Length);
 	// Scaled down to the screen's width (UR_BiggerMissions.FitSlotList): its middle on the screen's (anchored bottom center)
 	if (bGameList && Squad.GetTotalSlots() * class'UR_BiggerMissions'.const.SLOT_WIDTH > Squad.Movie.UI_RES_X - 20)
 		Check(Abs(Squad.m_kSlotList.X + (Squad.Movie.UI_RES_X - 20) / 2.0) <= 1,
 			Who $ ": the scaled slot list centered on the screen (x " $ int(Squad.m_kSlotList.X) $ ", " $ -(Squad.Movie.UI_RES_X - 20) / 2 $ " expected)");
-	if (Squad.SoldierSlotCount > class'UR_BiggerMissions'.const.PAWN_LOCATIONS)
-		Check(class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 6) != none && class'UR_BiggerMissions'.static.FindPawnLocation(Squad, 7) != none,
-			Who $ ": the scene has pawn locations 7 and 8");
+	for (Slot = class'UR_BiggerMissions'.const.PAWN_LOCATIONS; Slot < Squad.SoldierSlotCount; ++Slot)
+		Check(class'UR_BiggerMissions'.static.FindPawnLocation(Squad, Slot) != none, Who $ ": the scene has pawn location " $ (Slot + 1));
 }
 
 /// #96: every living enemy has the HP bonus, rounded to one of the two whole numbers around HPBonusPercent of its HP.
