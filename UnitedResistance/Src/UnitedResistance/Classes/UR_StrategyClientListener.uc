@@ -300,6 +300,7 @@ function HostApplyTo(UIScreen Screen)
 	if (UISquadSelect(Screen) != none)
 	{
 		class'UR_Ownership'.static.UpdateSlotOrder(UISquadSelect(Screen));
+		class'UR_SquadGear'.static.HostCheck(UISquadSelect(Screen));
 		LockOtherSlots(UISquadSelect(Screen), class'UR_SquadReady'.static.IsHostReady(UISquadSelect(Screen)));
 		FillSlotsWithOwners(UISquadSelect(Screen));
 		class'UR_SquadReady'.static.HostUpdate(UISquadSelect(Screen), self);

@@ -211,6 +211,8 @@ var string HostSquadSlotsKey;             // host: its squad screen's slots sent
 var int ClientSquadSlots;                 // client: how many slots the host's squad screen has (0: not told)
 var name SquadOrderScreen;                // host: the squad screen SquadSlotOrder is about
 var array<int> SquadSlotOrder;            // both: the slots from the left to the right on the host's squad screen (empty: the game's order)
+var name GearCheckScreen;                 // host: UR_SquadGear, the squad screen watched
+var int GearCheckedFrame;                 // host: UR_SquadGear, the last change looked at
 var string HostLootKey, ClientLootKey;    // the host's loot screen items, sent last / received (UR_PostMission)
 var string HostTimeKey;                 // host: geoscape clock sent last (UR_PostMission.HostTimeTick)
 var float HostTimeSentAt;

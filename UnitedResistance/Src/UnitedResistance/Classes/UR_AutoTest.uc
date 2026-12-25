@@ -137,6 +137,8 @@ var int AvStep;           // -FromAvenger: mission launch from the Avenger (Aven
 var int AvMissionID;
 var int NumSpawnedMissions;
 var int NumPlannedForClient;  // -FromAvenger: squad soldiers planned for player 2 on the squad screen
+var array<int> GearUnits;      // -FromAvenger host, squad screen: the soldiers whose gear is taken off (GearTakeOff)
+var array<string> GearBefore, GearAfter; // their gear before, and right after
 var int AvBaseSlots;          // -FromAvenger host: the mission's squad slots before Squad Size 0 and III are bought (#96)
 var bool bCheckedPlanShown;    // client: the soldiers planned for us arrived (main menu box, or on the Avenger)
 var bool bCheckedAvenger;      // client: on the host's Avenger (level 3, step 1)
@@ -3987,6 +3989,106 @@ function CheckSlotsGrouped(string Who, UISquadSelect Squad)
 	Info(Who $ ": slots from the left (slot:player), " $ Squad.SoldierSlotCount $ ":" $ Owners);
 	Check(Sorted.Length == Squad.SoldierSlotCount && NumGroups == Min(Players.Length, Squad.SoldierSlotCount),
 		Who $ ": each player's slots side by side on the squad screen (" $ NumGroups $ " groups, " $ Players.Length $ " players)");
+}
+
+/// Host's squad screen (#28): the gear taken back to the storage as the screens' buttons do: from the game's button (every
+/// soldier out of the squad), and from the squad's soldiers of the other players (a mod's button).
+function GearTakeOff(UISquadSelect Squad)
+{
+	local XComGameState_HeadquartersXCom HQ;
+	local XComGameState NewGameState;
+	local XComGameState_Unit Unit;
+	local array<EInventorySlot> Slots;
+	local int Idx;
+
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	GearUnits.Length = 0;
+	GearBefore.Length = 0;
+	GearAfter.Length = 0;
+	for (Idx = 0; Idx < HQ.Crew.Length; ++Idx)
+	{
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(HQ.Crew[Idx].ObjectID));
+		if (Unit == none || !Unit.IsSoldier() || Unit.IsDead() || Unit.IsOnCovertAction() || Unit.IsInjured() || Unit.IsTraining())
+			continue;
+		GearUnits.AddItem(Unit.ObjectID);
+		GearBefore.AddItem(DescribeGear(Unit.ObjectID));
+	}
+	if (Squad.UpdateState != none)
+		Squad.StoreGameStateChanges();
+	Slots.AddItem(eInvSlot_Armor);
+	Slots.AddItem(eInvSlot_PrimaryWeapon);
+	Slots.AddItem(eInvSlot_SecondaryWeapon);
+	Slots.AddItem(eInvSlot_HeavyWeapon);
+	Slots.AddItem(eInvSlot_Utility);
+	Slots.AddItem(eInvSlot_GrenadePocket);
+	Slots.AddItem(eInvSlot_AmmoPocket);
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR AUTOTEST: the squad's gear taken off");
+	for (Idx = 0; Idx < GearUnits.Length; ++Idx)
+	{
+		if (HQ.Squad.Find('ObjectID', GearUnits[Idx]) == INDEX_NONE || class'UR_Ownership'.static.OwnerSlotOf(GearUnits[Idx]) == class'UR_Players'.const.HOST_SLOT)
+			continue;
+		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', GearUnits[Idx]));
+		Unit.MakeItemsAvailable(NewGameState, false, Slots);
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	Squad.OnStripItemsDialogCallback('eUIAction_Accept');
+	for (Idx = 0; Idx < GearUnits.Length; ++Idx)
+		GearAfter.AddItem(DescribeGear(GearUnits[Idx]));
+}
+
+/// The other players' soldiers have their gear again; ours stay as the button left them.
+function CheckGearTakenOff()
+{
+	local int Idx, NumTaken, NumMissing, NumOurs, NumOursChanged;
+	local string Text;
+
+	for (Idx = 0; Idx < GearUnits.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.OwnerSlotOf(GearUnits[Idx]) == class'UR_Players'.const.HOST_SLOT)
+		{
+			NumOurs += GearAfter[Idx] != GearBefore[Idx] ? 1 : 0;
+			NumOursChanged += GearAfter[Idx] != DescribeGear(GearUnits[Idx]) ? 1 : 0;
+			continue;
+		}
+		NumTaken += GearAfter[Idx] != GearBefore[Idx] ? 1 : 0;
+		if (DescribeGear(GearUnits[Idx]) == GearBefore[Idx])
+			continue;
+		++NumMissing;
+		Text $= " [" $ GearUnits[Idx] $ " had " $ GearBefore[Idx] $ ", has " $ DescribeGear(GearUnits[Idx]) $ "]";
+	}
+	if (NumTaken == 0)
+		Info("avenger: the other players' soldiers had no gear to lose, not tested");
+	else
+		Check(NumMissing == 0, "avenger: the gear buttons leave the other players' soldiers theirs (" $ NumTaken $ " lost some, " $ NumMissing $ " without it now" $ Text $ ")");
+	Check(NumOursChanged == 0, "avenger: our own soldiers' gear stays in the storage (" $ NumOurs $ " lost some, " $ NumOursChanged $ " changed since)");
+}
+
+/// A soldier's gear ("slot:template", sorted), without its backpack.
+static function string DescribeGear(int UnitID)
+{
+	local XComGameState_Unit Unit;
+	local array<XComGameState_Item> Items;
+	local array<string> Texts;
+	local XComGameState_Item Item;
+	local string Text;
+	local int Idx;
+
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	Items = Unit.GetAllInventoryItems(, true);
+	foreach Items(Item)
+	{
+		if (Item.InventorySlot == eInvSlot_Backpack)
+			continue;
+		Text = int(Item.InventorySlot) $ ":" $ Item.GetMyTemplateName();
+		Idx = 0;
+		while (Idx < Texts.Length && Texts[Idx] < Text)
+		{
+			++Idx;
+		}
+		Texts.InsertItem(Idx, Text);
+	}
+	JoinArray(Texts, Text, " ");
+	return Text;
 }
 
 /// Our slots on this squad screen (or the other players': bOurs false) all have their mouse off (bLocked), or all on.
@@ -8900,6 +9002,7 @@ function AvengerLaunchTick()
 		CheckBigSquad("avenger", SquadScreen, Min(class'UR_BiggerMissions'.const.MAX_SQUAD_SLOTS,
 			AvBaseSlots + (class'UR_BiggerMissions'.static.CanGrowSquad(SquadScreen.GetMissionState()) ? 2 : 0)));
 		CheckSlotsGrouped("avenger", SquadScreen);
+		GearTakeOff(SquadScreen);
 		AvStep = 10;
 		NextPhase();
 		return;
@@ -9035,8 +9138,9 @@ function AvengerLaunchTick()
 		WaitTime = 200;
 		return;
 	case 10: // plan: one soldier in two to player 2, given like the soldier page's PLAYER entry
-		if (WaitTime < 1)
+		if (WaitTime < 3)
 			return;
+		CheckGearTakenOff();
 		PlanSquadByGiving();
 		AvStep = 11;
 		NextPhase();

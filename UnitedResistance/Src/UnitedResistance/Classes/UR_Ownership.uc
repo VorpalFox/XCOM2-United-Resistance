@@ -469,6 +469,7 @@ static function ClearSlotOrder()
 	Spike = GetSpike();
 	Spike.SquadOrderScreen = '';
 	Spike.SquadSlotOrder.Length = 0;
+	Spike.GearCheckScreen = '';
 }
 
 static function string JoinSlots(array<int> Slots)

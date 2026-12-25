@@ -345,9 +345,12 @@ static function OnHostReceived(XComGameState GameState)
 		class'UR_Log'.static.Add("StrategyChanges: the host's squad screen had a pending change, stored first");
 		SquadScreen.StoreGameStateChanges();
 	}
+	if (SquadScreen != none)
+		class'UR_SquadGear'.static.HostCheck(SquadScreen); // (up to here: what follows is the player's own change)
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(OriginalInfo);
 	GameState.CopyGameState(NewGameState, true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UR_SquadGear'.static.SkipChanges();
 	if (SquadScreen != none)
 		SquadScreen.UpdateData(false); // its copy of the HQ and the soldiers' gear, as they are now
 	// The host's armory screens show the inventory as it is now (measured: a loadout list left as before let the host
