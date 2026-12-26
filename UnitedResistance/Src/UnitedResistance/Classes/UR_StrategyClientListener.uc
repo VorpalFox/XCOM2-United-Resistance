@@ -70,7 +70,9 @@ event OnInit(UIScreen Screen)
 		class'UR_ModCompat'.static.Note("mod screen opened: " $ PathName(Screen.Class));
 	if (IsCoopHost())
 	{
-		HostApplyTo(Screen);
+		// (a mod's own listener may come after us and give the launch button its action: looked at from the next poll)
+		if (UISquadSelect(Screen) == none || !class'UR_ModCompat'.static.IsOverModScreen(UISquadSelect(Screen)))
+			HostApplyTo(Screen);
 		Screen.SetTimer(POLL_INTERVAL, true, nameof(Poll), self);
 		return;
 	}
@@ -303,6 +305,8 @@ function HostApplyTo(UIScreen Screen)
 	}
 	if (UISquadSelect(Screen) != none)
 	{
+		if (class'UR_ModCompat'.static.IsSquadEditor(UISquadSelect(Screen)))
+			return; // (#28: a mod's squad edited, everyone's soldiers: the host's, no READY)
 		class'UR_Ownership'.static.UpdateSlotOrder(UISquadSelect(Screen));
 		class'UR_FormedSquad'.static.HostTick(UISquadSelect(Screen));
 		class'UR_SquadGear'.static.HostCheck(UISquadSelect(Screen));
@@ -311,7 +315,7 @@ function HostApplyTo(UIScreen Screen)
 		class'UR_SquadReady'.static.HostUpdate(UISquadSelect(Screen), self);
 		return;
 	}
-	if (UIPersonnel_SquadSelect(Screen) != none)
+	if (UIPersonnel_SquadSelect(Screen) != none && !IsPickingForEditor())
 		LockOthersInPicker(UIPersonnel(Screen));
 	if (UIPersonnel_CovertAction(Screen) != none)
 		LockOthersInCovertPicker(UIPersonnel_CovertAction(Screen));
@@ -323,6 +327,15 @@ function HostApplyTo(UIScreen Screen)
 	// The after-action line-up: the players' soldiers are promoted by their players (C1).
 	if (UIAfterAction(Screen) != none)
 		LockOthersInAfterAction(UIAfterAction(Screen));
+}
+
+/// The host's soldier list opened from a mod's squad editor (UR_ModCompat.IsSquadEditor): any player's soldier goes in.
+static function bool IsPickingForEditor()
+{
+	local UISquadSelect Squad;
+
+	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	return Squad != none && class'UR_ModCompat'.static.IsSquadEditor(Squad);
 }
 
 /// Host's after-action screen: the entries of the other players' soldiers greyed (promotion, bond: theirs).

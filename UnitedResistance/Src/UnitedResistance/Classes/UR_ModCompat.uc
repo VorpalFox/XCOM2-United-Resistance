@@ -278,6 +278,36 @@ static function bool HoldsCloseButton(UIPanel Panel, int Depth)
 // The squad screen's slots
 //---------------------------------------------------------------------------------------
 
+/// Host: this squad screen only edits a mod's squad, no mission leaves from it: opened over a mod's own screen, its launch
+/// button made another one's (before the screen is ready: not known yet, taken for one).
+static function bool IsSquadEditor(UISquadSelect Squad)
+{
+	local delegate<UIButton.OnClickedDelegate> LaunchDelegate, NextDelegate;
+
+	if (!IsOverModScreen(Squad))
+		return false;
+	if (!Squad.bIsInited || Squad.LaunchButton == none)
+		return true;
+	LaunchDelegate = Squad.OnLaunchMission;
+	NextDelegate = Squad.OnNextSquad;
+	return Squad.LaunchButton.OnClickedDelegate != LaunchDelegate && Squad.LaunchButton.OnClickedDelegate != NextDelegate;
+}
+
+/// Host: a mod's own screen under this squad screen (not a mod's geoscape or mission window: a mission leaves from those).
+static function bool IsOverModScreen(UISquadSelect Squad)
+{
+	local UIScreenStack Stack;
+	local int Idx;
+
+	Stack = `HQPRES.ScreenStack;
+	for (Idx = Stack.Screens.Find(Squad) + 1; Idx < Stack.Screens.Length; ++Idx)
+	{
+		if (UIStrategyMap(Stack.Screens[Idx]) == none && UIMission(Stack.Screens[Idx]) == none && IsModClass(Stack.Screens[Idx].Class))
+			return true;
+	}
+	return false;
+}
+
 /// The slots of a squad screen: the game's list, or for a mod's screen that keeps its slots elsewhere, every slot entry
 /// among its panels. Empty while the screen builds them.
 static function GetSquadItems(UISquadSelect Squad, out array<UISquadSelect_ListItem> Items)

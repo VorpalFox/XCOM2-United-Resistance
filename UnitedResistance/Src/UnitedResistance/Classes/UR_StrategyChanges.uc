@@ -409,7 +409,7 @@ static function OnSquadSlot(int PlayerSlot, array<byte> Params)
 	UnitRef.ObjectID = class'UR_Players'.static.GetInt(Params);
 	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	Unit = UnitRef.ObjectID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitRef.ObjectID)) : none;
-	if (Squad == none || Squad.bLaunched)
+	if (Squad == none || Squad.bLaunched || class'UR_ModCompat'.static.IsSquadEditor(Squad))
 		Reason = "the host is not on its squad screen";
 	else if (SlotIndex < 0 || SlotIndex >= Squad.SoldierSlotCount || class'UR_Ownership'.static.SquadSlotOwner(SlotIndex, Squad.SoldierSlotCount) != PlayerSlot)
 		Reason = "slot " $ SlotIndex $ " is not the player's";

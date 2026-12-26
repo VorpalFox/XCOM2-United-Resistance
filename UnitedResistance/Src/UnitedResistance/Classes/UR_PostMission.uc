@@ -42,7 +42,7 @@ static function int HostStage()
 			return STAGE_AFTER_ACTION;
 		if (UIInventory_LootRecovered(Screen) != none)
 			bLoot = true;
-		else if (Squad == none && UISquadSelect(Screen) != none)
+		else if (Squad == none && UISquadSelect(Screen) != none && !class'UR_ModCompat'.static.IsSquadEditor(UISquadSelect(Screen)))
 			Squad = UISquadSelect(Screen);
 		else if (UISkyrangerArrives(Screen) != none)
 			bSkyranger = true;
