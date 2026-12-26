@@ -62,6 +62,20 @@ var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bou
 var int HostSlotChanges, HostSlotIndex;   // #135: the host's own slot changes on the squad screen
 var StateObjectReference HostSlotUnit;
 var config int SquadSlots;     // with FromAvenger: a mod's squad size, this many slots allowed on the mission (0: the game's), all of them filled
+var config bool FormedSquad;   // with FromAvenger: a squad formed by a mod, sent to the mission's spot, launched from there days later (HostFormedTick)
+const INFILTRATION_SAVE = "UR_Test_Infiltration"; // written by HostFormedTick (the file: "save_" and this name)
+const ABSENT_PLAYER_ID = "0123456789ABCDEF";
+var array<int> FormedSoldiers, OtherSoldiers; // FormedSquad, host: the squad, the one picked on the open screen
+var int AbsentUnit;
+var string OwnersBefore;
+var UIScreen EditorUnder;
+var float ArrivalSeenTime;
+var bool bCheckedAway, bListedOwners;
+var TDateTime InfiltrationStart;
+var string ClientFormedKey;    // ClientFormedTick
+var float ClientFormedTime, ClientLaunchTime;
+var bool bClientFormedChecked, bClientArrivalSeen;
+var int ClientLaunchStep;
 var config bool SevenSlots;    // with FromAvenger: Squad Size III only (one slot more, 7 on a 6-soldier mission)
 var config bool FinalMission;  // with FromAvenger: the squad screen of the campaign's final mission (wounded soldiers allowed, its warning shown)
 var config bool LoadInMission; // with MissionEnd: the host loads the save again from the mission instead of leaving it
@@ -2023,6 +2037,7 @@ function bool HostLateSquadTick()
 {
 	local XComGameState_MissionSite Mission, Chosen;
 	local array<int> Players;
+	local Object ThisObj;
 
 	switch (LateSquadStep)
 	{
@@ -2052,6 +2067,13 @@ function bool HostLateSquadTick()
 		// (8 slots: 3 players get 3 3 2, 4 players 2 2 2 2: the latecomer takes one of ours)
 		BuySquadSizeUnlocks();
 		Info("squad latecomer: the host opens the squad screen before the latecomer joins (" $ Chosen.GetMissionSource().DataName $ ")");
+		if (FormedSquad) // (a mod's squad: everyone in it stays when the latecomer joins, then leaves)
+		{
+			PrepareFormedOwners();
+			SetHQSquad("AUTOTEST: another squad before", OtherSoldiers, false);
+			ThisObj = self;
+			`XEVENTMGR.RegisterForEvent(ThisObj, 'EnterSquadSelect', OnEnterSquadSelect, ELD_Immediate);
+		}
 		Chosen.SelectSquad();
 		LateSquadStep = 1;
 		LateSquadTime = Elapsed;
@@ -2075,6 +2097,7 @@ function bool HostLateSquadTick()
 /// Host's squad screen: every soldier in a slot belongs to that slot's player (UR_Ownership.SquadSlotOwner).
 function CheckSquadSlotsOwned(string When)
 {
+	local int NumLost;
 	local UISquadSelect Squad;
 	local XComGameState_HeadquartersXCom XComHQ;
 	local XComGameState_Unit Unit;
@@ -2085,6 +2108,12 @@ function CheckSquadSlotsOwned(string When)
 	if (!Check(Squad != none, "squad latecomer: the squad screen still open (" $ When $ ")"))
 		return;
 	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (FormedSquad)
+	{
+		for (Slot = 0; Slot < FormedSoldiers.Length; ++Slot)
+			NumLost += XComHQ.Squad.Find('ObjectID', FormedSoldiers[Slot]) == INDEX_NONE ? 1 : 0;
+		Check(FormedSoldiers.Length == 4 && NumLost == 0 && class'UR_FormedSquad'.static.IsFormed(), "squad latecomer: nobody of the mod's squad taken out, " $ When $ " (" $ NumLost $ " lost)");
+	}
 	for (Slot = 0; Slot < Squad.SoldierSlotCount && Slot < XComHQ.Squad.Length; ++Slot)
 	{
 		Owner = class'UR_Ownership'.static.SquadSlotOwner(Slot, Squad.SoldierSlotCount);
@@ -2222,6 +2251,7 @@ function ClientTick()
 		{
 			ClientSquadTick(PC);
 			ClientReadyTick(PC);
+			ClientFormedTick(PC);
 			ClientGeoscapeTick(PC);
 			ClientAlertTick(PC);
 			ClientMissionWindowTick(PC);
@@ -4051,12 +4081,16 @@ function ClientSquadTick(XComPlayerController PC)
 		}
 		Info("client avenger: squad slots: " $ Squad.SoldierSlotCount $ ", ours " $ NumOurs $ ", the others' " $ NumOthers);
 		CheckBigSquad("client avenger", Squad, GetSpike().ClientSquadSlots); // (the host's, not our settings')
-		CheckSlotsGrouped("client avenger", Squad);
+		if (GetSpike().SquadOwners.Length == 0)
+			CheckSlotsGrouped("client avenger", Squad); // (a mod's squad: its soldiers' places)
 		CheckSquadItemsSearch("client avenger", Squad);
 		Check(UR_UISquadSelect_ListItem(Squad.m_kSlotList.GetItem(0)) != none, "client avenger: the squad's slots use our entry (the names in their player's colour)");
 		// the slots shared out between the players as evenly as possible (UR_Ownership.SquadSlotOwner)
 		class'UR_Ownership'.static.GetAssignableSlots(Players);
-		Check(Players.Length > 0 && NumOurs >= Squad.SoldierSlotCount / Players.Length && NumOurs <= (Squad.SoldierSlotCount + Players.Length - 1) / Players.Length
+		if (GetSpike().SquadOwners.Length > 0)
+			Check(NumOurs > 0 && NumOursOk == NumOurs, "client avenger: our slots of a mod's squad, editable (" $ NumOursOk $ "/" $ NumOurs $ ")");
+		else
+			Check(Players.Length > 0 && NumOurs >= Squad.SoldierSlotCount / Players.Length && NumOurs <= (Squad.SoldierSlotCount + Players.Length - 1) / Players.Length
 			&& NumOursOk == NumOurs, "client avenger: our share of the squad's slots (" $ Squad.SoldierSlotCount $ " for " $ Players.Length $ " players), editable ("
 			$ NumOursOk $ "/" $ NumOurs $ ")");
 		Check(NumOthers > 0 && NumOthersOk == NumOthers, "client avenger: the host's slots are locked (" $ NumOthersOk $ "/" $ NumOthers $ ")");
@@ -9293,6 +9327,11 @@ function AvengerLaunchTick()
 		bHostIntentSetup = true;
 		HostSetupIntentTargets();
 	}
+	if (FormedSquad && !bListedOwners && AvStep == 0 && WaitTime > 4)
+	{
+		bListedOwners = true;
+		Info("formed squad: the soldiers' players in " $ SaveFile $ ": " $ DescribeStoredOwners());
+	}
 	HostSpendingTick();
 	HostOrdersTick(PC);
 	HostInstantTick(PC);
@@ -9311,6 +9350,11 @@ function AvengerLaunchTick()
 	{
 		Info("avenger: the pop-up of a player's project shown here (" $ UIAlert(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert')).eAlertName $ "), closed");
 		PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAlert').CloseScreen();
+	}
+	if (AvStep >= 50)
+	{
+		HostFormedTick(PC);
+		return;
 	}
 	switch (AvStep)
 	{
@@ -9433,6 +9477,12 @@ function AvengerLaunchTick()
 		if (!NoBigSquad)
 			BuySquadSizeUnlocks();
 		Info("avenger: launching " $ Chosen.GetMissionSource().DataName $ " (" $ Chosen.GeneratedMission.Plot.MapName $ ")");
+		if (FormedSquad)
+		{
+			AvStep = 50; // HostFormedTick
+			NextPhase();
+			return;
+		}
 		Chosen.SelectSquad();
 		AvStep = 1;
 		NextPhase();
@@ -9658,6 +9708,520 @@ function AvengerLaunchTick()
 		AvStep = 3; // the mission loads: HostTick goes on in it
 		NextPhase();
 		return;
+	}
+}
+
+//---------------------------------------------------------------------------------------
+// -FormedSquad (#28): a mod's lasting squad, edited, sent away, launched days later
+//---------------------------------------------------------------------------------------
+
+/// The mod that has all of this for real (Long War of the Chosen) runs: its own screens instead of the test's.
+static function bool HasInfiltrationMod()
+{
+	return class<UIScreen>(DynamicLoadObject("LW_Overhaul.UIMission_LWLaunchDelayedMission", class'Class', true)) != none;
+}
+
+/// Host, instead of AvengerLaunchTick's squad screen steps (AvStep 50 and up), then its mission.
+function HostFormedTick(XComPlayerController PC)
+{
+	local XComHQPresentationLayer Pres;
+	local UISquadSelect Squad;
+	local UISkyrangerArrives Arrival;
+	local UIScreen Top;
+	local XComGameState_MissionSite Mission;
+	local Object ThisObj;
+
+	ThisObj = self;
+	Pres = XComHQPresentationLayer(PC.Pres);
+	Squad = UISquadSelect(Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(AvMissionID));
+	switch (AvStep)
+	{
+	case 50: // the owners, then a mod's squad screen that only edits a squad
+		PrepareFormedOwners();
+		// (not the squad to come: the same soldiers written again are no sign of a mod, UR_FormedSquad)
+		SetHQSquad("AUTOTEST: the mission of the squad screen", OtherSoldiers, true);
+		Top = Pres.Spawn(HasInfiltrationMod() ? class<UIScreen>(DynamicLoadObject("LW_Overhaul.UIPersonnel_SquadBarracks", class'Class')) : class'UR_TestModScreen', Pres);
+		Pres.ScreenStack.Push(Top);
+		EditorUnder = Top;
+		Pres.UISquadSelect();
+		AvStep = 51;
+		NextPhase();
+		return;
+	case 51:
+		if (Squad == none || !Squad.bIsInited)
+			return;
+		if (!HasInfiltrationMod())
+			Squad.LaunchButton.OnClickedDelegate = OnTestSaveSquad; // (as the mod does)
+		AvStep = 52;
+		NextPhase();
+		return;
+	case 52:
+		if (WaitTime < 6)
+			return;
+		Check(class'UR_ModCompat'.static.IsSquadEditor(Squad), "formed squad: a mod's squad editor is recognised (" $ Squad.Class $ " over " $ EditorUnder.Class $ ")");
+		Check(Squad.GetChildByName('UR_ReadyButton', false) == none && Squad.LaunchButton.bIsVisible, "formed squad: the squad editor has no READY, its own button stays");
+		Check(!SlotsLocked(Squad, false, true) && GetSpike().HostPostMissionStage != class'UR_PostMission'.const.STAGE_SQUAD && GetSpike().FormedUnits.Length == 0,
+			"formed squad: the squad editor locks no slot and does not take the players to a squad screen");
+		Squad.CloseScreen();
+		Pres.ScreenStack.PopUntil(EditorUnder);
+		EditorUnder.CloseScreen();
+		AvStep = 53;
+		NextPhase();
+		return;
+	case 53:
+		if (WaitTime < 5)
+			return;
+		Pres.UIEnterStrategyMap(); // (the Skyranger flies there)
+		AvStep = 54;
+		NextPhase();
+		return;
+	case 54:
+		if (WaitTime < 6)
+			return;
+		if (!HasInfiltrationMod())
+			`XEVENTMGR.RegisterForEvent(ThisObj, 'EnterSquadSelect', OnEnterSquadSelect, ELD_Immediate);
+		Mission.ConfirmSelection(); // (as a click on its window: the Skyranger's destination, then the squad screen; not SelectSquad alone, whose flight then never ends)
+		AvStep = 55;
+		NextPhase();
+		return;
+	case 55:
+		if (WaitTime < 6)
+			return;
+		`XEVENTMGR.UnRegisterFromEvent(ThisObj, 'EnterSquadSelect');
+		if (!Check(Squad != none, "formed squad: the squad screen opens"))
+		{
+			Finish();
+			return;
+		}
+		if (HasInfiltrationMod())
+			FormedSoldiers = GetSpike().FormedUnits;
+		CheckFormedSquad(Squad, "at the opening");
+		CheckSquadItemsSearch("formed squad", Squad);
+		AvStep = HasInfiltrationMod() ? 57 : 56;
+		NextPhase();
+		return;
+	case 56: // the player has tested its slots (ClientSquadTick): another squad picked on the open screen
+		if (WaitTime < 50)
+			return;
+		SetHQSquad("AUTOTEST: another squad picked", OtherSoldiers, false);
+		Squad.XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		Squad.UpdateData();
+		FormedSoldiers = OtherSoldiers;
+		AvStep = 57;
+		NextPhase();
+		return;
+	case 57:
+		if (WaitTime < (HasInfiltrationMod() ? 50 : 8))
+			return;
+		if (!bHostClickedReady)
+		{
+			bHostClickedReady = true;
+			CheckFormedSquad(Squad, HasInfiltrationMod() ? "after the player's changes" : "after another squad picked");
+			Check(Squad.GetChildByName('UR_ReadyButton', false) != none && !Squad.LaunchButton.bIsVisible, "formed squad: READY instead of the launch");
+			CopySquad(FormedSoldiers);
+			class'UR_SquadReady'.static.ToggleHostReady();
+		}
+		if (!GetSpike().bSquadLaunched)
+		{
+			if (WaitTime > 120)
+			{
+				Fail("formed squad: no departure 110 s after our READY");
+				Finish();
+			}
+			return;
+		}
+		Pass("formed squad: everyone ready, the Skyranger leaves");
+		AvStep = 58;
+		NextPhase();
+		return;
+	case 58:
+		Arrival = UISkyrangerArrives(Pres.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives'));
+		if (Arrival == none)
+		{
+			if (WaitTime > 20)
+				CloseHelpWindow(Pres);
+			// (this save's final mission opens its window on the geoscape, which stops the time)
+			if (WaitTime > 16 && Pres.StrategyMap2D != none)
+				`GAME.GetGeoscape().m_fTimeScale = class'XGGeoscape'.const.ONE_MINUTE;
+			if (WaitTime > 90)
+			{
+				Fail("formed squad: the Skyranger did not arrive within 90 s (screens " $ DescribeScreenStack() $ ")");
+				Mission.DestinationReached();
+			}
+			return;
+		}
+		if (ArrivalSeenTime == 0)
+		{
+			ArrivalSeenTime = Elapsed;
+			Pass("formed squad: the Skyranger arrived after " $ int(WaitTime) $ " s");
+			if (!HasInfiltrationMod())
+			{
+				Arrival.Button1.SetText("INFILTRATE");
+				Arrival.Button1.OnClickedDelegate = OnTestInfiltrate;
+			}
+			return;
+		}
+		if (Elapsed - ArrivalSeenTime < 8) // (the player reads the choices)
+			return;
+		Info("formed squad: the arrival's choices told to the players: " $ GetSpike().HostArrivalKey);
+		Check(GetSpike().HostArrivalKey != "", "formed squad: the players know the host's choices on the arrival");
+		Arrival.Button1.OnClickedDelegate(Arrival.Button1);
+		InfiltrationStart = `STRATEGYRULES.GameTime;
+		AvStep = 59;
+		NextPhase();
+		return;
+	case 59: // the squad is away: days pass
+		if (WaitTime < 6)
+			return;
+		if (!bCheckedAway)
+		{
+			bCheckedAway = true;
+			Check(!GetSpike().bSquadLaunched && Pres.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives') == none && class'UIUtilities_Strategy'.static.GetXComHQ().Squad.Length == 0,
+				"formed squad: the squad stays on the spot, the players are free again");
+			CheckOwnersKept("once the squad is away");
+		}
+		Top = Pres.ScreenStack.GetCurrentScreen();
+		if (WaitTime < 26)
+		{
+			if (UIAlert(Top) != none)
+				Top.CloseScreen();
+			`GAME.GetGeoscape().m_fTimeScale = 2 * 3600; // (even under a mission's window)
+			return;
+		}
+		`GAME.GetGeoscape().Pause();
+		if (UIAlert(Top) != none)
+		{
+			Top.CloseScreen();
+			return;
+		}
+		CheckOwnersKept(class'X2StrategyGameRulesetDataStructures'.static.DifferenceInHours(`STRATEGYRULES.GameTime, InfiltrationStart) $ " game hours later");
+		if (!Check(Mission != none && Mission.Available, "formed squad: its mission is still there"))
+		{
+			Finish();
+			return;
+		}
+		// (a save made while the squad is away: loaded by another run, its owners listed at AvStep 0)
+		Info("formed squad: saving '" $ INFILTRATION_SAVE $ "', the soldiers' players: " $ DescribeStoredOwners());
+		`ONLINEEVENTMGR.SetPlayerDescription(INFILTRATION_SAVE);
+		`ONLINEEVENTMGR.SaveGame(`AUTOSAVEMGR.GetNextSaveID(), false, false, OnInfiltrationSaved);
+		OpenDelayedMission(Pres);
+		AvStep = 60;
+		NextPhase();
+		return;
+	case 60: // launched from its window, given up once, launched again
+		if (WaitTime < 3)
+			return;
+		LaunchDelayedMission(Pres);
+		if (!Check(class'UR_MissionReady'.static.FindWindow(Pres) != none && !GetSpike().bSquadLaunched, "formed squad: the launch from the mission's window waits for the players"))
+		{
+			AvStep = 3; // the mission loads
+			NextPhase();
+			return;
+		}
+		AvStep = 61;
+		NextPhase();
+		return;
+	case 61:
+		if (WaitTime < 6)
+			return;
+		Check(class'UR_MissionReady'.static.FindWindow(Pres).ReadyButton.Text == class'UR_SquadReady'.default.m_strNotReady && InStr(GetSpike().SquadReadySent, "|") > 0,
+			"formed squad: the launch was our READY, the player is waited for (" $ GetSpike().SquadReadySent $ ")");
+		class'UR_MissionReady'.static.FindWindow(Pres).OnCancelClicked(none);
+		Check(class'UR_MissionReady'.static.FindWindow(Pres) == none && Pres.ScreenStack.GetFirstInstanceOf(class'UIMission') != none, "formed squad: the launch given up, back to the mission's window");
+		AvStep = 62;
+		NextPhase();
+		return;
+	case 62:
+		if (WaitTime < 6)
+			return;
+		CheckOwnersKept("before the launch");
+		LaunchDelayedMission(Pres);
+		AvStep = 63;
+		NextPhase();
+		return;
+	case 63:
+		if (!GetSpike().bSquadLaunched)
+		{
+			if (WaitTime > 60)
+			{
+				Fail("formed squad: no launch 60 s after ours (" $ GetSpike().SquadReadySent $ ")");
+				Finish();
+			}
+			return;
+		}
+		Pass("formed squad: everyone ready, the mission starts (" $ int(WaitTime) $ " s)");
+		NumPlannedForClient = CountFormedOf(1);
+		AvStep = 3; // the mission loads: HostTick goes on in it
+		NextPhase();
+		return;
+	}
+}
+
+/// The owners (three in four to the player, the second to a player who is not there), the squads of the test.
+function PrepareFormedOwners()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState_Unit Unit;
+	local array<int> UnitIDs;
+	local array<string> PlayerIds;
+	local int Idx;
+
+	Idx = 0;
+	GetCrewUnits(Units);
+	foreach Units(Unit)
+	{
+		if (!Unit.IsSoldier() || !Unit.CanGoOnMission())
+			continue;
+		if (FormedSoldiers.Length < 4)
+			FormedSoldiers.AddItem(Unit.ObjectID);
+		else if (OtherSoldiers.Length < 3)
+			OtherSoldiers.AddItem(Unit.ObjectID);
+		UnitIDs.AddItem(Unit.ObjectID);
+		PlayerIds.AddItem(Idx == 1 ? ABSENT_PLAYER_ID : (Idx % 4 == 1 ? "" : GetSpike().PlayerIds[1]));
+		++Idx;
+	}
+	if (OtherSoldiers.Length > 0)
+		OtherSoldiers.AddItem(FormedSoldiers[1]); // (the absent player's soldier goes on the mission)
+	AbsentUnit = FormedSoldiers[1];
+	class'UR_Ownership'.static.StorePlannedPlayers(UnitIDs, PlayerIds);
+	Check(FormedSoldiers.Length == 4 && OtherSoldiers.Length > 1, "formed squad: soldiers for two squads (" $ Idx $ ")");
+	Check(class'UR_Ownership'.static.OwnerSlotOf(AbsentUnit) == class'UR_Players'.const.HOST_SLOT, "formed squad: the soldier of a player who is not there is ours to play");
+	OwnersBefore = DescribeStoredOwners();
+}
+
+/// Every soldier's player id, as stored in the campaign.
+static function string DescribeStoredOwners()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState_Unit Unit;
+	local string Text;
+
+	GetCrewUnits(Units);
+	foreach Units(Unit)
+	{
+		if (Unit.IsSoldier())
+			Text $= Unit.ObjectID $ "=" $ class'UR_Ownership'.static.GetStoredPlayerId(Unit) $ " ";
+	}
+	return Text;
+}
+
+/// (a new recruit adds an entry: the soldiers of before are looked for one by one)
+function CheckOwnersKept(string When)
+{
+	local array<string> Entries;
+	local string Now, Entry;
+	local int NumLost;
+
+	Now = " " $ DescribeStoredOwners();
+	ParseStringIntoArray(OwnersBefore, Entries, " ", true);
+	foreach Entries(Entry)
+	{
+		if (InStr(Now, " " $ Entry $ " ") == INDEX_NONE)
+			++NumLost;
+	}
+	Check(Entries.Length > 0 && NumLost == 0, "formed squad: the soldiers keep their players " $ When $ " (" $ NumLost $ " of " $ Entries.Length $ " lost)");
+}
+
+/// The squad of the campaign's HQ written as a mod would, its mission too if bMission.
+function SetHQSquad(string Change, array<int> UnitIDs, bool bMission)
+{
+	local XComGameState NewGameState;
+
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(Change);
+	WriteSquad(NewGameState, UnitIDs, bMission);
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+}
+
+function WriteSquad(XComGameState NewGameState, array<int> UnitIDs, bool bMission)
+{
+	local XComGameState_HeadquartersXCom HQ;
+	local int Idx;
+
+	HQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
+	HQ.Squad.Length = 0;
+	HQ.Squad.Length = UnitIDs.Length;
+	for (Idx = 0; Idx < UnitIDs.Length; ++Idx)
+		HQ.Squad[Idx].ObjectID = UnitIDs[Idx];
+	if (bMission)
+		HQ.MissionRef.ObjectID = AvMissionID;
+}
+
+function EventListenerReturn OnEnterSquadSelect(Object EventData, Object EventSource, XComGameState GameState, name EventID, Object CallbackData)
+{
+	WriteSquad(GameState, FormedSoldiers, false);
+	return ELR_NoInterrupt;
+}
+
+function OnInfiltrationSaved(bool bWasSuccessful)
+{
+	Check(bWasSuccessful, "formed squad: the campaign saved while the squad is away");
+}
+
+function OnTestSaveSquad(UIButton Button)
+{
+}
+
+/// The squad left on the spot, the Skyranger back, as the mod's own click.
+function OnTestInfiltrate(UIButton Button)
+{
+	local array<int> NoUnits;
+
+	NoUnits.Length = 0;
+	XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(AvMissionID)).InteractionComplete(true);
+	Button.Screen.CloseScreen();
+	SetHQSquad("AUTOTEST: the squad infiltrates", NoUnits, false);
+}
+
+/// The window of the mission the squad waits at: the mod's, else the test's.
+function OpenDelayedMission(XComHQPresentationLayer Pres)
+{
+	local UIMission Window;
+
+	Window = UIMission(Pres.Spawn(HasInfiltrationMod() ? class<UIScreen>(DynamicLoadObject("LW_Overhaul.UIMission_LWLaunchDelayedMission", class'Class')) : class'UR_TestModMission', Pres));
+	Window.MissionRef.ObjectID = AvMissionID;
+	Window.bInstantInterp = false;
+	Pres.ScreenStack.Push(Window);
+}
+
+function LaunchDelayedMission(XComHQPresentationLayer Pres)
+{
+	local UIMission Window;
+
+	Window = UIMission(Pres.ScreenStack.GetFirstInstanceOf(class'UIMission'));
+	Info("formed squad: the host launches from " $ (Window != none ? string(Window.Class) : "no window"));
+	if (HasInfiltrationMod())
+	{
+		Window.ConfirmButton.OnClickedDelegate(Window.ConfirmButton);
+		return;
+	}
+	SetHQSquad("AUTOTEST: the squad on the spot", FormedSoldiers, true);
+	XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(AvMissionID)).ConfirmMission();
+}
+
+static function CopySquad(out array<int> UnitIDs)
+{
+	local StateObjectReference Ref;
+
+	UnitIDs.Length = 0;
+	foreach class'UIUtilities_Strategy'.static.GetXComHQ().Squad(Ref)
+	{
+		if (Ref.ObjectID > 0)
+			UnitIDs.AddItem(Ref.ObjectID);
+	}
+}
+
+function int CountFormedOf(int Slot)
+{
+	local int Idx, Count;
+
+	for (Idx = 0; Idx < FormedSoldiers.Length; ++Idx)
+	{
+		if (class'UR_Ownership'.static.OwnerSlotOf(FormedSoldiers[Idx]) == Slot)
+			++Count;
+	}
+	return Count;
+}
+
+/// Host's squad screen: nobody of the formed squad lost, each slot its soldier's player's, the free ones to the player with the fewest.
+function CheckFormedSquad(UISquadSelect Squad, string When)
+{
+	local array<int> InSquad, Places;
+	local int Idx, NumLost, NumWrong, NumFormedClient;
+	local string Owners;
+
+	CopySquad(InSquad);
+	for (Idx = 0; Idx < FormedSoldiers.Length; ++Idx)
+	{
+		if (InSquad.Find(FormedSoldiers[Idx]) == INDEX_NONE)
+			++NumLost;
+	}
+	Check(FormedSoldiers.Length > 0 && NumLost == 0, "formed squad: nobody taken out of it " $ When $ " (" $ FormedSoldiers.Length $ " soldiers, " $ NumLost $ " lost)");
+	NumWrong = CountWrongSlotOwners(Squad, Owners);
+	Check(GetSpike().SquadOwners.Length == Squad.SoldierSlotCount && NumWrong == 0, "formed squad: each slot is its soldier's player's " $ When $ " (slot:player=soldier's:" $ Owners $ ")");
+	Places.Length = 2;
+	for (Idx = 0; Idx < Squad.SoldierSlotCount; ++Idx)
+		++Places[Min(1, class'UR_Ownership'.static.SquadSlotOwner(Idx, Squad.SoldierSlotCount))];
+	NumFormedClient = CountFormedOf(1);
+	Check(Places[1] == Max(NumFormedClient, Min(Squad.SoldierSlotCount / 2, Squad.SoldierSlotCount - (FormedSoldiers.Length - NumFormedClient))),
+		"formed squad: the free slots go to the player with the fewest places " $ When $ " (ours " $ Places[0] $ ", player 2 " $ Places[1] $ ")");
+	Check(SlotsLocked(Squad, true, false) && SlotsLocked(Squad, false, true), "formed squad: our slots answer, the player's are locked " $ When);
+}
+
+static function int CountWrongSlotOwners(UISquadSelect Squad, out string Owners)
+{
+	local XComGameState_HeadquartersXCom HQ;
+	local int Slot, Owner, UnitID, NumWrong;
+
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	for (Slot = 0; Slot < Squad.SoldierSlotCount; ++Slot)
+	{
+		UnitID = Slot < HQ.Squad.Length ? HQ.Squad[Slot].ObjectID : 0;
+		Owner = class'UR_Ownership'.static.SquadSlotOwner(Slot, Squad.SoldierSlotCount);
+		Owners $= " " $ Slot $ ":" $ Owner $ "=" $ (UnitID > 0 ? string(class'UR_Ownership'.static.OwnerSlotOf(UnitID)) : "-");
+		if (UnitID > 0 && class'UR_Ownership'.static.OwnerSlotOf(UnitID) != Owner)
+			++NumWrong;
+	}
+	return NumWrong;
+}
+
+/// Client, any run: the formed squad's slots, the arrival's choices, the window of a mission launched without the squad screen.
+function ClientFormedTick(XComPlayerController PC)
+{
+	local UR_UISquadSelect Squad;
+	local UR_UIWaitLaunch WaitLaunch;
+	local UR_UIMissionReady Window;
+	local string Key, Owners;
+	local int NumWrong;
+
+	Squad = UR_UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
+	if (Squad != none && Squad.bIsVisible && GetSpike().SquadOwners.Length > 0)
+	{
+		Key = GetSpike().ClientSquadKey $ "|" $ class'UR_Ownership'.static.JoinSlots(GetSpike().SquadOwners);
+		if (Key != ClientFormedKey)
+		{
+			ClientFormedKey = Key;
+			ClientFormedTime = Elapsed;
+			bClientFormedChecked = false;
+		}
+		else if (!bClientFormedChecked && Elapsed - ClientFormedTime > 5)
+		{
+			bClientFormedChecked = true;
+			NumWrong = CountWrongSlotOwners(Squad, Owners);
+			Check(NumWrong == 0, "client avenger: a mod's squad, each slot its soldier's player's (slot:player=soldier's:" $ Owners $ ")");
+		}
+	}
+	WaitLaunch = UR_UIWaitLaunch(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UIWaitLaunch'));
+	if (!bClientArrivalSeen && WaitLaunch != none && WaitLaunch.Arrival.HtmlText != "")
+	{
+		bClientArrivalSeen = true;
+		Pass("client avenger: the Skyranger's arrival and the host's choices shown, view only (" $ WaitLaunch.Arrival.HtmlText $ ")");
+	}
+	Window = class'UR_MissionReady'.static.FindWindow(XComHQPresentationLayer(PC.Pres));
+	if (Window == none)
+	{
+		if (ClientLaunchStep == 1)
+		{
+			ClientLaunchStep = 2;
+			Pass("client avenger: the host gave up its launch, the window closed here");
+		}
+		return;
+	}
+	if (ClientLaunchStep == 0)
+	{
+		ClientLaunchStep = 1;
+		Check(WaitLaunch == none, "client avenger: the host launches the mission the squad waits at, our READY asked");
+	}
+	if (ClientLaunchStep == 2)
+	{
+		ClientLaunchStep = 3;
+		ClientLaunchTime = Elapsed;
+	}
+	if (ClientLaunchStep == 3 && Elapsed - ClientLaunchTime > 5)
+	{
+		ClientLaunchStep = 4;
+		Check(Window.ReadyButton.bIsVisible && Window.CancelButton == none && Window.Line.HtmlText != "", "client avenger: who is waited for, our READY, no way to give up the launch (" $ Window.Line.HtmlText $ ")");
+		Window.OnReadyClicked(Window.ReadyButton);
 	}
 }
 
