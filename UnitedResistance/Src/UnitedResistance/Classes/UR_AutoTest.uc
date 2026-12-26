@@ -62,7 +62,18 @@ var config bool NoBigSquad;    // with FromAvenger: Squad Size 0 and III not bou
 var int HostSlotChanges, HostSlotIndex;   // #135: the host's own slot changes on the squad screen
 var StateObjectReference HostSlotUnit;
 var config int SquadSlots;     // with FromAvenger: a mod's squad size, this many slots allowed on the mission (0: the game's), all of them filled
+var config bool ModAbilities;  // another mod's abilities, each used by the client then by the host (UR_TestAbilities)
+var config string ModClasses;  // with ModAbilities: only these soldier classes (comma-separated)
+var config string ModSkip;     // with ModAbilities: abilities done in another run (comma-separated, as the AUTOTEST ABILITY lines name them)
+var UR_TestAbilities Abilities;
+var bool bAbilitiesPrepared;
 var config bool FormedSquad;   // with FromAvenger: a squad formed by a mod, sent to the mission's spot, launched from there days later (HostFormedTick)
+var config bool TwoSquads;     // with FormedSquad: a second squad sent to another mission while the first one is away
+var config bool LeaveAtReady;  // with FormedSquad: the player leaves instead of its READY at the launch, days later
+var int FirstMissionID, NumSecondTries; // TwoSquads, host: the first squad's mission
+var array<int> FirstSoldiers;
+var bool bSecondReady, bClientSquadGone;
+var float ClientSecondSquadTime;
 const INFILTRATION_SAVE = "UR_Test_Infiltration"; // written by HostFormedTick (the file: "save_" and this name)
 const ABSENT_PLAYER_ID = "0123456789ABCDEF";
 var array<int> FormedSoldiers, OtherSoldiers; // FormedSquad, host: the squad, the one picked on the open screen
@@ -397,6 +408,8 @@ function Tick(float DeltaTime, Actor Runner)
 	if (Elapsed > MaxSeconds)
 	{
 		Fail("watchdog: test not finished after " $ MaxSeconds $ " s (role " $ Role $ ", step " $ Step $ ")");
+		if (Role == "host" && bAbilitiesPrepared)
+			GetAbilities().Report(); // (what was done until then)
 		Finish();
 		return;
 	}
@@ -1106,6 +1119,14 @@ function HostTick()
 		// a mod's help window at the start of the mission keeps the visualizer busy: the mission would never be shared
 		if (!bHelpBoxOpened && WaitTime > 3 && `TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions')
 			CloseHelpWindow(`PRES);
+		if (ModAbilities && !bAbilitiesPrepared)
+		{
+			// alone in the mission, before hosting: the soldiers remade with the mod's classes
+			if (WaitTime < 5 || `TACTICALRULES.GetStateName() != 'TurnPhase_UnitActions' || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+				return;
+			bAbilitiesPrepared = GetAbilities().PrepareTick();
+			return;
+		}
 		if (HostInMission && !bHelpBoxOpened && `TACTICALRULES.GetStateName() == 'TurnPhase_UnitActions'
 			&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && WaitTime > 3)
 		{
@@ -1141,6 +1162,15 @@ function HostTick()
 			}
 			NextPhase();
 		}
+	}
+	else if (LeaveAtReady)
+	{
+		// (the player left while its READY was waited for: the mission is ours alone)
+		if (WaitTime < 6)
+			return;
+		Check(GetSpike().bHostingServer && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING) == 0 && CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) == CountSoldiersOf(-1),
+			"host: alone in the mission after the player left, every soldier ours (" $ CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) $ " of " $ CountSoldiersOf(-1) $ "), the session still open");
+		Finish();
 	}
 	else if (!bShared)
 	{
@@ -1179,6 +1209,8 @@ function HostTick()
 			Finish();
 		}
 	}
+	else if (ModAbilities)
+		GetAbilities().HostTick(XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()));
 	else if (!bCheckedWaitScreen)
 	{
 		if (WaitTime < 2)
@@ -1251,6 +1283,27 @@ function HostTick()
 
 /// Host, once player 2's connection closed: the host takes its soldiers, then it comes back (client scenario
 /// step 30) and the mission is shared again. The test ends once every client is done (NumClients + 1 closes).
+function UR_TestAbilities GetAbilities()
+{
+	if (Abilities == none)
+	{
+		Abilities = new class'UR_TestAbilities';
+		Abilities.Test = self;
+	}
+	return Abilities;
+}
+
+/// Its messages between the two games (UR_NetSpike).
+function OnAbilitiesCommand(string Command, array<byte> Params)
+{
+	if (!ModAbilities)
+		return;
+	if (Command == class'UR_TestAbilities'.const.CMD_ORDER)
+		GetAbilities().OnOrder(Params);
+	else
+		GetAbilities().OnAnswer(Params);
+}
+
 function HostReconnectTick()
 {
 	local array<XComGameState_Unit> Units;
@@ -1272,7 +1325,8 @@ function HostReconnectTick()
 			else if (UnitOwner == 1)
 				++NumHeld;
 		}
-		Check(NumWrong == 0 && NumHeld > 0, "host: the host controls player 2's soldiers while it is away, and not those of the players still there ("
+		// (ModAbilities: the soldiers change hands for each use, all may be the host's at the end)
+		Check(NumWrong == 0 && (NumHeld > 0 || ModAbilities), "host: the host controls player 2's soldiers while it is away, and not those of the players still there ("
 			$ NumHeld $ " held, " $ NumWrong $ " wrong, " $ Units.Length $ " soldiers)");
 	}
 	if (!bCheckedReshare && Player2Losses == 1 && GetSpike().NumReshares > 0)
@@ -2330,6 +2384,11 @@ function ClientTick()
 		Check(`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none, "client: the host's help window shown here once the mission loaded");
 		while (`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none)
 			`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox').CloseScreen();
+	}
+	if (ModAbilities)
+	{
+		GetAbilities().ClientTick(XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()));
+		return;
 	}
 	if (MissionEnd)
 	{
@@ -9882,6 +9941,15 @@ function HostFormedTick(XComPlayerController PC)
 			Check(!GetSpike().bSquadLaunched && Pres.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives') == none && class'UIUtilities_Strategy'.static.GetXComHQ().Squad.Length == 0,
 				"formed squad: the squad stays on the spot, the players are free again");
 			CheckOwnersKept("once the squad is away");
+			if (TwoSquads && FirstMissionID == 0)
+			{
+				FirstMissionID = AvMissionID;
+				FirstSoldiers = FormedSoldiers;
+				SpawnGuerrillaOp();
+				AvStep = 64;
+				NextPhase();
+				return;
+			}
 		}
 		Top = Pres.ScreenStack.GetCurrentScreen();
 		if (WaitTime < 26)
@@ -9902,6 +9970,17 @@ function HostFormedTick(XComPlayerController PC)
 		{
 			Finish();
 			return;
+		}
+		if (FirstMissionID > 0) // (two squads away: the first one's mission is launched)
+		{
+			AvMissionID = FirstMissionID;
+			FormedSoldiers = FirstSoldiers;
+			Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(AvMissionID));
+			if (!Check(Mission != none && Mission.Available, "formed squad: the first squad's mission is still there"))
+			{
+				Finish();
+				return;
+			}
 		}
 		// (a save made while the squad is away: loaded by another run, its owners listed at AvStep 0)
 		Info("formed squad: saving '" $ INFILTRATION_SAVE $ "', the soldiers' players: " $ DescribeStoredOwners());
@@ -9952,11 +10031,110 @@ function HostFormedTick(XComPlayerController PC)
 			}
 			return;
 		}
-		Pass("formed squad: everyone ready, the mission starts (" $ int(WaitTime) $ " s)");
+		if (LeaveAtReady)
+			Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == 0, "formed squad: the player left instead of its READY, the mission starts without it (" $ int(WaitTime) $ " s)");
+		else
+			Pass("formed squad: everyone ready, the mission starts (" $ int(WaitTime) $ " s)");
 		NumPlannedForClient = CountFormedOf(1);
 		AvStep = 3; // the mission loads: HostTick goes on in it
 		NextPhase();
 		return;
+	case 64: // TwoSquads: another mission for a second squad
+		if (WaitTime < 6)
+			return;
+		`GAME.GetGeoscape().Pause();
+		Top = Pres.ScreenStack.GetCurrentScreen();
+		if (UIAlert(Top) != none || UIMission(Top) != none || UITutorialBox(Top) != none)
+		{
+			Top.CloseScreen();
+			return;
+		}
+		Mission = FindOtherMission(FirstMissionID);
+		if (Mission == none)
+		{
+			if (++NumSecondTries > 5)
+			{
+				Fail("formed squad: no mission for a second squad");
+				Finish();
+				return;
+			}
+			SpawnGuerrillaOp();
+			NextPhase();
+			return;
+		}
+		AvMissionID = Mission.ObjectID;
+		Info("formed squad: a second squad for " $ Mission.GetMissionSource().DataName);
+		Mission.ConfirmSelection();
+		AvStep = 65;
+		NextPhase();
+		return;
+	case 65:
+		if (WaitTime < 6)
+			return;
+		if (!Check(Squad != none, "formed squad: the squad screen opens for the second squad"))
+		{
+			Finish();
+			return;
+		}
+		PickSecondSquad();
+		SetHQSquad("AUTOTEST: the second squad", FormedSoldiers, false);
+		Squad.XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+		Squad.UpdateData();
+		AvStep = 66;
+		NextPhase();
+		return;
+	case 66:
+		if (WaitTime < 10)
+			return;
+		if (!bSecondReady)
+		{
+			bSecondReady = true;
+			CheckFormedSquad(Squad, "for the second squad");
+			class'UR_SquadReady'.static.ToggleHostReady();
+		}
+		if (!GetSpike().bSquadLaunched)
+		{
+			if (WaitTime > 90)
+			{
+				Fail("formed squad: no departure of the second squad 80 s after our READY");
+				Finish();
+			}
+			return;
+		}
+		Pass("formed squad: the second squad leaves");
+		ArrivalSeenTime = 0;
+		bCheckedAway = false;
+		AvStep = 58;
+		NextPhase();
+		return;
+	}
+}
+
+/// TwoSquads: a mission a squad can be sent to, other than the first squad's.
+static function XComGameState_MissionSite FindOtherMission(int OtherThanID)
+{
+	local XComGameState_MissionSite Mission;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
+	{
+		if (Mission.ObjectID != OtherThanID && Mission.Available && Mission.CanLaunchMission() && Mission.GetMissionSource().DataName != 'MissionSource_Final')
+			return Mission;
+	}
+	return none;
+}
+
+/// TwoSquads: three soldiers who stayed.
+function PickSecondSquad()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState_Unit Unit;
+
+	FormedSoldiers.Length = 0;
+	GetCrewUnits(Units);
+	foreach Units(Unit)
+	{
+		if (FormedSoldiers.Length < 3 && Unit.IsSoldier() && Unit.CanGoOnMission() && FirstSoldiers.Find(Unit.ObjectID) == INDEX_NONE)
+			FormedSoldiers.AddItem(Unit.ObjectID);
 	}
 }
 
@@ -10167,6 +10345,29 @@ static function int CountWrongSlotOwners(UISquadSelect Squad, out string Owners)
 	return NumWrong;
 }
 
+/// TwoSquads: the squad screen again, once the first squad left: our READY.
+function ClientSecondSquadTick(UR_UISquadSelect Squad)
+{
+	local UIButton Ready;
+
+	if (Squad == none || !Squad.bIsVisible)
+	{
+		bClientSquadGone = bClientSquadGone || (DepartureSeenTime > 0 && Squad == none);
+		ClientSecondSquadTime = 0;
+		return;
+	}
+	if (!bClientSquadGone)
+		return;
+	if (ClientSecondSquadTime == 0)
+		ClientSecondSquadTime = Elapsed;
+	if (Elapsed - ClientSecondSquadTime < 25)
+		return;
+	ClientSecondSquadTime = -1;
+	Ready = UIButton(Squad.GetChildByName('UR_ReadyButton', false));
+	if (Check(Ready != none && Ready.bIsVisible && !Ready.IsDisabled, "client avenger: our READY for a second squad"))
+		Ready.OnClickedDelegate(Ready);
+}
+
 /// Client, any run: the formed squad's slots, the arrival's choices, the window of a mission launched without the squad screen.
 function ClientFormedTick(XComPlayerController PC)
 {
@@ -10193,6 +10394,8 @@ function ClientFormedTick(XComPlayerController PC)
 			Check(NumWrong == 0, "client avenger: a mod's squad, each slot its soldier's player's (slot:player=soldier's:" $ Owners $ ")");
 		}
 	}
+	if (TwoSquads && ClientSecondSquadTime >= 0)
+		ClientSecondSquadTick(Squad);
 	WaitLaunch = UR_UIWaitLaunch(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UR_UIWaitLaunch'));
 	if (!bClientArrivalSeen && WaitLaunch != none && WaitLaunch.Arrival.HtmlText != "")
 	{
@@ -10222,6 +10425,12 @@ function ClientFormedTick(XComPlayerController PC)
 	if (ClientLaunchStep == 3 && Elapsed - ClientLaunchTime > 5)
 	{
 		ClientLaunchStep = 4;
+		if (LeaveAtReady)
+		{
+			Pass("client avenger: leaving instead of our READY");
+			Finish(); // (it leaves the session)
+			return;
+		}
 		Check(Window.ReadyButton.bIsVisible && Window.CancelButton == none && Window.Line.HtmlText != "", "client avenger: who is waited for, our READY, no way to give up the launch (" $ Window.Line.HtmlText $ ")");
 		Window.OnReadyClicked(Window.ReadyButton);
 	}
@@ -11403,6 +11612,12 @@ function CheckArmoryLookRefresh(XComPlayerController PC, XComGameState_Unit Unit
 	local int Tint, PreviousOwner;
 
 	Armory = UIArmory(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIArmory_MainMenu'));
+	if (Armory != none && PC.Pres.ScreenStack.GetCurrentScreen() != Armory)
+	{
+		// (the game makes the pawn again when the armory gets the focus back: another mod's window may be over it)
+		Info("avenger: windows over the armory, closed (pawn " $ (Armory.ActorPawn != none) $ ", screens " $ DescribeScreenStack() $ ")");
+		PC.Pres.ScreenStack.PopUntil(Armory);
+	}
 	if (!Check(Armory != none && XComHumanPawn(Armory.ActorPawn) != none, "avenger: the player's soldier's armory shows its pawn"))
 		return;
 	// the player's soldier for this check (the player may have given it to us since: given back after, as the player's

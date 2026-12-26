@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-NewCampaign] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-FormedSquad] [-ModAbilities] [-NewCampaign] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -34,6 +34,15 @@
 #                    runs): edited, its slots by its soldiers' players, another one picked on the open screen, READY, left on
 #                    the mission's spot at the Skyranger's arrival, a day or two pass, launched from its window: given up once,
 #                    then everyone's READY.
+#   -TwoSquads       with -FormedSquad: a second squad sent to another mission while the first one is away.
+#   -LeaveAtReady    with -FormedSquad: the player leaves instead of its last READY: the mission starts without it.
+#   -ModAbilities    on a mission save made with another mod that adds soldier classes (#28: Long War of the Chosen; the
+#                    test fails at once, saying so, when no such mod is active). The soldiers get the mod's classes with every
+#                    ability, its weapons and items; the client then the host use each of its abilities on the mod's enemies,
+#                    both games compared after each one, with an enemy turn now and then. The "AUTOTEST ABILITY" lines
+#                    name every ability and what became of it. About 30 s per use: a few classes at a time, -TimeoutMinutes 80.
+#   -ModClasses A,B  with -ModAbilities: only these soldier classes.
+#   -ModSkip A,B     with -ModAbilities: without these abilities, done in another run ("attack with <item>" for an item).
 #   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
@@ -98,6 +107,11 @@ param(
     [switch]$NoBigSquad,
     [switch]$SevenSlots,
     [switch]$FormedSquad,
+    [switch]$TwoSquads,
+    [switch]$LeaveAtReady,
+    [switch]$ModAbilities,
+    [string]$ModClasses = "",
+    [string]$ModSkip = "",
     [int]$SquadSlots = 0,
     [switch]$HostQuits,
     [switch]$TransferCancel,
@@ -175,7 +189,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })",
         "AvengerLatecomer=$(if ($AvengerLatecomer) { 'True' } else { 'False' })",
         "SquadLatecomer=$(if ($SquadLatecomer) { 'True' } else { 'False' })",
-        "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
+        "HostInMission=$(if ($HostInMission -or $ModAbilities) { 'True' } else { 'False' })",
         "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $HostQuits -or $TransferCancel -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "HostQuits=$(if ($HostQuits) { 'True' } else { 'False' })",
         "TransferCancel=$(if ($TransferCancel -and $Cancels) { 'True' } else { 'False' })",
@@ -187,6 +201,11 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "SquadSlots=$SquadSlots",
         "SevenSlots=$(if ($SevenSlots) { 'True' } else { 'False' })",
         "FormedSquad=$(if ($FormedSquad) { 'True' } else { 'False' })",
+        "TwoSquads=$(if ($TwoSquads) { 'True' } else { 'False' })",
+        "LeaveAtReady=$(if ($LeaveAtReady) { 'True' } else { 'False' })",
+        "ModAbilities=$(if ($ModAbilities) { 'True' } else { 'False' })",
+        "ModClasses=$ModClasses",
+        "ModSkip=$ModSkip",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",

@@ -2594,6 +2594,12 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Chat'.static.OnShow(RawParams);
 	}
+	else if (Command == class'UR_TestAbilities'.const.CMD_ORDER || Command == class'UR_TestAbilities'.const.CMD_ANSWER)
+	{
+		// (dev) the automated test's own, ignored in a player's game
+		if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+			class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnAbilitiesCommand(Command, RawParams);
+	}
 	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_HERE)
 	{
 		class'UR_DebriefStats'.static.OnHere(SenderSlot);
