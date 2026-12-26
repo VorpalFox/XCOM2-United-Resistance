@@ -25,6 +25,11 @@ var bool bMissionEndShown;
 var float MissionEndSeenTime;
 var bool bHostSummaryShown;  // the host's summary is on screen (UR_Players.CMD_SUMMARY_SHOWN)
 
+// EnsureFreshTargets: the last history frame whose targets were read again, how many checks ago.
+var int FreshTargetsFrame;
+var int NumFreshTargets;
+
+const FRESH_TARGETS_CHECKS = 4; // read again once the visualizer is at rest, and this many checks later (CONTROL_CHECK_INTERVAL)
 const MISSION_END_MAX_WAIT = 45.0; // CheckMissionEnd: seconds the summary waits for the host's (CMD_SUMMARY_SHOWN) at most
 
 const CONTROL_CHECK_INTERVAL = 0.25;
@@ -81,6 +86,32 @@ function EnsurePlayerControl()
 	EnsureControllingPlayer(LocalController);
 	EnsureInputState(LocalController);
 	EnsureSelectedUnit(LocalController);
+	EnsureFreshTargets();
+}
+
+/// The base rules keep each soldier's abilities and targets until the history moves. Our history moves all at once,
+/// before the sight lines follow: read then, they stayed wrong until the next change (a shot greyed for lack of
+/// targets, with three enemies in sight). Read again once the host's changes are shown.
+function EnsureFreshTargets()
+{
+	local UITacticalHUD HUD;
+	local int Frame;
+
+	Frame = `XCOMHISTORY.GetCurrentHistoryIndex();
+	if (Frame != FreshTargetsFrame)
+	{
+		FreshTargetsFrame = Frame;
+		NumFreshTargets = 0;
+	}
+	HUD = `PRES.GetTacticalHUD();
+	if (NumFreshTargets >= FRESH_TARGETS_CHECKS || class'XComGameStateVisualizationMgr'.static.VisualizerBusy() || HUD == none || HUD.m_isMenuRaised)
+		return; // (not while the player aims)
+	++NumFreshTargets;
+	if (NumFreshTargets > 1 && NumFreshTargets < FRESH_TARGETS_CHECKS)
+		return;
+	UnitsCache.Length = 0;
+	if (HUD.bIsVisible)
+		HUD.ForceUpdate(-1);
 }
 
 /// The host's changes replaced our frames from this one on: they are searched again (they may hold the end, #145).
