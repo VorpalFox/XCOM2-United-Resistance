@@ -80,9 +80,6 @@ static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listen
 {
 	local UR_NetSpike Spike;
 	local array<int> Ready, Waiting;
-	local array<byte> Params;
-	local string Key;
-	local int Slot, Idx;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	if (Spike == none || Squad.bLaunched || !Squad.bIsInited)
@@ -94,30 +91,11 @@ static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listen
 		Spike.SquadReadySlots.Length = 0;
 		Spike.SquadReadySent = "";
 		Spike.bHostNavHidden = false;
+		Spike.SquadMissionID = 0;
 	}
 	HostLockNavigation(Squad, Spike);
-	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
-	{
-		if (Slot != class'UR_Players'.const.HOST_SLOT && class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER)
-			continue;
-		if (Spike.SquadReadySlots.Find(Slot) != INDEX_NONE)
-			Ready.AddItem(Slot);
-		else
-			Waiting.AddItem(Slot);
-	}
+	HostShareState(Spike, Ready, Waiting);
 	UpdatePanel(Squad, Spike.SquadReadySlots.Find(class'UR_Players'.const.HOST_SLOT) != INDEX_NONE, LineText(Ready, Waiting), Listener.OnHostReadyClicked);
-	Key = Names(Ready) $ "|" $ Names(Waiting);
-	if (Key != Spike.SquadReadySent)
-	{
-		Spike.SquadReadySent = Key;
-		class'UR_Players'.static.AddInt(Ready.Length, Params);
-		for (Idx = 0; Idx < Ready.Length; ++Idx)
-			class'UR_Players'.static.AddInt(Ready[Idx], Params);
-		class'UR_Players'.static.AddInt(Waiting.Length, Params);
-		for (Idx = 0; Idx < Waiting.Length; ++Idx)
-			class'UR_Players'.static.AddInt(Waiting[Idx], Params);
-		class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_READY_STATE, Params);
-	}
 	if (Waiting.Length > 0)
 		return;
 	if (!Squad.CanLaunchMission())
@@ -129,7 +107,37 @@ static function HostUpdate(UISquadSelect Squad, UR_StrategyClientListener Listen
 	}
 	class'UR_Log'.static.Add("SquadReady: everyone is ready, the mission leaves");
 	Spike.bSquadLaunched = true;
+	Spike.SquadMissionID = class'UIUtilities_Strategy'.static.GetXComHQ().MissionRef.ObjectID;
 	Squad.OnLaunchMission(Squad.LaunchButton);
+}
+
+/// Host: who is ready and who is waited for (the host and the players on its Avenger), told to the players when it changes.
+static function HostShareState(UR_NetSpike Spike, out array<int> Ready, out array<int> Waiting)
+{
+	local array<byte> Params;
+	local string Key;
+	local int Slot, Idx;
+
+	for (Slot = 0; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (Slot != class'UR_Players'.const.HOST_SLOT && class'UR_Players'.static.GetState(Slot) != class'UR_Players'.const.STATE_AVENGER)
+			continue;
+		if (Spike.SquadReadySlots.Find(Slot) != INDEX_NONE)
+			Ready.AddItem(Slot);
+		else
+			Waiting.AddItem(Slot);
+	}
+	Key = Names(Ready) $ "|" $ Names(Waiting);
+	if (Key == Spike.SquadReadySent)
+		return;
+	Spike.SquadReadySent = Key;
+	class'UR_Players'.static.AddInt(Ready.Length, Params);
+	for (Idx = 0; Idx < Ready.Length; ++Idx)
+		class'UR_Players'.static.AddInt(Ready[Idx], Params);
+	class'UR_Players'.static.AddInt(Waiting.Length, Params);
+	for (Idx = 0; Idx < Waiting.Length; ++Idx)
+		class'UR_Players'.static.AddInt(Waiting[Idx], Params);
+	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_READY_STATE, Params);
 }
 
 /// Host: we are ready on this squad screen (#64: our slots locked, UR_StrategyClientListener.LockOtherSlots).

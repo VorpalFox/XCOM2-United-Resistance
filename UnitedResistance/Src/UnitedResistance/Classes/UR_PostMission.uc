@@ -18,6 +18,7 @@ const STAGE_LOOT = 2;
 const STAGE_SQUAD = 3;         // the squad screen (level 3, step 5, UR_UISquadSelect)
 const STAGE_GEOSCAPE = 4;      // the geoscape: the host's time and map (the client follows, its time paused)
 const STAGE_LAUNCH = 6;        // the Skyranger arrived: the host confirms the mission or cancels it (UISkyrangerArrives)
+const STAGE_MISSION_READY = 7; // a mission launched without the squad screen waits for everyone's READY (UR_MissionReady)
 const STAGE_DEPARTURE = 5;     // the mission launched from the squad screen: the soldiers board the Skyranger (its screen hidden, still there)
 const CMD_GEOSCAPE_TIME = "UR_GeoTime"; // H -> C (all): int year, month, day, seconds of the day (the host's geoscape clock)
 const TIME_SEND_INTERVAL = 0.5;
@@ -28,7 +29,7 @@ static function int HostStage()
 	local XComHQPresentationLayer Pres;
 	local UIScreen Screen;
 	local UISquadSelect Squad;
-	local bool bLoot, bSkyranger;
+	local bool bLoot, bSkyranger, bMissionReady;
 	local int Idx;
 
 	Pres = `HQPRES;
@@ -46,12 +47,16 @@ static function int HostStage()
 			Squad = UISquadSelect(Screen);
 		else if (UISkyrangerArrives(Screen) != none)
 			bSkyranger = true;
+		else if (UR_UIMissionReady(Screen) != none)
+			bMissionReady = true;
 	}
 	if (bLoot)
 		return STAGE_LOOT;
 	// (not bIsVisible: it hides for a moment during the walk-up of the squad; bLaunched: hidden, the mission goes)
 	if (Squad != none)
 		return Squad.bLaunched ? STAGE_DEPARTURE : STAGE_SQUAD; // (departure: its animation, the screen goes when it ends)
+	if (bMissionReady)
+		return STAGE_MISSION_READY;
 	if (bSkyranger)
 		return STAGE_LAUNCH;
 	if (Pres.StrategyMap2D != none) // (set when the geoscape opens, none when it closes)
@@ -75,6 +80,7 @@ static function HostTick(bool bAlways)
 	class'UR_NarrativeSync'.static.HostTick(Spike);
 	class'UR_PlayerPlaces'.static.HostTick(Spike);
 	class'UR_CovertActions'.static.HostTick(Spike);
+	class'UR_MissionReady'.static.HostTick(Spike);
 	if (Stage != STAGE_SQUAD && Stage != STAGE_DEPARTURE)
 		class'UR_Ownership'.static.ClearSlotOrder();
 	SquadKey = Stage == STAGE_SQUAD ? HostSquadKey() : "";
@@ -84,12 +90,13 @@ static function HostTick(bool bAlways)
 		LootKey = (Spike.HostPostMissionStage == STAGE_LOOT && Spike.HostLootKey != "") ? Spike.HostLootKey : HostLootKey();
 	if (Stage == STAGE_LAUNCH)
 		ArrivalKey = HostArrivalChoices();
-	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE && Stage != STAGE_LAUNCH)
+	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE && Stage != STAGE_LAUNCH && Stage != STAGE_MISSION_READY)
 		Spike.bSquadLaunched = false; // (the flight to the mission is over: back on the Avenger, a new squad screen, the next mission)
 	if (Spike.HostPostMissionStage == STAGE_LAUNCH && Stage == STAGE_GEOSCAPE && Spike.bSquadLaunched)
 	{
 		// the host cancelled the mission on the Skyranger's arrival, or a mod keeps it for later: the players are free again
 		Spike.bSquadLaunched = false;
+		Spike.SquadMissionID = 0;
 		class'UR_Log'.static.Add("PostMission: no mission started on the Skyranger's arrival");
 	}
 	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && SlotsKey == Spike.HostSquadSlotsKey && LootKey == Spike.HostLootKey
@@ -395,6 +402,7 @@ static function ClientTick()
 		++Spike.NumClientSquadRebuilds;
 		Squad.UpdateData(false);
 	}
+	class'UR_MissionReady'.static.ClientTick(Spike, Pres);
 	Target = Spike.ClientPostMissionTarget;
 	Shown = Spike.ClientPostMissionShown;
 	if (Target == Shown)

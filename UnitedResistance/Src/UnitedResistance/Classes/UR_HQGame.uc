@@ -2,7 +2,7 @@
 //  FILE:    UR_HQGame.uc
 //  PURPOSE: Replaces XComHeadquartersGame, the game class of the Avenger (ModClassOverrides in XComEngine.ini: the
 //           map Avenger_Root always gets this class, the "game=" option is ignored, XComGameInfo.SetGameType).
-//           Exactly the original, except for a client opening the host's Avenger (level 3, step 1,
+//           The original with our strategy layer (UR_Strategy: the launch of a mission), except for a client opening the host's Avenger (level 3, step 1,
 //           UR_NetSpike.TryLoadStrategy, bIsStrategyClient): like a loaded save without a save
 //           file, the strategy layer is rebuilt from the host's history in memory (XGStrategy.OnLoadedGame, state
 //           LoadingGame), and its ruleset blocks every change (UR_StrategyClientRuleset).
@@ -24,7 +24,7 @@ function StartMatch()
 {
 	if (!IsStrategyClient())
 	{
-		super.StartMatch();
+		StartHostMatch();
 		return;
 	}
 	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bAvengerPreload)
@@ -52,6 +52,28 @@ function StartMatch()
 	class'X2DownloadableContentInfo_UnitedResistance'.static.ClearMissionContent(); // (#91: the game's OnPostMission is the host's)
 	m_kGameCore = Spawn(class'XGStrategy', self);
 	m_kGameCore.OnLoadedGame();
+	ModStartMatch();
+}
+
+/// XComHeadquartersGame.StartMatch, with our strategy layer (UR_Strategy).
+function StartHostMatch()
+{
+	super(XComGameInfo).StartMatch();
+	InitEarth();
+	PlayerController.ClientSetOnlineStatus();
+	if (`ONLINEEVENTMGR.bPerformingStandardLoad)
+	{
+		`ONLINEEVENTMGR.FinishLoadGame();
+		m_kGameCore = Spawn(class'UR_Strategy', self);
+		m_kGameCore.OnLoadedGame();
+	}
+	else
+	{
+		if (`XCOMHISTORY.GetNumGameStates() < 1)
+			class'XComGameStateContext_StrategyGameRule'.static.CreateStrategyGameStart();
+		m_kGameCore = Spawn(class'UR_Strategy', self);
+		m_kGameCore.Init();
+	}
 	ModStartMatch();
 }
 

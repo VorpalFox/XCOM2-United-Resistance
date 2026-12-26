@@ -213,6 +213,7 @@ var int ClientSquadSlots;                 // client: how many slots the host's s
 var name SquadOrderScreen;                // host: the squad screen SquadSlotOrder is about
 var array<int> SquadSlotOrder;            // both: the slots from the left to the right on the host's squad screen (empty: the game's order)
 var array<int> SquadOwners;               // both: each slot's player on the host's squad screen, a squad formed by a mod (empty: the even split)
+var int SquadMissionID;                   // host: the mission everyone was ready for on the squad screen (0: none, or its squad left on the spot): UR_MissionReady does not hold it
 var name FormedSquadScreen;               // host: UR_FormedSquad, the squad screen followed
 var int FormedCheckedFrame;               // host: UR_FormedSquad, the changes looked at so far
 var array<int> FormedUnits;               // host: the soldiers of the squad a mod formed (empty: the game's squad)
