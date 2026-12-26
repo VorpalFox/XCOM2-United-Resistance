@@ -110,29 +110,38 @@ static function HostTick(bool bAlways)
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_POST_MISSION, Params);
 }
 
-/// Host: its squad screen's slots, "count|slots from the left to the right" (none after the "|": the game's order).
+/// Host: its squad screen's slots, "count|slots from the left to the right|each slot's player" (nothing: the game's order,
+/// the even split).
 static function string HostSlotsKey(UR_NetSpike Spike)
 {
 	local UISquadSelect Squad;
 
 	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
-	return (Squad != none ? Squad.SoldierSlotCount : 0) $ "|" $ class'UR_Ownership'.static.JoinSlots(Spike.SquadSlotOrder);
+	return (Squad != none ? Squad.SoldierSlotCount : 0) $ "|" $ class'UR_Ownership'.static.JoinSlots(Spike.SquadSlotOrder)
+		$ "|" $ class'UR_Ownership'.static.JoinSlots(Spike.SquadOwners);
 }
 
 /// Client: the slots of the host's squad screen (HostSlotsKey).
 static function ReadSlotsKey(UR_NetSpike Spike, string SlotsKey)
 {
-	local array<string> Parts, Slots;
-	local int Idx;
+	local array<string> Parts;
 
 	ParseStringIntoArray(SlotsKey, Parts, "|", false);
 	Spike.ClientSquadSlots = Parts.Length > 0 ? int(Parts[0]) : 0;
-	Spike.SquadSlotOrder.Length = 0;
-	if (Parts.Length < 2 || Parts[1] == "")
-		return;
-	ParseStringIntoArray(Parts[1], Slots, ",", true);
-	for (Idx = 0; Idx < Slots.Length; ++Idx)
-		Spike.SquadSlotOrder.AddItem(int(Slots[Idx]));
+	ReadSlotList(Parts.Length > 1 ? Parts[1] : "", Spike.SquadSlotOrder);
+	ReadSlotList(Parts.Length > 2 ? Parts[2] : "", Spike.SquadOwners);
+}
+
+/// The reverse of UR_Ownership.JoinSlots.
+static function ReadSlotList(string Text, out array<int> Slots)
+{
+	local array<string> Parts;
+	local int Idx;
+
+	Slots.Length = 0;
+	ParseStringIntoArray(Text, Parts, ",", true);
+	for (Idx = 0; Idx < Parts.Length; ++Idx)
+		Slots.AddItem(int(Parts[Idx]));
 }
 
 /// Host: the items of its loot screen (ObjectIDs, "," between them): XComHQ.LootRecovered, emptied right after the screen

@@ -426,12 +426,14 @@ static function int OwnerSlotOf(int UnitID)
 /// The squad's slots are shared out between the players there, by their place on the squad screen from the left (the host
 /// first, then each client in order, as evenly as possible: 4 slots, 2 players: host host P2 P2; 5 slots, 3 players: host
 /// host P2 P2 P3): the player of a slot. (By the squad's index, the screen's centre-out order split a player's slots
-/// around the others', playtest of 2026-12-20.)
+/// around the others', playtest of 2026-12-20.) A squad another mod formed: its soldiers' players (UR_FormedSquad).
 static function int SquadSlotOwner(int SlotIndex, int NumSlots)
 {
 	local array<int> Players;
 	local int Idx, Start, Count, Place;
 
+	if (SlotIndex >= 0 && SlotIndex < NumSlots && GetSpike().SquadOwners.Length == NumSlots)
+		return GetSpike().SquadOwners[SlotIndex];
 	GetAssignableSlots(Players);
 	if (Players.Length == 0 || NumSlots <= 0)
 		return class'UR_Players'.const.HOST_SLOT;
@@ -470,6 +472,7 @@ static function ClearSlotOrder()
 	Spike.SquadOrderScreen = '';
 	Spike.SquadSlotOrder.Length = 0;
 	Spike.GearCheckScreen = '';
+	class'UR_FormedSquad'.static.Clear(Spike);
 }
 
 static function string JoinSlots(array<int> Slots)

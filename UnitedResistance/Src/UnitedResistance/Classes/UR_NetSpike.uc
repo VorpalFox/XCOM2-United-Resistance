@@ -212,6 +212,11 @@ var string HostSquadSlotsKey;             // host: its squad screen's slots sent
 var int ClientSquadSlots;                 // client: how many slots the host's squad screen has (0: not told)
 var name SquadOrderScreen;                // host: the squad screen SquadSlotOrder is about
 var array<int> SquadSlotOrder;            // both: the slots from the left to the right on the host's squad screen (empty: the game's order)
+var array<int> SquadOwners;               // both: each slot's player on the host's squad screen, a squad formed by a mod (empty: the even split)
+var name FormedSquadScreen;               // host: UR_FormedSquad, the squad screen followed
+var int FormedCheckedFrame;               // host: UR_FormedSquad, the changes looked at so far
+var array<int> FormedUnits;               // host: the soldiers of the squad a mod formed (empty: the game's squad)
+var string FormedPlayers;                 // host: the players the slots were shared between
 var name GearCheckScreen;                 // host: UR_SquadGear, the squad screen watched
 var int GearCheckedFrame;                 // host: UR_SquadGear, the last change looked at
 var string HostLootKey, ClientLootKey;    // the host's loot screen items, sent last / received (UR_PostMission)

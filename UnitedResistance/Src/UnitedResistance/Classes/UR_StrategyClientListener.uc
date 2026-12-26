@@ -304,6 +304,7 @@ function HostApplyTo(UIScreen Screen)
 	if (UISquadSelect(Screen) != none)
 	{
 		class'UR_Ownership'.static.UpdateSlotOrder(UISquadSelect(Screen));
+		class'UR_FormedSquad'.static.HostTick(UISquadSelect(Screen));
 		class'UR_SquadGear'.static.HostCheck(UISquadSelect(Screen));
 		LockOtherSlots(UISquadSelect(Screen), class'UR_SquadReady'.static.IsHostReady(UISquadSelect(Screen)));
 		FillSlotsWithOwners(UISquadSelect(Screen));
@@ -343,7 +344,7 @@ function LockOthersInAfterAction(UIAfterAction AfterAction)
 /// Host's squad screen, once per screen and again when the players there change (a player arriving on the screen: its
 /// slots held our soldiers, ours and its at once): the game filled the squad with the best soldiers, whoever's they are
 /// (C7). A slot holding another player's soldier gets its player's best soldier able to go, or stays empty. The soldiers
-/// the mission requires (special soldiers) stay.
+/// the mission requires (special soldiers) stay. Not a squad formed by a mod (UR_FormedSquad).
 function FillSlotsWithOwners(UISquadSelect Squad)
 {
 	local XComGameState_MissionSite MissionState;
@@ -358,7 +359,8 @@ function FillSlotsWithOwners(UISquadSelect Squad)
 	class'UR_Ownership'.static.GetAssignableSlots(Players);
 	for (Slot = 0; Slot < Players.Length; ++Slot)
 		PlayersKey $= (Slot == 0 ? "" : ",") $ Players[Slot];
-	if ((FilledSquadScreen == Squad.Name && FilledSquadPlayers == PlayersKey) || Squad.bLaunched || Squad.XComHQ == none)
+	if ((FilledSquadScreen == Squad.Name && FilledSquadPlayers == PlayersKey) || Squad.bLaunched || Squad.XComHQ == none
+		|| class'UR_FormedSquad'.static.IsFormed())
 		return;
 	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
 	if (Items.Length == 0)
