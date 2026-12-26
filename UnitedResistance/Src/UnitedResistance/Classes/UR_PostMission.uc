@@ -11,7 +11,7 @@
 
 class UR_PostMission extends Object;
 
-const CMD_POST_MISSION = "UR_PostMission"; // H -> C (all): int stage, int the host's history size then, string squad (HostSquadKey), string loot (HostLootKey), int launched, string slots (HostSlotsKey)
+const CMD_POST_MISSION = "UR_PostMission"; // H -> C (all): int stage, int the host's history size then, string squad (HostSquadKey), string loot (HostLootKey), int launched, string slots (HostSlotsKey), string arrival (HostArrivalChoices)
 const STAGE_NONE = 0;
 const STAGE_AFTER_ACTION = 1;
 const STAGE_LOOT = 2;
@@ -65,7 +65,7 @@ static function HostTick(bool bAlways)
 	local UR_NetSpike Spike;
 	local array<byte> Params;
 	local int Stage;
-	local string SquadKey, SlotsKey, LootKey;
+	local string SquadKey, SlotsKey, LootKey, ArrivalKey;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
 	Stage = HostStage();
@@ -82,20 +82,24 @@ static function HostTick(bool bAlways)
 	// (the loot screen's items do not change while it is open: looked up once, #79)
 	if (Stage == STAGE_LOOT)
 		LootKey = (Spike.HostPostMissionStage == STAGE_LOOT && Spike.HostLootKey != "") ? Spike.HostLootKey : HostLootKey();
+	if (Stage == STAGE_LAUNCH)
+		ArrivalKey = HostArrivalChoices();
 	if (Stage != STAGE_GEOSCAPE && Stage != STAGE_DEPARTURE && Stage != STAGE_LAUNCH)
 		Spike.bSquadLaunched = false; // (the flight to the mission is over: back on the Avenger, a new squad screen, the next mission)
 	if (Spike.HostPostMissionStage == STAGE_LAUNCH && Stage == STAGE_GEOSCAPE && Spike.bSquadLaunched)
 	{
-		Spike.bSquadLaunched = false; // the host cancelled the mission on the Skyranger's arrival: the players are free again
-		class'UR_Log'.static.Add("PostMission: the mission cancelled on the Skyranger's arrival");
+		// the host cancelled the mission on the Skyranger's arrival, or a mod keeps it for later: the players are free again
+		Spike.bSquadLaunched = false;
+		class'UR_Log'.static.Add("PostMission: no mission started on the Skyranger's arrival");
 	}
 	if (Stage == Spike.HostPostMissionStage && SquadKey == Spike.HostSquadKey && SlotsKey == Spike.HostSquadSlotsKey && LootKey == Spike.HostLootKey
-		&& Spike.bSquadLaunched == Spike.HostSquadLaunchedSent && !bAlways)
+		&& ArrivalKey == Spike.HostArrivalKey && Spike.bSquadLaunched == Spike.HostSquadLaunchedSent && !bAlways)
 		return;
 	Spike.HostSquadLaunchedSent = Spike.bSquadLaunched;
 	Spike.HostSquadKey = SquadKey;
 	Spike.HostSquadSlotsKey = SlotsKey;
 	Spike.HostLootKey = LootKey;
+	Spike.HostArrivalKey = ArrivalKey;
 	if (SquadKey != "")
 		class'UR_Log'.static.Add("PostMission: the host's squad: " $ SquadKey);
 	if (Stage != Spike.HostPostMissionStage)
@@ -107,6 +111,7 @@ static function HostTick(bool bAlways)
 	class'UR_Players'.static.AddString(LootKey, Params); // the loot screen's items: emptied in the history once it opened
 	class'UR_Players'.static.AddInt(Spike.bSquadLaunched ? 1 : 0, Params); // the mission left with everyone ready: the players follow to the geoscape (UR_SquadReady)
 	class'UR_Players'.static.AddString(SlotsKey, Params); // the squad screen's slots: how many, from the left to the right
+	class'UR_Players'.static.AddString(ArrivalKey, Params); // the Skyranger's arrival: what the host can choose
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_POST_MISSION, Params);
 }
 
@@ -119,6 +124,38 @@ static function string HostSlotsKey(UR_NetSpike Spike)
 	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	return (Squad != none ? Squad.SoldierSlotCount : 0) $ "|" $ class'UR_Ownership'.static.JoinSlots(Spike.SquadSlotOrder)
 		$ "|" $ class'UR_Ownership'.static.JoinSlots(Spike.SquadOwners);
+}
+
+/// Host: the buttons of its Skyranger arrival screen, "|" between them (a mod may change what they do). A button the game
+/// wrote itself has no text here: "1" or "2", its words are each player's (ArrivalText).
+static function string HostArrivalChoices()
+{
+	local UISkyrangerArrives Arrival;
+
+	Arrival = UISkyrangerArrives(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISkyrangerArrives'));
+	if (Arrival == none || !Arrival.bIsInited || Arrival.Button1 == none || Arrival.Button2 == none)
+		return "";
+	return (Arrival.Button1.Text != "" ? Arrival.Button1.Text : "1")
+		$ (Arrival.Button2.bIsVisible ? "|" $ (Arrival.Button2.Text != "" ? Arrival.Button2.Text : "2") : "");
+}
+
+/// Client: the host's choices on the Skyranger's arrival, "" if it is not there.
+static function string ArrivalText(string Choices)
+{
+	local array<string> Parts;
+	local string Text;
+	local int Idx;
+
+	ParseStringIntoArray(Choices, Parts, "|", true);
+	for (Idx = 0; Idx < Parts.Length; ++Idx)
+	{
+		if (Parts[Idx] == "1")
+			Parts[Idx] = class'UISkyrangerArrives'.default.m_strConfirmMission;
+		else if (Parts[Idx] == "2")
+			Parts[Idx] = class'UISkyrangerArrives'.default.m_strReturnToBase;
+		Text $= (Idx > 0 ? " / " : "") $ Parts[Idx];
+	}
+	return Text != "" ? Repl(class'UR_UIWaitLaunch'.default.m_strArrival, "%CHOICES", Text) : "";
 }
 
 /// Client: the slots of the host's squad screen (HostSlotsKey).
@@ -276,6 +313,7 @@ static function OnReceive(array<byte> Params)
 	Spike.ClientLootKey = class'UR_Players'.static.GetString(Params);
 	Spike.ClientSquadLaunched = class'UR_Players'.static.GetInt(Params) != 0;
 	ReadSlotsKey(Spike, class'UR_Players'.static.GetString(Params));
+	Spike.ClientArrivalKey = class'UR_Players'.static.GetString(Params);
 	// The host's way to the mission (2.0 #7): launched, until it cancels (back to a screen of the Avenger). Once it confirms on
 	// the Skyranger's arrival its screens go (stage none) and the launch flag with them: the mission still comes.
 	if (Spike.ClientSquadLaunched)
@@ -327,15 +365,20 @@ static function ClientTick()
 	// (playtest 6), a screen takes every key on our geoscape; it goes when the host cancels or the mission loads.
 	WaitLaunch = UR_UIWaitLaunch(Pres.ScreenStack.GetFirstInstanceOf(class'UR_UIWaitLaunch'));
 	if (Spike.ClientSquadLaunched && (Spike.ClientPostMissionTarget == STAGE_GEOSCAPE || Spike.ClientPostMissionTarget == STAGE_LAUNCH)
-		&& Pres.StrategyMap2D != none && WaitLaunch == none && Pres.ScreenStack.GetCurrentScreen() == Pres.StrategyMap2D)
+		&& Pres.StrategyMap2D != none && WaitLaunch == none
+		&& (Pres.ScreenStack.GetCurrentScreen() == Pres.StrategyMap2D || UIMission(Pres.ScreenStack.GetCurrentScreen()) != none)) // (the final mission's window opens by itself there)
 	{
 		class'UR_Log'.static.Add("PostMission: on the geoscape until the host launches the mission, nothing to do here");
 		Pres.ScreenStack.Push(Pres.Spawn(class'UR_UIWaitLaunch', Pres));
 	}
 	else if (WaitLaunch != none && !Spike.ClientSquadLaunched)
 	{
-		class'UR_Log'.static.Add("PostMission: the host cancelled the mission, free again");
+		class'UR_Log'.static.Add("PostMission: the host started no mission, free again");
 		WaitLaunch.CloseScreen();
+	}
+	else if (WaitLaunch != none)
+	{
+		WaitLaunch.ShowArrival(ArrivalText(Spike.ClientArrivalKey));
 	}
 	// The screens build their navigation help again and again (the line-up's animation): keep Continue greyed.
 	// (only while it is on top: the loot screen over it has its own Continue, the player's: playtest 4)

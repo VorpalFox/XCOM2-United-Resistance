@@ -219,6 +219,7 @@ var array<int> FormedUnits;               // host: the soldiers of the squad a m
 var string FormedPlayers;                 // host: the players the slots were shared between
 var name GearCheckScreen;                 // host: UR_SquadGear, the squad screen watched
 var int GearCheckedFrame;                 // host: UR_SquadGear, the last change looked at
+var string HostArrivalKey, ClientArrivalKey; // the choices of the host's Skyranger arrival screen, sent last / received (UR_PostMission)
 var string HostLootKey, ClientLootKey;    // the host's loot screen items, sent last / received (UR_PostMission)
 var string HostTimeKey;                 // host: geoscape clock sent last (UR_PostMission.HostTimeTick)
 var float HostTimeSentAt;
