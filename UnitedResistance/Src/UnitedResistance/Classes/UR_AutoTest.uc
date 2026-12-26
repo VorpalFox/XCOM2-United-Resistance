@@ -1138,7 +1138,6 @@ function HostTick()
 				Check(CountAliens() > 0, "host: the new mission has enemies (" $ CountAliens() $ "; units by team: " $ TeamCounts() $ ")");
 				CheckEnemyHPBonus("host");
 	CheckPincer("host");
-	CheckMilitia();
 			}
 			NextPhase();
 		}
@@ -1148,6 +1147,9 @@ function HostTick()
 		// The players in the session get the mission by themselves (UR_NetSpike.HostAutoShare): no button.
 		if (GetSpike().bOwnershipSet)
 		{
+			// (#143: not before, every soldier would be the host's, with no other player's to come near of)
+			if (FromAvenger)
+				CheckMilitia();
 			bShared = true;
 			NumSharedClients = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING);
 			Check(NumSharedClients > 0 && class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) == 0,
@@ -11262,11 +11264,14 @@ function CheckPincer(string Who)
 }
 
 /// #124, host: the militia's model found, nobody needs one with every squad standing, and a free tile found for each
-/// player near the others' soldiers (not spawned: the mission goes on as the test plays it).
+/// player near the others' soldiers, never the same one (not spawned: the mission goes on as the test plays it). #143:
+/// one again, further out, with every tile around these taken.
 function CheckMilitia()
 {
 	local array<int> Slots;
-	local vector Spot;
+	local array<TTile> Given, Around;
+	local array<vector> Points, FloorPoints;
+	local vector Spot, Point;
 	local string Spots;
 	local int Slot, NumNeed, NumSpots;
 
@@ -11275,15 +11280,41 @@ function CheckMilitia()
 	{
 		if (class'UR_Militia'.static.NeedsMilitia(Slot))
 			++NumNeed;
-		if (class'UR_Militia'.static.FindSpot(Slot, Spot) && class'UR_Militia'.static.IsFree(Spot))
+		if (class'UR_Militia'.static.FindSpot(Slot, Spot, Given) && class'UR_Militia'.static.IsFree(Spot) && !class'UR_Militia'.static.IsAvoided(Spot, Given))
 		{
 			++NumSpots;
+			Given.AddItem(`XWORLD.GetTileCoordinatesFromPosition(Spot));
+			Points.AddItem(Spot);
 			Spots $= (Spots != "" ? ", " : "") $ Slot $ ":" $ int(Spot.X) $ "," $ int(Spot.Y);
 		}
 	}
 	Check(class'X2CharacterTemplateManager'.static.GetCharacterTemplateManager().FindCharacterTemplate(class'UR_Militia'.static.MilitiaTemplate()) != none
 		&& NumNeed == 0 && Slots.Length > 1 && NumSpots == Slots.Length, "host: militia: model " $ class'UR_Militia'.static.MilitiaTemplate()
 		$ " found, nobody needs one (" $ NumNeed $ "), a free tile for each of the " $ Slots.Length $ " players (" $ Spots $ ")");
+	// (10 tiles around each: the whole usual search, UR_Militia.SEARCH_RADIUS from a point at most 5 tiles away)
+	foreach Points(Spot)
+	{
+		FloorPoints.Length = 0;
+		`XWORLD.GetFloorTilePositions(Spot, 10 * class'XComWorldData'.const.WORLD_StepSize, 1024, FloorPoints);
+		foreach FloorPoints(Point)
+		{
+			Around.AddItem(`XWORLD.GetTileCoordinatesFromPosition(Point));
+		}
+	}
+	NumNeed = Around.Length;
+	NumSpots = 0;
+	Spots = "";
+	foreach Slots(Slot)
+	{
+		if (class'UR_Militia'.static.FindSpot(Slot, Spot, Around) && class'UR_Militia'.static.IsFree(Spot) && !class'UR_Militia'.static.IsAvoided(Spot, Around)
+			&& class'UR_Militia'.static.IsReachable(class'UR_Militia'.static.FindAnchor(Slot, `PARCELMGR.SoldierSpawn.Location), Spot))
+		{
+			++NumSpots;
+			Around.AddItem(`XWORLD.GetTileCoordinatesFromPosition(Spot));
+			Spots $= (Spots != "" ? ", " : "") $ Slot $ ":" $ int(Spot.X) $ "," $ int(Spot.Y);
+		}
+	}
+	Check(NumNeed > 0 && NumSpots == Slots.Length, "host: militia: a tile for each player further out, on foot from the others, with the " $ NumNeed $ " around taken (" $ Spots $ ")");
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.

@@ -8,7 +8,8 @@
 //           militia yet: a militia of the Volunteer Army's model for XCOM's weapons (M1, M2 after Magnetized
 //           Weapons, M3 after Plasma Rifle), with its actions for the turn, on the free tile nearest a point a few
 //           tiles from the other players' soldier closest to the arrival point, towards it (the arrival point's
-//           floor if none), concealed if XCOM's squad concealment still holds (never spotted). The player controls it (ownership table sent at once). A banner on every machine
+//           floor if none, further out before that; two players' never on the same one; #143: with no tile at all, a
+//           banner says so and it is tried again each turn), concealed if XCOM's squad concealment still holds (never spotted). The player controls it (ownership table sent at once). A banner on every machine
 //           ("Resistance reinforcements for <player>", the militia's name; the visualization of its game state).
 //           Mission-provided and not in the squad: no XP, no loot, it leaves with the Resistance after the mission.
 //           The unit carries unit value UR_MilitiaFor (the player's slot + 1): once per mission, the same on reload.
@@ -23,11 +24,25 @@ const MAGNETIC_WEAPONS = 'MagnetizedWeapons';
 const PLASMA_RIFLE = 'PlasmaRifle';
 const APPROACH_TILES = 3;   // how far from the other players' soldier, towards the arrival point
 const SEARCH_RADIUS = 4;    // tiles searched around that point for a free one
+const FURTHEST_RADIUS = 32; // tiles, when there is none: rings twice as wide each time, up to there
+const FURTHER_HEIGHT = 512; // these rings' height: two floors up and down
+const MAX_PATHS = 100;      // tiles not reached on foot before giving up on finding one that is
 const ACTION_POINTS = 2;
 
 //#endregion
 
+/// One search of a militia's tile (FindSpot).
+struct MilitiaSearch
+{
+	var XComGameState_Unit Anchor;   // the others' soldier it comes near of
+	var array<TTile> Avoid;          // tiles not to take
+	var vector Backup;               // the first free tile not reached on foot from there
+	var bool bBackup;
+	var int NumAway, NumTaken, NumPaths; // refused: no valid tile there, taken, not reached (for the log)
+};
+
 var localized string m_strArrival;   // "Resistance reinforcements for %PLAYER"
+var localized string m_strDelayed;   // "No room for %PLAYER's Resistance reinforcements: they try again next turn"
 
 static function EventListenerReturn OnPlayerTurnBegun(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
@@ -133,7 +148,9 @@ static function SpawnMilitia(int Slot)
 	Template = class'X2CharacterTemplateManager'.static.GetCharacterTemplateManager().FindCharacterTemplate(MilitiaTemplate());
 	if (Template == none || !FindSpot(Slot, Spot))
 	{
-		class'UR_Log'.static.Add("Militia: none for " $ class'UR_Ownership'.static.OwnerName(Slot) $ " (" $ (Template == none ? "no template" : "no free tile") $ ")");
+		class'UR_Log'.static.Add("Militia: none for " $ class'UR_Ownership'.static.OwnerName(Slot) $ " (" $ (Template == none ? "no template" : "no free tile, tried again next turn") $ ")");
+		if (Template != none)
+			AnnounceDelay(Slot);
 		return;
 	}
 	NewGameState = class'XComGameStateContext_TacticalGameRule'.static.BuildContextFromGameRule(eGameRule_UnitAdded).ContextBuildGameState();
@@ -178,19 +195,47 @@ static function SpawnMilitia(int Slot)
 		$ class'UR_Ownership'.static.OwnerName(Slot) $ " at tile " $ Unit.TileLocation.X $ "," $ Unit.TileLocation.Y $ "," $ Unit.TileLocation.Z);
 }
 
-/// A free floor tile a few tiles from the other players' soldier closest to the arrival point, towards it.
-static function bool FindSpot(int Slot, out vector Spot)
+/// A free floor tile a few tiles from the other players' soldier closest to the arrival point, towards it, on foot from
+/// that soldier; further and further from there if none, then the arrival point's floor, at last any free tile. Avoid:
+/// tiles not to take (the living units' are added).
+static function bool FindSpot(int Slot, out vector Spot, optional array<TTile> Avoid)
+{
+	local MilitiaSearch Search;
+	local XComGroupSpawn Arrival;
+	local vector ArrivalAt, AnchorAt, Target;
+
+	Arrival = `PARCELMGR.SoldierSpawn;
+	ArrivalAt = Arrival != none ? Arrival.Location : vect(0, 0, 0);
+	Search.Anchor = FindAnchor(Slot, ArrivalAt);
+	Search.Avoid = Avoid;
+	AddUnitTiles(Search.Avoid);
+	if (Search.Anchor != none)
+	{
+		AnchorAt = `XWORLD.GetPositionFromTileCoordinates(Search.Anchor.TileLocation);
+		Target = AnchorAt;
+		if (Arrival != none)
+			Target += Normal(ArrivalAt - AnchorAt) * FMin(APPROACH_TILES * class'XComWorldData'.const.WORLD_StepSize, VSize(ArrivalAt - AnchorAt));
+		if (FindFreeTileNear(Target, Search, Spot))
+			return true;
+		class'UR_Log'.static.Add("Militia: no tile near " $ Search.Anchor.GetFullName() $ " for " $ class'UR_Ownership'.static.OwnerName(Slot)
+			$ " (refused: " $ Search.NumAway $ " no valid tile there, " $ Search.NumTaken $ " taken, " $ Search.NumPaths $ " not reached on foot), looking further");
+		if (FindFreeTileFurther(Target, Search, Spot))
+			return true;
+	}
+	if (Arrival != none && FindArrivalTile(Arrival, Search, Spot))
+		return true;
+	Spot = Search.Backup;
+	return Search.bBackup;
+}
+
+/// The other players' standing soldier closest to the arrival point.
+static function XComGameState_Unit FindAnchor(int Slot, vector ArrivalAt)
 {
 	local XComGameState_HeadquartersXCom XComHQ;
 	local XComGameState_Unit Unit, Anchor;
 	local StateObjectReference UnitRef;
-	local XComGroupSpawn Arrival;
-	local array<vector> FloorPoints;
-	local vector ArrivalAt, AnchorAt, Target;
 	local float Distance, BestDistance;
 
-	Arrival = `PARCELMGR.SoldierSpawn;
-	ArrivalAt = Arrival != none ? Arrival.Location : vect(0, 0, 0);
 	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
 	foreach XComHQ.Squad(UnitRef)
 	{
@@ -204,28 +249,23 @@ static function bool FindSpot(int Slot, out vector Spot)
 			BestDistance = Distance;
 		}
 	}
-	if (Anchor != none)
-	{
-		AnchorAt = `XWORLD.GetPositionFromTileCoordinates(Anchor.TileLocation);
-		Target = AnchorAt;
-		if (Arrival != none)
-			Target += Normal(ArrivalAt - AnchorAt) * FMin(APPROACH_TILES * class'XComWorldData'.const.WORLD_StepSize, BestDistance);
-		if (FindFreeTileNear(Target, Spot))
-			return true;
-	}
-	if (Arrival == none)
-		return false;
-	Arrival.GetValidFloorLocations(FloorPoints);
-	foreach FloorPoints(Spot)
-	{
-		if (IsFree(Spot))
-			return true;
-	}
-	return false;
+	return Anchor;
 }
 
-/// The nearest free floor tile around the point (rings of tiles outwards).
-static function bool FindFreeTileNear(vector Target, out vector Spot)
+/// The living units' tiles: a militia just added included (two players' never on the same tile).
+static function AddUnitTiles(out array<TTile> Tiles)
+{
+	local XComGameState_Unit Unit;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.IsAlive() && !Unit.bRemovedFromPlay)
+			Tiles.AddItem(Unit.TileLocation);
+	}
+}
+
+/// The nearest good tile around the point (rings of tiles outwards).
+static function bool FindFreeTileNear(vector Target, out MilitiaSearch Search, out vector Spot)
 {
 	local vector Offset;
 	local int Radius, X, Y;
@@ -240,11 +280,72 @@ static function bool FindFreeTileNear(vector Target, out vector Spot)
 					continue;
 				Offset.X = X * class'XComWorldData'.const.WORLD_StepSize;
 				Offset.Y = Y * class'XComWorldData'.const.WORLD_StepSize;
-				Spot = `XWORLD.FindClosestValidLocation(Target + Offset, false, false, true);
-				if (VSize2D(Spot - (Target + Offset)) <= class'XComWorldData'.const.WORLD_StepSize && IsFree(Spot))
+				if (TryTile(Target + Offset, Search, Spot))
 					return true;
 			}
 		}
+	}
+	return false;
+}
+
+/// The nearest good tile further out: rings twice as wide each time, the floors above and below included.
+static function bool FindFreeTileFurther(vector Target, out MilitiaSearch Search, out vector Spot)
+{
+	local array<vector> FloorPoints;
+	local vector Point;
+	local float Inner, Outer;
+
+	Inner = SEARCH_RADIUS * class'XComWorldData'.const.WORLD_StepSize;
+	while (Inner < FURTHEST_RADIUS * class'XComWorldData'.const.WORLD_StepSize)
+	{
+		Outer = Inner * 2;
+		FloorPoints.Length = 0;
+		`XWORLD.GetFloorTilePositions(Target, Outer, FURTHER_HEIGHT, FloorPoints, true);
+		foreach FloorPoints(Point)
+		{
+			if (VSize(Point - Target) > Inner && TryTile(Point, Search, Spot))
+				return true;
+		}
+		Inner = Outer;
+	}
+	return false;
+}
+
+static function bool FindArrivalTile(XComGroupSpawn Arrival, out MilitiaSearch Search, out vector Spot)
+{
+	local array<vector> FloorPoints;
+
+	Arrival.GetValidFloorLocations(FloorPoints);
+	foreach FloorPoints(Spot)
+	{
+		if (IsFree(Spot) && !IsAvoided(Spot, Search.Avoid))
+			return true;
+	}
+	return false;
+}
+
+/// The valid tile at that point, if free and reached on foot from the others' soldier. The first free one not reached
+/// is kept, for want of better.
+static function bool TryTile(vector Point, out MilitiaSearch Search, out vector Spot)
+{
+	Spot = `XWORLD.FindClosestValidLocation(Point, false, false, true);
+	if (VSize2D(Spot - Point) > class'XComWorldData'.const.WORLD_StepSize)
+	{
+		++Search.NumAway;
+		return false;
+	}
+	if (!IsFree(Spot) || IsAvoided(Spot, Search.Avoid))
+	{
+		++Search.NumTaken;
+		return false;
+	}
+	if (Search.NumPaths < MAX_PATHS && IsReachable(Search.Anchor, Spot))
+		return true;
+	++Search.NumPaths;
+	if (!Search.bBackup)
+	{
+		Search.bBackup = true;
+		Search.Backup = Spot;
 	}
 	return false;
 }
@@ -257,6 +358,26 @@ static function bool IsFree(vector Spot)
 	return `XWORLD.IsFloorTileAndValidDestination(Tile) && !`XWORLD.IsTileOccupied(Tile);
 }
 
+static function bool IsAvoided(vector Spot, const out array<TTile> Avoid)
+{
+	local TTile Tile, Avoided;
+
+	Tile = `XWORLD.GetTileCoordinatesFromPosition(Spot);
+	foreach Avoid(Avoided)
+	{
+		if (Avoided == Tile)
+			return true;
+	}
+	return false;
+}
+
+static function bool IsReachable(XComGameState_Unit From, vector Spot)
+{
+	local array<TTile> Path;
+
+	return class'X2PathSolver'.static.BuildPath(From, From.TileLocation, `XWORLD.GetTileCoordinatesFromPosition(Spot), Path) && Path.Length > 1;
+}
+
 /// The banner, in a game state of its own: every machine shows it as the history plays (the clients too).
 static function AnnounceMilitia(XComGameState_Unit Unit)
 {
@@ -266,6 +387,47 @@ static function AnnounceMilitia(XComGameState_Unit Unit)
 	XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = BuildArrivalVisualization;
 	NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID);
 	`TACTICALRULES.SubmitGameState(NewGameState);
+}
+
+/// No tile at all for a player's militia: said on every machine, on one of the player's soldiers (its owner names the
+/// player). NeedsMilitia tries again at the next turn.
+static function AnnounceDelay(int Slot)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState NewGameState;
+	local StateObjectReference UnitRef;
+
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	foreach XComHQ.Squad(UnitRef)
+	{
+		if (class'UR_Ownership'.static.GetOwner(UnitRef.ObjectID) != Slot)
+			continue;
+		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR: militia delayed");
+		XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = BuildDelayVisualization;
+		NewGameState.ModifyStateObject(class'XComGameState_Unit', UnitRef.ObjectID);
+		`TACTICALRULES.SubmitGameState(NewGameState);
+		return;
+	}
+}
+
+static function BuildDelayVisualization(XComGameState VisualizeGameState)
+{
+	local XComGameState_Unit Unit;
+	local VisualizationActionMetadata ActionMetadata;
+	local X2Action_PlayMessageBanner Banner;
+	local int Slot;
+
+	foreach VisualizeGameState.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		Slot = class'UR_Ownership'.static.GetOwner(Unit.ObjectID);
+		ActionMetadata.StateObject_OldState = Unit;
+		ActionMetadata.StateObject_NewState = Unit;
+		ActionMetadata.VisualizeActor = Unit.GetVisualizer();
+		Banner = X2Action_PlayMessageBanner(class'X2Action_PlayMessageBanner'.static.AddToVisualizationTree(ActionMetadata, VisualizeGameState.GetContext()));
+		Banner.AddMessageBanner(Repl(default.m_strDelayed, "%PLAYER", class'UR_Players'.static.ColorForSlot(class'UR_Ownership'.static.OwnerName(Slot), Slot)),
+			, "",, eUIState_Warning);
+		return;
+	}
 }
 
 static function BuildArrivalVisualization(XComGameState VisualizeGameState)
