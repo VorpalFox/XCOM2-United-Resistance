@@ -38,6 +38,7 @@ const CMD_PRESENT = "UR_Present";   // C -> H
 const CMD_HOST_PLACE = "UR_HostPlace"; // H -> C (all): int where the host is: 0 main menu, 1 mission, 2 Avenger (UR_UITransfer)
 const CMD_SUMMARY_SHOWN = "UR_Summary"; // H -> C (all): the host's mission summary is on screen (UR_HostSync): the clients show theirs
 const CMD_MISSION_END = "UR_MissionEnd"; // H -> C (all): int where the host is now (as CMD_HOST_PLACE): it left the mission (session kept)
+const CMD_NO_MAP = "UR_NoMap";      // C -> H: string map: the mission's map is not in this player's game (another mod's, #28), it leaves
 const CMD_IN_MENU = "UR_InMenu";    // C -> H: back on the main menu after a mission, ready for the next one
 const CMD_SESSION_CLOSED = "UR_Closed"; // H -> C (all): the host ended the session (LEAVE): do not try to reconnect
 
@@ -388,10 +389,8 @@ static function UpdatePresence()
 		}
 		else if (PlayerState == STATE_LOADING && GetStateAge(Slot) > LOADING_TIMEOUT)
 		{
-			Spike.HostNoticeLabel = ColoredSlotLabel(Slot); // shown for a while on the host's HUD (UR_HostTacticalListener)
-			Spike.HostNoticeTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 			class'UR_Log'.static.Add("Players: player " $ (Slot + 1) $ " did not finish loading the mission");
-			OnPlayerLost(Slot);
+			OnLoadFailed(Slot);
 			bChanged = true;
 		}
 	}
@@ -515,6 +514,25 @@ static function OnBackInMenu(int Slot)
 	SetState(Slot, STATE_LOBBY);
 	SendRoster();
 	class'UR_Log'.static.Add("Players: player " $ (Slot + 1) $ " is back on the main menu");
+}
+
+/// Host: UR_NoMap, a player cannot load our mission: not waited for.
+static function OnNoMap(int Slot, string MapName)
+{
+	class'UR_Log'.static.Add("Players: player " $ (Slot + 1) $ " does not have the mission's map '" $ MapName $ "'");
+	if (GetState(Slot) == STATE_LOADING)
+		OnLoadFailed(Slot);
+}
+
+/// Host: a player who does not come into the mission, told for a while on the host's HUD (UR_HostTacticalListener).
+static function OnLoadFailed(int Slot)
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	Spike.HostNoticeLabel = ColoredSlotLabel(Slot);
+	Spike.HostNoticeTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	OnPlayerLost(Slot);
 }
 
 /// Host: a player of the mission left: the host controls its soldiers until it is back.
@@ -658,7 +676,7 @@ static function bool IsClientCommand(string Command)
 	return Command == class'UR_Actions'.const.CMD_ACTION || Command == class'UR_Actions'.const.CMD_END_TURN || Command == class'UR_TurnSync'.const.CMD_TAKE_BACK
 		|| Command == class'UR_Actions'.const.CMD_HACK_CHOICE || Command == class'UR_Actions'.const.CMD_HACK_CANCEL
 		|| Command == class'UR_NetSpike'.const.CMD_CLIENT_READY || Command == class'UR_NetSpike'.const.CMD_MOVE_REQUEST
-		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_CLASS_MOVIE || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER || Command == class'UR_SquadReady'.const.CMD_READY || Command == class'UR_SoldierBonds'.const.CMD_BOND || Command == class'UR_SoldierBonds'.const.CMD_BOND_NO || Command == class'UR_PlayerPlaces'.const.CMD_PLACE
+		|| Command == CMD_PRESENT || Command == CMD_IN_MENU || Command == CMD_NO_MAP || Command == class'UR_GeoscapeSync'.const.CMD_ON_GEOSCAPE || Command == class'UR_StrategyChanges'.const.CMD_SQUAD_SLOT || Command == class'UR_StrategyChanges'.const.CMD_DISMISS || Command == class'UR_StrategyChanges'.const.CMD_CLASS_MOVIE || Command == class'UR_StrategyChanges'.const.CMD_GIVE_SOLDIER || Command == class'UR_SquadReady'.const.CMD_READY || Command == class'UR_SoldierBonds'.const.CMD_BOND || Command == class'UR_SoldierBonds'.const.CMD_BOND_NO || Command == class'UR_PlayerPlaces'.const.CMD_PLACE
 		|| Command == class'UR_HistorySender'.const.CMD_XFER_ACK || Command == class'UR_NetSpike'.const.CMD_HISTORY_BASE
 		|| Command == class'UR_Latency'.const.CMD_LATENCY_ANSWER || Command == class'UR_Latency'.const.CMD_CLIENT_HELD || Command == class'UR_Intents'.const.CMD_INTENT
 		|| Command == class'UR_CovertActions'.const.CMD_COVERT_VIEW || Command == class'UR_Pings'.const.CMD_PING_REQUEST

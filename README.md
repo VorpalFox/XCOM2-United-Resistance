@@ -116,7 +116,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - XCOM 2: **War of the Chosen**.
 - Every player needs the **same version of the mod** and the **same gameplay DLCs** (Alien Hunters, Shen's Last Gift, Tactical Legacy Pack). Cosmetic DLCs may differ.
 - **No Highlander or other mod needed.**
-- **Other mods**: use the same ones on every side. A window lists the differences when a player joins.
+- **Other mods**: use the same ones on every side. A window lists the differences when a player joins. A mission on a map from a mod a player lacks: they leave the session with a message, and the host plays their soldiers until they are back with the mod.
   - Tested by automated games for two on one PC, not in a long real campaign yet: the **Community Highlander**, **robojumper's Squad Select** and **Long War of the Chosen** (Avenger, recruitment, infiltration, missions, most class abilities). Keep a copy of your save, and please report what goes wrong.
   - A screen that a mod adds from scratch (Long War's Resistance management) shows on the host only.
   - A mod that sets the squad size turns our **Bigger squads** tweak off.
