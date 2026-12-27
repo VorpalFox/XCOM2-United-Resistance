@@ -49,7 +49,7 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 /// session any more, close by itself.
 function Poll()
 {
-	if (!class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession() || class'UR_SoldierBonds'.static.AreBonded(UnitID1, UnitID2))
+	if (!class'UR_Ownership'.static.IsCoopSession() || class'UR_SoldierBonds'.static.AreBonded(UnitID1, UnitID2))
 		CloseScreen();
 }
 

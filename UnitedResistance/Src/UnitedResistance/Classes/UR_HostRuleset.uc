@@ -13,6 +13,7 @@
 //             (UR_NetSpike.SuspendServer, opened again by UR_HostTacticalListener once the mission is created).
 //             With a connection, the game skips the solo steps of the mission creation: aliens, objectives,
 //             intro (the loading then waits for it forever).
+//           - StartStatePositionUnits: a larger arrival zone for a squad of more than 9 (UR_BiggerMissions, #28).
 //           - OnCleanupWorld: empties the network manager's contexts of the mission (they keep the map alive).
 //           (dev) Starts the automated test's runner on the map at once (UR_AutoTestListener.EnsureRunner).
 //---------------------------------------------------------------------------------------
@@ -44,6 +45,12 @@ simulated event OnCleanupWorld()
 			NetMgr.ResetConnectionData();
 	}
 	super.OnCleanupWorld();
+}
+
+function StartStatePositionUnits()
+{
+	class'UR_BiggerMissions'.static.WidenArrivalAtStart(`XCOMHISTORY.GetStartState());
+	super.StartStatePositionUnits();
 }
 
 simulated state CreateTacticalGame

@@ -46,7 +46,7 @@ simulated function OnInit()
 /// A shared window: the end of the month's orders in a co-op session.
 function bool IsShared()
 {
-	return bResistanceReport && class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession();
+	return bResistanceReport && class'UR_Ownership'.static.IsCoopSession();
 }
 
 function bool IsSharedClient()

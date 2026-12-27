@@ -11,6 +11,8 @@
 class UR_ClientRuleset extends X2TacticalMPGameRuleset;
 
 var bool bInteractive; // set once the mission is loaded and the replay is running
+var bool bReplayStarted; // bInteractive was set once: from then on, a false one means the mission is being left
+var int NumLoadBlocked;  // changes of our own game refused before the replay (IsBeforeReplay)
 
 // EnsureSelectedUnit: last unit seen selected, and whether it could act then.
 var int LastSelectedUnitID;
@@ -23,6 +25,11 @@ var bool bMissionEndShown;
 var float MissionEndSeenTime;
 var bool bHostSummaryShown;  // the host's summary is on screen (UR_Players.CMD_SUMMARY_SHOWN)
 
+// EnsureFreshTargets: the last history frame whose targets were read again, how many checks ago.
+var int FreshTargetsFrame;
+var int NumFreshTargets;
+
+const FRESH_TARGETS_CHECKS = 4; // read again once the visualizer is at rest, and this many checks later (CONTROL_CHECK_INTERVAL)
 const MISSION_END_MAX_WAIT = 45.0; // CheckMissionEnd: seconds the summary waits for the host's (CMD_SUMMARY_SHOWN) at most
 
 const CONTROL_CHECK_INTERVAL = 0.25;
@@ -42,6 +49,7 @@ function SetInteractive(bool bEnable)
 	local XComTacticalController LocalController;
 
 	bInteractive = bEnable;
+	bReplayStarted = bReplayStarted || bEnable;
 	LocalController = XComTacticalController(GetALocalPlayerController());
 	if (bEnable)
 	{
@@ -78,6 +86,39 @@ function EnsurePlayerControl()
 	EnsureControllingPlayer(LocalController);
 	EnsureInputState(LocalController);
 	EnsureSelectedUnit(LocalController);
+	EnsureFreshTargets();
+}
+
+/// The base rules keep each soldier's abilities and targets until the history moves. Our history moves all at once,
+/// before the sight lines follow: read then, they stayed wrong until the next change (a shot greyed for lack of
+/// targets, with three enemies in sight). Read again once the host's changes are shown.
+function EnsureFreshTargets()
+{
+	local UITacticalHUD HUD;
+	local int Frame;
+
+	Frame = `XCOMHISTORY.GetCurrentHistoryIndex();
+	if (Frame != FreshTargetsFrame)
+	{
+		FreshTargetsFrame = Frame;
+		NumFreshTargets = 0;
+	}
+	HUD = `PRES.GetTacticalHUD();
+	if (NumFreshTargets >= FRESH_TARGETS_CHECKS || class'XComGameStateVisualizationMgr'.static.VisualizerBusy() || HUD == none || HUD.m_isMenuRaised)
+		return; // (not while the player aims)
+	++NumFreshTargets;
+	if (NumFreshTargets > 1 && NumFreshTargets < FRESH_TARGETS_CHECKS)
+		return;
+	UnitsCache.Length = 0;
+	if (HUD.bIsVisible)
+		HUD.ForceUpdate(-1);
+}
+
+/// The host's changes replaced our frames from this one on: they are searched again (they may hold the end, #145).
+function OnHostFrames(int FromFrame)
+{
+	if (!bMissionEndSeen && FromFrame > 0)
+		MissionEndCheckedIndex = Min(MissionEndCheckedIndex, FromFrame - 1);
 }
 
 /// The host's game ended (rule frame TacticalGameEnd, its state EndTacticalGame shows the summary there): once the
@@ -315,8 +356,27 @@ function EnsureSelectedUnit(XComTacticalController LocalController)
 // Interception of every way the UI submits something
 //---------------------------------------------------------------------------------------
 
+/// On a co-op client whose mission loads, until its replay starts: our game must not add anything to the host's history. The
+/// map's own events (Kismet) can run between the end of the load and the replay: their frames took the numbers of the host's
+/// next ones (#145).
+function bool IsBeforeReplay(string Summary)
+{
+	local UR_NetSpike Spike;
+
+	if (bReplayStarted)
+		return false;
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike == none || (!Spike.bIsSharedMissionClient && Spike.PreloadMapName == ""))
+		return false;
+	++NumLoadBlocked;
+	class'UR_Log'.static.Add("ClientRuleset: change of our own game refused before the replay (state " $ GetStateName() $ ", frame " $ CachedHistory.GetNumGameStates() $ "): " $ Summary);
+	return true;
+}
+
 simulated event bool SubmitGameStateContext(XComGameStateContext Context, bool bAISpawningCode = false)
 {
+	if (!bInteractive && IsBeforeReplay(Context != none ? Context.SummaryString() : "none"))
+		return false;
 	if (!bInteractive)
 		return super.SubmitGameStateContext(Context, bAISpawningCode);
 	return class'UR_Actions'.static.HandleClientContext(Context, "SubmitGameStateContext");
@@ -327,6 +387,8 @@ simulated event bool SubmitGameStateContexts(array<XComGameStateContext> Context
 	local XComGameStateContext Context;
 	local bool bAnySent;
 
+	if (!bInteractive && IsBeforeReplay(Contexts.Length > 0 ? Contexts[0].SummaryString() : "none"))
+		return false;
 	if (!bInteractive)
 		return super.SubmitGameStateContexts(Contexts, bAISpawningCode, bGroupVisualizations);
 	foreach Contexts(Context)
@@ -351,10 +413,17 @@ function LatentSubmitGameStateContext(XComGameStateContext_Ability NewContext, o
 
 simulated event bool SubmitGameState(XComGameState NewState)
 {
+	if (!bInteractive && IsBeforeReplay((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"))
+	{
+		if (NewState != none)
+			CachedHistory.CleanupPendingGameState(NewState);
+		return false;
+	}
 	if (!bInteractive)
 		return super.SubmitGameState(NewState);
 
 	class'UR_Log'.static.Add("ClientRuleset: dropped a direct game state from the UI: " $ ((NewState != none && NewState.GetContext() != none) ? NewState.GetContext().SummaryString() : "none"));
+	class'UR_ModCompat'.static.NoteBlockedState("tactical change dropped", NewState);
 	if (NewState != none)
 		CachedHistory.CleanupPendingGameState(NewState);
 	return false;

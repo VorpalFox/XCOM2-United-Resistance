@@ -16,6 +16,7 @@ var localized string m_strNote;  // what a tweak already gave stays
 var localized string m_strClose;
 var localized string m_strOn;
 var localized string m_strOff;
+var localized string m_strBlocked; // under a tweak forced off: another mod already does it (UR_Tweaks.IsBlocked)
 
 simulated function InitScreen(XComPlayerController InitController, UIMovie InitMovie, optional name InitName)
 {
@@ -44,7 +45,10 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 		Text = Spawn(class'UIText', self).InitText(name("UR_TweakText" $ Tweak));
 		Text.SetPosition(Left + 30, LineY + 30);
 		Text.SetSize(FRAME_WIDTH - BUTTON_WIDTH - 80, LINE_HEIGHT - 30);
-		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(Tweak < class'UR_Tweaks'.default.m_strDescriptions.Length ? class'UR_Tweaks'.default.m_strDescriptions[Tweak] : "", eUIState_Disabled, 16));
+		if (class'UR_Tweaks'.static.IsBlocked(Tweak))
+			Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strBlocked, eUIState_Bad, 16));
+		else
+			Text.SetText(class'UIUtilities_Text'.static.GetColoredText(Tweak < class'UR_Tweaks'.default.m_strDescriptions.Length ? class'UR_Tweaks'.default.m_strDescriptions[Tweak] : "", eUIState_Disabled, 16));
 		Button = Spawn(class'UIButton', self).InitButton(name("UR_Tweak" $ Tweak), "", OnTweakClicked);
 		Button.SetPosition(Left + FRAME_WIDTH - BUTTON_WIDTH - 30, LineY + 8);
 		Button.SetWidth(BUTTON_WIDTH);
@@ -72,6 +76,7 @@ function UpdateButtons()
 		bOn = class'UR_Tweaks'.static.IsOn(Tweak);
 		Button.SetText(bOn ? m_strOn : m_strOff);
 		Button.SetBad(!bOn);
+		Button.SetDisabled(class'UR_Tweaks'.static.IsBlocked(Tweak));
 	}
 }
 

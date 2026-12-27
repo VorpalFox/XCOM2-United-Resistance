@@ -14,7 +14,7 @@ simulated function UpdateData()
 
 	super.UpdateData();
 	Slot = XComGameState_StaffSlot(`XCOMHISTORY.GetGameStateForObjectID(SlotRef.ObjectID));
-	if (Slot == none || !Slot.IsSoldierSlot() || !class'UR_UIPersonnel_SoldierListItem'.static.IsCoopSession())
+	if (Slot == none || !Slot.IsSoldierSlot() || !class'UR_Ownership'.static.IsCoopSession())
 		return;
 	KeepOwnSoldiers(m_staff);
 }

@@ -9,6 +9,8 @@
 //           - Pincer (#123, UR_Pincer): more damage on an enemy caught between two players' soldiers, and its GTS
 //             unlock (off: hidden from the GTS; already bought, it does nothing). Hidden in a plain solo game too (not
 //             hosted: UR_Session.IsHosted): one player, never Pincered.
+//           - bigger squads (#96, UR_BiggerMissions): Squad Size 0 and III in the GTS and the soldier each adds. Forced off
+//             while another mod changes the squad size (#28, IsBlocked): the two would add up.
 //           What a tweak already gave stays (hacking points, cohesion): off, it only stops giving.
 //           The host's choice rules (its rules run there): kept in its settings (UR_Settings.DisabledTweaks), sent to
 //           every player with the roster and at each change (CMD_TWEAKS), read by the clients for what they show
@@ -20,7 +22,8 @@ class UR_Tweaks extends Object;
 const TWEAK_PAIR_PROGRAMMING = 0;
 const TWEAK_CROSS_BONDS = 1;
 const TWEAK_PINCER = 2;
-const NUM_TWEAKS = 3;
+const TWEAK_SQUAD_SIZE = 3;
+const NUM_TWEAKS = 4;
 
 const CMD_TWEAKS = "UR_Tweaks"; // H -> C (all): string the tweaks switched off (their keys, comma separated)
 
@@ -35,6 +38,7 @@ static function string KeyOf(int Tweak)
 	case TWEAK_PAIR_PROGRAMMING: return "PairProgramming";
 	case TWEAK_CROSS_BONDS: return "CrossPlayerBonds";
 	case TWEAK_PINCER: return "Pincer";
+	case TWEAK_SQUAD_SIZE: return "SquadSize";
 	}
 	return "";
 }
@@ -46,9 +50,31 @@ static function bool IsOn(int Tweak)
 	local array<string> Off;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	ParseStringIntoArray((Spike != none && class'UR_NetSpike'.static.GetRole() == "client") ? Spike.HostDisabledTweaks : class'UR_Settings'.default.DisabledTweaks,
+	ParseStringIntoArray((Spike != none && class'UR_NetSpike'.static.GetRole() == "client") ? Spike.HostDisabledTweaks : LocalOffText(),
 		Off, ",", true);
 	return Off.Find(KeyOf(Tweak)) == INDEX_NONE;
+}
+
+/// This game's tweaks off: switched off by the player, or blocked. The player's choice is kept as it is in the settings:
+/// a blocked tweak comes back once the other mod is gone.
+static function string LocalOffText()
+{
+	local string Text;
+	local int Tweak;
+
+	Text = class'UR_Settings'.default.DisabledTweaks;
+	for (Tweak = 0; Tweak < NUM_TWEAKS; ++Tweak)
+	{
+		if (IsBlocked(Tweak))
+			Text $= (Text == "" ? "" : ",") $ KeyOf(Tweak);
+	}
+	return Text;
+}
+
+/// Forced off in this game: another mod already does what the tweak does.
+static function bool IsBlocked(int Tweak)
+{
+	return Tweak == TWEAK_SQUAD_SIZE && class'UR_BiggerMissions'.static.IsSquadSizeModded();
 }
 
 /// Host or solo: switched on or off, kept, applied (the GTS's list) and sent to the players.
@@ -58,6 +84,8 @@ static function SetOn(int Tweak, bool bOn)
 	local string Text;
 	local int Idx;
 
+	if (IsBlocked(Tweak))
+		return;
 	ParseStringIntoArray(class'UR_Settings'.default.DisabledTweaks, Off, ",", true);
 	Off.RemoveItem(KeyOf(Tweak));
 	if (!bOn)
@@ -98,6 +126,7 @@ static function ApplyAcademy()
 			if (IsOn(Tweak) && (Tweak != TWEAK_PINCER || class'UR_Session'.static.IsHosted()))
 				Facility.SoldierUnlockTemplates.AddItem(Unlock);
 		}
+		class'UR_BiggerMissions'.static.ListSquadSizes(Facility, IsOn(TWEAK_SQUAD_SIZE));
 	}
 	class'UR_Log'.static.Add("Tweaks: GTS unlocks applied (" $ Templates.Length $ " templates; hosted: " $ class'UR_Session'.static.IsHosted() $ ", role " $ class'UR_NetSpike'.static.GetRole() $ ")");
 }
@@ -118,7 +147,7 @@ static function SendTweaks()
 {
 	local array<byte> Params;
 
-	class'UR_Players'.static.AddString(class'UR_Settings'.default.DisabledTweaks, Params);
+	class'UR_Players'.static.AddString(LocalOffText(), Params);
 	class'UR_Players'.static.SendToSlot(class'UR_Players'.const.ALL_SLOTS, CMD_TWEAKS, Params);
 }
 

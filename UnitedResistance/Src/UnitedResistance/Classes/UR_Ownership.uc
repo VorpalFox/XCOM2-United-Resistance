@@ -426,12 +426,14 @@ static function int OwnerSlotOf(int UnitID)
 /// The squad's slots are shared out between the players there, by their place on the squad screen from the left (the host
 /// first, then each client in order, as evenly as possible: 4 slots, 2 players: host host P2 P2; 5 slots, 3 players: host
 /// host P2 P2 P3): the player of a slot. (By the squad's index, the screen's centre-out order split a player's slots
-/// around the others', playtest of 2026-12-20.)
+/// around the others', playtest of 2026-12-20.) A squad another mod formed: its soldiers' players (UR_FormedSquad).
 static function int SquadSlotOwner(int SlotIndex, int NumSlots)
 {
 	local array<int> Players;
 	local int Idx, Start, Count, Place;
 
+	if (SlotIndex >= 0 && SlotIndex < NumSlots && GetSpike().SquadOwners.Length == NumSlots)
+		return GetSpike().SquadOwners[SlotIndex];
 	GetAssignableSlots(Players);
 	if (Players.Length == 0 || NumSlots <= 0)
 		return class'UR_Players'.const.HOST_SLOT;
@@ -446,24 +448,54 @@ static function int SquadSlotOwner(int SlotIndex, int NumSlots)
 	return class'UR_Players'.const.HOST_SLOT;
 }
 
-/// A squad slot's place on the squad screen from the left, among NumSlots: the game's order (UISquadSelect.SlotListOrder,
-/// 4 1 0 2 3 5) with our two slots (UR_BiggerMissions.PrepareSlots: 6 between 4 and 1, 7 between 3 and 5), the slots
-/// beyond NumSlots left out.
+/// Host (every 0.25 s): the slots' order on its squad screen, read once per screen (a mod's screen may move its entries
+/// as it scrolls); the clients get it with the squad (UR_PostMission), the same owners everywhere.
+static function UpdateSlotOrder(UISquadSelect Squad)
+{
+	local UR_NetSpike Spike;
+	local array<int> Order;
+
+	Spike = GetSpike();
+	if (Spike == none || Spike.SquadOrderScreen == Squad.Name || !class'UR_ModCompat'.static.GetSlotOrder(Squad, Order))
+		return;
+	Spike.SquadOrderScreen = Squad.Name;
+	Spike.SquadSlotOrder = Order;
+	class'UR_Log'.static.Add("Ownership: the squad screen's slots from the left: " $ JoinSlots(Order));
+}
+
+/// Host: no squad screen any more.
+static function ClearSlotOrder()
+{
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
+	Spike.SquadOrderScreen = '';
+	Spike.SquadSlotOrder.Length = 0;
+	Spike.GearCheckScreen = '';
+	class'UR_FormedSquad'.static.Clear(Spike);
+}
+
+static function string JoinSlots(array<int> Slots)
+{
+	local string Text;
+	local int Idx;
+
+	for (Idx = 0; Idx < Slots.Length; ++Idx)
+		Text $= (Idx > 0 ? "," : "") $ Slots[Idx];
+	return Text;
+}
+
+/// A squad slot's place from the left among NumSlots, on the host's squad screen (the game's order until it is known).
 static function int ScreenPlace(int SlotIndex, int NumSlots)
 {
 	local array<int> Order;
-	local int Idx, Place;
+	local int Place;
 
-	Order.AddItem(4); Order.AddItem(6); Order.AddItem(1); Order.AddItem(0);
-	Order.AddItem(2); Order.AddItem(3); Order.AddItem(7); Order.AddItem(5);
-	for (Idx = 0; Idx < Order.Length; ++Idx)
-	{
-		if (Order[Idx] == SlotIndex)
-			return Place;
-		if (Order[Idx] < NumSlots)
-			++Place;
-	}
-	return SlotIndex; // (beyond 8: as the squad's index)
+	Order = GetSpike().SquadSlotOrder;
+	if (Order.Length != NumSlots)
+		class'UR_BiggerMissions'.static.GetSlotOrder(NumSlots, Order);
+	Place = Order.Find(SlotIndex);
+	return Place != INDEX_NONE ? Place : SlotIndex;
 }
 
 /// Host, Co-op screen out of a mission (squad screen): the soldier goes to the next player; the players learn it.
@@ -602,6 +634,27 @@ static function LogTable(string Why)
 			$ "=" $ OwnerName(Spike.OwnedUnitOwners[Idx]);
 	}
 	class'UR_NetSpike'.static.Say("Ownership (" $ Why $ "): " $ Text);
+}
+
+/// A co-op session with players on the Avenger: on a client on the host's Avenger, or the host with clients.
+static function bool IsCoopSession()
+{
+	local UR_NetSpike Spike;
+	local int Slot;
+
+	Spike = GetSpike();
+	if (Spike == none)
+		return false;
+	if (Spike.bIsStrategyClient)
+		return true;
+	if (!Spike.bHostingServer)
+		return false;
+	for (Slot = 1; Slot < Spike.PlayerStates.Length; ++Slot)
+	{
+		if (IsAssignableSlot(Slot))
+			return true;
+	}
+	return false;
 }
 
 static function UR_NetSpike GetSpike()

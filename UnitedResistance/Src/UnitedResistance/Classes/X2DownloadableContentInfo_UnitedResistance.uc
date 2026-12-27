@@ -8,7 +8,7 @@
 
 class X2DownloadableContentInfo_UnitedResistance extends X2DownloadableContentInfo;
 
-const MOD_VERSION = "3.8"; // shown on the main menu (UR_ShellListener)
+const MOD_VERSION = "4.0"; // shown on the main menu (UR_ShellListener)
 
 var UR_NetSpike NetSpike;
 var UR_AutoTest AutoTest; // (dev) automated test, off unless tools/autotest.ps1 wrote its config
@@ -37,6 +37,7 @@ static event OnLoadedSavedGameToStrategy()
 static event OnPreMission(XComGameState StartGameState, XComGameState_MissionSite MissionState)
 {
 	class'UR_BiggerMissions'.static.AddMissionSitReps(StartGameState, MissionState);
+	class'UR_BiggerMissions'.static.WidenArrival();
 }
 
 /// Back on the Avenger after a mission (XComGameStateContext_StrategyGameRule.CompleteStrategyFromTacticalTransfer).
@@ -66,7 +67,7 @@ static event OnPostTemplatesCreated()
 	PatchVisualizationTemplates();
 	PatchAbilityRules();
 	AddAcademyUnlocks();
-	class'UR_BiggerMissions'.static.PatchAcademy();
+	class'UR_ModCompat'.static.LogSharedOverrides();
 }
 
 /// The mod's GTS unlocks (UR_AcademyUnlocks) in the GTS's list, every difficulty's template: those of the tweaks
@@ -75,7 +76,9 @@ static function AddAcademyUnlocks()
 {
 	class'UR_Tweaks'.static.ApplyAcademy();
 	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)")
-		$ ", Pincer " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) ? "added" : "left out (tweak off)"),, 'UnitedResistance');
+		$ ", Pincer " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) ? "added" : "left out (tweak off)")
+		$ ", Squad Size 0 and III " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) ? "added"
+			: (class'UR_Tweaks'.static.IsBlocked(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) ? "left out (another mod changes the squad size)" : "left out (tweak off)")),, 'UnitedResistance');
 }
 
 /// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).

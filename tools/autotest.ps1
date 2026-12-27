@@ -1,7 +1,7 @@
 # (dev) Automated co-op test: runs a host game and 1 to 3 client games (one Sandboxie box each) on
 # this PC, lets the mod play the test scenario (UR_AutoTest), then prints the results of every log.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Clients 1] [-Latecomer] [-AvengerLatecomer] [-HostInMission] [-MissionEnd] [-LoadInMission] [-HostQuits] [-TransferCancel] [-CampaignEnd] [-FromAvenger] [-FormedSquad] [-ModAbilities] [-NewCampaign] [-ContentDiff] [-MindControl] [-SaveFile save_UR_Test] [-TimeoutMinutes 15]
 #
 # Requirements: the mod built and deployed (build.cmd), Steam running, every game closed,
 # one Sandboxie box per client (default "XCOM", then "XCOM2", "XCOM3") able to run the game, and a
@@ -28,6 +28,21 @@
 #                    again and the second mission is shared with every client.
 #   -NoBigSquad      with -FromAvenger: Squad Size 0 and III not bought (the mission's own slots).
 #   -SevenSlots      with -FromAvenger: Squad Size III only (one slot more than the mission's).
+#   -SquadSlots 10   with -FromAvenger: a mod's squad size (#28), that many slots on the mission, a soldier in each; the
+#                    whole squad must be on the map. Our bigger squads are blocked off then.
+#   -FormedSquad     with -FromAvenger: a squad formed by a mod (#28; the test's own changes, or Long War of the Chosen's if it
+#                    runs): edited, its slots by its soldiers' players, another one picked on the open screen, READY, left on
+#                    the mission's spot at the Skyranger's arrival, a day or two pass, launched from its window: given up once,
+#                    then everyone's READY.
+#   -TwoSquads       with -FormedSquad: a second squad sent to another mission while the first one is away.
+#   -LeaveAtReady    with -FormedSquad: the player leaves instead of its last READY: the mission starts without it.
+#   -ModAbilities    on a mission save made with another mod that adds soldier classes (#28: Long War of the Chosen; the
+#                    test fails at once, saying so, when no such mod is active). The soldiers get the mod's classes with every
+#                    ability, its weapons and items; the client then the host use each of its abilities on the mod's enemies,
+#                    both games compared after each one, with an enemy turn now and then. The "AUTOTEST ABILITY" lines
+#                    name every ability and what became of it. About 30 s per use: a few classes at a time, -TimeoutMinutes 80.
+#   -ModClasses A,B  with -ModAbilities: only these soldier classes.
+#   -ModSkip A,B     with -ModAbilities: without these abilities, done in another run ("attack with <item>" for an item).
 #   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
@@ -56,12 +71,17 @@
 #                    the control ends and the soldier is back in the XCOM group with its action points.
 #   -ContentDiff     the client pretends one more mod and DLC, and one DLC less: the "different content" window shows
 #                    once on each side.
+#   -NewCampaign     the host's game alone: a new campaign from the game's difficulty screen, its first mission won, then the
+#                    Avenger saved as -SaveFile (a name not used yet). For a mod that needs its own campaign (#28).
 #   -SteamProbe      #108, the host's game alone, Steam logged on, UnitedResistance\SteamServerIdWatch running: HOST with
 #                    Steam sockets, the game server's id must reach the lobby without a manual step
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
 #                    to the real report server (Config/XComGame.ini); the after-crash question at launch.
+#   -LongMovie       with -FromAvenger, instead of its checks: a 98 s movie that holds the game, played on both games, then
+#                    on the host's alone, then on the client's alone: nobody dropped. Then on the host's without telling
+#                    the client: cut, it must come back by itself. Then the host's game is killed: noticed in 30 s or so.
 #   -PincerFlank     #139, with -HostInMission: Flanking bought, the host puts a soldier of each player on both sides of
 #                    a visible enemy; it must be Outflanked on both machines and the client keep running.
 #   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
@@ -86,6 +106,13 @@ param(
     [switch]$FinalMission,
     [switch]$NoBigSquad,
     [switch]$SevenSlots,
+    [switch]$FormedSquad,
+    [switch]$TwoSquads,
+    [switch]$LeaveAtReady,
+    [switch]$ModAbilities,
+    [string]$ModClasses = "",
+    [string]$ModSkip = "",
+    [int]$SquadSlots = 0,
     [switch]$HostQuits,
     [switch]$TransferCancel,
     [switch]$CampaignEnd,
@@ -94,9 +121,11 @@ param(
     [switch]$MindControl,
     [switch]$ReportSpike,
     [switch]$SteamProbe,
+    [switch]$NewCampaign,
     [switch]$ReportToWorker,
     [switch]$ClientLogReport,
     [switch]$PincerFlank,
+    [switch]$LongMovie,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -108,9 +137,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($ReportSpike -or $SteamProbe) { $Clients = 0 }
+if ($ReportSpike -or $SteamProbe -or $NewCampaign) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
 if ($AvengerLatecomer -and -not $FromAvenger) { throw "-AvengerLatecomer needs -FromAvenger." }
+if ($LongMovie -and -not $FromAvenger) { throw "-LongMovie needs -FromAvenger." }
 if ($SquadLatecomer -and -not $AvengerLatecomer) { throw "-SquadLatecomer needs -AvengerLatecomer." }
 $numBoxes = $Clients + $(if ($Latecomer -or $AvengerLatecomer) { 1 } else { 0 })
 if ($BoxNames.Count -lt $numBoxes) { throw "Not enough Sandboxie boxes in -BoxNames for $numBoxes clients." }
@@ -159,7 +189,7 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "NumLatecomers=$(if ($Latecomer) { 1 } else { 0 })",
         "AvengerLatecomer=$(if ($AvengerLatecomer) { 'True' } else { 'False' })",
         "SquadLatecomer=$(if ($SquadLatecomer) { 'True' } else { 'False' })",
-        "HostInMission=$(if ($HostInMission) { 'True' } else { 'False' })",
+        "HostInMission=$(if ($HostInMission -or $ModAbilities) { 'True' } else { 'False' })",
         "MissionEnd=$(if ($MissionEnd -or $LoadInMission -or $HostQuits -or $TransferCancel -or $CampaignEnd -or $FromAvenger) { 'True' } else { 'False' })",
         "HostQuits=$(if ($HostQuits) { 'True' } else { 'False' })",
         "TransferCancel=$(if ($TransferCancel -and $Cancels) { 'True' } else { 'False' })",
@@ -168,11 +198,19 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "LoadInMission=$(if ($LoadInMission) { 'True' } else { 'False' })",
         "FinalMission=$(if ($FinalMission) { 'True' } else { 'False' })",
         "NoBigSquad=$(if ($NoBigSquad) { 'True' } else { 'False' })",
+        "SquadSlots=$SquadSlots",
         "SevenSlots=$(if ($SevenSlots) { 'True' } else { 'False' })",
+        "FormedSquad=$(if ($FormedSquad) { 'True' } else { 'False' })",
+        "TwoSquads=$(if ($TwoSquads) { 'True' } else { 'False' })",
+        "LeaveAtReady=$(if ($LeaveAtReady) { 'True' } else { 'False' })",
+        "ModAbilities=$(if ($ModAbilities) { 'True' } else { 'False' })",
+        "ModClasses=$ModClasses",
+        "ModSkip=$ModSkip",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",
         "ClientLogReport=$(if ($ClientLogReport) { 'True' } else { 'False' })",
+        "LongMovie=$(if ($LongMovie) { 'True' } else { 'False' })",
         "PincerFlank=$(if ($PincerFlank) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
 }
@@ -191,12 +229,13 @@ function Save-Screenshot([string]$Path) {
 if (Get-Process XCom2 -ErrorAction SilentlyContinue) { throw "XCOM 2 is already running: close every game first." }
 if (-not (Test-Path $exe)) { throw "Game not found: $exe" }
 if (-not (Test-Path $SandboxieStart)) { throw "Sandboxie Start.exe not found: $SandboxieStart" }
-if (-not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Save not found: $SaveFile (in $userGameDir\SaveData)" }
+if ($NewCampaign -and (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "-NewCampaign never overwrites a save: $SaveFile exists." }
+if (-not $NewCampaign -and -not (Test-Path (Join-Path $userGameDir "SaveData\$SaveFile"))) { throw "Save not found: $SaveFile (in $userGameDir\SaveData)" }
 
 # --- Test config (the host and each client get different files thanks to the sandbox overlay) ---
 $validUntil = (Get-Date).AddMinutes($TimeoutMinutes + 5).ToString("yyyyMMddHHmm")
 Remove-TestConfig
-Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($SteamProbe) { "steamprobe" } else { "host" }) $validUntil
+Write-TestConfig $hostTestIni $(if ($ReportSpike) { "reportspike" } elseif ($SteamProbe) { "steamprobe" } elseif ($NewCampaign) { "newcampaign" } else { "host" }) $validUntil
 # -TransferCancel: only the last client cancels; the others go on with the second mission
 for ($i = 0; $i -lt $clientBoxes.Count; $i++) { Write-TestConfig $clientBoxes[$i].TestIni $clientBoxes[$i].Role $validUntil ($i -eq $Clients - 1) }
 
@@ -221,6 +260,7 @@ try {
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $nextShot = (Get-Date).AddSeconds(60)
     $shot = 0
+    $hostKilled = -not $LongMovie
     $lateBox = $clientBoxes | Where-Object { $_.Role -eq "latecomer" -and -not $AvengerLatecomer } | Select-Object -First 1
     Start-Sleep -Seconds 20
     while ((Get-Date) -lt $deadline) {
@@ -231,6 +271,13 @@ try {
             Write-Host "Mission launched: starting the latecomer in the '$($lateBox.Name)' sandbox..."
             Start-Process -FilePath $SandboxieStart -ArgumentList "/box:$($lateBox.Name) `"$exe`" $GameArgs" | Out-Null
             $lateBox = $null
+        }
+        # -LongMovie: the host's game (the first one started) killed once it says so.
+        if (-not $hostKilled -and (Test-Path $hostLog) -and
+            (Select-String -Path $hostLog -Pattern "AUTOTEST long movie: ready to be killed" -SimpleMatch -Quiet)) {
+            Write-Host "Killing the host's game..."
+            Get-Process XCom2 | Sort-Object StartTime | Select-Object -First 1 | Stop-Process -Force
+            $hostKilled = $true
         }
         if ($ScreenshotDir -ne "" -and (Get-Date) -ge $nextShot) {
             New-Item -ItemType Directory -Force $ScreenshotDir | Out-Null

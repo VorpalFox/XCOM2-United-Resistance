@@ -1,6 +1,7 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_BiggerMissions.uc
-//  PURPOSE: Bigger missions (#96). Squad Size 0 and III in solo campaigns too; the tougher enemies (and the XP,//           UR_SharedKills) only in a hosted game, the host alone too (UR_Session.IsHosted).
+//  PURPOSE: Bigger missions (#96). Squad Size 0 and III in solo campaigns too; the tougher enemies (and the XP,
+//           UR_SharedKills) only in a hosted game, the host alone too (UR_Session.IsHosted).
 //           - GTS: the game's Squad Size I and II untouched; 0 (Corporal) and III (Major) (UR_AcademyUnlocks) +1
 //             soldier each. The game's GetMaxSoldiersAllowedOnMission only knows I and II by
 //             name: the host (or the solo player) adds a sitrep of ours (UR_SitReps, +1 or +2 soldiers, hidden, never
@@ -8,8 +9,8 @@
 //             its slots). None on a mission with a fixed squad (MaxSoldiers) or a sitrep that limits the squad
 //             (Fireteam...). A client gets the sitrep with the mission; the slots' split between the players follows
 //             the slot count (UR_Ownership.SquadSlotOwner).
-//           - The squad screen with up to 8 slots, host's and client's alike (the host's is the game's own class, so
-//             this is done from outside it): 8 slots displayed, the slots' order for 8 pawns (6 between 4 and 1, 7
+//           - The squad screen with 8 slots (more in a hosted game when a mission or a mod allows more), host's and
+//             client's alike (the host's is the game's own class, so this is done from outside it): 8 slots displayed, the slots' order for 8 pawns (6 between 4 and 1, 7
 //             between 3 and 5), the scene's two missing pawn locations added by code, a step behind the line between
 //             their neighbours; the slot list scaled down to fit the screen (UR_BigSquadListener).
 //           - Tougher enemies, the whole co-op campaign: every mission launched from the Avenger gets the sitrep
@@ -31,40 +32,45 @@ const TOUGHER_ENEMIES_SITREP = 'UR_TougherEnemies';
 const HP_BONUS_ABILITY = 'UR_EnemyHPBonus';
 const BIG_SQUAD_LISTENER = 'UR_BigSquad';
 
-const MAX_SQUAD_SLOTS = 8;
+const GAME_SQUAD_SIZE = 4;   // the game's squad before Squad Size I and II (XComGameData.ini, m_iMaxSoldiersOnMission)
+const SCREEN_SLOTS = 8;      // the slots shown on every squad screen, the game's and ours; more in a hosted game if the mission allows more
 const SLOT_WIDTH = 288;      // a slot of the squad screen with its padding (UISquadSelect_ListItem: 282 + 6)
 const SLOT_WIDTH_MARGIN = 8; // the slot list a little wider than its slots: they fit for sure (no scroll bar)
 const EXTRA_PAWN_BACK = 48;  // pawns 7 and 8 stand this far behind their neighbours (unreal units)
 const PAWN_LOCATIONS = 6;    // the scene's own pawn locations
+const ARRIVAL_TILES = 9;     // the tiles of a mission's arrival zone: the game puts a tenth soldier in the map's corner
+const BIG_ARRIVAL_SIZE = 4;  // the zone's size for more (SquadSpawnSizeOverride, what the game's own two-squad mission has)
 
 var config int HPBonusPercent; // the enemies' extra HP, in percent of their HP (0: off)
 
 //#region Startup
 
-/// Squad Size 0 in the GTS's list before I, III after II (OnPostTemplatesCreated).
-static function PatchAcademy()
+/// Squad Size 0 in the GTS's list before I, III after II, or neither (UR_Tweaks.ApplyAcademy, per difficulty's template).
+static function ListSquadSizes(X2FacilityTemplate Facility, bool bListed)
 {
-	local X2StrategyElementTemplateManager Manager;
-	local array<X2DataTemplate> Templates;
-	local X2DataTemplate Template;
-	local X2FacilityTemplate Facility;
 	local int Idx;
 
-	Manager = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager();
-	Manager.FindDataTemplateAllDifficulties(ACADEMY, Templates);
-	foreach Templates(Template)
-	{
-		Facility = X2FacilityTemplate(Template);
-		if (Facility == none)
-			continue;
-		Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_III_UNLOCK);
-		Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_0_UNLOCK);
-		Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK);
-		Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx + 1, SQUAD_SIZE_III_UNLOCK);
-		Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK);
-		Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx, SQUAD_SIZE_0_UNLOCK);
-	}
-	`log("GTS: Squad Size 0 and III added",, 'UnitedResistance');
+	Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_III_UNLOCK);
+	Facility.SoldierUnlockTemplates.RemoveItem(SQUAD_SIZE_0_UNLOCK);
+	if (!bListed)
+		return;
+	Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK);
+	Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx + 1, SQUAD_SIZE_III_UNLOCK);
+	Idx = Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK);
+	Facility.SoldierUnlockTemplates.InsertItem((Idx == INDEX_NONE) ? Facility.SoldierUnlockTemplates.Length : Idx, SQUAD_SIZE_0_UNLOCK);
+}
+
+/// Another mod manages the squad size (#28; no mod known by name): the squad a campaign starts with is not the game's
+/// any more, or the game's Squad Size I or II is out of the GTS. Read each time: a mod may change either after us.
+static function bool IsSquadSizeModded()
+{
+	local X2FacilityTemplate Facility;
+
+	if (class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission != GAME_SQUAD_SIZE)
+		return true;
+	Facility = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(ACADEMY));
+	return Facility != none && (Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK) == INDEX_NONE
+		|| Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK) == INDEX_NONE);
 }
 
 //#endregion
@@ -89,7 +95,7 @@ static function RegisterSquadListener()
 
 /// 'EnterSquadSelect' (ELD_Immediate, in UISquadSelect.InitScreen before it caps its slots and builds its list and
 /// pawns): the screen gets ready for 8 slots; host or solo, the mission gets its squad size sitrep and the screen the
-/// slot count with it. A client's screen counts its slots from the host's mission, sitrep included.
+/// slot count with it. A client's screen has the host's slot count.
 static function EventListenerReturn OnEnterSquadSelect(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
 	local UISquadSelect Screen;
@@ -98,9 +104,39 @@ static function EventListenerReturn OnEnterSquadSelect(Object EventData, Object 
 	if (Screen == none)
 		return ELR_NoInterrupt;
 	PrepareSlots(Screen);
-	if (!class'UR_HQGame'.static.IsStrategyClient())
+	if (class'UR_HQGame'.static.IsStrategyClient())
+		FollowHostSlots(Screen);
+	else
 		ApplySquadSizeSitRep(Screen, GameState);
+	ShowEverySlot(Screen);
 	return ELR_NoInterrupt;
+}
+
+/// Client: as many slots as the host's screen, whatever this game's own settings (a mod's squad size, #28).
+static function FollowHostSlots(UISquadSelect Screen)
+{
+	local int NumSlots;
+
+	NumSlots = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadSlots;
+	if (NumSlots <= 0)
+		return;
+	if (Screen.SoldierSlotCount != NumSlots)
+		class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ NumSlots $ " slots as the host's (" $ Screen.SoldierSlotCount $ " with our settings)");
+	Screen.SoldierSlotCount = NumSlots;
+}
+
+/// Hosted game: every soldier the mission allows has its slot, however many (a mod's squad size, #28; the game's own
+/// missions with more). The game shows MaxDisplayedSlots and fills the rest with hidden soldiers at the launch, which
+/// no player would have chosen. A solo game keeps that.
+static function ShowEverySlot(UISquadSelect Screen)
+{
+	if (!class'UR_Session'.static.IsHosted() && !class'UR_HQGame'.static.IsStrategyClient())
+		return;
+	if (Screen.SoldierSlotCount <= SCREEN_SLOTS)
+		return;
+	Screen.MaxDisplayedSlots = Screen.SoldierSlotCount;
+	AddSlots(Screen, Screen.SoldierSlotCount);
+	class'UR_Log'.static.Add("BiggerMissions: squad screen, " $ Screen.SoldierSlotCount $ " slots shown");
 }
 
 static function UISquadSelect FindSquadScreen()
@@ -110,19 +146,53 @@ static function UISquadSelect FindSquadScreen()
 	return UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 }
 
-/// Up to 8 slots shown (beyond, the game adds hidden soldiers at the launch), their order for 8 pawns, the pawns'
-/// two extra locations.
+/// 8 slots shown, their order and pawn locations (more: ShowEverySlot, once the slot count is known).
 static function PrepareSlots(UISquadSelect Screen)
 {
-	Screen.MaxDisplayedSlots = MAX_SQUAD_SLOTS;
-	if (Screen.SlotListOrder.Length == PAWN_LOCATIONS)
+	Screen.MaxDisplayedSlots = SCREEN_SLOTS;
+	AddSlots(Screen, SCREEN_SLOTS);
+}
+
+/// The slots after the game's 6, up to NumSlots: each one between two of the others, in the screen's order (a slot not in
+/// it is never drawn) and in the scene (its pawn).
+static function AddSlots(UISquadSelect Screen, int NumSlots)
+{
+	local int Slot, LeftSlot, RightSlot;
+
+	for (Slot = PAWN_LOCATIONS; Slot < NumSlots; ++Slot)
 	{
-		// The game's order, left to right: 4 1 0 2 3 5. 6 goes between 4 and 1, 7 between 3 and 5.
-		Screen.SlotListOrder.InsertItem(1, 6);
-		Screen.SlotListOrder.InsertItem(6, 7);
+		if (Screen.SlotListOrder.Find(Slot) == INDEX_NONE)
+			InsertSlot(Slot, Screen.SlotListOrder);
+		GetNeighbours(Slot, LeftSlot, RightSlot);
+		AddPawnLocation(Screen, Slot, LeftSlot, RightSlot);
 	}
-	AddPawnLocation(Screen, 6, 4, 1);
-	AddPawnLocation(Screen, 7, 3, 5);
+}
+
+/// A slot of ours in an order from the left to the right, just before its right neighbour.
+static function InsertSlot(int Slot, out array<int> Order)
+{
+	local int LeftSlot, RightSlot, Idx;
+
+	GetNeighbours(Slot, LeftSlot, RightSlot);
+	Idx = Order.Find(RightSlot);
+	Order.InsertItem(Idx != INDEX_NONE ? Idx : Order.Length, Slot);
+}
+
+/// The two slots a slot of ours stands between. The game's order, left to right: 4 1 0 2 3 5; its gaps are filled from
+/// the sides to the middle.
+static function GetNeighbours(int Slot, out int LeftSlot, out int RightSlot)
+{
+	switch (Slot)
+	{
+	case 6: LeftSlot = 4; RightSlot = 1; return;
+	case 7: LeftSlot = 3; RightSlot = 5; return;
+	case 8: LeftSlot = 1; RightSlot = 0; return;
+	case 9: LeftSlot = 2; RightSlot = 3; return;
+	case 10: LeftSlot = 0; RightSlot = 2; return;
+	}
+	// (every gap taken: against the left end, no mission known has so many)
+	LeftSlot = 4;
+	RightSlot = Slot == 11 ? 6 : Slot - 1;
 }
 
 /// The scene has 6 pawn locations (PointInSpace actors tagged PreM_UIPawnLocation_SquadSelect_0..5, found by tag by
@@ -181,7 +251,7 @@ static function ApplySquadSizeSitRep(UISquadSelect Screen, XComGameState NewGame
 	}
 	Screen.SoldierSlotCount = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission);
 	class'UR_Log'.static.Add("BiggerMissions: squad screen, Squad Size 0/III bonus " $ SquadSizeBonus() $ ", sitrep " $ (Wanted != '' ? string(Wanted) : "none")
-		$ (CanGrowSquad(Mission) ? "" : " (fixed or limited squad)") $ ", " $ Screen.SoldierSlotCount $ " slots");
+		$ (CanGrowSquad(Mission) ? "" : " (tweak off, fixed or limited squad)") $ ", " $ Screen.SoldierSlotCount $ " slots");
 }
 
 /// The squad size sitrep the mission should have ('' for none).
@@ -224,12 +294,12 @@ static function int SquadSizeBonus()
 	return Bonus;
 }
 
-/// No bonus on a mission with a fixed squad, or with a sitrep that limits the squad (Fireteam...).
+/// No bonus with the tweak off (another mod's squad size: UR_Tweaks.IsBlocked), on a mission with a fixed squad, or with a sitrep that limits the squad (Fireteam...).
 static function bool CanGrowSquad(XComGameState_MissionSite Mission)
 {
 	local X2SitRepEffect_SquadSize Effect;
 
-	if (Mission.GeneratedMission.Mission.MaxSoldiers > 0)
+	if (Mission.GeneratedMission.Mission.MaxSoldiers > 0 || !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE))
 		return false;
 	foreach class'X2SitRepTemplateManager'.static.IterateEffects(class'X2SitRepEffect_SquadSize', Effect, Mission.GeneratedMission.SitReps)
 	{
@@ -237,6 +307,22 @@ static function bool CanGrowSquad(XComGameState_MissionSite Mission)
 			return false;
 	}
 	return true;
+}
+
+/// The slots from the left to the right on the game's screen with ours, for NumSlots.
+static function GetSlotOrder(int NumSlots, out array<int> Order)
+{
+	local int Idx;
+
+	Order.Length = 0;
+	Order.AddItem(4); Order.AddItem(1); Order.AddItem(0); Order.AddItem(2); Order.AddItem(3); Order.AddItem(5);
+	for (Idx = PAWN_LOCATIONS; Idx < NumSlots; ++Idx)
+		InsertSlot(Idx, Order);
+	for (Idx = Order.Length - 1; Idx >= 0; --Idx)
+	{
+		if (Order[Idx] >= NumSlots)
+			Order.Remove(Idx, 1);
+	}
 }
 
 /// The slot list scaled down to fit the screen when it has more slots than the game's 6 (UR_BigSquadListener, once
@@ -282,6 +368,50 @@ static function AddMissionSitReps(XComGameState StartGameState, XComGameState_Mi
 	if (default.HPBonusPercent > 0 && AddHiddenSitRep(StartGameState, MissionState, TOUGHER_ENEMIES_SITREP))
 		class'UR_Log'.static.Add("BiggerMissions: mission " $ MissionState.GeneratedMission.Mission.MissionName $ ", enemies +" $ default.HPBonusPercent $ "% HP");
 	AddHiddenSitRep(StartGameState, MissionState, class'UR_Pincer'.const.PINCER_SITREP);
+}
+
+/// A mission leaves the Avenger: its arrival zone made larger for a squad it has not enough tiles for (the game's own
+/// setting of a mission: the definition the game is about to play, read when the arrival point is chosen).
+static function WidenArrival()
+{
+	local XComTacticalMissionManager Manager;
+
+	Manager = `TACTICALMISSIONMGR;
+	if (NumInSquad() <= ARRIVAL_TILES || Manager.ForceMission.SquadSpawnSizeOverride >= BIG_ARRIVAL_SIZE)
+		return;
+	Manager.ForceMission.SquadSpawnSizeOverride = BIG_ARRIVAL_SIZE;
+	class'UR_Log'.static.Add("BiggerMissions: arrival zone made larger for " $ NumInSquad() $ " soldiers");
+}
+
+/// The soldiers are about to be placed (UR_HostRuleset): the same, for the next part of a mission too, which does not
+/// come from the Avenger.
+static function WidenArrivalAtStart(XComGameState StartState)
+{
+	local XComGameState_BattleData BattleData;
+
+	if (StartState == none || NumInSquad() <= ARRIVAL_TILES)
+		return;
+	foreach StartState.IterateByClassType(class'XComGameState_BattleData', BattleData)
+	{
+		BattleData.MapData.ActiveMission.SquadSpawnSizeOverride = Max(BattleData.MapData.ActiveMission.SquadSpawnSizeOverride, BIG_ARRIVAL_SIZE);
+	}
+}
+
+static function int NumInSquad()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local StateObjectReference UnitRef;
+	local int NumSoldiers;
+
+	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
+	if (XComHQ == none)
+		return 0;
+	foreach XComHQ.Squad(UnitRef)
+	{
+		if (UnitRef.ObjectID > 0)
+			++NumSoldiers;
+	}
+	return NumSoldiers;
 }
 
 /// In the mission site's sitreps (if not there yet): the battle data takes them again when the mission starts

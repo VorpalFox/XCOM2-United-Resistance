@@ -14,6 +14,7 @@ var bool bClosedByHost; // UR_PostMission: the host left its squad screen (the o
 var bool bShownOnce;    // UpdateData done once: the pawns are there
 var bool bLoggedWalkUp; // a refresh put off during the walk-up, said once
 var bool bLockedReady;  // LockForClient: our slots locked as we were ready (#64)
+var string LockedOwners; // LockForClient: the slots' players then (OwnersKey)
 
 simulated function UpdateData(optional bool bFillSquad)
 {
@@ -33,6 +34,7 @@ simulated function UpdateData(optional bool bFillSquad)
 	}
 	bShownOnce = true;
 	ApplyHostSquad();
+	ApplyHostOrder();
 	super.UpdateData(false); // the host fills its squad, not us
 	// UpdateData ends on a pending copy of the HQ, then drops it (StoreGameStateChanges: our changes are blocked): its
 	// XComHQ would be that emptied copy (measured: squad of 0, the entries without their soldier). Ours, with the host's squad.
@@ -48,6 +50,15 @@ function CheckForWalkupAlerts()
 {
 	if (!class'UR_HQGame'.static.IsStrategyClient())
 		super.CheckForWalkupAlerts();
+}
+
+/// Client: the game makes its pending copy from the screen's own XComHQ, soon none here (#102): it asked for an object 0
+/// each time a soldier list opened over the screen. The history's HQ, as UpdateData.
+simulated function CreatePendingStates()
+{
+	if (class'UR_HQGame'.static.IsStrategyClient())
+		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	super.CreatePendingStates();
 }
 
 /// Client: the host's squad (UR_PostMission: its screen's pending squad, not in the history before the launch), written
@@ -71,6 +82,50 @@ simulated function ApplyHostSquad()
 		HQ.Squad[Idx] = UnitRef;
 	}
 	class'UR_Log'.static.Add("SquadSelect: the host's squad applied here: " $ class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().ClientSquadKey $ " (" $ HQ.Squad.Length $ " slots, screen's HQ " $ (XComHQ == HQ ? "the same" : "another") $ ")");
+}
+
+/// Client: the slots from the left to the right as on the host's screen (a mod's may have its own order, #28): the
+/// players' slots, shared out by that order, stay side by side here too.
+simulated function ApplyHostOrder()
+{
+	local array<int> Order, Shown;
+	local UISquadSelect_ListItem Item;
+	local int Idx;
+
+	Order = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().SquadSlotOrder;
+	if (Order.Length != SoldierSlotCount)
+		class'UR_BiggerMissions'.static.GetSlotOrder(SoldierSlotCount, Order);
+	for (Idx = 0; Idx < SlotListOrder.Length; ++Idx)
+	{
+		if (SlotListOrder[Idx] < SoldierSlotCount)
+			Shown.AddItem(SlotListOrder[Idx]);
+	}
+	if (class'UR_Ownership'.static.JoinSlots(Order) == class'UR_Ownership'.static.JoinSlots(Shown))
+		return;
+	SlotListOrder = Order;
+	class'UR_Log'.static.Add("SquadSelect: the slots from the left as on the host's screen: " $ class'UR_Ownership'.static.JoinSlots(Order));
+	for (Idx = 0; m_kSlotList != none && Idx < m_kSlotList.ItemCount; ++Idx)
+	{
+		Item = UISquadSelect_ListItem(m_kSlotList.GetItem(Idx));
+		if (Item != none)
+			Item.bDirty = true; // (another slot now)
+	}
+}
+
+/// Client: the soldier stands over its box: the scene's locations are in the game's order, the boxes in the host's.
+simulated function XComUnitPawn CreatePawn(StateObjectReference UnitRef, int index)
+{
+	local array<int> GameOrder;
+	local int Place;
+
+	if (class'UR_HQGame'.static.IsStrategyClient())
+	{
+		class'UR_BiggerMissions'.static.GetSlotOrder(SoldierSlotCount, GameOrder);
+		Place = class'UR_Ownership'.static.ScreenPlace(index, SoldierSlotCount);
+		if (Place < GameOrder.Length)
+			index = GameOrder[Place];
+	}
+	return super.CreatePawn(UnitRef, index);
 }
 
 /// Client: the screen shows the host's squad (a history from the host brings its Avenger HQ again, with the squad of
@@ -112,6 +167,7 @@ simulated function LockForClient()
 	if (m_kSlotList == none)
 		return;
 	bLockedReady = IsReady();
+	LockedOwners = OwnersKey();
 	for (Idx = 0; Idx < m_kSlotList.ItemCount; ++Idx)
 	{
 		Item = UISquadSelect_ListItem(m_kSlotList.GetItem(Idx));
@@ -164,6 +220,26 @@ simulated function string DescribeEmptyBoxes()
 simulated function bool IsReady()
 {
 	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bClientReady;
+}
+
+/// Each slot's player: the host may give a soldier of a mod's squad to someone while this screen is open, its slot goes
+/// with it and the squad stays the same, so nothing else redraws the slots (#28).
+simulated function string OwnersKey()
+{
+	local array<int> Owners;
+	local int Slot;
+
+	for (Slot = 0; Slot < SoldierSlotCount; ++Slot)
+	{
+		Owners.AddItem(class'UR_Ownership'.static.SquadSlotOwner(Slot, SoldierSlotCount));
+	}
+	return class'UR_Ownership'.static.JoinSlots(Owners);
+}
+
+/// What the slots were locked for has changed: us ready or not, or a slot's player.
+simulated function bool IsLockOutdated()
+{
+	return bLockedReady != IsReady() || LockedOwners != OwnersKey();
 }
 
 simulated function bool IsOurSlot(int SlotIndex)

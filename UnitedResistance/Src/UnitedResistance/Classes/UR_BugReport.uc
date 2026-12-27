@@ -274,6 +274,7 @@ static function string Summary(string InTitle, string InText, bool bWithHistory,
 		$ "," $ Pair("gameplay_dlcs", class'UR_Players'.static.GameplayDlcs())
 		$ "," $ Pair("dlcs", class'UR_ContentCheck'.static.LocalDlcs())
 		$ "," $ Pair("mods", class'UR_ContentCheck'.static.LocalMods())
+		$ "," $ Pair("compat", class'UR_ModCompat'.static.ReportText())
 		$ "," $ Pair("language", GetLanguage())
 		$ "," $ Pair("launch_log", class'UR_ConnectionDiag'.static.LaunchLogHint())
 		$ "}";

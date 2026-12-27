@@ -30,6 +30,7 @@
     <Content Include="Config\XComGame.ini" />
     <Content Include="Config\XComStrategyTuning.ini" />
     <Content Include="Src\UnitedResistance\Classes\UR_SquadSelectListener.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_SquadGear.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_SquadReady.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HistorySender.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HistoryReceiver.uc" />
@@ -78,6 +79,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_ContentCheck.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Achievements.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AlertSync.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_NarrativeMgr.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_NarrativeSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_GeoscapeSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_PostMission.uc" />
@@ -98,7 +100,7 @@
     <Content Include="Src\UnitedResistance\Classes\UR_UISoldierBondConfirmScreen.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_UISquadSelect_ListItem.uc" />
-    <Content Include="Src\UnitedResistance\Classes\UR_UIPersonnel_SoldierListItem.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_OwnerTint.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Players.uc" />
     <Content Include="Localization\UnitedResistance.int" />
     <Content Include="Localization\UnitedResistance.fra" />

@@ -40,6 +40,7 @@ const DEFAULT_PORT = 7777;
 const DEFAULT_ADDRESS = "127.0.0.1";
 
 var bool bListening;          // our remote-command delegate is registered
+var array<X2EventManager> KeptEventManagers; // each connection's own event manager, never destroyed (KeepConnectionEventManagers, #146)
 var int NextPingId;
 var array<float> PingSentTimes; // indexed by ping id
 
@@ -115,6 +116,10 @@ var float StrategyWarningUntil;        // client: RealTimeSeconds until which "r
 var int NumStrategyBlocked;           // client: game state submissions blocked on the Avenger (UR_StrategyClientRuleset)
 var string StrategyForwardedWhat;       // client: the soldier of the last change sent to the host (named if it is refused)
 var int NumStrategyForwarded, NumStrategyAccepted; // client: changes of our soldiers sent to the host, applied by it (UR_StrategyChanges)
+var array<string> CompatNotes;        // what another mod may have lost in a co-op game (UR_ModCompat), for the bug reports
+var array<int> CompatCounts;          // how many times, same places
+var int CompatGameBlocked;            // client: the game's own changes blocked, no mod had a part in them (UR_ModCompat.NoteBlocked)
+var int CompatLocalStates;            // client: history size at the last check that found frames not from the host
 var array<string> RecentLog;          // the mod's last log lines (UR_Log), for the bug reports
 var UR_BugReport ReportFlow;          // the bug report being made (its dialogs only hold delegates to it)
 var UR_ClientLogs ReportClientLogs;   // the other players' logs a report being built waits for (#63)
@@ -203,6 +208,19 @@ var int NumContentPopups;             // client: popups shown (automated test)
 var string LastRefusal;               // host: the reason of the last UR_Refused (UR_Players.Refuse)
 var int HostPostMissionStage;         // host: UR_PostMission stage sent last (after-action, loot, none)
 var string HostSquadKey, ClientSquadKey;  // the host's squad on its squad screen, sent last / received (UR_PostMission)
+var string HostSquadSlotsKey;             // host: its squad screen's slots sent last (UR_PostMission.HostSlotsKey)
+var int ClientSquadSlots;                 // client: how many slots the host's squad screen has (0: not told)
+var name SquadOrderScreen;                // host: the squad screen SquadSlotOrder is about
+var array<int> SquadSlotOrder;            // both: the slots from the left to the right on the host's squad screen (empty: the game's order)
+var array<int> SquadOwners;               // both: each slot's player on the host's squad screen, a squad formed by a mod (empty: the even split)
+var int SquadMissionID;                   // host: the mission everyone was ready for on the squad screen (0: none, or its squad left on the spot): UR_MissionReady does not hold it
+var name FormedSquadScreen;               // host: UR_FormedSquad, the squad screen followed
+var int FormedCheckedFrame;               // host: UR_FormedSquad, the changes looked at so far
+var array<int> FormedUnits;               // host: the soldiers of the squad a mod formed (empty: the game's squad)
+var string FormedPlayers;                 // host: the players the slots were shared between
+var name GearCheckScreen;                 // host: UR_SquadGear, the squad screen watched
+var int GearCheckedFrame;                 // host: UR_SquadGear, the last change looked at
+var string HostArrivalKey, ClientArrivalKey; // the choices of the host's Skyranger arrival screen, sent last / received (UR_PostMission)
 var string HostLootKey, ClientLootKey;    // the host's loot screen items, sent last / received (UR_PostMission)
 var string HostTimeKey;                 // host: geoscape clock sent last (UR_PostMission.HostTimeTick)
 var float HostTimeSentAt;
@@ -266,7 +284,13 @@ var float LatencySendTimes[16];       // host: the last measures' send times, by
 var int StallGoalFrames;              // client: frames the host had sent while we were behind (0: not behind; UR_Latency.CheckStall)
 var float StallSince;                 // client: RealTimeSeconds since we are behind them
 var int NumStallRejoins;              // client: times we joined again after lost frames (UR_Latency.CheckStall)
+var int NumHistoryGaps, NumHistoryRepairs; // client: partial histories that lost pieces, those made whole again (UR_HistoryReceiver)
+var int NumGapRejoins;                // client: times we joined again for lost changes since the last one received (RejoinAfterGap)
 var int NumLostHistoryRejoins;        // client: times we joined again after a mission's history lost on the way (RejoinLostHistory)
+var array<int> PlayerHeld;            // host, per slot: 1 while a movie holds that player's game (UR_Latency.OnClientHeld)
+var bool bHostHeld;                   // client: a movie holds the host's game (UR_Latency.OnHostHeld)
+var float HostHeldNoticeTime;         // client: RealTimeSeconds of the last banner about it (0: none yet)
+var int NumHostHolds, NumHeldNotices; // client: movies the host told us about, banners shown (automated test)
 var float LastSilenceCheckTime;       // client: RealTimeSeconds of the last Avenger silence check (UR_Latency.CheckHostSilenceOnAvenger)
 var bool bShowedReceiving;            // client: the campaign's reception shown in the main menu box (automated test)
 var float LastMeasureTime;            // client: RealTimeSeconds of the host's last latency measure in the mission (UR_Latency.CheckHostSilence)
@@ -421,6 +445,7 @@ function Join(string Address, int Port)
 		bOk = GetNetMgr().ForceConnectionAttempt();
 		class'UR_Log'.static.Add("Join: ForceConnectionAttempt ->" @ (bOk ? "OK" : "FAILED"));
 	}
+	KeepConnectionEventManagers();
 }
 
 //---------------------------------------------------------------------------------------
@@ -1283,6 +1308,7 @@ const AVENGER_GONE_DELAY = 45.0;    // seconds without a latency answer before a
                                     // silence rejoin comes after 30 s, UR_Latency.AVENGER_SILENCE_DELAY)
 const AVENGER_GONE_OPENING = 120.0; // the same while its Avenger is still opening (it answers nothing while it loads)
 const AVENGER_GONE_FREEZE = 5.0;    // a longer frame of ours: our own game was held (a movie), not counted
+const MAX_GAP_REJOINS = 2;          // RejoinAfterGap
 const STRATEGY_SETTLE_DELAY = 0.5;  // seconds the history must stay unchanged before a partial history is sent
 
 /// Host on the Avenger, every tick (UR_StrategyMarker): the players of the main menu get the Avenger (full history,
@@ -1393,6 +1419,8 @@ function HostStrategyTick(float DeltaTime)
 	GetNetMgr().SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED)
 		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	else
+		GetOrSpawnHistorySender().Keep(QueuedBefore);
 	OnHistorySent(false);
 	StrategySentStates = NumStates;
 }
@@ -1455,9 +1483,13 @@ function CheckAvengerPlayersGone(float DeltaTime)
 		if (PlayerStates[Slot] != class'UR_Players'.const.STATE_AVENGER)
 		{
 			AvengerSilence[Slot] = 0;
+			if (Slot < PlayerHeld.Length)
+				PlayerHeld[Slot] = 0;
 			continue;
 		}
 		AvengerSilence[Slot] += DeltaTime;
+		if (Slot < PlayerHeld.Length && PlayerHeld[Slot] != 0 && AvengerSilence[Slot] < class'UR_Latency'.const.HELD_SILENCE_DELAY)
+			continue;
 		if (AvengerSilence[Slot] < ((Slot < AvengerOpening.Length && AvengerOpening[Slot] != 0) ? AVENGER_GONE_OPENING : AVENGER_GONE_DELAY))
 			continue;
 		AvengerSilence[Slot] = 0;
@@ -1625,6 +1657,8 @@ function int SendHistoryTo(array<int> Targets)
 		$ (GetNetMgr().OutGameData.Length - QueuedBefore) $ " piece(s) instead of the whole history)");
 	if (GetNetMgr().OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED || GetOrSpawnHistorySender().IsSending())
 		GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	else
+		GetOrSpawnHistorySender().Keep(QueuedBefore);
 	OnHistorySent(false);
 	return NumStates;
 }
@@ -1899,7 +1933,11 @@ function bool StartClientReplay()
 		return true;
 	}
 	MPReplayMgr.ResumeReplay();
-	class'UR_Log'.static.Add("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")");
+	class'UR_Log'.static.Add("Client replay: started (history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ", the host's " $ ReceivedBaseStates $ ")");
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().Check(`XCOMHISTORY.GetNumGameStates() == ReceivedBaseStates,
+			"client: the mission's load added nothing of ours to the host's history (" $ `XCOMHISTORY.GetNumGameStates() $ " frames, " $ ReceivedBaseStates $ " received, "
+			$ (UR_ClientRuleset(`TACTICALRULES) != none ? UR_ClientRuleset(`TACTICALRULES).NumLoadBlocked : 0) $ " refused)");
 	Params.Length = 0;
 	class'UR_Players'.static.SendToHost(CMD_CLIENT_READY, Params);
 	class'UR_Log'.static.Add("Client replay: told the host we are ready");
@@ -1930,7 +1968,10 @@ function SetClientGameClass(string GameClass)
 function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager EventManager)
 {
 	class'UR_Log'.static.Add("Received partial history: now " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
+	if (UR_ClientRuleset(`TACTICALRULES) != none)
+		UR_ClientRuleset(`TACTICALRULES).OnHostFrames(ReceivedBaseStates);
 	KeepReceivedBase();
+	NumGapRejoins = 0;
 	class'UR_HistoryReceiver'.static.OnHistoryArrived(false);
 	if (ExpectedHistoryStates > 0)
 	{
@@ -1938,9 +1979,10 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 		return;
 	}
 	// (automated test client only) the host's new unit states bring back the DLC body parts (measured after Gatecrasher:
-	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier), see UR_DlcParts.
-	if (bIsStrategyClient && class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
-		class'UR_Log'.static.Add("Strategy: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced in the new frames");
+	// crash while the Avenger filled its rooms with the crew, the partial history came 2 s earlier; crash as the co-op
+	// poster took the soldiers of a won Gatecrasher), see UR_DlcParts.
+	if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+		class'UR_Log'.static.Add("Partial history: test client, " $ class'UR_DlcParts'.static.StripFromHistory(`XCOMHISTORY) $ " DLC body part(s) replaced in the new frames");
 	if (bIsStrategyClient)
 	{
 		++NumStrategyPartials;
@@ -1962,6 +2004,7 @@ function OnReceiveGameState(XComGameState GameState)
 /// #108, host: the game accepted a connection (a join request reached us).
 function OnConnectionAccepted(int ConnectionIdx)
 {
+	KeepConnectionEventManagers();
 	if (bHostingServer)
 		GetConnectionDiag().OnAccepted(ConnectionIdx);
 }
@@ -1969,6 +2012,7 @@ function OnConnectionAccepted(int ConnectionIdx)
 function OnConnectionClosed(int ConnectionIdx)
 {
 	class'UR_Log'.static.Add("Connection closed (index " $ ConnectionIdx $ "), role now=" $ GetRole() $ ", connections=" $ GetNetMgr().Connections.Length);
+	KeepConnectionEventManagers(ConnectionIdx);
 	if (bHostingServer)
 		GetConnectionDiag().OnClosed();
 	if (GetRole() == "host")
@@ -2035,6 +2079,33 @@ function RejoinStalled()
 	TransferKind = 2;
 	Say("Out of sync with the host: back to the main menu to join again");
 	UR_ClientRuleset(`TACTICALRULES).SetTimer(3.0, false, 'ReturnToMainMenu');
+}
+
+/// Client: changes of the host's history are lost for good (UR_HistoryReceiver, UR_Latency.CheckStall): join it again, it
+/// sends its whole history. MAX_GAP_REJOINS times without a change received in between: no endless loop of whole histories.
+function RejoinAfterGap()
+{
+	if (bRejoinPending)
+		return;
+	if (NumGapRejoins >= MAX_GAP_REJOINS)
+	{
+		Say("Out of sync with the host, joining again did not help: quit and join again");
+		return;
+	}
+	if (UR_ClientRuleset(`TACTICALRULES) != none)
+	{
+		++NumGapRejoins;
+		RejoinStalled();
+		return;
+	}
+	if (!bIsStrategyClient || bOwnLeave || UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) == none)
+		return; // (on the main menu: its own delays, RejoinLostHistory, CheckHistoryDelta)
+	++NumGapRejoins;
+	bRejoinPending = true;
+	TransferKind = 1;
+	HostPlace = -1;
+	Say("Out of sync with the host on its Avenger: back to the main menu to join again");
+	UR_StrategyClientRuleset(`XCOMGAME.GameRuleset).SetTimer(1.0, false, 'ReturnToMainMenu');
 }
 
 /// Client on the main menu, waiting for the mission's history (UR_HistoryReceiver.Tick): its transfer stopped. One
@@ -2161,6 +2232,7 @@ function JoinHostAgain()
 		StartJoin(JoinAddress $ (JoinPort > 0 ? ":" $ JoinPort : ""));
 	else
 		StartJoin(class'UR_Settings'.static.GetLastJoinAddress());
+	bReconnecting = true; // (the long delay: a movie of 98 s holding the host outlasted JOIN_TIMEOUT, the client stayed out, measured)
 }
 
 /// Host side: the live sync actor of the current tactical world (spawned on demand).
@@ -2498,6 +2570,14 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		class'UR_Latency'.static.OnAnswer(SenderSlot, RawParams);
 	}
+	else if (Command == class'UR_Latency'.const.CMD_HOST_HELD)
+	{
+		class'UR_Latency'.static.OnHostHeld(RawParams);
+	}
+	else if (Command == class'UR_Latency'.const.CMD_CLIENT_HELD)
+	{
+		class'UR_Latency'.static.OnClientHeld(SenderSlot, RawParams);
+	}
 	else if (Command == class'UR_Pings'.const.CMD_PING_REQUEST)
 	{
 		class'UR_Pings'.static.OnRequest(SenderSlot, RawParams);
@@ -2513,6 +2593,12 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	else if (Command == class'UR_Chat'.const.CMD_CHAT_SHOW)
 	{
 		class'UR_Chat'.static.OnShow(RawParams);
+	}
+	else if (Command == class'UR_TestAbilities'.const.CMD_ORDER || Command == class'UR_TestAbilities'.const.CMD_ANSWER)
+	{
+		// (dev) the automated test's own, ignored in a player's game
+		if (class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest() != none)
+			class'X2DownloadableContentInfo_UnitedResistance'.static.FindAutoTest().OnAbilitiesCommand(Command, RawParams);
 	}
 	else if (Command == class'UR_DebriefStats'.const.CMD_DEBRIEF_HERE)
 	{
@@ -2692,6 +2778,15 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		// (2.0, issue #6) a client's count of the history pieces received: no log, it comes every frame of a transfer
 		if (GetRole() == "host" && FindHistorySender() != none)
 			FindHistorySender().OnAckParams(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_HistorySender'.const.CMD_PIECES_ASK)
+	{
+		if (GetRole() == "host")
+			GetOrSpawnHistorySender().OnPiecesAsked(SenderSlot, RawParams);
+	}
+	else if (Command == class'UR_HistorySender'.const.CMD_PIECE)
+	{
+		class'UR_HistoryReceiver'.static.Ensure().OnPiece(RawParams);
 	}
 	else if (Command == class'UR_HistorySender'.const.CMD_XFER_START)
 	{
@@ -2881,6 +2976,34 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 //---------------------------------------------------------------------------------------
 // Helpers
 //---------------------------------------------------------------------------------------
+
+/// #146, both sides. The game gives each connection its own event manager (ConnectionInfo.EventManagerMirror), built with
+/// the same lock as every other one: the first one destroyed deletes the lock, and the next garbage collections use it once
+/// freed (crash, often at a map change). So none is ever destroyed. Emptied once its connection is gone (or closing:
+/// ClosingIdx, still in the list then): its listeners would keep the map they come from in memory.
+function KeepConnectionEventManagers(optional int ClosingIdx = INDEX_NONE)
+{
+	local XComGameStateNetworkManager NetMgr;
+	local X2EventManager Kept;
+	local int Idx;
+
+	NetMgr = GetNetMgr();
+	for (Idx = 0; Idx < NetMgr.Connections.Length; ++Idx)
+	{
+		Kept = NetMgr.Connections[Idx].EventManagerMirror;
+		if (Kept != none && KeptEventManagers.Find(Kept) == INDEX_NONE)
+		{
+			KeptEventManagers.AddItem(Kept);
+			class'UR_Log'.static.Add("Connection " $ Idx $ ": its event manager kept (" $ KeptEventManagers.Length $ " since the game started)");
+		}
+	}
+	foreach KeptEventManagers(Kept)
+	{
+		Idx = NetMgr.Connections.Find('EventManagerMirror', Kept);
+		if (Idx == INDEX_NONE || Idx == ClosingIdx)
+			Kept.Clear();
+	}
+}
 
 function StartListening()
 {

@@ -36,6 +36,34 @@ const MAX_ID_RESERVE = 10000;                    // ObjectIDs the host reserves 
 // Client
 //---------------------------------------------------------------------------------------
 
+/// Client: a recruit hired here (XComGameState_HeadquartersResistance.GiveRecruit, whatever the screen: the game's or
+/// another mod's, #28): an intent instead, the host hires it for this player (UR_Intents.Recruit). True if it was one, sent
+/// or refused.
+static function bool TryForwardRecruit(XComGameState NewState)
+{
+	local XComGameStateContext_ChangeContainer Context;
+	local XComGameState_Unit Recruit;
+
+	Context = XComGameStateContext_ChangeContainer(NewState.GetContext());
+	if (Context == none || Context.ChangeInfo != "Order Recruit")
+		return false;
+	foreach NewState.IterateByClassType(class'XComGameState_Unit', Recruit)
+	{
+		break; // (the only soldier in it)
+	}
+	if (Recruit == none)
+		return false;
+	if (class'UR_Intents'.static.IsAllowed(class'UR_Intents'.const.CAT_RECRUIT))
+	{
+		class'UR_Intents'.static.Send(class'UR_Intents'.const.CAT_RECRUIT, class'UR_Intents'.const.VERB_START, Recruit.ObjectID);
+		return true;
+	}
+	`XSTRATEGYSOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+	class'UR_Intents'.static.Banner(class'UR_Intents'.default.m_strRefused,
+		class'UR_Intents'.static.ReasonText(class'UR_Intents'.const.REASON_NO_SPEND_SUPPLIES, ""), eUIState_Bad);
+	return true;
+}
+
 /// Client: a soldier class's intro cinematic seen here (X2StrategyGameRulesetDataStructures.ShowClassMovie, at its
 /// first promotion). The campaign's list of the cinematics seen is the host's: it records it (OnClassMovieSeen), else
 /// the player would see it again at each first promotion of that class (#67). True if sent.
@@ -345,9 +373,12 @@ static function OnHostReceived(XComGameState GameState)
 		class'UR_Log'.static.Add("StrategyChanges: the host's squad screen had a pending change, stored first");
 		SquadScreen.StoreGameStateChanges();
 	}
+	if (SquadScreen != none)
+		class'UR_SquadGear'.static.HostCheck(SquadScreen); // (up to here: what follows is the player's own change)
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(OriginalInfo);
 	GameState.CopyGameState(NewGameState, true);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	class'UR_SquadGear'.static.SkipChanges();
 	if (SquadScreen != none)
 		SquadScreen.UpdateData(false); // its copy of the HQ and the soldiers' gear, as they are now
 	// The host's armory screens show the inventory as it is now (measured: a loadout list left as before let the host
@@ -378,7 +409,7 @@ static function OnSquadSlot(int PlayerSlot, array<byte> Params)
 	UnitRef.ObjectID = class'UR_Players'.static.GetInt(Params);
 	Squad = UISquadSelect(`HQPRES.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	Unit = UnitRef.ObjectID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitRef.ObjectID)) : none;
-	if (Squad == none || Squad.bLaunched)
+	if (Squad == none || Squad.bLaunched || class'UR_ModCompat'.static.IsSquadEditor(Squad))
 		Reason = "the host is not on its squad screen";
 	else if (SlotIndex < 0 || SlotIndex >= Squad.SoldierSlotCount || class'UR_Ownership'.static.SquadSlotOwner(SlotIndex, Squad.SoldierSlotCount) != PlayerSlot)
 		Reason = "slot " $ SlotIndex $ " is not the player's";

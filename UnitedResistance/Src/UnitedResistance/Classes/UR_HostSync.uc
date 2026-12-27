@@ -188,6 +188,8 @@ event Tick(float DeltaTime)
 	// A big partial history (campaign) is paced like the full one (UR_HistorySender); a small one goes at once.
 	if (`XCOMNETMANAGER.OutGameData.Length - QueuedBefore > class'UR_HistorySender'.const.MAX_QUEUED || class'UR_NetSpike'.static.GetOrSpawnHistorySender().IsSending())
 		class'UR_NetSpike'.static.GetOrSpawnHistorySender().TakeOver(QueuedBefore);
+	else
+		class'UR_NetSpike'.static.GetOrSpawnHistorySender().Keep(QueuedBefore);
 	class'UR_Players'.static.GetSpike().OnHistorySent(false);
 	LastSentNumStates = NumStates;
 	bAwaitingAck = true;
