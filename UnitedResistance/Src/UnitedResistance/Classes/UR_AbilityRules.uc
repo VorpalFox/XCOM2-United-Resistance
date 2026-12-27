@@ -125,3 +125,119 @@ static simulated function XComGameState FinalizeHackAbility_BuildGameState(XComG
 	//Return the game state we have created
 	return NewGameState;
 }
+
+//---------------------------------------------------------------------------------------
+// Another mod's hack rule (#28): a mod that replaces the FinalizeHack rule, ours included, or adds its own (its rule
+// usually calls the game's). The game's looks for the hacking screen by its exact class and does not find ours: every hack
+// would succeed, with the lowest reward. The mod's rule runs with a screen the game finds, holding our screen's values.
+//---------------------------------------------------------------------------------------
+
+/// The hacking screen opens: if another mod's rule ends this hack, keep it and run it through OtherModHack_BuildGameState.
+static function KeepOtherModRule(name TemplateName)
+{
+	local X2AbilityTemplate Template;
+	local UR_NetSpike Spike;
+	local UR_HackRuleHolder Holder;
+	local delegate<X2AbilityTemplate.BuildNewGameStateDelegate> OurFn, WrapperFn;
+	local int Idx;
+
+	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(TemplateName);
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	OurFn = class'UR_AbilityRules'.static.FinalizeHackAbility_BuildGameState;
+	WrapperFn = class'UR_AbilityRules'.static.OtherModHack_BuildGameState;
+	if (Template == none || Spike == none || Template.BuildNewGameStateFn == none || Template.BuildNewGameStateFn == OurFn || Template.BuildNewGameStateFn == WrapperFn)
+		return;
+	Idx = Spike.HackRuleNames.Find(TemplateName);
+	if (Idx == INDEX_NONE)
+	{
+		Idx = Spike.HackRuleNames.Length;
+		Spike.HackRuleNames.AddItem(TemplateName);
+		Holder = new class'UR_HackRuleHolder';
+		Spike.HackRuleHolders.AddItem(Holder);
+	}
+	Spike.HackRuleHolders[Idx].OriginalFn = Template.BuildNewGameStateFn;
+	Template.BuildNewGameStateFn = class'UR_AbilityRules'.static.OtherModHack_BuildGameState;
+	class'UR_Log'.static.Add("HackingScreen: " $ TemplateName $ " ends with another mod's rule, run with the values of our screen");
+}
+
+/// The other mod's rule, then our additions to a hack (the debrief, #95, and its progress, #111).
+static simulated function XComGameState OtherModHack_BuildGameState(XComGameStateContext Context)
+{
+	local UR_NetSpike Spike;
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState NewGameState;
+	local XComGameState_Unit UnitState;
+	local XComGameState_BaseObject TargetState;
+	local UIHackingScreen Shown, Found;
+	local UIScreenStack Stack;
+	local int Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	AbilityContext = XComGameStateContext_Ability(Context);
+	Idx = Spike != none ? Spike.HackRuleNames.Find(AbilityContext.InputContext.AbilityTemplateName) : INDEX_NONE;
+	if (Idx == INDEX_NONE)
+		return FinalizeHackAbility_BuildGameState(Context);
+
+	// The game's own screen object, never shown (its class's default object: a spawned one would be ours, by the class
+	// override), last in the stack for the time of the rule.
+	Stack = `SCREENSTACK;
+	Shown = UIHackingScreen(Stack.GetFirstInstanceOf(class'UIHackingScreen'));
+	if (Shown != none && Stack.GetScreen(class'UIHackingScreen') == none)
+		Found = UIHackingScreen(class'XComEngine'.static.GetClassDefaultObject(class'UIHackingScreen'));
+	if (Found != none)
+	{
+		SetHackValues(Found, Shown);
+		Stack.Screens.AddItem(Found);
+		if (Stack.GetScreen(class'UIHackingScreen') != Found)
+			class'UR_Log'.static.Add("HackingScreen: ERROR, the other mod's rule will not find the screen (" $ Found.Class $ ")");
+	}
+	NewGameState = Spike.HackRuleHolders[Idx].CallOriginal(Context);
+	if (Found != none)
+	{
+		Stack.Screens.RemoveItem(Found);
+		SetHackValues(Found, none);
+	}
+	if (NewGameState == none)
+		return none;
+
+	UnitState = XComGameState_Unit(NewGameState.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
+	TargetState = NewGameState.GetGameStateForObjectID(AbilityContext.InputContext.PrimaryTarget.ObjectID);
+	if (UnitState != none && ((XComGameState_InteractiveObject(TargetState) != none && XComGameState_InteractiveObject(TargetState).bHasBeenHacked)
+		|| (XComGameState_Unit(TargetState) != none && XComGameState_Unit(TargetState).bHasBeenHacked)))
+		class'UR_DebriefStats'.static.AddHack(UnitState);
+	class'UR_HackAssist'.static.OnHackDone(NewGameState, UnitState, TargetState);
+	class'UR_Log'.static.Add("HackingScreen: the other mod's rule done, reward asked " $ (Shown != none ? Shown.SelectedHackRewardOption : -1)
+		$ " at " $ (Shown != none ? Shown.GetHackChance(Shown.SelectedHackRewardOption) : -1.0) $ "%, roll " $ AbilityContext.ResultContext.StatContestResult
+		$ ", reward given " $ GetHackReward(TargetState));
+	return NewGameState;
+}
+
+/// The reward a hack gave (0: the lowest).
+static function int GetHackReward(XComGameState_BaseObject TargetState)
+{
+	if (XComGameState_InteractiveObject(TargetState) != none)
+		return XComGameState_InteractiveObject(TargetState).UserSelectedHackReward;
+	return XComGameState_Unit(TargetState) != none ? XComGameState_Unit(TargetState).UserSelectedHackReward : -1;
+}
+
+/// What a hack rule reads on the screen (UIHackingScreen.GetHackChance). From none: cleared, nothing kept alive.
+static function SetHackValues(UIHackingScreen To, UIHackingScreen From)
+{
+	local array<X2HackRewardTemplate> NoRewards;
+	local array<int> NoMods;
+
+	To.OriginalContext = From != none ? From.OriginalContext : none;
+	To.UnitState = From != none ? From.UnitState : none;
+	To.TargetUnit = From != none ? From.TargetUnit : none;
+	To.ObjectState = From != none ? From.ObjectState : none;
+	To.HackTargetObject = From != none ? From.HackTargetObject : none;
+	To.HackOffense = From != none ? From.HackOffense : 0.0;
+	To.HackDefense = From != none ? From.HackDefense : 0.0;
+	To.SelectedHackRewardOption = From != none ? From.SelectedHackRewardOption : 0;
+	To.HackRewards = NoRewards;
+	To.HackRollMods = NoMods;
+	if (From == none)
+		return;
+	To.HackRewards = From.HackRewards;
+	To.HackRollMods = From.HackRollMods;
+}

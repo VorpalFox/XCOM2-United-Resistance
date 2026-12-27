@@ -1450,6 +1450,12 @@ function CheckFinalizeHackRule(name TemplateName)
 
 	OurFn = class'UR_AbilityRules'.static.FinalizeHackAbility_BuildGameState;
 	Template = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(TemplateName);
+	if (Template != none && Template.BuildNewGameStateFn != OurFn && InStr(class'UR_ContentCheck'.static.LocalMods(), "|") >= 0)
+	{
+		// (#28: another mod's rule, run with our screen's values once the screen opens, UR_AbilityRules.KeepOtherModRule)
+		Info("rules: " $ TemplateName $ " has another mod's hack rule");
+		return;
+	}
 	Check(Template != none && Template.BuildNewGameStateFn == OurFn, "rules: " $ TemplateName $ " uses the mod's hack reward rule");
 }
 
@@ -3187,7 +3193,9 @@ function RunScenario()
 		Check(class'UR_UIHackingScreen'.static.FindOpenScreen() == none, "hack: the hacking screen is closed");
 		Check(PC.GetInputState() == 'ActiveUnit_Moving', "hack: input back to ActiveUnit_Moving (" $ PC.GetInputState() $ ")");
 		Check(Spike.PendingClientHackUnitID == 0, "hack: no pending hack left on the client");
-		Check(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking) == HackBaseBefore + class'UR_HackAssist'.const.HACK_PROGRESS,
+		// (another mod's hack rule may teach more, #28)
+		Check(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking) == HackBaseBefore + class'UR_HackAssist'.const.HACK_PROGRESS
+			|| (Spike.HackRuleNames.Length > 0 && XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking) > HackBaseBefore),
 			"hack: the hacker learned from it (hacking " $ int(HackBaseBefore) $ " -> " $ int(XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TestUnitID)).GetBaseStat(eStat_Hacking)) $ ", #111)");
 		if (PairHelperID != 0)
 		{

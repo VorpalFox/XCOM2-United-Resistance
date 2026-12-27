@@ -196,6 +196,8 @@ var int NumTablesSent;                // host: UR_Ownership tables sent (automat
 // visualization of each wrapped ability template, found by name.
 var array<name> FramingTemplateNames;
 var array<UR_VisualizationHolder> FramingHolders;
+var array<name> HackRuleNames;        // another mod's rules for the end of a hack, by ability template (UR_AbilityRules)
+var array<UR_HackRuleHolder> HackRuleHolders;
 var int NumFramingLookAts;            // client: look-ats added by UR_Visualizations.AddSoloSourceLookAt
 
 // UR_ContentCheck: the DLCs and mods of each side

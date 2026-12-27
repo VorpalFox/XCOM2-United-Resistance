@@ -101,7 +101,7 @@ The window and a ceiling are set in `Config/XComGame.ini` (`[UnitedResistance.UR
    The host then computes the units in the area itself, and calls `ActivateAbility`: it builds its own context, with its own random seed.
 3. **Host to client**: `UR_ActionResult` (`OK`, `refused`, `failed`). The action comes back with the history.
 
-Hacking takes two steps (`UR_UIHackingScreen`). The game reads the chosen reward on the open hacking screen. So the screen opens on both games, and the client's choice is applied on the host's screen (`UR_HackChoice`).
+Hacking takes two steps (`UR_UIHackingScreen`). The game reads the chosen reward on the open hacking screen. So the screen opens on both games, and the client's choice is applied on the host's screen (`UR_HackChoice`). A mod may end hacks with its own rule (#28, e.g. extra hacking points after a hack), which calls the game's: that one looks for the hacking screen by its exact class, does not find ours and always gives the lowest reward. When the screen opens, such a rule is kept (`UR_HackRuleHolder`) and run with a screen object of the game's own class holding our values, then our additions follow (`UR_AbilityRules.OtherModHack_BuildGameState`).
 
 ### Soldiers and turns
 
