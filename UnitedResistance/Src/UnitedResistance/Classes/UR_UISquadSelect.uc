@@ -14,6 +14,7 @@ var bool bClosedByHost; // UR_PostMission: the host left its squad screen (the o
 var bool bShownOnce;    // UpdateData done once: the pawns are there
 var bool bLoggedWalkUp; // a refresh put off during the walk-up, said once
 var bool bLockedReady;  // LockForClient: our slots locked as we were ready (#64)
+var string LockedOwners; // LockForClient: the slots' players then (OwnersKey)
 
 simulated function UpdateData(optional bool bFillSquad)
 {
@@ -166,6 +167,7 @@ simulated function LockForClient()
 	if (m_kSlotList == none)
 		return;
 	bLockedReady = IsReady();
+	LockedOwners = OwnersKey();
 	for (Idx = 0; Idx < m_kSlotList.ItemCount; ++Idx)
 	{
 		Item = UISquadSelect_ListItem(m_kSlotList.GetItem(Idx));
@@ -218,6 +220,26 @@ simulated function string DescribeEmptyBoxes()
 simulated function bool IsReady()
 {
 	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bClientReady;
+}
+
+/// Each slot's player: the host may give a soldier of a mod's squad to someone while this screen is open, its slot goes
+/// with it and the squad stays the same, so nothing else redraws the slots (#28).
+simulated function string OwnersKey()
+{
+	local array<int> Owners;
+	local int Slot;
+
+	for (Slot = 0; Slot < SoldierSlotCount; ++Slot)
+	{
+		Owners.AddItem(class'UR_Ownership'.static.SquadSlotOwner(Slot, SoldierSlotCount));
+	}
+	return class'UR_Ownership'.static.JoinSlots(Owners);
+}
+
+/// What the slots were locked for has changed: us ready or not, or a slot's player.
+simulated function bool IsLockOutdated()
+{
+	return bLockedReady != IsReady() || LockedOwners != OwnersKey();
 }
 
 simulated function bool IsOurSlot(int SlotIndex)

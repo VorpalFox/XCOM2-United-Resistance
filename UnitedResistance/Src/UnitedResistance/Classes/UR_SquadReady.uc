@@ -217,8 +217,8 @@ static function ClientUpdate(UR_UISquadSelect Squad, UR_StrategyClientListener L
 		Spike.bClientReady = false;
 	}
 	UpdatePanel(Squad, Spike.bClientReady, Spike.ClientReadyLine, Listener.OnClientReadyClicked);
-	if (Squad.bLockedReady != Spike.bClientReady)
-		Squad.LockForClient(); // (#64: ready, our slots locked too)
+	if (Squad.IsLockOutdated())
+		Squad.LockForClient(); // (#64: ready, our slots locked too; #28: a slot's player changed by the host)
 }
 
 /// Client: our READY button: to the host.
