@@ -65,6 +65,8 @@ var StateObjectReference HostSlotUnit;
 var config int SquadSlots;     // with FromAvenger: a mod's squad size, this many slots allowed on the mission (0: the game's), all of them filled
 var config bool ModAbilities;  // another mod's abilities, each used by the client then by the host (UR_TestAbilities)
 var config string ModClasses;  // with ModAbilities: only these soldier classes (comma-separated)
+var config string ModEnemies;  // -ModEnemies, with ModAbilities: these enemies (character templates, e.g. an alien ruler) instead of the mod's
+var config int EnemyTurns;     // -EnemyTurns N, with ModAbilities: no ability, N enemy turns in a row, compared after each
 var config string ModSkip;     // with ModAbilities: abilities done in another run (comma-separated, as the AUTOTEST ABILITY lines name them)
 var UR_TestAbilities Abilities;
 var bool bAbilitiesPrepared;
@@ -108,6 +110,10 @@ const AVENGER_LATE_JOIN = 60.0;   // AvengerLatecomer: seconds after its runner 
                                   // others open the host's Avenger (its first share at 100-112 s, their Avenger open 30 s later; 45 s was
                                   // sometimes before the share, 75 s after the opening)
 const LATE_SQUAD_JOIN = 200.0;    // SquadLatecomer: the same, the host's Avenger open and its squad screen shown by then
+var config string PlotMap;      // -PlotMap, with FromAvenger: a mission on this map (another mod's, #28), whatever the campaign has
+var float MissingMapStart;      // PlotMap, client without that map: out of the session since
+var int PlotMissionID;         // PlotMap: the mission added for it
+var config bool ModLooks;      // -ModLooks, with FromAvenger: the squad wears other mods' accessories, face paints and voices, and an outfit only the host knows (#28)
 var config bool LongMovie;     // -LongMovie, with FromAvenger: movies that hold a game on the Avenger, then the host's game killed (HostLongMovieTick)
 var int LMStep, LMRound, LMShares;
 var float LMTime, LMStart, LMMeasure;
@@ -2312,6 +2318,11 @@ function ClientTick()
 		LatecomerTick();
 		return;
 	}
+	if (GetSpike().NumMissingMaps > 0)
+	{
+		ClientMissingMapTick();
+		return;
+	}
 	if (PincerFlank && PincerStep == 1)
 	{
 		ClientPincerFlankTick(); // (also once the host left)
@@ -2480,6 +2491,8 @@ function ClientTick()
 		if (FromAvenger)
 		{
 			CheckEnemyHPBonus("client");
+			if (ModLooks)
+				CheckModLooks();
 			CheckPincer("client");
 			CheckSquadOnMap("client");
 			Check(bCheckedPlanShown, "client: the planned soldiers arrived before the mission");
@@ -9579,8 +9592,16 @@ function AvengerLaunchTick()
 				$ class'UIUtilities_Strategy'.static.GetXComHQ().GetAvailableTechsForResearch().Length $ " research(es) available)");
 			bAvChangesChecked = true;
 		}
+		if (PlotMap != "" && PlotMissionID == 0)
+		{
+			PlotMissionID = SpawnGuerrillaOp(PlotMap);
+			WaitTime = 10; // look again in 5 s
+			return;
+		}
 		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_MissionSite', Mission)
 		{
+			if (PlotMissionID != 0 && Mission.ObjectID != PlotMissionID)
+				continue;
 			if (Mission.Available)
 				Info("avenger: mission " $ Mission.GetMissionSource().DataName $ " available, can launch: " $ Mission.CanLaunchMission(Reason)
 					$ (Reason != "" ? " (" $ Reason $ ")" : "") $ ", map " $ Mission.GeneratedMission.Plot.MapName);
@@ -9799,6 +9820,8 @@ function AvengerLaunchTick()
 		if (SquadSlots > 0)
 			FillSquad(UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect')));
 		PlanSquadByGiving();
+		if (ModLooks)
+			DressSquadInModLooks();
 		AvStep = 11;
 		NextPhase();
 		return;
@@ -11655,8 +11678,9 @@ function string TeamCounts()
 }
 
 /// -FromAvenger: a guerrilla op in the starting region, as the game's SpawnMission cheat
-/// (XComHeadquartersCheatManager.SpawnMission 'MissionSource_GuerillaOp' 'Reward_Supplies').
-static function SpawnGuerrillaOp()
+/// (XComHeadquartersCheatManager.SpawnMission 'MissionSource_GuerillaOp' 'Reward_Supplies'). MapName: on that map, with the
+/// first kind of mission it allows (its objective tags). Returns the mission's id.
+static function int SpawnGuerrillaOp(optional string MapName)
 {
 	local XComGameStateHistory History;
 	local XComGameState NewGameState;
@@ -11678,14 +11702,188 @@ static function SpawnGuerrillaOp()
 	MissionSource = X2MissionSourceTemplate(StratMgr.FindStrategyElementTemplate('MissionSource_GuerillaOp'));
 	RewardTemplate = X2RewardTemplate(StratMgr.FindStrategyElementTemplate('Reward_Supplies'));
 	if (MissionSource == none || RewardTemplate == none)
-		return;
+		return 0;
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: Spawn Mission");
 	RewardState = RewardTemplate.CreateInstanceFromTemplate(NewGameState);
 	RewardState.GenerateReward(NewGameState, ResHQ.GetMissionResourceRewardScalar(RewardState), RegionState.GetReference());
 	MissionRewards.AddItem(RewardState);
 	MissionState = XComGameState_MissionSite(NewGameState.CreateNewStateObject(class'XComGameState_MissionSite'));
 	MissionState.BuildMission(MissionSource, RegionState.GetRandom2DLocationInRegion(), RegionState.GetReference(), MissionRewards, , false, , float(24 * 3600));
+	if (MapName != "")
+		SetMissionMap(MissionState, MapName);
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	return MissionState.ObjectID;
+}
+
+/// -PlotMap: the mission on that map, a mission definition whose map tags it has.
+static function SetMissionMap(XComGameState_MissionSite MissionState, string MapName)
+{
+	local PlotDefinition Plot;
+	local MissionDefinition Mission;
+	local string MapTag;
+
+	Plot = `PARCELMGR.GetPlotDefinition(MapName);
+	if (Plot.MapName == "")
+	{
+		class'UR_Log'.static.Add("AUTOTEST FAIL: no map '" $ MapName $ "' in this game (its mod missing?)");
+		return;
+	}
+	foreach `TACTICALMISSIONMGR.arrMissions(Mission)
+	{
+		foreach Mission.RequiredPlotObjectiveTags(MapTag)
+		{
+			if (Plot.ObjectiveTags.Find(MapTag) == INDEX_NONE)
+				continue;
+			MissionState.GeneratedMission.Mission = Mission;
+			MissionState.GeneratedMission.Plot = Plot;
+			if (Plot.ValidBiomes.Length > 0)
+				MissionState.GeneratedMission.Biome = `PARCELMGR.GetBiomeDefinition(Plot.ValidBiomes[0]);
+			MissionState.GeneratedMission.SitReps.Length = 0;
+			class'UR_Log'.static.Add("AUTOTEST INFO: mission " $ Mission.sType $ " on the map " $ Plot.MapName);
+			return;
+		}
+	}
+	class'UR_Log'.static.Add("AUTOTEST FAIL: no mission for the map '" $ MapName $ "'");
+}
+
+//---------------------------------------------------------------------------------------
+// -ModLooks (#28): looks from mods the player may not have
+//---------------------------------------------------------------------------------------
+
+/// Host, the squad shared: the accessories, face paints and voices of the mods present; every third soldier wears an
+/// outfit that only the host's game knows (copies of its own parts, under other names).
+function DressSquadInModLooks()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState NewGameState;
+	local XComGameState_Unit Unit;
+	local int Idx;
+
+	class'UR_Ownership'.static.GetSquadUnits(Units);
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: looks from mods");
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[Idx].ObjectID));
+		Unit.kAppearance.nmHelmet = FindModPart("Helmets", Unit.kAppearance.iGender, Unit.kAppearance.nmHelmet);
+		Unit.kAppearance.nmFacePaint = FindModPart("Facepaint", Unit.kAppearance.iGender, Unit.kAppearance.nmFacePaint);
+		Unit.kAppearance.nmVoice = FindModPart("Voice", Unit.kAppearance.iGender, Unit.kAppearance.nmVoice);
+		if (Idx % 3 == 0 && Unit.GetMyTemplateName() == 'Soldier') // (a SPARK without a known torso has no body: the game has no basic one for it)
+		{
+			Unit.kAppearance.nmTorso = CopyPart("Torso", Unit.kAppearance.nmTorso);
+			Unit.kAppearance.nmArms = CopyPart("Arms", Unit.kAppearance.nmArms);
+			Unit.kAppearance.nmLegs = CopyPart("Legs", Unit.kAppearance.nmLegs);
+			Unit.kAppearance.nmHead = CopyPart("Head", Unit.kAppearance.nmHead);
+		}
+		Unit.StoreAppearance();
+		Info("looks: " $ Unit.GetFullName() $ ": helmet " $ Unit.kAppearance.nmHelmet $ ", face paint " $ Unit.kAppearance.nmFacePaint $ ", voice "
+			$ Unit.kAppearance.nmVoice $ ", torso " $ Unit.kAppearance.nmTorso);
+	}
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+}
+
+/// The last part of that kind for that gender (the mods' come after the game's), but no DLC's (UR_DlcParts); Current without one.
+static function name FindModPart(string PartType, int Gender, name Current)
+{
+	local array<X2BodyPartTemplate> Templates;
+	local X2BodyPartTemplate Template;
+	local name Found;
+
+	Found = Current;
+	class'X2BodyPartTemplateManager'.static.GetBodyPartTemplateManager().GetUberTemplates(PartType, Templates);
+	foreach Templates(Template)
+	{
+		if (IsModPart(Template) && !Template.SpecializedType && Template.CharacterTemplate == '' && int(Template.Gender) == Gender)
+			Found = Template.DataName;
+	}
+	if (Found == Current && PartType == "Facepaint")
+	{
+		foreach Templates(Template)
+		{
+			if (InStr(Template.ArchetypeName, "ReplikantFP") == 0)
+				Found = Template.DataName;
+		}
+	}
+	return Found;
+}
+
+static function bool IsModPart(X2BodyPartTemplate Template)
+{
+	return InStr(Template.ArchetypeName, "CapnbubsAccessories.") == 0 || InStr(Template.ArchetypeName, "calisto_voice.") == 0
+		|| InStr(Template.ArchetypeName, "Portal2Glados") == 0 || InStr(Template.ArchetypeName, "ReplikantFP") == 0;
+}
+
+/// A copy of a part under a name no other game knows (an outfit from a mod the player lacks).
+static function name CopyPart(string PartType, name PartName)
+{
+	local X2BodyPartTemplateManager Manager;
+	local X2BodyPartTemplate Source, Copy;
+	local name CopyName;
+
+	Manager = class'X2BodyPartTemplateManager'.static.GetBodyPartTemplateManager();
+	Source = Manager.FindUberTemplate(PartType, PartName);
+	if (Source == none)
+		return PartName;
+	CopyName = name("URTestMod_" $ PartName);
+	Copy = new class'X2BodyPartTemplate' (Source);
+	Copy.SetTemplateName(CopyName);
+	Manager.AddUberTemplate(PartType, Copy, true);
+	return CopyName;
+}
+
+/// Client without the map of -PlotMap: out of the session, a popup on the main menu says why (it used to wait forever).
+function ClientMissingMapTick()
+{
+	local XComPlayerController PC;
+	local UIDialogueBox Dialog;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (PC != none && PC.Pres != none && PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIShell') != none)
+		Dialog = UIDialogueBox(PC.Pres.ScreenStack.GetScreen(class'UIDialogueBox'));
+	if (Dialog == none && Elapsed - MissingMapStart < 60 && MissingMapStart > 0)
+		return;
+	if (MissingMapStart == 0)
+	{
+		MissingMapStart = Elapsed;
+		return;
+	}
+	Check(PlotMap != "", "missing map: only on the map asked for by the test");
+	Check(Dialog != none && Dialog.ShowingDialog(), "missing map: a popup on the main menu says that the mission's map is missing");
+	Check(!GetSpike().IsJoiningOrConnected(), "missing map: out of the host's session");
+	Finish();
+}
+
+/// Client, in the mission: every soldier has a body, whatever the looks this game does not know.
+function CheckModLooks()
+{
+	local XComGameState_Unit Unit;
+	local XComHumanPawn Pawn;
+	local X2BodyPartTemplateManager Manager;
+	local int NumSoldiers, NumBodies, NumUnknown;
+
+	Manager = class'X2BodyPartTemplateManager'.static.GetBodyPartTemplateManager();
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (!Unit.IsSoldier() || Unit.GetTeam() != eTeam_XCom || Unit.bRemovedFromPlay || XGUnit(Unit.GetVisualizer()) == none)
+			continue;
+		Pawn = XComHumanPawn(XGUnit(Unit.GetVisualizer()).GetPawn());
+		if (Pawn == none)
+			continue;
+		++NumSoldiers;
+		if (Manager.FindUberTemplate("Helmets", Unit.kAppearance.nmHelmet) == none || Manager.FindUberTemplate("Voice", Unit.kAppearance.nmVoice) == none
+			|| Manager.FindUberTemplate("Torso", Unit.kAppearance.nmTorso) == none)
+			++NumUnknown;
+		if (HasBody(Pawn))
+			++NumBodies;
+		Info("looks: " $ Unit.GetFullName() $ ": torso " $ Unit.kAppearance.nmTorso $ " / the pawn's " $ Pawn.m_kAppearance.nmTorso $ ", body " $ HasBody(Pawn)
+			$ ", helmet " $ Unit.kAppearance.nmHelmet $ ", voice " $ Unit.kAppearance.nmVoice);
+	}
+	Check(NumSoldiers > 0 && NumBodies == NumSoldiers, "looks: every soldier has a body, with the looks this game does not know too (" $ NumBodies $ " of "
+		$ NumSoldiers $ ", " $ NumUnknown $ " with an unknown look)");
+}
+
+static function bool HasBody(XComHumanPawn Pawn)
+{
+	return Pawn.TorsoContent != none && Pawn.ArmsContent != none && Pawn.LegsContent != none && Pawn.HeadContent != none;
 }
 
 /// Host, the player's soldier's armory open (2.0 #10): its look changed as by the player (its change applied here, then the

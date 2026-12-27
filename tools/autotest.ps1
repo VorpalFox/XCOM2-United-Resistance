@@ -42,6 +42,9 @@
 #                    both games compared after each one, with an enemy turn now and then. The "AUTOTEST ABILITY" lines
 #                    name every ability and what became of it. About 30 s per use: a few classes at a time, -TimeoutMinutes 80.
 #   -ModClasses A,B  with -ModAbilities: only these soldier classes.
+#   -ModEnemies A,B  with -ModAbilities: these enemies (character templates, e.g. ViperKing) instead of the mod's. Without a mod that
+#                    adds classes, the soldiers stay as they are and use all their attacks.
+#   -EnemyTurns N    with -ModAbilities: no ability, N enemy turns in a row, our soldiers on overwatch, both games compared after each.
 #   -ModSkip A,B     with -ModAbilities: without these abilities, done in another run ("attack with <item>" for an item).
 #   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
@@ -80,6 +83,9 @@
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
 #                    to the real report server (Config/XComGame.ini); the after-crash question at launch.
+#   -PlotMap <map>   with -FromAvenger: the mission is on that map (another mod's, #28), of the first kind it allows.
+#   -ModLooks        with -FromAvenger: the squad wears the accessories, face paints and voices of the mods that run and an
+#                    outfit only the host's game knows: on the client, every soldier still has a body.
 #   -LongMovie       with -FromAvenger, instead of its checks: a 98 s movie that holds the game, played on both games, then
 #                    on the host's alone, then on the client's alone: nobody dropped. Then on the host's without telling
 #                    the client: cut, it must come back by itself. Then the host's game is killed: noticed in 30 s or so.
@@ -113,6 +119,8 @@ param(
     [switch]$ModAbilities,
     [string]$ModClasses = "",
     [string]$ModSkip = "",
+    [string]$ModEnemies = "",
+    [int]$EnemyTurns = 0,
     [int]$SquadSlots = 0,
     [switch]$HostQuits,
     [switch]$TransferCancel,
@@ -127,6 +135,8 @@ param(
     [switch]$ClientLogReport,
     [switch]$PincerFlank,
     [switch]$LongMovie,
+    [string]$PlotMap = "",
+    [switch]$ModLooks,
     [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\XCOM 2\XCom2-WarOfTheChosen",
     [string[]]$BoxNames = @("XCOM", "XCOM2", "XCOM3"),
     [string]$SandboxBase = "",
@@ -207,10 +217,14 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "ModAbilities=$(if ($ModAbilities) { 'True' } else { 'False' })",
         "ModClasses=$ModClasses",
         "ModSkip=$ModSkip",
+        "ModEnemies=$ModEnemies",
+        "EnemyTurns=$EnemyTurns",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",
         "ClientLogReport=$(if ($ClientLogReport) { 'True' } else { 'False' })",
+        "PlotMap=$PlotMap",
+        "ModLooks=$(if ($ModLooks) { 'True' } else { 'False' })",
         "LongMovie=$(if ($LongMovie) { 'True' } else { 'False' })",
         "PincerFlank=$(if ($PincerFlank) { 'True' } else { 'False' })"
     ) | Set-Content -Path $Path -Encoding ASCII
