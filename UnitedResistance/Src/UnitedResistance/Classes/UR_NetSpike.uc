@@ -1910,29 +1910,12 @@ function TryLoadSharedMission()
 	PC.ConsoleCommand(MapCommand);
 }
 
-/// Client: the first map of the received mission (its plot, then its buildings) that this game does not know, "" if none:
-/// a map mod only the host has (#28). The game would open it all the same and go nowhere.
+/// Client: the received mission's map if this game does not know it, "" if it does: a map mod only the host has (#28). The
+/// game would open it all the same and go nowhere. Its buildings are not checked: the game keeps them in several lists, a
+/// building of the base game taken for a missing one put the client out of the mission (measured).
 static function string FindMissingMap()
 {
-	local XComGameState_BattleData BattleData;
-	local StoredMapData_Parcel Parcel;
-
-	BattleData = XComGameState_BattleData(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
-	if (BattleData == none)
-		return "";
-	if (!KnowsPlot(BattleData.MapData.PlotMapName))
-		return BattleData.MapData.PlotMapName;
-	foreach BattleData.MapData.ParcelData(Parcel)
-	{
-		if (Parcel.MapName != "" && !KnowsParcel(Parcel.MapName))
-			return Parcel.MapName;
-	}
-	foreach BattleData.MapData.PlotCoverParcelData(Parcel)
-	{
-		if (Parcel.MapName != "" && !KnowsPlotCover(Parcel.MapName))
-			return Parcel.MapName;
-	}
-	return "";
+	return KnowsPlot(GetPlotMapName()) ? "" : GetPlotMapName();
 }
 
 static function bool KnowsPlot(string MapName)
@@ -1942,30 +1925,6 @@ static function bool KnowsPlot(string MapName)
 	foreach `PARCELMGR.arrPlots(Plot)
 	{
 		if (Plot.MapName ~= MapName)
-			return true;
-	}
-	return false;
-}
-
-static function bool KnowsParcel(string MapName)
-{
-	local ParcelDefinition Parcel;
-
-	foreach `PARCELMGR.arrAllParcelDefinitions(Parcel)
-	{
-		if (Parcel.MapName ~= MapName)
-			return true;
-	}
-	return false;
-}
-
-static function bool KnowsPlotCover(string MapName)
-{
-	local PCPDefinition PlotCover;
-
-	foreach class'XComPlotCoverParcelManager'.default.arrAllPCPDefs(PlotCover)
-	{
-		if (PlotCover.MapName ~= MapName)
 			return true;
 	}
 	return false;
