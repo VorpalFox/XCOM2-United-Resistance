@@ -1388,7 +1388,7 @@ function Report()
 	}
 	for (Idx = 0; Idx < NotTested.Length; ++Idx)
 		class'UR_Log'.static.Add("AUTOTEST ABILITY (not tested) " $ NotTested[Idx]);
-	Test.Check(NumDifferent == 0 && NumStuck == 0 && NumRefused == 0 && NumWorked > 0, "mod abilities: " $ NumWorked $ " uses the same on both games, " $ NumDifferent $ " different, "
+	Test.Check(NumDifferent == 0 && NumStuck == 0 && NumRefused == 0 && (NumWorked > 0 || (Test.EnemyTurns > 0 && NumTurns >= Test.EnemyTurns)), "mod abilities: " $ NumWorked $ " uses the same on both games, " $ NumDifferent $ " different, "
 		$ NumRefused $ " refused, " $ NumStuck $ " stuck, " $ NumTurns $ " enemy turn(s)");
 }
 

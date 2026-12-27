@@ -29,6 +29,14 @@ var bool bHostSummaryShown;  // the host's summary is on screen (UR_Players.CMD_
 var int FreshTargetsFrame;
 var int NumFreshTargets;
 
+// EnsureBodiesOnTiles: the history's and the visualizer's frames (added), for how many checks they have been at rest.
+var int BodiesFrame;
+var int NumBodiesChecks;
+var array<int> BodiesPut; // the units put back since these frames, once each
+
+const BODIES_CHECKS = 8;        // at rest for this many checks in a row (CONTROL_CHECK_INTERVAL) before a body is moved
+const BODIES_AGAIN = 4;         // then checked again every this many
+const BODY_MAX_OFFSET = 48.0;   // from the middle of its tile (96 wide): half a tile, as X2Action_MoveEnd
 const FRESH_TARGETS_CHECKS = 4; // read again once the visualizer is at rest, and this many checks later (CONTROL_CHECK_INTERVAL)
 const MISSION_END_MAX_WAIT = 45.0; // CheckMissionEnd: seconds the summary waits for the host's (CMD_SUMMARY_SHOWN) at most
 
@@ -87,6 +95,89 @@ function EnsurePlayerControl()
 	EnsureInputState(LocalController);
 	EnsureSelectedUnit(LocalController);
 	EnsureFreshTargets();
+	EnsureBodiesOnTiles();
+}
+
+/// The host's changes come at once, and the game can start showing an enemy's shot before the end of its run (reaction
+/// fire slows it down): the end is never shown, and the enemy stays short of its tile until its next move. Once
+/// everything is shown, it is put back there.
+function EnsureBodiesOnTiles()
+{
+	local XComGameState_Unit Unit;
+	local int Frame;
+
+	// (a frame with nothing to show can leave the visualizer's behind the history's: steady is enough)
+	Frame = `XCOMHISTORY.GetCurrentHistoryIndex() + `XCOMVISUALIZATIONMGR.GetCurrenHistoryFrame();
+	if (Frame != BodiesFrame || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	{
+		BodiesFrame = Frame;
+		NumBodiesChecks = 0;
+		BodiesPut.Length = 0;
+		return;
+	}
+	if (++NumBodiesChecks < BODIES_CHECKS)
+		return;
+	NumBodiesChecks -= BODIES_AGAIN; // (a unit peeking out of its cover is left alone: seen again later)
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (BodiesPut.Find(Unit.ObjectID) != INDEX_NONE || !IsBodyOffTile(Unit))
+			continue;
+		BodiesPut.AddItem(Unit.ObjectID);
+		PutBodyOnTile(Unit);
+	}
+}
+
+/// Only a unit standing in plain sight, doing nothing: not one held or holding (bound, suppressing, carried, panicked...:
+/// its idle state is another one), falling, in the air or hidden.
+static function bool IsBodyOffTile(XComGameState_Unit Unit)
+{
+	local XGUnit Visualizer;
+	local XComUnitPawn Pawn;
+	local vector Offset;
+
+	if (Unit.bRemovedFromPlay || !Unit.IsAlive() || Unit.IsIncapacitated() || Unit.IsBeingCarried() || Unit.GetMyTemplate().bIsCosmetic || Unit.GetMyTemplate().bIsTurret)
+		return false;
+	Visualizer = XGUnit(Unit.GetVisualizer());
+	if (Visualizer == none || Visualizer.IdleStateMachine == none || Visualizer.GetPawn() == none)
+		return false;
+	Pawn = Visualizer.GetPawn();
+	if (!Visualizer.IsVisible() || Pawn.bHidden || (Pawn.Physics != PHYS_Walking && Pawn.Physics != PHYS_RMAInteract) || Visualizer.m_bIsMoving
+		|| !(Visualizer.IdleStateMachine.IsInState('Idle') || Visualizer.IdleStateMachine.IsInState('Crouch')))
+		return false;
+	Offset = GetTileLocation(Unit, Visualizer) - Pawn.Location;
+	Offset.Z = 0;
+	return VSizeSq(Offset) > BODY_MAX_OFFSET * BODY_MAX_OFFSET;
+}
+
+static function vector GetTileLocation(XComGameState_Unit Unit, XGUnit Visualizer)
+{
+	return `XWORLD.GetPositionFromTileCoordinates(Unit.TileLocation) + Visualizer.WorldSpaceOffset;
+}
+
+/// As XComUnitPawn.GameStateResetVisualizer does it.
+static function PutBodyOnTile(XComGameState_Unit Unit)
+{
+	local XGUnit Visualizer;
+	local XComUnitPawn Pawn;
+	local TTile OldTile;
+	local vector NewLocation;
+	local bool bWasCollideWorld;
+
+	Visualizer = XGUnit(Unit.GetVisualizer());
+	Pawn = Visualizer.GetPawn();
+	NewLocation = Pawn.Location;
+	OldTile = `XWORLD.GetTileCoordinatesFromPosition(NewLocation);
+	NewLocation = GetTileLocation(Unit, Visualizer);
+	NewLocation.Z = Visualizer.GetDesiredZForLocation(NewLocation, `XWORLD.IsFloorTile(Unit.TileLocation));
+	bWasCollideWorld = Pawn.bCollideWorld;
+	Pawn.bCollideWorld = false;
+	Pawn.EnableRMAInteractPhysics(false);
+	Pawn.LockDownFootIK(false);
+	Pawn.SetLocationNoCollisionCheck(NewLocation);
+	Pawn.bCollideWorld = bWasCollideWorld;
+	Visualizer.ProcessNewPosition();
+	class'UR_Log'.static.Add("ClientRuleset: " $ Unit.GetFullName() $ " (" $ Unit.ObjectID $ ") shown at " $ OldTile.X $ "," $ OldTile.Y $ "," $ OldTile.Z
+		$ ", put back on its tile " $ Unit.TileLocation.X $ "," $ Unit.TileLocation.Y $ "," $ Unit.TileLocation.Z);
 }
 
 /// The base rules keep each soldier's abilities and targets until the history moves. Our history moves all at once,
