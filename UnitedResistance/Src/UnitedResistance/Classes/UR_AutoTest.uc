@@ -617,7 +617,7 @@ function OnNewCampaignSaved(bool bWasSuccessful)
 	Check(bWasSuccessful, "new campaign: the game says the save is written");
 }
 
-const PROBE_ACCOUNT = "76561197960265728"; // a Steam account that hosts nothing (the first number, nobody's)
+const PROBE_SHOWN = 5.0; // seconds a state of the box stays on screen
 
 /// #108, -SteamProbe, the host's game alone, Steam logged on, SteamServerIdWatch running: HOST with Steam sockets. The
 /// box waits (spinner), then shows INVITE and the code, without a manual step (the watcher copies it,
@@ -673,6 +673,12 @@ function SteamProbeTick()
 			Info("steam: code " $ ProbeCode $ ", hosting again " $ CodeBox.Code);
 			ProbeCode = CodeBox.Code;
 		}
+		Step = 10;
+		NextPhase();
+		return;
+	case 10: // (long enough on screen for -ScreenshotDir)
+		if (WaitTime < PROBE_SHOWN)
+			return;
 		ProbeLeave();
 		Session.HostServer = "";
 		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().CopyToClipboard(ProbeCode);
@@ -705,7 +711,7 @@ function SteamProbeTick()
 	case 7:
 		if (WaitTime < 5)
 			return;
-		GetSpike().StartJoin(PROBE_ACCOUNT);
+		GetSpike().StartJoin(class'UR_NetSpike'.static.GetLocalSteamId()); // (our own account: it hosts nothing now)
 		Step = 8;
 		NextPhase();
 		return;
@@ -713,6 +719,7 @@ function SteamProbeTick()
 		if (WaitTime < 3)
 			return;
 		Check(InStr(class'UR_ShellListener'.static.GetShownStatus(), class'UR_ShellListener'.default.m_strWaitCode) >= 0, "steam, joining an account: the box waits for the host's code");
+		CheckNoDialog("steam, joining an account");
 		Step = 9;
 		return;
 	case 9:
@@ -720,6 +727,13 @@ function SteamProbeTick()
 			return;
 		Check(!GetSpike().bJoining && InStr(class'UR_ShellListener'.static.GetShownStatus(), class'UR_ShellListener'.default.m_strNoCode) >= 0,
 			"steam, joining an account: the box says the session gave no code (" $ int(WaitTime) $ " s)");
+		CheckNoDialog("steam, no code from the host");
+		Step = 11;
+		NextPhase();
+		return;
+	case 11:
+		if (WaitTime < PROBE_SHOWN)
+			return;
 		Finish();
 		return;
 	}
@@ -733,6 +747,15 @@ function ProbeHost(string Label)
 	Check(class'UR_ShellListener'.static.IsSpinnerShown() && class'UR_ShellListener'.static.FindBoxButton('UR_InviteButton') == none
 		&& class'UR_ShellListener'.static.FindBoxButton('UR_CopyIdButton') == none, Label $ ": the box waits for the code, no INVITE nor script");
 	NextPhase();
+}
+
+/// No window of the game over the box ("Opponent left"...).
+function CheckNoDialog(string Label)
+{
+	local UIDialogueBox Dialog;
+
+	Dialog = UIDialogueBox(class'UR_BugReport'.static.GetPres().ScreenStack.GetScreen(class'UIDialogueBox'));
+	Check(Dialog == none || !Dialog.ShowingDialog(), Label $ ": no window of the game over the box");
 }
 
 function ProbeLeave()
