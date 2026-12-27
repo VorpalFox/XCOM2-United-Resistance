@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-4.0-blue" alt="Version 4.0">
+  <img src="https://img.shields.io/badge/version-4.1-blue" alt="Version 4.1">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -45,6 +45,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 <details>
 <summary><b>📜 Changelog</b></summary>
 
+- **4.1**: everyday mods and the Steam join. Tested with cosmetic mods, Hack Plus, Use My Class, map mods and more; a player who lacks the mission's map goes back to the menu with its name instead of hanging; with Hack Plus, a player's hack gives the reward they chose. An enemy slowed down by reaction fire no longer stays short of its real place on a player's screen. Hosting through Steam shows the session's code to copy and INVITE once it is ready, and a player joining a session without a code is told what to ask the host.
 - **4.0**: mod compatibility. The co-op session adapts to other mods, none known by name: their squad screens, soldier lists, recruitment, windows and squad sizes, squads that infiltrate a mission for days, a journal of the conflicts in the bug reports. Tested with the Community Highlander, robojumper's Squad Select and Long War of the Chosen. Without mods too: a game crash after a map change once a player has connected, players dropped during the host's long movies, a frozen player who lost part of the campaign, a mission summary missing on a player's screen, a shot greyed out with enemies in view, a militia without a free tile.
 - **3.8**: bug reports. A player's report carries the host's and the other players' logs, as the host's does; a report tells where a connection fails (each join attempt, the connections the host received, mode and Steam state); a player arriving on the squad screen gets its slots emptied of the host's soldiers.
 - **3.7**: fixes. On a client's squad screen, the soldiers' boxes no longer go empty after picking a soldier; at the final mission's departure the client plays the host's movie and keeps its connection; a client's loadout screen is no longer redrawn at every sync; a faction emblem no longer stays on another soldier's slot; with 8 slots, the squad screen is centered on every player's screen; a player who joins while the others are still opening the Avenger no longer makes them lose the host. A player whose game closed on the Avenger no longer holds the squad screen's READY. An enemy becoming Outflanked no longer adds XCOM's whole headquarters to the next move sent to the players. A host's bug report also carries the connected players' last log lines.
