@@ -27,6 +27,7 @@ const TOP_Y = 72;              // the rest, under the title
 const HOST_BUTTON_HEIGHT = 32; // (UIButton's)
 const MODE_ROW_HEIGHT = 30;   // the frame around HOST's mode (LayoutModeButton)
 const MODE_FRAME_INSET = 8;   // HOST's mode: this much narrower than HOST on each side
+const SPINNER_SIZE = 26;
 const LINE_HEIGHT = 30; // measured on screen: a line of size 20 takes about 29 units
 
 var localized string m_strModName;       // "United Resistance %VERSION"
@@ -52,7 +53,8 @@ var localized string m_strLeft;
 var localized string m_strSteamId;      // "%ID": the host's Steam id, to give to the players
 var localized string m_strCopyId;      // #108: copies the path of SteamServerId.bat (UR_SteamSession.GetScriptPath)
 var localized string m_strInvite;      // #108: the Steam overlay to invite a friend (UR_SteamSession.Invite)
-var localized string m_strScriptHelp;  // #108: under LEAVE, what to do with that path
+var localized string m_strScriptHelp;  // #108: what to do with that path, when the session's code did not come by itself
+var localized string m_strCreating;    // #108: hosting through Steam, until the session's code is there
 var localized string m_strCopied;
 var localized string m_strModeIP;
 var localized string m_strModeSteam;
@@ -184,6 +186,11 @@ function CreateBox(UIShell Shell)
 	Shell.Spawn(class'UIButton', CoopBox).InitButton('UR_InviteButton', m_strInvite, OnInviteClicked);
 	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_ScriptText');
 	Text.SetWidth(BOX_WIDTH - 32);
+	Shell.Spawn(class'UR_UISpinner', CoopBox).InitSpinner('UR_Spinner', SPINNER_SIZE);
+	Text = Shell.Spawn(class'UIText', CoopBox).InitText('UR_CreatingText');
+	Text.SetWidth(BOX_WIDTH - 44 - SPINNER_SIZE);
+	Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strCreating, eUIState_Normal, 20));
+	Shell.Spawn(class'UR_UICodeBox', CoopBox).InitCodeBox('UR_CodeBox', BOX_WIDTH - 32);
 	// HOST's mode, tied to it (playtest of 2026-12-14: read as a setting of JOIN too): a line from HOST down to a frame
 	// around a small dark button, under it (LayoutModeButton)
 	Shell.Spawn(class'UIBGBox', CoopBox).InitBG('UR_ModeLink').SetOutline(false, class'UIUtilities_Colors'.const.NORMAL_HTML_COLOR);
@@ -267,7 +274,7 @@ function OnReportClicked(UIButton Button)
 function Poll()
 {
 	local UR_NetSpike Spike;
-	local string JoinState, Status, Roster, RosterKey, Signature;
+	local string JoinState, Status, Roster, RosterKey, SteamHost, Signature;
 	local EUIState StatusState;
 	local bool bInSession;
 	local int NumLines;
@@ -317,7 +324,9 @@ function Poll()
 	if (Spike.bHostingServer)
 	{
 		bInSession = true;
-		Status = Repl(m_strHosting, "%PORT", string(class'UR_NetSpike'.const.DEFAULT_PORT));
+		SteamHost = SteamHostState();
+		if (SteamHost != "creating") // (the spinner's line says it)
+			Status = Repl(m_strHosting, "%PORT", string(class'UR_NetSpike'.const.DEFAULT_PORT));
 	}
 	else if (JoinState == "loading")
 	{
@@ -363,7 +372,7 @@ function Poll()
 	UpdateMenuButtons(!Spike.bHostingServer && bInSession);
 	AlignReportButton(); // its width comes from Flash after the box is drawn
 
-	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ RosterKey $ "|" $ class'UR_Settings'.default.bUseSteamSockets $ "|" $ class'UR_Settings'.default.DisplayName;
+	Signature = bInSession $ "|" $ StatusState $ "|" $ Status $ "|" $ SteamHost $ "|" $ RosterKey $ "|" $ class'UR_Settings'.default.bUseSteamSockets $ "|" $ class'UR_Settings'.default.DisplayName;
 	if (Signature == LastSignature)
 	{
 		UpdateRoster(Roster); // the latencies only
@@ -371,8 +380,8 @@ function Poll()
 	}
 	LastSignature = Signature;
 	NumLines = CountLines(Roster);
-	ShowBox(bInSession, Status, StatusState, Roster, NumLines);
-	class'UR_Log'.static.Add("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (Roster != "" ? ", players: " $ Roster : ""));
+	ShowBox(bInSession, Status, StatusState, SteamHost, Roster, NumLines);
+	class'UR_Log'.static.Add("Shell: co-op box: " $ (bInSession ? "in a session" : "no session") $ ", " $ Status $ (SteamHost != "" ? " (Steam: " $ SteamHost $ ")" : "") $ (Roster != "" ? ", players: " $ Roster : ""));
 }
 
 /// Client: the host's campaign on its way after JOIN (some 20 s for a long campaign): "<br/>Receiving the campaign: 45%"
@@ -405,11 +414,11 @@ function UpdateRoster(string Roster)
 		Text.SetText(Roster);
 }
 
-function ShowBox(bool bInSession, string Status, EUIState StatusState, string Roster, int NumLines)
+function ShowBox(bool bInSession, string Status, EUIState StatusState, string SteamHost, string Roster, int NumLines)
 {
 	local UIPanel CoopBox;
 	local UIText Text;
-	local UIButton HostButton, JoinButton, LeaveButton, CopyButton, ModeButton, NameButton, Button;
+	local UIButton HostButton, JoinButton, LeaveButton, ModeButton, NameButton;
 	local int Y;
 
 	CoopBox = FindBox();
@@ -422,31 +431,7 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	if (Status != "")
 		Y += (bInSession ? CountLines(Status) : Max(3, CountLines(Status))) * LINE_HEIGHT + 8;
 
-	// #108, hosting through Steam: the script giving the id to join, above the players
-	CopyButton = UIButton(CoopBox.GetChildByName('UR_CopyIdButton', false));
-	Text = UIText(CoopBox.GetChildByName('UR_ScriptText', false));
-	if (bInSession && GetSteamIdToShow() != "")
-	{
-		// first the Steam invite, then the script, its fallback (the id to type in JOIN)
-		Button = UIButton(CoopBox.GetChildByName('UR_InviteButton', false));
-		Button.SetPosition(16, Y);
-		Button.Show();
-		Y += 40;
-		CopyButton.SetText(m_strCopyId);
-		CopyButton.SetPosition(16, Y);
-		CopyButton.Show();
-		Y += 36;
-		Text.SetPosition(16, Y);
-		Text.SetText(class'UIUtilities_Text'.static.GetColoredText(m_strScriptHelp, eUIState_Normal, 16));
-		Text.Show();
-		Y += 2 * LINE_HEIGHT;
-	}
-	else
-	{
-		CopyButton.Hide();
-		CoopBox.GetChildByName('UR_InviteButton', false).Hide();
-		Text.Hide();
-	}
+	Y = ShowSteamHost(CoopBox, SteamHost, Y);
 
 	Text = UIText(CoopBox.GetChildByName('UR_RosterText', false));
 	if (Roster == "")
@@ -525,6 +510,54 @@ function ShowBox(bool bInSession, string Status, EUIState StatusState, string Ro
 	}
 	AlignReportButton();
 	UIBGBox(CoopBox.GetChildByName('UR_CoopBG', false)).SetSize(BOX_WIDTH, Y);
+}
+
+/// #108, hosting through Steam, above the players at Y (SteamHost: SteamHostState): the spinner while the session's code
+/// is awaited, then INVITE and the code to copy, or how to get it with the script. Returns the Y after it.
+function int ShowSteamHost(UIPanel CoopBox, string SteamHost, int Y)
+{
+	local UIPanel Spinner, CreatingText, InviteButton, CodeBox, ScriptText, CopyButton;
+
+	Spinner = CoopBox.GetChildByName('UR_Spinner', false);
+	CreatingText = CoopBox.GetChildByName('UR_CreatingText', false);
+	InviteButton = CoopBox.GetChildByName('UR_InviteButton', false);
+	CodeBox = CoopBox.GetChildByName('UR_CodeBox', false);
+	ScriptText = CoopBox.GetChildByName('UR_ScriptText', false);
+	CopyButton = CoopBox.GetChildByName('UR_CopyIdButton', false);
+	Spinner.Hide();
+	CreatingText.Hide();
+	InviteButton.Hide();
+	CodeBox.Hide();
+	ScriptText.Hide();
+	CopyButton.Hide();
+	switch (SteamHost)
+	{
+	case "":
+		return Y;
+	case "creating":
+		Spinner.SetPosition(16, Y + 2);
+		Spinner.Show();
+		CreatingText.SetPosition(28 + SPINNER_SIZE, Y);
+		CreatingText.Show();
+		return Y + 44;
+	case "script":
+		ScriptText.SetPosition(16, Y);
+		UIText(ScriptText).SetText(class'UIUtilities_Text'.static.GetColoredText(m_strScriptHelp, eUIState_Warning, 16));
+		ScriptText.Show();
+		Y += 3 * LINE_HEIGHT;
+		UIButton(CopyButton).SetText(m_strCopyId);
+		CopyButton.SetPosition(16, Y);
+		CopyButton.Show();
+		return Y + 44;
+	default:
+		InviteButton.SetPosition(16, Y);
+		InviteButton.Show();
+		Y += 42;
+		CodeBox.SetPosition(16, Y);
+		UR_UICodeBox(CodeBox).SetCode(SteamHost);
+		CodeBox.Show();
+		return Y + class'UR_UICodeBox'.const.BOX_HEIGHT + 10;
+	}
 }
 
 /// Hosting: the RIGHTS and TWEAKS buttons under LEAVE, at Y; returns the Y after them (Y itself when hidden).
@@ -687,13 +720,18 @@ function OnAddressEntered(string Text)
 	Poll();
 }
 
-/// Host, if the session also accepts players through Steam: the path of the script copying the id to join, its game
-/// server's (#108, UR_SteamSession) ("" otherwise).
-static function string GetSteamIdToShow()
+/// Hosting through Steam (#108, UR_SteamSession): "creating" until the session's code is there, "script" if the player
+/// has to run the script to get it, else the code itself. "" when not hosting through Steam.
+static function string SteamHostState()
 {
-	return (class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike().bHostingServer && class'UR_Settings'.default.bUseSteamSockets
-		&& class'UR_NetSpike'.static.GetLocalSteamId() != "")
-		? class'UR_SteamSession'.static.GetScriptPath() : "";
+	local UR_SteamSession Session;
+
+	if (!GetSpike().bHostingServer || !class'UR_Settings'.default.bUseSteamSockets || class'UR_NetSpike'.static.GetLocalSteamId() == "")
+		return "";
+	Session = GetSpike().GetSteamSession();
+	if (Session.IsHostReady())
+		return Session.HostServer;
+	return Session.NeedsScript() ? "script" : "creating";
 }
 
 /// Out of a session: HOST listens through the direct IP or through Steam (UR_Settings.bUseSteamSockets).
@@ -711,9 +749,9 @@ function OnInviteClicked(UIButton Button)
 
 function OnCopyIdClicked(UIButton Button)
 {
-	Button.Movie.Pres.GetALocalPlayerController().CopyToClipboard(GetSteamIdToShow());
+	Button.Movie.Pres.GetALocalPlayerController().CopyToClipboard(class'UR_SteamSession'.static.GetScriptPath());
 	Button.SetText(m_strCopied);
-	class'UR_Log'.static.Add("Shell: script path copied to the clipboard: " $ GetSteamIdToShow());
+	class'UR_Log'.static.Add("Shell: script path copied to the clipboard: " $ class'UR_SteamSession'.static.GetScriptPath());
 }
 
 function OnLeaveClicked(UIButton Button)
@@ -751,6 +789,20 @@ static function UIButton FindBoxButton(name ButtonName)
 
 	Button = FindBox() != none ? UIButton(FindBox().GetChildByName(ButtonName, false)) : none;
 	return (Button != none && Button.bIsVisible) ? Button : none;
+}
+
+/// The session code's zone (none if hidden).
+static function UR_UICodeBox FindCodeBox()
+{
+	local UR_UICodeBox CodeBox;
+
+	CodeBox = FindBox() != none ? UR_UICodeBox(FindBox().GetChildByName('UR_CodeBox', false)) : none;
+	return (CodeBox != none && CodeBox.bIsVisible) ? CodeBox : none;
+}
+
+static function bool IsSpinnerShown()
+{
+	return FindBox() != none && FindBox().GetChildByName('UR_Spinner', false).bIsVisible;
 }
 
 static function UR_NetSpike GetSpike()

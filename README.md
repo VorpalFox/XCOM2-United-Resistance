@@ -108,7 +108,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 3. **Host**: load your campaign or start a skirmish as usual. Every mission is shared automatically.
 4. Give soldiers to your friends: in a mission from the pause menu (**Co-op**), on the Avenger from a soldier's page (**PLAYER**).
 
-> **Steam (experimental)**: friends join with your game's Steam server id, which only the mod's `SteamServerId.bat` can read: **COPY SCRIPT PATH**, paste it in the Explorer, the id is in the clipboard (it changes at each game launch). To skip that step, let SteamServerIdWatch.bat (same folder) copy the id by itself whenever you host: in Steam, the game's Properties, Launch options: `"<that folder>\SteamServerIdWatch.bat" -WithGame & %command%` (it stops with the game). Or put a shortcut to it in the Startup folder (Win+R, shell:startup) to run it with Windows.
+> **Steam (experimental)**: after **HOST**, the box says "Creating the server..." for a few seconds, then shows **INVITE** and the session's code (click it to copy it): friends join by the Steam invite, or by pasting the code in **JOIN**. The mod cannot read that code itself (it changes at each game launch), a small watcher copies it: in Steam, the game's Properties, Launch options: `"<the mod's folder>\SteamServerIdWatch.bat" -WithGame & %command%` (it stops with the game). Or put a shortcut to it in the Startup folder (Win+R, shell:startup) to run it with Windows. Without the watcher, the box asks after 12 s to run `SteamServerId.bat` by hand: **COPY SCRIPT PATH**, paste it in the Explorer.
 
 <details>
 <summary><b>📋 Requirements and good to know</b></summary>

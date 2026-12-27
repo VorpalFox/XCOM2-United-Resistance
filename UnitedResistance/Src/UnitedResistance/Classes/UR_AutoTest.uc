@@ -49,6 +49,7 @@
 class UR_AutoTest extends Object config(UnitedResistanceTest);
 
 // Written by tools/autotest.ps1
+var string ProbeCode; // -SteamProbe: the code shown at the first hosting
 var config string Role;        // "host" or "client"; empty = test mode off
 var config string SaveFile;    // host: save to load, e.g. "save_UR_Test"
 var config string ValidUntil;  // local time "YYYYMMDDhhmm": the test mode is ignored after it
@@ -610,27 +611,104 @@ function OnNewCampaignSaved(bool bWasSuccessful)
 	Check(bWasSuccessful, "new campaign: the game says the save is written");
 }
 
-/// #108, -SteamProbe, the host's game alone, Steam logged on, SteamServerIdWatch running: HOST with Steam sockets; the
-/// game server's id must reach the lobby without a manual step (the watcher copies it, UR_SteamSession.CheckClipboard).
+/// #108, -SteamProbe, the host's game alone, Steam logged on, SteamServerIdWatch running: HOST with Steam sockets. The
+/// box waits (spinner), then shows INVITE and the code, without a manual step (the watcher copies it,
+/// UR_SteamSession.CheckClipboard); the same after LEAVE and HOST again (the watcher copies an id only once). Last, the
+/// id unknown and nothing copied: the script asked for, then the code once "the script" (the test) copies it.
 function SteamProbeTick()
 {
+	local UR_SteamSession Session;
+	local UR_UICodeBox CodeBox;
+
+	Session = GetSpike().GetSteamSession();
+	CodeBox = class'UR_ShellListener'.static.FindCodeBox();
 	switch (Step)
 	{
 	case 0:
 		if (WaitTime < 15 || !`ONLINEEVENTMGR.bHasProfileSettings || class'UR_ShellListener'.static.FindBox() == none)
 			return;
-		class'UR_ShellListener'.static.FindBoxButton('UR_HostButton').OnClickedDelegate(class'UR_ShellListener'.static.FindBoxButton('UR_HostButton'));
-		Check(GetSpike().bHostingServer, "steam probe: HOST opens the session (Steam sockets " $ class'UR_Settings'.default.bUseSteamSockets $ ", Steam id " $ class'UR_NetSpike'.static.GetLocalSteamId() $ ")");
+		ProbeHost("steam probe");
 		Step = 1;
-		NextPhase();
 		return;
 	case 1:
-		if (!GetSpike().GetSteamSession().bServerInLobby && WaitTime < 60)
+		if (CodeBox == none && WaitTime < 60)
 			return;
-		Check(GetSpike().GetSteamSession().bServerInLobby, "steam: the game server's id put in the lobby without a manual step (" $ int(WaitTime) $ " s)");
+		Check(CodeBox != none && Session.bServerInLobby, "steam: the game server's id put in the lobby without a manual step (" $ int(WaitTime) $ " s)");
+		if (CodeBox == none)
+		{
+			Finish();
+			return;
+		}
+		ProbeCode = CodeBox.Code;
+		Check(ProbeCode == Session.HostServer && class'UR_ShellListener'.static.FindBoxButton('UR_InviteButton') != none
+			&& class'UR_ShellListener'.static.FindBoxButton('UR_CopyIdButton') == none && !class'UR_ShellListener'.static.IsSpinnerShown(),
+			"steam: the box shows INVITE and the code, no script nor spinner");
+		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().CopyToClipboard("autotest");
+		CodeBox.OnFillMouseEvent(CodeBox.Fill, class'UIUtilities_Input'.const.FXS_L_MOUSE_UP);
+		Check(class'UR_SteamSession'.static.Clipboard() == ProbeCode, "steam: a click on the code copies it");
+		ProbeLeave();
+		Step = 2;
+		return;
+	case 2:
+		if (WaitTime < 5)
+			return;
+		ProbeHost("steam, hosting again");
+		Step = 3;
+		return;
+	case 3:
+		if (CodeBox == none && !Session.NeedsScript() && WaitTime < 60)
+			return;
+		Check(CodeBox != none && Session.bServerInLobby, "steam, hosting again: the code shown and in the lobby (" $ int(WaitTime) $ " s)");
+		if (CodeBox != none)
+		{
+			Info("steam: code " $ ProbeCode $ ", hosting again " $ CodeBox.Code);
+			ProbeCode = CodeBox.Code;
+		}
+		ProbeLeave();
+		Session.HostServer = "";
+		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().CopyToClipboard(ProbeCode);
+		Step = 4;
+		return;
+	case 4:
+		if (WaitTime < 5)
+			return;
+		ProbeHost("steam, no code");
+		Session.bServerAnnounced = true; // (measured: from the second hosting on, the game gives the id itself; not here)
+		Step = 5;
+		return;
+	case 5:
+		if (class'UR_ShellListener'.static.FindBoxButton('UR_CopyIdButton') == none && CodeBox == none && WaitTime < 30)
+			return;
+		Check(class'UR_ShellListener'.static.FindBoxButton('UR_CopyIdButton') != none && class'UR_ShellListener'.static.FindBoxButton('UR_InviteButton') == none
+			&& CodeBox == none && !class'UR_ShellListener'.static.IsSpinnerShown(), "steam, no code: the script asked for, no INVITE (" $ int(WaitTime) $ " s)");
+		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().CopyToClipboard(ProbeCode); // what the script does
+		Step = 6;
+		NextPhase();
+		return;
+	case 6:
+		if (CodeBox == none && WaitTime < 15)
+			return;
+		Check(CodeBox != none && CodeBox.Code == ProbeCode && class'UR_ShellListener'.static.FindBoxButton('UR_InviteButton') != none,
+			"steam, no code: INVITE and the code once the script ran (" $ int(WaitTime) $ " s)");
 		Finish();
 		return;
 	}
+}
+
+/// -SteamProbe: HOST clicked, the box must wait for the code.
+function ProbeHost(string Label)
+{
+	class'UR_ShellListener'.static.FindBoxButton('UR_HostButton').OnClickedDelegate(class'UR_ShellListener'.static.FindBoxButton('UR_HostButton'));
+	Check(GetSpike().bHostingServer, Label $ ": HOST opens the session (Steam sockets " $ class'UR_Settings'.default.bUseSteamSockets $ ", Steam id " $ class'UR_NetSpike'.static.GetLocalSteamId() $ ")");
+	Check(class'UR_ShellListener'.static.IsSpinnerShown() && class'UR_ShellListener'.static.FindBoxButton('UR_InviteButton') == none
+		&& class'UR_ShellListener'.static.FindBoxButton('UR_CopyIdButton') == none, Label $ ": the box waits for the code, no INVITE nor script");
+	NextPhase();
+}
+
+function ProbeLeave()
+{
+	class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton').OnClickedDelegate(class'UR_ShellListener'.static.FindBoxButton('UR_LeaveButton'));
+	NextPhase();
 }
 
 //---------------------------------------------------------------------------------------

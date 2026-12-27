@@ -70,6 +70,8 @@
     <Content Include="Src\UnitedResistance\Classes\UR_TurnSync.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_Settings.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_ShellListener.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UISpinner.uc" />
+    <Content Include="Src\UnitedResistance\Classes\UR_UICodeBox.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_HostTacticalListener.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_AbilityRules.uc" />
     <Content Include="Src\UnitedResistance\Classes\UR_DlcParts.uc" />

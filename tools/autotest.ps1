@@ -74,7 +74,8 @@
 #   -NewCampaign     the host's game alone: a new campaign from the game's difficulty screen, its first mission won, then the
 #                    Avenger saved as -SaveFile (a name not used yet). For a mod that needs its own campaign (#28).
 #   -SteamProbe      #108, the host's game alone, Steam logged on, UnitedResistance\SteamServerIdWatch running: HOST with
-#                    Steam sockets, the game server's id must reach the lobby without a manual step
+#                    Steam sockets, the box must wait (spinner), then show INVITE and the code without a manual step; the same
+#                    hosting again; then without the code, the script asked for
 #   -ReportSpike     bug reports (issue #63), the host's game alone: in a mission, the history's bytes sent over raw TCP
 #                    to a test server on 127.0.0.1:8099 (to start first), then opened again from them on the main menu;
 #                    the real report (REPORT A BUG, consent, form, Confirm) to the same server, or with -ReportToWorker
