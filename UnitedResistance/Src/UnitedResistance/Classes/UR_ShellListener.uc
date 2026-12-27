@@ -47,6 +47,8 @@ var localized string m_strLoading;
 var localized string m_strPlayers;
 var localized string m_strRefused;       // "%REASON"
 var localized string m_strFailed;        // "%ADDRESS"
+var localized string m_strWaitCode;     // joining a Steam account: its session's code not known yet (UR_SteamSession.IsServerUnknown)
+var localized string m_strNoCode;       // ... and it never came
 var localized string m_strHostFailed;    // "%ERROR"
 var localized string m_strClosed;
 var localized string m_strLeft;
@@ -307,7 +309,7 @@ function Poll()
 		JoinState = "";
 		break;
 	case "failed":
-		LastMessage = Repl(m_strFailed, "%ADDRESS", Spike.JoinAddress);
+		LastMessage = Spike.GetSteamSession().IsServerUnknown(Spike.JoinAddress) ? m_strNoCode : Repl(m_strFailed, "%ADDRESS", Spike.JoinAddress);
 		break;
 	case "closed":
 		LastMessage = m_strClosed;
@@ -349,7 +351,7 @@ function Poll()
 	{
 		bInSession = true;
 		StatusState = eUIState_Warning;
-		Status = Repl(m_strConnecting, "%ADDRESS", Spike.JoinAddress);
+		Status = Spike.GetSteamSession().IsServerUnknown(Spike.JoinAddress) ? m_strWaitCode : Repl(m_strConnecting, "%ADDRESS", Spike.JoinAddress);
 	}
 	else
 	{

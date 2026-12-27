@@ -132,11 +132,11 @@ function HostTick()
 function string ReportText()
 {
 	local UR_NetSpike Spike;
-	local string Out, SteamId;
+	local string Out;
 
 	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
-	SteamId = class'UR_NetSpike'.static.GetLocalSteamId();
-	Out = Mode() $ ", Steam id " $ (SteamId != "" ? SteamId : "none (Steam not logged on)") $ ", relay " $ RelayState();
+	// (no Steam id: the report's summary is published as an issue, the log keeps it for the maintainer)
+	Out = Mode() $ ", Steam " $ (class'UR_NetSpike'.static.GetLocalSteamId() != "" ? "logged on" : "not logged on") $ ", relay " $ RelayState();
 	if (Spike == none)
 		return Out;
 	if (Spike.bHostingServer)
@@ -156,7 +156,7 @@ function string ReportText()
 	if (LastAttempt != "")
 		Out $= ", last: " $ LastAttempt;
 	if (class'UR_NetSpike'.static.IsSteamId(Spike.JoinAddress))
-		Out $= ", host's game server " $ (Spike.GetSteamSession().FoundServer != "" ? Spike.GetSteamSession().FoundServer : "not found");
+		Out $= ", host's game server " $ (Spike.GetSteamSession().IsServerUnknown(Spike.JoinAddress) ? "not found" : "known");
 	return Out;
 }
 
@@ -167,8 +167,14 @@ static function float Now()
 	return class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 }
 
+/// How we play together: a client's by the address it joins (HOST's mode button is not about it), else HOST's mode.
 static function string Mode()
 {
+	local UR_NetSpike Spike;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	if (Spike != none && !Spike.bHostingServer && Spike.JoinAddress != "")
+		return class'UR_NetSpike'.static.IsSteamId(Spike.JoinAddress) ? "Steam mode" : "direct IP mode";
 	return class'UR_Settings'.default.bUseSteamSockets ? "Steam mode" : "direct IP mode";
 }
 

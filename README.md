@@ -104,7 +104,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 1. Everyone subscribes on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3849609568) and enables the mod in the **Mod Launcher**.
 2. On the main menu, the **United Resistance** box sits at the top right.
    - **Host**: with the small button under **HOST**, pick **STEAM** (experimental, see below) or **DIRECT IP** (port 7777 open, or a VPN like Tailscale), then click **HOST**.
-   - **Friends**: click **JOIN** and paste the host's Steam id or IP.
+   - **Friends**: click **JOIN** and paste the host's session code or IP.
 3. **Host**: load your campaign or start a skirmish as usual. Every mission is shared automatically.
 4. Give soldiers to your friends: in a mission from the pause menu (**Co-op**), on the Avenger from a soldier's page (**PLAYER**).
 

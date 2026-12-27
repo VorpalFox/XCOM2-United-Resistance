@@ -547,6 +547,15 @@ function string PollJoin(float DeltaTime)
 			class'UR_Players'.static.SendHello();
 			GetConnectionDiag().OnHelloSent();
 		}
+		JoinElapsed += DeltaTime;
+		if (JoinElapsed >= (bReconnecting ? RECONNECT_TIMEOUT : JOIN_TIMEOUT))
+		{
+			bJoining = false;
+			bReconnecting = false;
+			GetConnectionDiag().EndAttempt("timed out");
+			Leave();
+			return "failed"; // connected but never answered (host without the mod, or not hosting a co-op game)
+		}
 		// A connection made while the host changed map stays dead (the host accepts and closes it every second,
 		// no answer ever comes): start again with a new one.
 		JoinRetryElapsed += DeltaTime;
@@ -557,15 +566,6 @@ function string PollJoin(float DeltaTime)
 			bHelloSent = false;
 			Leave();
 			Join(JoinAddress, JoinPort);
-		}
-		JoinElapsed += DeltaTime;
-		if (JoinElapsed >= (bReconnecting ? RECONNECT_TIMEOUT : JOIN_TIMEOUT))
-		{
-			bJoining = false;
-			bReconnecting = false;
-			GetConnectionDiag().EndAttempt("timed out");
-			Leave();
-			return "failed"; // connected but never answered (host without the mod, or not hosting a co-op game)
 		}
 		return bReconnecting ? "reconnecting" : "connecting";
 	}

@@ -508,6 +508,13 @@ function string ServerFor(string SteamId)
 	return SteamId;
 }
 
+/// Client, joining a Steam account whose game server is not known: nobody listens there (reports #149, #150: an invite
+/// sent before the host's session had its code, 11 attempts, no answer). The code may still come (UseServer).
+function bool IsServerUnknown(string SteamId)
+{
+	return IsAccountId(SteamId) && (SteamId != LookedUpHost || FoundServer == "");
+}
+
 /// The game's own search of the online sessions (FindOnlineGames, its lobbies), as its multiplayer.
 function StartSearch()
 {
@@ -631,6 +638,12 @@ function UseServer(string Address)
 //#endregion
 
 //#region Statics
+
+/// A player's own Steam account, not a game server's id (a session's code).
+static function bool IsAccountId(string Id)
+{
+	return class'UR_NetSpike'.static.IsSteamId(Id) && Left(Id, 7) == "7656119";
+}
 
 /// The clipboard's text, trimmed ("" if no local player).
 static function string Clipboard()

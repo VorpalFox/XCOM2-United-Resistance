@@ -617,10 +617,13 @@ function OnNewCampaignSaved(bool bWasSuccessful)
 	Check(bWasSuccessful, "new campaign: the game says the save is written");
 }
 
+const PROBE_ACCOUNT = "76561197960265728"; // a Steam account that hosts nothing (the first number, nobody's)
+
 /// #108, -SteamProbe, the host's game alone, Steam logged on, SteamServerIdWatch running: HOST with Steam sockets. The
 /// box waits (spinner), then shows INVITE and the code, without a manual step (the watcher copies it,
 /// UR_SteamSession.CheckClipboard); the same after LEAVE and HOST again (the watcher copies an id only once). Last, the
-/// id unknown and nothing copied: the script asked for, then the code once "the script" (the test) copies it.
+/// id unknown and nothing copied: the script asked for, then the code once "the script" (the test) copies it. Then a client joining an
+/// account without a code: the box waits for it, then says so (reports #149, #150).
 function SteamProbeTick()
 {
 	local UR_SteamSession Session;
@@ -696,6 +699,27 @@ function SteamProbeTick()
 			return;
 		Check(CodeBox != none && CodeBox.Code == ProbeCode && class'UR_ShellListener'.static.FindBoxButton('UR_InviteButton') != none,
 			"steam, no code: INVITE and the code once the script ran (" $ int(WaitTime) $ " s)");
+		ProbeLeave();
+		Step = 7;
+		return;
+	case 7:
+		if (WaitTime < 5)
+			return;
+		GetSpike().StartJoin(PROBE_ACCOUNT);
+		Step = 8;
+		NextPhase();
+		return;
+	case 8:
+		if (WaitTime < 3)
+			return;
+		Check(InStr(class'UR_ShellListener'.static.GetShownStatus(), class'UR_ShellListener'.default.m_strWaitCode) >= 0, "steam, joining an account: the box waits for the host's code");
+		Step = 9;
+		return;
+	case 9:
+		if (GetSpike().bJoining && WaitTime < 90)
+			return;
+		Check(!GetSpike().bJoining && InStr(class'UR_ShellListener'.static.GetShownStatus(), class'UR_ShellListener'.default.m_strNoCode) >= 0,
+			"steam, joining an account: the box says the session gave no code (" $ int(WaitTime) $ " s)");
 		Finish();
 		return;
 	}
