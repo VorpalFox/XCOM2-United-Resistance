@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-3.8-blue" alt="Version 3.8">
+  <img src="https://img.shields.io/badge/version-4.0-blue" alt="Version 4.0">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -38,13 +38,14 @@ Play a whole campaign or a skirmish with **2 to 4 friends**: everybody controls 
 ## 🗺️ Roadmap
 
 - 📋 **Full Steam integration** (invitations from Steam), when a second tester is available
-- 📋 **4.X — Mod compatibility** (Community Highlander, Long War of the Chosen, class or weapon mods)
+- 🚧 **4.X — Mod compatibility**: started with 4.0 (Community Highlander, Long War of the Chosen), more mods and fixes to come
 
 The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance/milestones).
 
 <details>
 <summary><b>📜 Changelog</b></summary>
 
+- **4.0**: mod compatibility. The co-op session adapts to other mods, none known by name: their squad screens, soldier lists, recruitment, windows and squad sizes, squads that infiltrate a mission for days, a journal of the conflicts in the bug reports. Tested with the Community Highlander, robojumper's Squad Select and Long War of the Chosen. Without mods too: a game crash after a map change once a player has connected, players dropped during the host's long movies, a frozen player who lost part of the campaign, a mission summary missing on a player's screen, a shot greyed out with enemies in view, a militia without a free tile.
 - **3.8**: bug reports. A player's report carries the host's and the other players' logs, as the host's does; a report tells where a connection fails (each join attempt, the connections the host received, mode and Steam state); a player arriving on the squad screen gets its slots emptied of the host's soldiers.
 - **3.7**: fixes. On a client's squad screen, the soldiers' boxes no longer go empty after picking a soldier; at the final mission's departure the client plays the host's movie and keeps its connection; a client's loadout screen is no longer redrawn at every sync; a faction emblem no longer stays on another soldier's slot; with 8 slots, the squad screen is centered on every player's screen; a player who joins while the others are still opening the Avenger no longer makes them lose the host. A player whose game closed on the Avenger no longer holds the squad screen's READY. An enemy becoming Outflanked no longer adds XCOM's whole headquarters to the next move sent to the players. A host's bug report also carries the connected players' last log lines.
 - **3.6**: bigger missions. Squad Size 0 and III in the Guerrilla Tactics School (up to 8 soldiers, each player's slots side by side), in a co-op campaign enemies with 10% more HP and kills worth 90% of their XP; Flanking (more damage on an enemy caught between two players' soldiers); a Resistance militia for a player who lost their whole squad; the campaign's reception shown in percent after JOIN; a watcher that copies the Steam server id by itself; fixes from the playtests (the host's combat interface hidden after a load, a dead connection on the Avenger, a client frozen on the squad screen).
@@ -115,11 +116,14 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - XCOM 2: **War of the Chosen**.
 - Every player needs the **same version of the mod** and the **same gameplay DLCs** (Alien Hunters, Shen's Last Gift, Tactical Legacy Pack). Cosmetic DLCs may differ.
 - **No Highlander or other mod needed.**
-- Other mods: use the same ones on every side. A window lists the differences when a player joins. Not tested with big overhauls yet.
+- **Other mods**: use the same ones on every side. A window lists the differences when a player joins.
+  - Tested by automated games for two on one PC, not in a long real campaign yet: the **Community Highlander**, **robojumper's Squad Select** and **Long War of the Chosen** (Avenger, recruitment, infiltration, missions, most class abilities). Keep a copy of your save, and please report what goes wrong.
+  - A screen that a mod adds from scratch (Long War's Resistance management) shows on the host only.
+  - A mod that sets the squad size turns our **Bigger squads** tweak off.
 - **Campaign rules, not multiplayer rules**: the host runs XCOM 2's own rules, AI and randomness. Nothing is simplified.
 - **The campaign belongs to the host**: the host saves it, flies the Avenger on the geoscape and launches the missions. Anything that spends time stays the host's. What the others may do is set with **PLAYERS' RIGHTS**, in the co-op box once hosting.
 - **No pause** during a co-op session.
-- **Crashes in a mission or when the map changes**, once a player has connected: most likely a bug of the game itself, worked around after version 3.8 ([#146](https://github.com/VorpalFox/XCOM2-United-Resistance/issues/146)). This page used to blame the Steam overlay: it was not loaded in the crashes of December 23 and 24, 2026 that we examined, so turning it off is not a known fix. If your game still crashes, please send a bug report.
+- **Crashes in a mission or when the map changes**, once a player has connected: most likely a bug of the game itself, worked around since version 4.0 ([#146](https://github.com/VorpalFox/XCOM2-United-Resistance/issues/146)). This page used to blame the Steam overlay: it was not loaded in the crashes of December 23 and 24, 2026 that we examined, so turning it off is not a known fix. If your game still crashes, please send a bug report.
 
 </details>
 
@@ -130,7 +134,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - 🗜️ **Flanking**: bought in the Guerrilla Tactics School, an enemy caught between two players' soldiers is flanked (20% more damage).
 - 💻 **Pair Programming**: a hacker gets part of the hacking skill of any Specialist standing next to them. A hack gives +1 hacking to the hacker and the helpers.
 
-The host switches Pair Programming, Flanking and cross-player bonds (soldiers of different players bond 20% faster) on or off with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default.
+The host switches Pair Programming, Flanking, cross-player bonds (soldiers of different players bond 20% faster) and bigger squads (Squad Size 0 and III) on or off with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default.
 
 ## 🐞 Found a bug?
 
