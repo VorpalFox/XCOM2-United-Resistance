@@ -73,6 +73,8 @@ var bool bMissionEnded;               // client: the host left the shared missio
 var int HostPort;                     // host: port of the session (RestartServer)
 var int NumServerRestarts;            // host: RestartServer calls (automated test)
 var int NumServerProbesAlive;         // host: map changes the server survived, players answering (automated test)
+var string MissingMap;                // client: the map of the host's mission that this game does not have (another mod's, #28), told on the main menu
+var int NumMissingMaps;               // (automated test)
 var string LastSessionMessage;        // why the session ended or failed, shown on the main menu box ("" if none)
 
 // Work item 4: joining from the main menu (UR_ShellListener only displays this state). No Actor here.
@@ -196,6 +198,8 @@ var int NumTablesSent;                // host: UR_Ownership tables sent (automat
 // visualization of each wrapped ability template, found by name.
 var array<name> FramingTemplateNames;
 var array<UR_VisualizationHolder> FramingHolders;
+var array<name> HackRuleNames;        // another mod's rules for the end of a hack, by ability template (UR_AbilityRules)
+var array<UR_HackRuleHolder> HackRuleHolders;
 var int NumFramingLookAts;            // client: look-ats added by UR_Visualizations.AddSoloSourceLookAt
 
 // UR_ContentCheck: the DLCs and mods of each side
@@ -543,6 +547,15 @@ function string PollJoin(float DeltaTime)
 			class'UR_Players'.static.SendHello();
 			GetConnectionDiag().OnHelloSent();
 		}
+		JoinElapsed += DeltaTime;
+		if (JoinElapsed >= (bReconnecting ? RECONNECT_TIMEOUT : JOIN_TIMEOUT))
+		{
+			bJoining = false;
+			bReconnecting = false;
+			GetConnectionDiag().EndAttempt("timed out");
+			Leave();
+			return "failed"; // connected but never answered (host without the mod, or not hosting a co-op game)
+		}
 		// A connection made while the host changed map stays dead (the host accepts and closes it every second,
 		// no answer ever comes): start again with a new one.
 		JoinRetryElapsed += DeltaTime;
@@ -553,15 +566,6 @@ function string PollJoin(float DeltaTime)
 			bHelloSent = false;
 			Leave();
 			Join(JoinAddress, JoinPort);
-		}
-		JoinElapsed += DeltaTime;
-		if (JoinElapsed >= (bReconnecting ? RECONNECT_TIMEOUT : JOIN_TIMEOUT))
-		{
-			bJoining = false;
-			bReconnecting = false;
-			GetConnectionDiag().EndAttempt("timed out");
-			Leave();
-			return "failed"; // connected but never answered (host without the mod, or not hosting a co-op game)
 		}
 		return bReconnecting ? "reconnecting" : "connecting";
 	}
@@ -691,7 +695,8 @@ function OnHostSaveMap(string MapName)
 
 	bOnMainMenu = `TACTICALRULES == none && !bIsStrategyClient && !bIsSharedMissionClient && !bAvengerPreload && PreloadMapName == "";
 	bInMission = bIsSharedMissionClient && UR_ClientRuleset(`TACTICALRULES) != none;
-	if (MapName == "" || class'UR_Settings'.default.bNoMapPreload || LocalSlot <= 0 || !(bOnMainMenu || bIsStrategyClient || bInMission))
+	if (MapName == "" || class'UR_Settings'.default.bNoMapPreload || LocalSlot <= 0 || !(bOnMainMenu || bIsStrategyClient || bInMission)
+		|| !(MapName ~= "Avenger_Root" || KnowsPlot(MapName)))
 	{
 		class'UR_Log'.static.Add("The host's next map ('" $ MapName $ "'): not opened in advance here");
 		return;
@@ -1867,6 +1872,12 @@ function TryLoadSharedMission()
 		return;
 	}
 
+	if (FindMissingMap() != "")
+	{
+		LeaveForMissingMap(FindMissingMap());
+		return;
+	}
+
 	if (bAvengerPreload)
 	{
 		class'UR_Log'.static.Add("Load mission: the host shares a mission instead of its Avenger");
@@ -1897,6 +1908,56 @@ function TryLoadSharedMission()
 	class'UR_Log'.static.Add("Load mission: '" $ MapCommand $ "'");
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
 	PC.ConsoleCommand(MapCommand);
+}
+
+/// Client: the received mission's map if this game does not know it, "" if it does: a map mod only the host has (#28). The
+/// game would open it all the same and go nowhere. Its buildings are not checked: the game keeps them in several lists, a
+/// building of the base game taken for a missing one put the client out of the mission (measured).
+static function string FindMissingMap()
+{
+	return KnowsPlot(GetPlotMapName()) ? "" : GetPlotMapName();
+}
+
+static function bool KnowsPlot(string MapName)
+{
+	local PlotDefinition Plot;
+
+	foreach `PARCELMGR.arrPlots(Plot)
+	{
+		if (Plot.MapName ~= MapName)
+			return true;
+	}
+	return false;
+}
+
+/// Client: this game cannot open the host's mission: out of the session (the host plays on, with our soldiers), a popup on
+/// the main menu says why.
+function LeaveForMissingMap(string MapName)
+{
+	local array<byte> Params;
+	local bool bOnOpenedMap;
+
+	bOnOpenedMap = PreloadMapName != "" || bAvengerPreload;
+	class'UR_Log'.static.Add("Load mission: this game does not have the map '" $ MapName $ "': leaving the session");
+	class'UR_Players'.static.AddString(MapName, Params);
+	class'UR_Players'.static.SendToHost(class'UR_Players'.const.CMD_NO_MAP, Params); // (it does not wait for us)
+	CancelPreload();
+	LeaveSession();
+	TransferKind = 0;
+	MissingMap = MapName;
+	++NumMissingMaps;
+	if (bOnOpenedMap)
+		class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().ConsoleCommand("disconnect"); // (then OnBackToMainMenu)
+	else
+		TellMissingMap();
+}
+
+function TellMissingMap()
+{
+	if (MissingMap == "")
+		return;
+	class'UR_ContentCheck'.static.ShowMissingMap(MissingMap);
+	MissingMap = "";
 }
 
 /// Client side, once the tactical map is loaded: switch the ruleset into the MP replay mode,
@@ -2022,7 +2083,7 @@ function OnConnectionClosed(int ConnectionIdx)
 	else if (GetRole() != "host" && LocalSlot > 0 && IsOutOfMission() && !bOwnLeave && !bIsSharedMissionClient)
 		bLostHost = true; // welcomed, the connection to the host closed on the main menu: PollJoin reconnects
 	if (bIsStrategyClient && !bOwnLeave && !bRejoinPending && UR_StrategyClientRuleset(`XCOMGAME.GameRuleset) != none
-		&& bClientMissionComing && !bHostClosedSession && GetLaunchedPlotMapName() != "" && !class'UR_Settings'.default.bNoMapPreload)
+		&& bClientMissionComing && !bHostClosedSession && GetLaunchedPlotMapName() != "" && KnowsPlot(GetLaunchedPlotMapName()) && !class'UR_Settings'.default.bNoMapPreload)
 	{
 		// The host left the Avenger for the mission it launched (it creates it: SuspendServer): open that mission's map now,
 		// its battle waits for the host's history (2.0 #7, UR_MPTacticalGRI).
@@ -2165,6 +2226,7 @@ function OnBackToMainMenu()
 	local array<byte> Params;
 
 	MissionEndPlace = -1;
+	TellMissingMap();
 	if (bIsStrategyClient)
 	{
 		// Back from the host's Avenger: join the session again (the host will send the mission, or the Avenger again).
@@ -2650,6 +2712,10 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		bHostClosedSession = true;
 		if (bIsStrategyClient || bIsSharedMissionClient)
 			OnConnectionClosed(-1); // (it quits the game: not waiting for its connection to drop)
+	}
+	else if (Command == class'UR_Players'.const.CMD_NO_MAP)
+	{
+		class'UR_Players'.static.OnNoMap(SenderSlot, class'UR_Players'.static.GetString(RawParams));
 	}
 	else if (Command == class'UR_Players'.const.CMD_IN_MENU)
 	{

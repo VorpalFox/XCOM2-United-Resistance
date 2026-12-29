@@ -264,7 +264,7 @@ static function string Summary(string InTitle, string InText, bool bWithHistory,
 		$ "," $ Pair("players", Players)
 		$ "," $ Pair("ping", class'UR_Latency'.static.ReportText())
 		$ "," $ Pair("client_logs", ClientLogsText)
-		$ "," $ Pair("mode", class'UR_Settings'.default.bUseSteamSockets ? "Steam" : "direct IP")
+		$ "," $ Pair("mode", class'UR_ConnectionDiag'.static.Mode())
 		$ "," $ Pair("connection", Spike.GetConnectionDiag().ReportText())
 		$ "," $ Pair("where", Where())
 		$ "," $ Pair("screen", Screen != none ? string(Screen.Class.Name) : "none")

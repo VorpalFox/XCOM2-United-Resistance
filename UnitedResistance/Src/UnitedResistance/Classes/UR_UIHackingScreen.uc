@@ -45,6 +45,7 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	super.InitScreen(InitController, InitMovie, InitName);
 	// #111: the Specialists around add to the hack (shown, and rolled: the FinalizeHack rule reads this screen)
 	HackOffense += class'UR_HackAssist'.static.AssistBonus(UnitState, HackTargetObject);
+	class'UR_AbilityRules'.static.KeepOtherModRule(FinalizeHackAbility.GetMyTemplateName());
 
 	StartHistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
 	CheckedHistoryIndex = StartHistoryIndex;

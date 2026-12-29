@@ -28,6 +28,7 @@ const SCRIPT_NAME = "SteamServerId.bat";
 const DEFAULT_BINARIES = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\XCOM 2\\XCom2-WarOfTheChosen\\Binaries\\Win64";
 const PUBLISH_ROUND = 2; // host: the UR_SteamP2P round publishing the game server (it runs a second or two after hosting)
 const ANNOUNCE_ROUNDS = 10; // host: rounds after the publication trying to put the game server in the lobby
+const SCRIPT_ROUND = 6; // host: the round (12 s) from which the player is asked to run the script (the watcher takes about 6 s)
 const SERVER_KEY = "UR_Server"; // the lobby setting carrying the host's game server id
 const EMPTY_STEAM_ID = "72057594037927936"; // 0x0100000000000000, measured (2026-12-19) from GetServerUniqueId: no server
 
@@ -41,6 +42,8 @@ var bool bListeningInvites; // the accepted Steam invites come to us (ListenInvi
 var string InviteHost;    // client: the account whose invite was accepted ("" none)
 var bool bServerAnnounced; // host: its game server's sources read (AnnounceServer) this hosting
 var bool bServerInLobby;   // host: its game server put in its lobby this hosting
+var string HostServer;     // host: its game server's id, kept for the next hosting ("" not received yet)
+var bool bServerFromBefore; // host: HostServer comes from an earlier hosting of this game launch
 var string ClipboardAtHost; // host: the clipboard as hosting started (an id already there is an old one)
 var bool bSessionStarted;  // host: its online session started (StartOnlineGame) this hosting
 var bool bInviteLobbyWait; // client: an accepted invite's lobby awaited (OnInviteLobbyJoined)
@@ -58,6 +61,7 @@ function HostAdvertise()
 	bServerAnnounced = false;
 	bServerInLobby = false;
 	bSessionStarted = false;
+	bServerFromBefore = HostServer != "";
 	ClipboardAtHost = Clipboard();
 	Games = GameInterface();
 	if (Games == none)
@@ -141,14 +145,48 @@ function HostRound()
 		StartSession(Games);
 		MarkServerReady(Games);
 	}
-	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced && !bServerInLobby)
+	else if (HostRounds > PUBLISH_ROUND && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS && !bServerAnnounced && HostServer == "")
 		AnnounceServer(Games, HostRounds == PUBLISH_ROUND + ANNOUNCE_ROUNDS);
-	if (HostRounds > PUBLISH_ROUND && !bServerInLobby)
+	if (HostRounds > PUBLISH_ROUND)
+		UpdateServer();
+}
+
+/// Host: its game server's id looked for, then put in the lobby. An id of an earlier hosting is used at once (the
+/// watcher copies an id only once), and replaced if the game gives a new one soon after.
+function UpdateServer()
+{
+	if (HostServer == "" || (bServerFromBefore && HostRounds <= PUBLISH_ROUND + ANNOUNCE_ROUNDS))
 		CheckClipboard();
+	if (HostServer == "" && HostRounds == SCRIPT_ROUND)
+		ForgetOldId();
+	if (HostServer != "" && !bServerInLobby)
+		PutServerInLobby(HostServer);
+}
+
+/// Host, the script about to be asked for: an id already in the clipboard is removed from it, else the script copying
+/// that same id would change nothing we can see.
+function ForgetOldId()
+{
+	if (!class'UR_NetSpike'.static.IsSteamId(Clipboard()))
+		return;
+	class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController().CopyToClipboard(" ");
+	ClipboardAtHost = Clipboard();
+}
+
+/// Host: its friends can join (the id in the lobby for the invites; without a lobby, the id alone, to type).
+function bool IsHostReady()
+{
+	return bServerInLobby || (HostServer != "" && HostRounds >= SCRIPT_ROUND);
+}
+
+/// Host: no id by itself: the player has to run the script.
+function bool NeedsScript()
+{
+	return HostServer == "" && HostRounds >= SCRIPT_ROUND;
 }
 
 /// Host: the game server's id, which only the game's log gives (SteamServerId.bat copies it): taken from the clipboard
-/// once it holds a new one (not what was there as hosting started), and put in the lobby for the invited friends.
+/// once it holds a new one (not what was there as hosting started).
 function CheckClipboard()
 {
 	local OnlineSubsystemSteamworks Steam;
@@ -160,10 +198,11 @@ function CheckClipboard()
 	ClipboardAtHost = Text; // looked at once
 	Steam = OnlineSubsystemSteamworks(class'GameEngine'.static.GetOnlineSubsystem());
 	GameServer = ValidServer(Text, Steam != none ? Steam.UniqueNetIdToInt64(Steam.LoggedInPlayerId) : "");
-	if (GameServer == "")
+	if (GameServer == "" || GameServer == HostServer)
 		return;
 	class'UR_Log'.static.Add("SteamSession: game server id taken from the clipboard: " $ GameServer);
-	PutServerInLobby(GameServer);
+	HostServer = GameServer;
+	bServerInLobby = false;
 }
 
 /// Host: its online session started, as the game's multiplayer does when its match begins (measured 2026-12-19: the
@@ -250,7 +289,7 @@ function AnnounceServer(OnlineGameInterfaceXCom Games, bool bLastTry)
 		bServerAnnounced = true;
 		return;
 	}
-	PutServerInLobby(GameServer);
+	HostServer = GameServer;
 }
 
 /// Host: its game server's id put in its lobby (a lobby setting, and the lobby's game server: OnLobbyJoinGame).
@@ -290,6 +329,8 @@ function HostStop()
 	Games = GameInterface();
 	if (Games == none || Games.GetGameSettings(SESSION_NAME) == none)
 		return;
+	if (HostServer == "" && class'UR_Settings'.default.bUseSteamSockets)
+		CheckClipboard(); // (left before the next round: an id just copied is not copied again)
 	Games.DestroyOnlineGame(SESSION_NAME);
 	class'UR_Log'.static.Add("SteamSession: online session closed");
 }
@@ -467,6 +508,13 @@ function string ServerFor(string SteamId)
 	return SteamId;
 }
 
+/// Client, joining a Steam account whose game server is not known: nobody listens there (reports #149, #150: an invite
+/// sent before the host's session had its code, 11 attempts, no answer). The code may still come (UseServer).
+function bool IsServerUnknown(string SteamId)
+{
+	return IsAccountId(SteamId) && (SteamId != LookedUpHost || FoundServer == "");
+}
+
 /// The game's own search of the online sessions (FindOnlineGames, its lobbies), as its multiplayer.
 function StartSearch()
 {
@@ -590,6 +638,12 @@ function UseServer(string Address)
 //#endregion
 
 //#region Statics
+
+/// A player's own Steam account, not a game server's id (a session's code).
+static function bool IsAccountId(string Id)
+{
+	return class'UR_NetSpike'.static.IsSteamId(Id) && Left(Id, 7) == "7656119";
+}
 
 /// The clipboard's text, trimmed ("" if no local player).
 static function string Clipboard()

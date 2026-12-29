@@ -23,6 +23,8 @@ var localized string m_strDlcs;
 var localized string m_strOnlyHost;       // "%LIST"
 var localized string m_strOnlyYou;        // "%LIST"
 var localized string m_strOnlyPlayer;     // "%PLAYER", "%LIST"
+var localized string m_strMissingMap;     // the host's mission is on a map we do not have (UR_NetSpike.LeaveForMissingMap): the popup's title
+var localized string m_strMissingMapText; // "%MAP"
 
 var array<string> CosmeticDlcIds;         // display names of the DLCs that are not in UR_Players.GameplayDlcIds
 var array<string> CosmeticDlcNames;
@@ -228,6 +230,12 @@ static function string DlcName(string Id)
 
 	Idx = default.CosmeticDlcIds.Find(Id);
 	return Idx != INDEX_NONE ? default.CosmeticDlcNames[Idx] : Id;
+}
+
+/// Client, out of the session: the host's mission is on a map only it has.
+static function ShowMissingMap(string MapName)
+{
+	Show(default.m_strMissingMap, Repl(default.m_strMissingMapText, "%MAP", MapName), true, false);
 }
 
 /// The popup: red if blocking, yellow if mods differ, else normal.

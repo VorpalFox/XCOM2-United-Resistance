@@ -60,7 +60,7 @@ var array<int> SoldierIDs;
 var int EnemyIDs[3];
 var array<name> EnemyNames;     // the mod's, used in turn
 var int NextEnemy;
-var int PrepareStep, FirstFrame, HostStep, Current, CurrentSlot, Variant, NumSinceTurn, NumTurns, UseFrame, SyncTries, RestFrames, NumDifferent, NumStuck, NumRefused, NumWorked, TurnStep;
+var int PrepareStep, FirstFrame, HostStep, Current, CurrentSlot, Variant, NumSinceTurn, NumTurns, UseFrame, SyncTries, RestFrames, NumDifferent, NumStuck, NumRefused, NumWorked, TurnStep, TurnFrame;
 var float StepTime, RestSince;
 var string LastCode, ClientHow;
 var bool bWaitLogged, bSyncSent, bClientLinesDone, bClientHow, bForTurn, bVerdictWanted;
@@ -94,7 +94,7 @@ function bool PrepareTick()
 		return false;
 	PrepareStep = 1;
 	FindModClasses(Classes);
-	if (Classes.Length == 0)
+	if (Classes.Length == 0 && Test.ModEnemies == "")
 	{
 		Test.Fail("mod abilities: NO MOD WITH SOLDIER CLASSES IS ACTIVE. Activate Long War of the Chosen (and its required mods) in the launcher, then run this scenario again.");
 		Test.Finish();
@@ -103,6 +103,11 @@ function bool PrepareTick()
 	class'UR_NetSpike'.static.GetXComUnits(Units);
 	FindModItems(Items);
 	FirstFrame = `XCOMHISTORY.GetCurrentHistoryIndex();
+	for (Idx = 0; Idx < Units.Length && Classes.Length == 0; ++Idx)
+	{
+		if (Units[Idx].IsSoldier() && Units[Idx].GetVisualizer() != none) // (-ModEnemies without a mod's classes: the soldiers as they are)
+			SoldierIDs.AddItem(Units[Idx].ObjectID);
+	}
 	for (Idx = 0; Idx < Units.Length && Classes.Length > 0; ++Idx)
 	{
 		if (!Units[Idx].IsSoldier() || Units[Idx].GetMyTemplateName() != 'Soldier' || Units[Idx].GetVisualizer() == none)
@@ -200,8 +205,20 @@ function FindModEnemies()
 	local X2CharacterTemplateManager Manager;
 	local X2DataTemplate Data;
 	local X2CharacterTemplate Template;
+	local array<string> Wanted;
+	local string WantedName;
 
 	Manager = class'X2CharacterTemplateManager'.static.GetCharacterTemplateManager();
+	if (Test.ModEnemies != "")
+	{
+		Wanted = SplitString(Test.ModEnemies, ",", true);
+		foreach Wanted(WantedName)
+		{
+			if (Test.Check(Manager.FindCharacterTemplate(name(WantedName)) != none, "mod abilities: the enemy " $ WantedName $ " exists in this game"))
+				EnemyNames.AddItem(name(WantedName));
+		}
+		return;
+	}
 	foreach Manager.IterateTemplates(Data, none)
 	{
 		Template = X2CharacterTemplate(Data);
@@ -391,6 +408,8 @@ function ListAbilities()
 				Entry.Label = string(Template.DataName);
 			else if (Weapon != none && IsFromMod(Weapon.GetMyTemplate()) && AbilityState.IsAbilityInputTriggered() && Template.Hostility == eHostility_Offensive)
 				Entry.Label = "attack with " $ Weapon.GetMyTemplateName();
+			else if (Test.ModEnemies != "" && AbilityState.IsAbilityInputTriggered() && Template.Hostility == eHostility_Offensive)
+				Entry.Label = string(Template.DataName);
 			else
 				continue;
 			if (Tested.Find('Label', Entry.Label) != INDEX_NONE)
@@ -499,12 +518,12 @@ function HostTick(XComTacticalController PC)
 		StartSync(false);
 		return;
 	case 2: // the next ability
-		if (NumSinceTurn >= ABILITIES_PER_TURN)
+		if (NumSinceTurn >= ABILITIES_PER_TURN || NumTurns < Test.EnemyTurns)
 		{
 			GotoHostStep(7);
 			return;
 		}
-		if (!PickNext())
+		if (Test.EnemyTurns > 0 || !PickNext())
 		{
 			GotoHostStep(NumSinceTurn > 0 ? 7 : 9);
 			return;
@@ -578,6 +597,8 @@ function HostTick(XComTacticalController PC)
 			Tested[Current].Verdict[CurrentSlot] = "STUCK: still playing after " $ int(Waited) $ " s";
 			Test.Fail("mod abilities: " $ Tested[Current].Label $ " by " $ PlayerText() $ ": " $ Tested[Current].Verdict[CurrentSlot]);
 		}
+		if (Test.ModEnemies != "")
+			LogRuler();
 		StartSync(true);
 		return;
 	case 6:
@@ -585,6 +606,7 @@ function HostTick(XComTacticalController PC)
 		return;
 	case 7: // the enemy's turn, soldiers on overwatch
 		// (a soldier who counterattacks: enemies next to it)
+		SpawnEnemies();
 		SetupScene(Tested[Max(Current, 0)], Counterattacks(Tested[Max(Current, 0)].UnitID) ? 1 : 0);
 		GotoHostStep(8);
 		return;
@@ -709,6 +731,7 @@ function SpawnEnemies()
 	local StateObjectReference Ref;
 	local name TemplateName;
 	local XComGameState NewGameState;
+	local XComGameState_AIGroup Group;
 	local TTile Spot;
 	local int Idx;
 
@@ -732,9 +755,27 @@ function SpawnEnemies()
 		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Ref.ObjectID));
 		Unit.SetBaseMaxStat(eStat_HP, TEST_HP);
 		Unit.SetCurrentStat(eStat_HP, TEST_HP);
+		if (Unit.GetGroupMembership() != none) // already seen: an alien ruler only reacts then
+		{
+			Group = XComGameState_AIGroup(NewGameState.ModifyStateObject(class'XComGameState_AIGroup', Unit.GetGroupMembership().ObjectID));
+			Group.MarkGroupSighted(FirstXComSoldier(), NewGameState);
+			Group.bProcessedScamper = true;
+		}
 		`TACTICALRULES.SubmitGameState(NewGameState);
 		Test.Info("mod abilities: enemy " $ TemplateName $ " (" $ Ref.ObjectID $ ") created");
 	}
+}
+
+static function XComGameState_Unit FirstXComSoldier()
+{
+	local XComGameState_Unit Unit;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.IsSoldier() && Unit.GetTeam() == eTeam_XCom && Unit.IsAlive() && !Unit.bRemovedFromPlay)
+			return Unit;
+	}
+	return none;
 }
 
 /// The scene put back. Variant 0: enemies 5 tiles away; 1: enemies next to the soldier, nearly dead; 2: weapons nearly
@@ -753,7 +794,7 @@ function SetupScene(TestedAbility Entry, int SceneVariant)
 	local int Idx, Distance;
 
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("AUTOTEST: scene " $ SceneVariant $ " for " $ Entry.Label);
-	XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = class'XComCheatManager'.static.CheatTeleport_BuildVisualization;
+	XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = BuildSceneVisualization;
 	for (Idx = 0; Idx < SoldierIDs.Length; ++Idx)
 	{
 		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(SoldierIDs[Idx]));
@@ -813,6 +854,25 @@ function SetupScene(TestedAbility Entry, int SceneVariant)
 		Unit.SetVisibilityLocation(Spot);
 	}
 	`TACTICALRULES.SubmitGameState(NewGameState);
+}
+
+/// Every unit of the scene put back on screen too (the game's own teleport only does the first one).
+static function BuildSceneVisualization(XComGameState VisualizeGameState)
+{
+	local XComGameState_Unit Unit;
+	local VisualizationActionMetadata Track, EmptyTrack;
+	local X2Action_UpdateFOW FOWAction;
+
+	foreach VisualizeGameState.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		Track = EmptyTrack;
+		Track.StateObject_NewState = Unit;
+		Track.StateObject_OldState = Unit;
+		Track.VisualizeActor = Unit.GetVisualizer();
+		class'X2Action_SyncVisualizer'.static.AddToVisualizationTree(Track, VisualizeGameState.GetContext());
+		FOWAction = X2Action_UpdateFOW(class'X2Action_UpdateFOW'.static.AddToVisualizationTree(Track, VisualizeGameState.GetContext()));
+		FOWAction.ForceUpdate = true;
+	}
 }
 
 /// The order to use the current ability, if the host's rules let it be used now.
@@ -1121,8 +1181,14 @@ function TurnTick(XComTacticalController PC, float Waited)
 		SendOrder();
 		TurnStep = 1;
 		UseFrame = class'UR_TurnSync'.static.FindTurnBegin(-1, true);
+		TurnFrame = `XCOMHISTORY.GetNumGameStates();
 		return;
 	case 1: // the client is ready: our End turn
+		if (class'UR_TurnSync'.static.FindTurnBegin(-1, true) > UseFrame)
+		{
+			TurnStep = 2; // nobody could act any more: the turn ended by itself, and came back
+			return;
+		}
 		if (class'UR_AutoTest'.static.AllClientsReady() && AtRest())
 		{
 			PC.PerformEndTurn(ePlayerEndTurnType_PlayerInput);
@@ -1137,6 +1203,7 @@ function TurnTick(XComTacticalController PC, float Waited)
 			NumSinceTurn = 0;
 			++NumTurns;
 			bForTurn = true;
+			LogEnemyMoves();
 			StartSync(false);
 			return;
 		}
@@ -1147,6 +1214,31 @@ function TurnTick(XComTacticalController PC, float Waited)
 	++NumStuck;
 	Test.Fail("mod abilities: STUCK, the turn did not come back " $ int(Waited) $ " s after the end of ours (step " $ TurnStep $ ", " $ class'UR_TurnSync'.static.CheckXComTurn() $ ")");
 	GotoHostStep(9);
+}
+
+/// The test's enemies: each part of their moves since our turn ended (a reaction shot interrupts one, then it goes on).
+function LogEnemyMoves()
+{
+	local XComGameStateContext_Ability Context;
+	local XComGameState_Unit Unit;
+	local string Text;
+	local int Frame, Idx;
+
+	for (Frame = TurnFrame; Frame < `XCOMHISTORY.GetNumGameStates(); ++Frame)
+	{
+		Context = XComGameStateContext_Ability(`XCOMHISTORY.GetGameStateFromHistory(Frame).GetContext());
+		if (Context == none || Context.InputContext.MovementPaths.Length == 0)
+			continue;
+		for (Idx = 0; Idx < 3; ++Idx)
+		{
+			if (EnemyIDs[Idx] != Context.InputContext.SourceObject.ObjectID)
+				continue;
+			Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(EnemyIDs[Idx],, Frame));
+			Text $= " | " $ Frame $ ": " $ EnemyIDs[Idx] $ " " $ Context.InterruptionStatus $ " " $ Context.InterruptionHistoryIndex $ ">" $ Context.ResumeHistoryIndex
+				$ " at " $ Unit.TileLocation.X $ "," $ Unit.TileLocation.Y;
+		}
+	}
+	Test.Info("mod abilities: enemy turn " $ NumTurns $ ", moves:" $ Text);
 }
 
 /// Our soldiers on overwatch, on either game.
@@ -1175,6 +1267,78 @@ static function bool Counterattacks(int UnitID)
 	return Unit.HasSoldierAbility('Combatives') || Unit.HasSoldierAbility('Brawler');
 }
 
+/// -ModEnemies: what an alien ruler's reaction to the ability just used depends on (X2AbilityTrigger_DLC_Day60OnAbilityActivated).
+function LogRuler()
+{
+	local XComGameState_Unit Ruler, Before, After;
+	local XComGameState_Ability AbilityState;
+	local GameRulesCache_VisibilityInfo VisInfo;
+	local StateObjectReference Ref;
+	local int Idx;
+
+	for (Idx = 0; Idx < 2; ++Idx)
+	{
+		Ruler = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(EnemyIDs[Idx]));
+		if (Ruler == none)
+			continue;
+		Ref = Ruler.FindAbility('AlienRulerActionSystem');
+		if (Ref.ObjectID == 0)
+			continue;
+		AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(Ref.ObjectID));
+		Before = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Tested[Current].UnitID,, UseFrame));
+		After = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Tested[Current].UnitID));
+		`TACTICALRULES.VisibilityMgr.GetVisibilityInfo(Ruler.ObjectID, Tested[Current].UnitID, VisInfo);
+		Test.Info("mod abilities: ruler " $ Ruler.ObjectID $ " alive=" $ Ruler.IsAlive() $ " unrevealed=" $ Ruler.IsUnrevealedAI() $ " (before " $ Ruler.IsUnrevealedAI(UseFrame)
+			$ ") scampered=" $ Ruler.GetGroupMembership().bProcessedScamper $ " sighted=" $ Ruler.GetGroupMembership().EverSightedByEnemy $ " alert=" $ Ruler.GetCurrentStat(eStat_AlertLevel)
+			$ " reaction=" $ AbilityState.CanActivateAbility(Ruler) $ " sees=" $ VisInfo.bVisibleGameplay $ " | soldier: points " $ Before.ActionPoints.Length $ " -> " $ After.ActionPoints.Length
+			$ ", concealed=" $ After.IsConcealed() $ ", off=" $ `CHEATMGR.bAbilitiesDoNotTriggerAlienRulerAction);
+	}
+}
+
+/// -ModEnemies: what these enemies did, during our turns (an alien ruler reacts to each action, #28) and in all.
+function ReportEnemyActions()
+{
+	local XComGameStateContext_Ability Context;
+	local XComGameStateContext_TacticalGameRule Rule;
+	local XComGameState_Unit Unit;
+	local XComGameState_Player Player;
+	local XComGameState_BaseObject OldState;
+	local string Actions;
+	local int Frame, NumOurTurn, NumOther, NumReactions;
+	local bool bOurTurn;
+
+	bOurTurn = true;
+	for (Frame = FirstFrame; Frame < `XCOMHISTORY.GetNumGameStates(); ++Frame)
+	{
+		Rule = XComGameStateContext_TacticalGameRule(`XCOMHISTORY.GetGameStateFromHistory(Frame).GetContext());
+		if (Rule != none && Rule.GameRuleType == eGameRule_PlayerTurnBegin)
+		{
+			Player = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(Rule.PlayerRef.ObjectID));
+			bOurTurn = Player != none && Player.GetTeam() == eTeam_XCom;
+		}
+		Context = XComGameStateContext_Ability(`XCOMHISTORY.GetGameStateFromHistory(Frame).GetContext());
+		if (Context == none)
+			continue;
+		OldState = `XCOMHISTORY.GetGameStateForObjectID(Context.InputContext.SourceObject.ObjectID);
+		Unit = XComGameState_Unit(OldState);
+		if (Unit == none || EnemyNames.Find(Unit.GetMyTemplateName()) == INDEX_NONE)
+			continue;
+		if (!bOurTurn)
+		{
+			++NumOther;
+			continue;
+		}
+		++NumOurTurn;
+		if (Context.InputContext.AbilityTemplateName == 'AlienRulerActionSystem')
+			++NumReactions;
+		if (Len(Actions) < 1200 && Context.InterruptionStatus != eInterruptionStatus_Interrupt)
+			Actions $= " " $ Context.InputContext.AbilityTemplateName;
+	}
+	Test.Info("mod abilities: actions of " $ Test.ModEnemies $ ": " $ NumOurTurn $ " during our turns, " $ NumOther $ " during the others';" $ Actions);
+	if (InStr(Test.ModEnemies, "King") >= 0 || InStr(Test.ModEnemies, "Queen") >= 0)
+		Test.Check(NumReactions > 0, "mod abilities: the alien ruler reacted " $ NumReactions $ " time(s) to our actions, during our turns");
+}
+
 function Report()
 {
 	local XComGameStateContext_Ability Context;
@@ -1184,6 +1348,8 @@ function Report()
 	local string Label;
 	local int Idx, Found;
 
+	if (Test.ModEnemies != "")
+		ReportEnemyActions();
 	// Every ability of the mod that ran, by whom: the ones that start by themselves, the enemies'
 	for (Idx = FirstFrame; Idx < `XCOMHISTORY.GetNumGameStates(); ++Idx)
 	{
@@ -1222,7 +1388,7 @@ function Report()
 	}
 	for (Idx = 0; Idx < NotTested.Length; ++Idx)
 		class'UR_Log'.static.Add("AUTOTEST ABILITY (not tested) " $ NotTested[Idx]);
-	Test.Check(NumDifferent == 0 && NumStuck == 0 && NumRefused == 0 && NumWorked > 0, "mod abilities: " $ NumWorked $ " uses the same on both games, " $ NumDifferent $ " different, "
+	Test.Check(NumDifferent == 0 && NumStuck == 0 && NumRefused == 0 && (NumWorked > 0 || (Test.EnemyTurns > 0 && NumTurns >= Test.EnemyTurns)), "mod abilities: " $ NumWorked $ " uses the same on both games, " $ NumDifferent $ " different, "
 		$ NumRefused $ " refused, " $ NumStuck $ " stuck, " $ NumTurns $ " enemy turn(s)");
 }
 
