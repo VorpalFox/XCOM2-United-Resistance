@@ -199,6 +199,7 @@ var int HostCustomizeStep;     // host on the Avenger: the player's soldier's cu
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
 var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
+var float ClockCheckTime;      // client: when the clock's check began (> 0: under way)
 var float PickedSiteTime;      // client: a place picked on the host's geoscape (its flight must not start here)
 var bool bCheckedReadyFollow, bClickedReady, bHostClickedReady; // READY on the squad screen (UR_SquadReady)
 var float ReadyClickedTime;
@@ -4267,6 +4268,16 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		Check(Geoscape.m_fTimeScale == 0, "client avenger: our geoscape's time does not run (" $ Geoscape.m_fTimeScale $ ")");
 		// (the test save's campaign is at its final mission: the game does not run the time then, the host sends its clock
 		// once; the clock running is checked in a real game)
+		ClockCheckTime = Elapsed;
+	}
+	if (ClockCheckTime > 0)
+	{
+		Geoscape = `GAME.GetGeoscape();
+		// (a time just received is shown at the next frame)
+		if (!(Spike.bClientHostTime && Geoscape.m_kDateTime.m_iDay == Spike.ClientHostTime.m_iDay && int(Geoscape.m_kDateTime.m_fTime) == int(Spike.ClientHostTime.m_fTime))
+			&& Elapsed - ClockCheckTime < 1)
+			return;
+		ClockCheckTime = 0;
 		Check(Spike.bClientHostTime && Geoscape.m_kDateTime.m_iDay == Spike.ClientHostTime.m_iDay && int(Geoscape.m_kDateTime.m_fTime) == int(Spike.ClientHostTime.m_fTime),
 			"client avenger: our clock is the host's (" $ Spike.NumHostTimes $ " time(s) received, " $ (Spike.NumHostTimes - GeoscapeTimesBefore) $ " on the geoscape, day " $ Geoscape.m_kDateTime.m_iDay $ " " $ int(Geoscape.m_kDateTime.m_fTime) $ " s)");
 		return;
