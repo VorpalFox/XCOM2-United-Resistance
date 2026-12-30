@@ -23,6 +23,7 @@ var int MissionEndCheckedIndex;
 var bool bMissionEndSeen;
 var bool bMissionEndShown;
 var float MissionEndSeenTime;
+var bool bActionRefused;     // EnsureNotMoving: the host refused an action of ours (UR_Actions.OnActionResult)
 var bool bHostSummaryShown;  // the host's summary is on screen (UR_Players.CMD_SUMMARY_SHOWN)
 
 // EnsureFreshTargets: the last history frame whose targets were read again, how many checks ago.
@@ -41,6 +42,9 @@ const FRESH_TARGETS_CHECKS = 4; // read again once the visualizer is at rest, an
 const MISSION_END_MAX_WAIT = 45.0; // CheckMissionEnd: seconds the summary waits for the host's (CMD_SUMMARY_SHOWN) at most
 
 const CONTROL_CHECK_INTERVAL = 0.25;
+
+// The base game's change for a fleeing civilian who yells (X2AIBTDefaultActions.DoNoiseAlert), see DropHostOnlyVisualizations.
+const NOISE_ALERT = "BehaviorTree - DoNoiseAlert";
 
 /// True on a co-op client once the mission is synchronized with the host (used by the class overrides).
 static function bool IsCoopClientActive()
@@ -94,8 +98,48 @@ function EnsurePlayerControl()
 	EnsureControllingPlayer(LocalController);
 	EnsureInputState(LocalController);
 	EnsureSelectedUnit(LocalController);
+	EnsureCombatUI(LocalController);
+	EnsureNotMoving();
 	EnsureFreshTargets();
 	EnsureBodiesOnTiles();
+}
+
+/// When our turn starts, the game keeps the combat interface hidden until its next update, the selection of a soldier.
+/// The frame that starts the turn can come here by itself, once the soldier is selected: updated now (hidden for the
+/// whole turn otherwise, nothing could be aimed).
+function EnsureCombatUI(XComTacticalController LocalController)
+{
+	local XComPresentationLayer TacticalPres;
+
+	TacticalPres = `PRES;
+	if (TacticalPres.m_kTacticalHUD == none || !TacticalPres.m_kTacticalHUD.m_bIgnoreShowUntilInternalUpdate
+		|| TacticalPres.GetLastTurnOverlay() != eTurnOverlay_Local || LocalController.m_bInCinematicMode
+		|| LocalController.GetActiveUnitStateRef().ObjectID <= 0 || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return;
+	TacticalPres.m_kTacticalHUD.ForceUpdate(-1);
+	class'UR_Log'.static.Add("ClientRuleset: our turn started after the selection, combat interface shown");
+}
+
+/// A move marks its soldier as moving at once, until its end is shown: never, when the host refused it, and the soldier
+/// could neither move nor aim any more.
+function EnsureNotMoving()
+{
+	local array<XComGameState_Unit> Units;
+	local XGUnit Visualizer;
+	local int Idx;
+
+	if (!bActionRefused || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return;
+	bActionRefused = false;
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		Visualizer = XGUnit(Units[Idx].GetVisualizer());
+		if (Visualizer == none || !Visualizer.m_bIsMoving)
+			continue;
+		Visualizer.m_bIsMoving = false;
+		class'UR_Log'.static.Add("ClientRuleset: move refused by the host, " $ Units[Idx].GetFullName() $ " can act again");
+	}
 }
 
 /// The host's changes come at once, and the game can start showing an enemy's shot before the end of its run (reaction
@@ -210,6 +254,26 @@ function OnHostFrames(int FromFrame)
 {
 	if (!bMissionEndSeen && FromFrame > 0)
 		MissionEndCheckedIndex = Min(MissionEndCheckedIndex, FromFrame - 1);
+	DropHostOnlyVisualizations(FromFrame);
+}
+
+/// The Community Highlander shows a civilian's yell with a function of the AI's own object, which only the host has: the
+/// game looks for it in the change itself here, and closes ("Failed to find function"). Not shown here, as in the base game.
+function DropHostOnlyVisualizations(int FromFrame)
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_ChangeContainer Context;
+	local int Index;
+
+	History = `XCOMHISTORY;
+	for (Index = Max(FromFrame - 1, 0); Index <= History.GetCurrentHistoryIndex(); ++Index)
+	{
+		Context = XComGameStateContext_ChangeContainer(History.GetGameStateFromHistory(Index).GetContext());
+		if (Context == none || Context.ChangeInfo != NOISE_ALERT)
+			continue;
+		Context.BuildVisualizationFn = none;
+		class'UR_Log'.static.Add("ClientRuleset: a civilian's yell not shown here (frame " $ Index $ ")");
+	}
 }
 
 /// The host's game ended (rule frame TacticalGameEnd, its state EndTacticalGame shows the summary there): once the

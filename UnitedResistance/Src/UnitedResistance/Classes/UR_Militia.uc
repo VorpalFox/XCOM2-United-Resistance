@@ -200,24 +200,38 @@ static function SpawnMilitia(int Slot)
 /// tiles not to take (the living units' are added).
 static function bool FindSpot(int Slot, out vector Spot, optional array<TTile> Avoid)
 {
+	local array<XComGameState_Unit> Anchors;
+
+	FindAnchors(Slot, Anchors);
+	return FindSpotNear(Anchors, class'UR_Ownership'.static.OwnerName(Slot), Spot, Avoid);
+}
+
+/// The same near the first of these soldiers. One with no tile reached on foot may only be boxed in by its own squad
+/// (tight at the start of a mission): the next one is tried.
+static function bool FindSpotNear(array<XComGameState_Unit> Anchors, string PlayerName, out vector Spot, optional array<TTile> Avoid)
+{
 	local MilitiaSearch Search;
 	local XComGroupSpawn Arrival;
 	local vector ArrivalAt, AnchorAt, Target;
+	local int Idx;
 
 	Arrival = `PARCELMGR.SoldierSpawn;
 	ArrivalAt = Arrival != none ? Arrival.Location : vect(0, 0, 0);
-	Search.Anchor = FindAnchor(Slot, ArrivalAt);
 	Search.Avoid = Avoid;
 	AddUnitTiles(Search.Avoid);
-	if (Search.Anchor != none)
+	for (Idx = 0; Idx < Anchors.Length; ++Idx)
 	{
+		Search.Anchor = Anchors[Idx];
+		Search.NumAway = 0;
+		Search.NumTaken = 0;
+		Search.NumPaths = 0;
 		AnchorAt = `XWORLD.GetPositionFromTileCoordinates(Search.Anchor.TileLocation);
 		Target = AnchorAt;
 		if (Arrival != none)
 			Target += Normal(ArrivalAt - AnchorAt) * FMin(APPROACH_TILES * class'XComWorldData'.const.WORLD_StepSize, VSize(ArrivalAt - AnchorAt));
 		if (FindFreeTileNear(Target, Search, Spot))
 			return true;
-		class'UR_Log'.static.Add("Militia: no tile near " $ Search.Anchor.GetFullName() $ " for " $ class'UR_Ownership'.static.OwnerName(Slot)
+		class'UR_Log'.static.Add("Militia: no tile near " $ Search.Anchor.GetFullName() $ " for " $ PlayerName
 			$ " (refused: " $ Search.NumAway $ " no valid tile there, " $ Search.NumTaken $ " taken, " $ Search.NumPaths $ " not reached on foot), looking further");
 		if (FindFreeTileFurther(Target, Search, Spot))
 			return true;
@@ -228,14 +242,19 @@ static function bool FindSpot(int Slot, out vector Spot, optional array<TTile> A
 	return Search.bBackup;
 }
 
-/// The other players' standing soldier closest to the arrival point.
-static function XComGameState_Unit FindAnchor(int Slot, vector ArrivalAt)
+/// The other players' standing soldiers, the closest to the arrival point first.
+static function FindAnchors(int Slot, out array<XComGameState_Unit> Anchors)
 {
 	local XComGameState_HeadquartersXCom XComHQ;
-	local XComGameState_Unit Unit, Anchor;
+	local XComGameState_Unit Unit;
 	local StateObjectReference UnitRef;
-	local float Distance, BestDistance;
+	local array<float> Distances;
+	local vector ArrivalAt;
+	local float Distance;
+	local int Idx;
 
+	Anchors.Length = 0;
+	ArrivalAt = `PARCELMGR.SoldierSpawn != none ? `PARCELMGR.SoldierSpawn.Location : vect(0, 0, 0);
 	XComHQ = XComGameState_HeadquartersXCom(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_HeadquartersXCom', true));
 	foreach XComHQ.Squad(UnitRef)
 	{
@@ -243,13 +262,12 @@ static function XComGameState_Unit FindAnchor(int Slot, vector ArrivalAt)
 		if (Unit == none || class'UR_Ownership'.static.GetOwner(Unit.ObjectID) == Slot || !IsStanding(Unit))
 			continue;
 		Distance = VSize(`XWORLD.GetPositionFromTileCoordinates(Unit.TileLocation) - ArrivalAt);
-		if (Anchor == none || Distance < BestDistance)
+		for (Idx = 0; Idx < Distances.Length && Distances[Idx] <= Distance; ++Idx)
 		{
-			Anchor = Unit;
-			BestDistance = Distance;
 		}
+		Distances.InsertItem(Idx, Distance);
+		Anchors.InsertItem(Idx, Unit);
 	}
-	return Anchor;
 }
 
 /// The living units' tiles: a militia just added included (two players' never on the same tile).
