@@ -279,6 +279,7 @@ var int AvConcAnswers, AvConcRefused, AvConcNotices;
 var bool bAvConcSent;
 var int AvConcHostNotices;
 const NOTICE_TEST = "URTEST notice";
+const MISSING_AMMO_CARD = "UR_FakeTestAmmo"; // #136: a card without an item
 var int AvMarketCount, AvSaleItemID, AvSupplies; // AvengerClientTick: the black market (70 to 73)
 var name AvBuiltItem; // AvengerClientTick: the item built (43 to 45)
 var int AvBuiltCount;
@@ -1208,6 +1209,8 @@ function HostTick()
 				Quit(2);
 				return;
 			}
+			if (FromAvenger) // #136: a card an uninstalled mod left (the decks are kept while a save loads)
+				class'X2CardManager'.static.GetCardManager().AddCardToDeck('ExperimentalAmmoRewards', MISSING_AMMO_CARD);
 			`ONLINEEVENTMGR.LoadGame(SaveID, OnHostSaveLoaded);
 			NextPhase();
 		}
@@ -9058,8 +9061,8 @@ static function string DescribeAmmoProject(XComGameState_Tech Tech)
 	return Text;
 }
 
-/// #136: the test save's experimental ammo deck holds cards of an uninstalled mod's ammo (FlechetteRounds, ...): drawn,
-/// the game gives no item and shows no window. Removed as the save loads (UR_ModCompat.RemoveMissingRewardCards).
+/// #136: an uninstalled mod's ammo card (MISSING_AMMO_CARD, put in the deck before the save loads): drawn, the game gives
+/// no item and shows no window. Removed as the save loads (UR_ModCompat.RemoveMissingRewardCards).
 function CheckNoMissingAmmoCards()
 {
 	local array<string> Cards;

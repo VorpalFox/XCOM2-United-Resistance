@@ -9,7 +9,7 @@
 //           - what is a mod's screen or control: its class comes from a script package that is not the game's nor ours.
 //             On a client, such a screen is view only (UR_StrategyClientListener.DisableControls);
 //           - the squad screen's slots, wherever the screen keeps them (a mod's squad screen may not use m_kSlotList);
-//           - the proving ground's decks: the cards an uninstalled mod left in the campaign (#136).
+//           - the proving ground's decks: the cards an uninstalled mod left in them (#136).
 //  NOTE:    the notes live in UR_NetSpike, for the whole game: texts and counts only, no reference.
 //---------------------------------------------------------------------------------------
 
@@ -405,7 +405,7 @@ static function FindSquadItems(UIPanel Panel, out array<UISquadSelect_ListItem> 
 // The proving ground's decks
 //---------------------------------------------------------------------------------------
 
-/// A mod's items added to a project's random rewards stay in the campaign's deck once the mod is uninstalled: drawn, the
+/// The game keeps its decks in the player's profile: a mod's items stay in them once the mod is uninstalled. Drawn, the
 /// project is paid and gives nothing (#136). Those cards removed. A deck without a single known item is left alone: a
 /// mod's project may hold something else than items in it.
 static function RemoveMissingRewardCards()
