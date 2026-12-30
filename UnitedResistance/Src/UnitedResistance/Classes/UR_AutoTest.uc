@@ -255,6 +255,8 @@ var int HostOrdersStep, HostOrdersApplied; // host: #18, the shared orders windo
 var float HostOrdersTime;
 var int HostInstantStep, HostInstantNotices; // host: a proving ground project done at once from the game's screen (HostInstantTick; 3: done)
 var float HostInstantTime;
+var bool bAvOrdersSeen; // client: #18, the host's orders window opened here, not ready yet
+var UR_UIStrategyPolicy HostOrdersScreen; // host: #18, our orders window
 var int AvOrdersStep, AvOrdersCard; // client: #18 (OrdersClientTick; 9: done), the order played
 var float AvOrdersTime;
 var int ConcOrderA, ConcOrderB; // round 7: the orders of players 2 and 3, played in the first wild card slot
@@ -9024,6 +9026,7 @@ function HostOrdersTick(XComPlayerController PC)
 			HostOrdersStep = 3;
 			return;
 		}
+		HostOrdersScreen = Screen;
 		HostOrdersApplied = GetSpike().NumIntentsApplied;
 		HostOrdersTime = Elapsed;
 		HostOrdersStep = 1;
@@ -9031,7 +9034,11 @@ function HostOrdersTick(XComPlayerController PC)
 	case 1:
 		if (Screen == none)
 		{
-			Fail("avenger: our resistance orders closed before the players' moves");
+			// (Long War of the Chosen turns the orders off: it closes the window as it opens)
+			if (HostOrdersScreen != none && HostOrdersScreen.ClosedByMod != "" && Elapsed - HostOrdersTime < 3)
+				Info("avenger: the resistance orders closed at once by another mod (" $ HostOrdersScreen.ClosedByMod $ "), not tested");
+			else
+				Fail("avenger: our resistance orders closed before the players' moves");
 			HostOrdersStep = 3;
 			return;
 		}
@@ -9295,6 +9302,15 @@ function bool OrdersClientTick(XComPlayerController PC)
 	case 0:
 		if (AvOrdersTime == 0)
 			AvOrdersTime = Elapsed;
+		if (Screen == none && bAvOrdersSeen)
+		{
+			// (the host's test tells whether another mod did it, or fails)
+			Info("client avenger: the host's resistance orders closed as they opened, not tested here");
+			AvOrdersStep = 9;
+			AvClientTime = Elapsed;
+			return false;
+		}
+		bAvOrdersSeen = Screen != none;
 		if (Screen == none || !Screen.bIsInited)
 		{
 			if (Elapsed - AvOrdersTime > 60)
