@@ -43,6 +43,9 @@ const MISSION_END_MAX_WAIT = 45.0; // CheckMissionEnd: seconds the summary waits
 
 const CONTROL_CHECK_INTERVAL = 0.25;
 
+// The base game's change for a fleeing civilian who yells (X2AIBTDefaultActions.DoNoiseAlert), see DropHostOnlyVisualizations.
+const NOISE_ALERT = "BehaviorTree - DoNoiseAlert";
+
 /// True on a co-op client once the mission is synchronized with the host (used by the class overrides).
 static function bool IsCoopClientActive()
 {
@@ -251,6 +254,26 @@ function OnHostFrames(int FromFrame)
 {
 	if (!bMissionEndSeen && FromFrame > 0)
 		MissionEndCheckedIndex = Min(MissionEndCheckedIndex, FromFrame - 1);
+	DropHostOnlyVisualizations(FromFrame);
+}
+
+/// The Community Highlander shows a civilian's yell with a function of the AI's own object, which only the host has: the
+/// game looks for it in the change itself here, and closes ("Failed to find function"). Not shown here, as in the base game.
+function DropHostOnlyVisualizations(int FromFrame)
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_ChangeContainer Context;
+	local int Index;
+
+	History = `XCOMHISTORY;
+	for (Index = Max(FromFrame - 1, 0); Index <= History.GetCurrentHistoryIndex(); ++Index)
+	{
+		Context = XComGameStateContext_ChangeContainer(History.GetGameStateFromHistory(Index).GetContext());
+		if (Context == none || Context.ChangeInfo != NOISE_ALERT)
+			continue;
+		Context.BuildVisualizationFn = none;
+		class'UR_Log'.static.Add("ClientRuleset: a civilian's yell not shown here (frame " $ Index $ ")");
+	}
 }
 
 /// The host's game ended (rule frame TacticalGameEnd, its state EndTacticalGame shows the summary there): once the

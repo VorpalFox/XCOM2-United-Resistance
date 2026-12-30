@@ -1407,6 +1407,7 @@ function HostTick()
 			Check(CountUnitsWithActionPoints(true) > 0, "host: the host's soldiers still have their action points");
 			Check(ShowsEveryReadyClient(class'UR_TurnStatusListener'.static.GetShownText()),
 				"host: the screen says who is ready, each in its colour (" $ class'UR_TurnStatusListener'.static.GetShownText() $ ")");
+			SubmitNoiseAlert();
 			XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).PerformEndTurn(ePlayerEndTurnType_PlayerInput);
 			Info("host: End turn pressed (every client ready)");
 			NextPhase();
@@ -3139,6 +3140,7 @@ function RunScenario()
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "new turn: movement preview attached to the selected soldier (" $ PreviewDesc(PC) $ ")");
 		Check(TacticalHUD.bIsVisible, "new turn: the combat interface is shown (last turn banner " $ `PRES.GetLastTurnOverlay()
 			$ ", waits for an update " $ TacticalHUD.m_bIgnoreShowUntilInternalUpdate $ ")");
+		CheckNoiseAlert();
 		GotoStep(70);
 		break;
 
@@ -11780,6 +11782,43 @@ function CheckMilitia()
 		}
 	}
 	Check(NumNeed > 0 && NumSpots == Slots.Length, "host: militia: a tile for each player further out, on foot from the others, with the " $ NumNeed $ " around taken (" $ Spots $ ")");
+}
+
+/// Host: a change shown by a function of an object that only the host has, as the Community Highlander's yell of a fleeing
+/// civilian (a client's game closed on it).
+function SubmitNoiseAlert()
+{
+	local XComGameState NewGameState;
+	local UR_VisualizationHolder Holder;
+	local array<XComGameState_Unit> Units;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	Holder = new class'UR_VisualizationHolder';
+	Holder.OriginalFn = ShowNothing;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(class'UR_ClientRuleset'.const.NOISE_ALERT);
+	XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = Holder.CallOriginal;
+	NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[0].ObjectID);
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	Info("host: a yell submitted, shown by an object of the host's (frame " $ `XCOMHISTORY.GetCurrentHistoryIndex() $ ")");
+}
+
+static function ShowNothing(XComGameState VisualizeGameState)
+{
+}
+
+/// Client: that change came, our game went on.
+function CheckNoiseAlert()
+{
+	local XComGameStateContext_ChangeContainer Context;
+	local int Index, Count;
+
+	for (Index = `XCOMHISTORY.FindStartStateIndex(); Index <= `XCOMHISTORY.GetCurrentHistoryIndex(); ++Index)
+	{
+		Context = XComGameStateContext_ChangeContainer(`XCOMHISTORY.GetGameStateFromHistory(Index).GetContext());
+		if (Context != none && Context.ChangeInfo == class'UR_ClientRuleset'.const.NOISE_ALERT)
+			++Count;
+	}
+	Check(Count > 0, "new turn: a change shown by an object of the host's did not stop our game (" $ Count $ " here)");
 }
 
 /// On foot from one of the other players' soldiers (not only the first: it may be boxed in by its squad).
