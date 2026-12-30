@@ -171,6 +171,8 @@ static function OnActionResult(string Message)
 	class'UR_NetSpike'.static.Say("Host: " $ Message);
 	if (Left(Message, 2) != "OK")
 	{
+		if (UR_ClientRuleset(`TACTICALRULES) != none)
+			UR_ClientRuleset(`TACTICALRULES).bActionRefused = true;
 		XComPresentationLayer(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).Pres).PlayUISound(eSUISound_MenuClickNegative);
 	}
 }

@@ -23,6 +23,7 @@ var int MissionEndCheckedIndex;
 var bool bMissionEndSeen;
 var bool bMissionEndShown;
 var float MissionEndSeenTime;
+var bool bActionRefused;     // EnsureNotMoving: the host refused an action of ours (UR_Actions.OnActionResult)
 var bool bHostSummaryShown;  // the host's summary is on screen (UR_Players.CMD_SUMMARY_SHOWN)
 
 // EnsureFreshTargets: the last history frame whose targets were read again, how many checks ago.
@@ -95,6 +96,7 @@ function EnsurePlayerControl()
 	EnsureInputState(LocalController);
 	EnsureSelectedUnit(LocalController);
 	EnsureCombatUI(LocalController);
+	EnsureNotMoving();
 	EnsureFreshTargets();
 	EnsureBodiesOnTiles();
 }
@@ -113,6 +115,28 @@ function EnsureCombatUI(XComTacticalController LocalController)
 		return;
 	TacticalPres.m_kTacticalHUD.ForceUpdate(-1);
 	class'UR_Log'.static.Add("ClientRuleset: our turn started after the selection, combat interface shown");
+}
+
+/// A move marks its soldier as moving at once, until its end is shown: never, when the host refused it, and the soldier
+/// could neither move nor aim any more.
+function EnsureNotMoving()
+{
+	local array<XComGameState_Unit> Units;
+	local XGUnit Visualizer;
+	local int Idx;
+
+	if (!bActionRefused || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return;
+	bActionRefused = false;
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	for (Idx = 0; Idx < Units.Length; ++Idx)
+	{
+		Visualizer = XGUnit(Units[Idx].GetVisualizer());
+		if (Visualizer == none || !Visualizer.m_bIsMoving)
+			continue;
+		Visualizer.m_bIsMoving = false;
+		class'UR_Log'.static.Add("ClientRuleset: move refused by the host, " $ Units[Idx].GetFullName() $ " can act again");
+	}
 }
 
 /// The host's changes come at once, and the game can start showing an enemy's shot before the end of its run (reaction
