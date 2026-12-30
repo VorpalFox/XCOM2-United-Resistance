@@ -332,6 +332,7 @@ var float AllGoneTime;                          // host: Elapsed when every clie
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
 var int PreviewRetries;    // client, step 2
+var bool bPreviewCleared;  // client, step 130: the preview cleared on purpose, once (#141)
 var int NewTurnPreviewRetries; // client, step 14
 var int HackAbilityID, NumHacks; // client, steps 50-57 (hacking)
 var float HackBaseBefore;        // the hacker's base hacking before the hack (#111: +1 after it)
@@ -2721,14 +2722,23 @@ function RunScenario()
 			break;
 		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
 		// Another player's action replayed meanwhile (e.g. sent while we were loading) clears the preview, like
-		// in solo while an action plays; a player moves the mouse again. Same here, up to 3 times.
+		// in solo while an action plays; a player moves the mouse again. Same here, up to 3 times: on another tile
+		// each time, the game only builds a cleared preview again for a new destination (XComPathingPawn.Tick, #141).
 		if (!PreviewStartsOn(PC, Unit.TileLocation) && PreviewRetries < 3)
 		{
 			++PreviewRetries;
 			Info("no movement preview yet (" $ PreviewDesc(PC) $ ", visualizer busy=" $ bBusy $ "), cursor put again");
 			if (!bBusy)
-				PointCursorNear(PC, Unit);
+				PointCursorNear(PC, Unit, true);
 			WaitTime = 0;
+			break;
+		}
+		if (!bPreviewCleared && !bBusy && PreviewStartsOn(PC, Unit.TileLocation))
+		{
+			bPreviewCleared = true;
+			ClearPreview(PC);
+			Info("preview hidden for a moment, cursor still (" $ PreviewDesc(PC) $ ")");
+			GotoStep(130);
 			break;
 		}
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "movement preview attached to the selected soldier at mission start (" $ PreviewDesc(PC) $ ")");
@@ -2747,6 +2757,16 @@ function RunScenario()
 		if (Unit != none && PC.Visualizer_SelectUnit(Unit))
 			EarlyOtherID = Unit.ObjectID;
 		GotoStep(3);
+		break;
+
+	case 130: // #141: shown again by the game, still empty while the cursor stays on its tile, back on another one
+		if (bBusy || WaitTime < 1.0)
+			break;
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		Info("preview after " $ WaitTime $ " s with the cursor still: " $ PreviewDesc(PC));
+		Check(PointCursorNear(PC, Unit, true) && PreviewStartsOn(PC, Unit.TileLocation) && PreviewEndsOn(PC, CursorTile),
+			"movement preview cleared: back once the cursor is on another tile (" $ PreviewDesc(PC) $ ")");
+		GotoStep(2);
 		break;
 
 	case 3: // the host executes the move, the client sees it
@@ -3136,7 +3156,7 @@ function RunScenario()
 			++NewTurnPreviewRetries;
 			Info("new turn: no movement preview yet (" $ PreviewDesc(PC) $ ", visualizer busy=" $ bBusy $ "), cursor put again");
 			if (!bBusy)
-				PointCursorNear(PC, Unit);
+				PointCursorNear(PC, Unit, true);
 			WaitTime = 0;
 			break;
 		}
@@ -12857,8 +12877,17 @@ static function int FindPairPartner(int HackerID)
 	return Assistants.Length > 0 ? Assistants[0].ObjectID : 0;
 }
 
+/// The preview hidden for one frame, by the game's own code (XComPathingPawn.Tick clears the path of a hidden pawn).
+static function ClearPreview(XComTacticalController PC)
+{
+	PC.m_kPathingPawn.SetVisible(false);
+	PC.m_kPathingPawn.Tick(0);
+}
+
 /// Put the 3D cursor on a reachable tile a few tiles away from the unit, like the mouse would.
-function bool PointCursorNear(XComTacticalController PC, XComGameState_Unit Unit)
+/// bOtherTile: not the preview's last destination, and the preview updated at once (the game puts the cursor back under
+/// the real mouse at the next frame).
+function bool PointCursorNear(XComTacticalController PC, XComGameState_Unit Unit, optional bool bOtherTile)
 {
 	local XComWorldData World;
 	local XGUnit Visualizer;
@@ -12885,11 +12914,15 @@ function bool PointCursorNear(XComTacticalController PC, XComGameState_Unit Unit
 		Position = World.GetPositionFromTileCoordinates(Tile);
 		if (!World.GetFloorTileForPosition(Position, FloorTile))
 			continue;
+		if (bOtherTile && SameTile(FloorTile, PC.m_kPathingPawn.LastDestinationTile))
+			continue;
 		if (Visualizer.m_kReachableTilesCache.BuildPathToTile(FloorTile, Path) && Path.Length > 1)
 		{
 			CursorTile = FloorTile;
 			XCom3DCursor(PC.Pawn).CursorSetLocation(World.GetPositionFromTileCoordinates(FloorTile));
 			Info("cursor put on (" $ FloorTile.X $ "," $ FloorTile.Y $ "," $ FloorTile.Z $ ") near " $ Unit.GetFullName());
+			if (bOtherTile)
+				PC.m_kPathingPawn.Tick(0);
 			return true;
 		}
 	}
@@ -12911,14 +12944,15 @@ static function bool PreviewEndsOn(XComTacticalController PC, TTile Tile)
 
 static function string PreviewDesc(XComTacticalController PC)
 {
-	local TTile First;
+	local TTile First, Dest;
 
+	Dest = PC.m_kPathingPawn.LastDestinationTile;
 	if (PC.m_kPathingPawn.PathTiles.Length == 0)
-		return "no path: pawn hidden " $ PC.m_kPathingPawn.bHidden $ ", mouse over the interface " $ XComInputBase(PC.PlayerInput).TestMouseConsumedByFlash()
+		return "no path: last destination (" $ Dest.X $ "," $ Dest.Y $ "," $ Dest.Z $ "), pawn hidden " $ PC.m_kPathingPawn.bHidden $ ", mouse over the interface " $ XComInputBase(PC.PlayerInput).TestMouseConsumedByFlash()
 			$ ", blocking " $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation() $ ", state being built " $ `TACTICALRULES.BuildingLatentGameState
 			$ ", camera hides it " $ `CAMERASTACK.ActiveCameraHidesBorder(); // (what hides it in ActiveUnit_Moving.Tick)
 	First = PC.m_kPathingPawn.PathTiles[0];
-	return PC.m_kPathingPawn.PathTiles.Length $ " tiles from (" $ First.X $ "," $ First.Y $ "," $ First.Z $ ")";
+	return PC.m_kPathingPawn.PathTiles.Length $ " tiles from (" $ First.X $ "," $ First.Y $ "," $ First.Z $ ") to (" $ Dest.X $ "," $ Dest.Y $ "," $ Dest.Z $ ")";
 }
 
 static function bool SameTile(TTile A, TTile B)
