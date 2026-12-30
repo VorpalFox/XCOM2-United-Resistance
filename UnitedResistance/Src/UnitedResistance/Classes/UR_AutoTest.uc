@@ -1313,7 +1313,7 @@ function HostTick()
 		if (GetSpike().bOwnershipSet)
 		{
 			// (#143: not before, every soldier would be the host's, with no other player's to come near of)
-			if (FromAvenger)
+			if (FromAvenger || (CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) > 0 && CountSoldiersOf(1) > 0)) // (a save made in a co-op mission)
 				CheckMilitia();
 			bShared = true;
 			NumSharedClients = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING);
@@ -11772,7 +11772,7 @@ function CheckMilitia()
 	foreach Slots(Slot)
 	{
 		if (class'UR_Militia'.static.FindSpot(Slot, Spot, Around) && class'UR_Militia'.static.IsFree(Spot) && !class'UR_Militia'.static.IsAvoided(Spot, Around)
-			&& class'UR_Militia'.static.IsReachable(class'UR_Militia'.static.FindAnchor(Slot, `PARCELMGR.SoldierSpawn.Location), Spot))
+			&& IsReachedByOthers(Slot, Spot))
 		{
 			++NumSpots;
 			Around.AddItem(`XWORLD.GetTileCoordinatesFromPosition(Spot));
@@ -11780,6 +11780,21 @@ function CheckMilitia()
 		}
 	}
 	Check(NumNeed > 0 && NumSpots == Slots.Length, "host: militia: a tile for each player further out, on foot from the others, with the " $ NumNeed $ " around taken (" $ Spots $ ")");
+}
+
+/// On foot from one of the other players' soldiers (not only the first: it may be boxed in by its squad).
+static function bool IsReachedByOthers(int Slot, vector Spot)
+{
+	local array<XComGameState_Unit> Anchors;
+	local XComGameState_Unit Anchor;
+
+	class'UR_Militia'.static.FindAnchors(Slot, Anchors);
+	foreach Anchors(Anchor)
+	{
+		if (class'UR_Militia'.static.IsReachable(Anchor, Spot))
+			return true;
+	}
+	return false;
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.
