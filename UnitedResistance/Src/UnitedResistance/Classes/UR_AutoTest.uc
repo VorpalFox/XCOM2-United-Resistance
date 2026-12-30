@@ -332,6 +332,7 @@ var int PreviewRetries;    // client, step 2
 var int NewTurnPreviewRetries; // client, step 14
 var int HackAbilityID, NumHacks; // client, steps 50-57 (hacking)
 var float HackBaseBefore;        // the hacker's base hacking before the hack (#111: +1 after it)
+var int ShotClickRetries;        // the shot's button clicked again: the targeting had not opened
 var int PairHelperID;            // #111 Pair Programming: the Specialist next to the first hacker (put there by the host's test)
 var float PairHelperBase;        // its base hacking before the hack (+1 after it, as a helper)
 var name HackAbilityName;
@@ -2526,7 +2527,9 @@ function ClientTick()
 	{
 		// the host shared the mission with a help window open (UR_NetSpike.ShowHostHelpBoxes)
 		bClientHelpChecked = true;
-		Check(`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none, "client: the host's help window shown here once the mission loaded");
+		// (a third player joining while the second one loads gets the mission later, the host's window closed since: #141)
+		if (Spike.LocalSlot < 2)
+			Check(`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none, "client: the host's help window shown here once the mission loaded");
 		while (`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox') != none)
 			`PRES.ScreenStack.GetFirstInstanceOf(class'UITutorialBox').CloseScreen();
 	}
@@ -2690,13 +2693,23 @@ function RunScenario()
 			break;
 		}
 		TestUnitID = Unit.ObjectID;
-		StartTile = Unit.TileLocation;
-		if (!PointCursorNear(PC, Unit))
+		// The Specialist helping player 2's hack (BuyPairProgrammingForHack): not moved before that hack is done (#141).
+		if (Spike.LocalSlot >= 2 && class'UR_HackAssist'.static.HasPairProgramming()
+			&& Unit.GetSoldierClassTemplateName() == class'UR_HackAssist'.const.SPECIALIST_CLASS && FindPairPartner(TestUnitID) != 0)
 		{
-			Abort("no reachable tile found near " $ Unit.GetFullName());
+			PairHelperBase = Unit.GetBaseStat(eStat_Hacking);
+			GotoStep(64);
 			break;
 		}
-		GotoStep(2);
+		StartMoveTest(PC, Unit);
+		break;
+
+	case 64: // the helping Specialist learns from the hack once it is done
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		if (WaitTime < 120 && (bBusy || Unit.GetBaseStat(eStat_Hacking) <= PairHelperBase))
+			break;
+		Info("player 2's hack done or not waited for any more (" $ int(WaitTime) $ " s), " $ Unit.GetFullName() $ " can move");
+		StartMoveTest(PC, Unit);
 		break;
 
 	case 2: // the movement preview follows the cursor from the selected soldier (what the player sees)
@@ -2742,9 +2755,10 @@ function RunScenario()
 					$ XComGameState_Unit(History.GetGameStateForObjectID(PC.ControllingUnit.ObjectID)).GetFullName() $ ")");
 			GotoStep(Spike.LocalSlot >= 2 ? 9 : 4);
 		}
-		else if (WaitTime > 30)
+		// (moved here, another player's action played right after it: waited for, #141)
+		else if (WaitTime > (SameTile(Unit.TileLocation, StartTile) ? 30 : 120))
 		{
-			Fail("move not replayed after 30 s (host said: " $ Spike.LastActionResult $ ")");
+			Fail("move not replayed after " $ int(WaitTime) $ " s (moved: " $ !SameTile(Unit.TileLocation, StartTile) $ ", visualizer busy: " $ bBusy $ ", host said: " $ Spike.LastActionResult $ ")");
 			GotoStep(Spike.LocalSlot >= 2 ? 9 : 4);
 		}
 		break;
@@ -3160,6 +3174,15 @@ function RunScenario()
 	case 17: // click again: fire
 		if (WaitTime < 2)
 			break;
+		// The game refuses a click without a word (seen once, #141): why, then clicked again, like a player.
+		if (!TacticalHUD.m_isMenuRaised && ShotClickRetries < 3)
+		{
+			++ShotClickRetries;
+			Info("shot: the targeting did not open (" $ DescribeRefusedClick(PC, TacticalHUD, AbilityIndex) $ "), clicked again");
+			TacticalHUD.m_kAbilityHUD.ResetMouse();
+			GotoStep(16);
+			break;
+		}
 		Info("before firing: input=" $ PC.GetInputState() $ ", HUD raised=" $ TacticalHUD.m_isMenuRaised);
 		ResultsAtStart = Spike.NumActionResults;
 		TacticalHUD.m_kAbilityHUD.DirectConfirmAbility(AbilityIndex);
@@ -10706,6 +10729,30 @@ function PlanSquadByGiving()
 		"avenger: the plan is stored on the soldiers, in the campaign (" $ CountStoredFor(Units, GetSpike().PlayerIds[1]) $ " with player 2's id)");
 }
 
+/// What makes the game ignore a click on an ability (UITacticalHUD_AbilityContainer.DirectConfirmAbility, SetAbilityByIndex).
+static function string DescribeRefusedClick(XComTacticalController PC, UITacticalHUD HUD, int Index)
+{
+	local XGUnit Active;
+
+	Active = PC.GetActiveUnit();
+	return "HUD visible " $ HUD.bIsVisible $ ", visualizer busy " $ class'XComGameStateVisualizationMgr'.static.VisualizerBusy()
+		$ ", blocking " $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation() $ ", soldier " $ (Active != none ? Active.ObjectID : 0)
+		$ " moving " $ (Active != none && Active.m_bIsMoving) $ ", ability " $ Index $ " of " $ HUD.m_kAbilityHUD.m_arrAbilities.Length
+		$ " (" $ HUD.m_kMouseControls.CommandAbilities.Length $ " commands), current " $ HUD.m_kAbilityHUD.m_iCurrentIndex;
+}
+
+/// Client: the cursor put near the soldier, then its move (step 2).
+function StartMoveTest(XComTacticalController PC, XComGameState_Unit Unit)
+{
+	StartTile = Unit.TileLocation;
+	if (!PointCursorNear(PC, Unit))
+	{
+		Abort("no reachable tile found near " $ Unit.GetFullName());
+		return;
+	}
+	GotoStep(2);
+}
+
 /// -MindControl (#127), host, once the players are in the mission: an alien mind-controls one of the host's soldiers the
 /// way the Community Highlander does it in a multiplayer game (UR_TestMindControlEffect: the game does not move it to the
 /// alien's group, UR_MindControl must). No XCOM turn may be skipped (the alien AI ended every one); the next XCOM turn,
@@ -12730,7 +12777,9 @@ static function string PreviewDesc(XComTacticalController PC)
 	local TTile First;
 
 	if (PC.m_kPathingPawn.PathTiles.Length == 0)
-		return "no path";
+		return "no path: pawn hidden " $ PC.m_kPathingPawn.bHidden $ ", mouse over the interface " $ XComInputBase(PC.PlayerInput).TestMouseConsumedByFlash()
+			$ ", blocking " $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation() $ ", state being built " $ `TACTICALRULES.BuildingLatentGameState
+			$ ", camera hides it " $ `CAMERASTACK.ActiveCameraHidesBorder(); // (what hides it in ActiveUnit_Moving.Tick)
 	First = PC.m_kPathingPawn.PathTiles[0];
 	return PC.m_kPathingPawn.PathTiles.Length $ " tiles from (" $ First.X $ "," $ First.Y $ "," $ First.Z $ ")";
 }
