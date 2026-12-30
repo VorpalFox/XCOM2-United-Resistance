@@ -94,8 +94,25 @@ function EnsurePlayerControl()
 	EnsureControllingPlayer(LocalController);
 	EnsureInputState(LocalController);
 	EnsureSelectedUnit(LocalController);
+	EnsureCombatUI(LocalController);
 	EnsureFreshTargets();
 	EnsureBodiesOnTiles();
+}
+
+/// When our turn starts, the game keeps the combat interface hidden until its next update, the selection of a soldier.
+/// The frame that starts the turn can come here by itself, once the soldier is selected: updated now (hidden for the
+/// whole turn otherwise, nothing could be aimed).
+function EnsureCombatUI(XComTacticalController LocalController)
+{
+	local XComPresentationLayer TacticalPres;
+
+	TacticalPres = `PRES;
+	if (TacticalPres.m_kTacticalHUD == none || !TacticalPres.m_kTacticalHUD.m_bIgnoreShowUntilInternalUpdate
+		|| TacticalPres.GetLastTurnOverlay() != eTurnOverlay_Local || LocalController.m_bInCinematicMode
+		|| LocalController.GetActiveUnitStateRef().ObjectID <= 0 || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return;
+	TacticalPres.m_kTacticalHUD.ForceUpdate(-1);
+	class'UR_Log'.static.Add("ClientRuleset: our turn started after the selection, combat interface shown");
 }
 
 /// The host's changes come at once, and the game can start showing an enemy's shot before the end of its run (reaction
