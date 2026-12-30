@@ -199,6 +199,7 @@ var int HostCustomizeStep;     // host on the Avenger: the player's soldier's cu
 var int AvNumRefreshes;        // AvengerClientTick: UR_NetSpike.NumScreenRefreshes when the barracks opened
 var UIPanel AvBarracksItem;    // AvengerClientTick: the first entry of the barracks list then (a new one once rebuilt)
 var float AfterActionSince;     // -CampaignEnd, host: when the clients could see the after-action screen
+var float ClockCheckTime;      // client: when the clock's check began (> 0: under way)
 var float PickedSiteTime;      // client: a place picked on the host's geoscape (its flight must not start here)
 var bool bCheckedReadyFollow, bClickedReady, bHostClickedReady; // READY on the squad screen (UR_SquadReady)
 var float ReadyClickedTime;
@@ -255,6 +256,8 @@ var int HostOrdersStep, HostOrdersApplied; // host: #18, the shared orders windo
 var float HostOrdersTime;
 var int HostInstantStep, HostInstantNotices; // host: a proving ground project done at once from the game's screen (HostInstantTick; 3: done)
 var float HostInstantTime;
+var bool bAvOrdersSeen; // client: #18, the host's orders window opened here, not ready yet
+var UR_UIStrategyPolicy HostOrdersScreen; // host: #18, our orders window
 var int AvOrdersStep, AvOrdersCard; // client: #18 (OrdersClientTick; 9: done), the order played
 var float AvOrdersTime;
 var int ConcOrderA, ConcOrderB; // round 7: the orders of players 2 and 3, played in the first wild card slot
@@ -329,6 +332,7 @@ var float AllGoneTime;                          // host: Elapsed when every clie
 var bool bCheckedPartnerAway, bCheckedReshare;  // host: reconnection checks done
 var bool bReconnecting, bReconnectTested, bLoggedRejoin; // client: reconnection scenario
 var int PreviewRetries;    // client, step 2
+var bool bPreviewCleared;  // client, step 130: the preview cleared on purpose, once (#141)
 var int NewTurnPreviewRetries; // client, step 14
 var int HackAbilityID, NumHacks; // client, steps 50-57 (hacking)
 var float HackBaseBefore;        // the hacker's base hacking before the hack (#111: +1 after it)
@@ -1313,7 +1317,7 @@ function HostTick()
 		if (GetSpike().bOwnershipSet)
 		{
 			// (#143: not before, every soldier would be the host's, with no other player's to come near of)
-			if (FromAvenger)
+			if (FromAvenger || (CountSoldiersOf(class'UR_Players'.const.HOST_SLOT) > 0 && CountSoldiersOf(1) > 0)) // (a save made in a co-op mission)
 				CheckMilitia();
 			bShared = true;
 			NumSharedClients = class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOADING);
@@ -1407,6 +1411,7 @@ function HostTick()
 			Check(CountUnitsWithActionPoints(true) > 0, "host: the host's soldiers still have their action points");
 			Check(ShowsEveryReadyClient(class'UR_TurnStatusListener'.static.GetShownText()),
 				"host: the screen says who is ready, each in its colour (" $ class'UR_TurnStatusListener'.static.GetShownText() $ ")");
+			SubmitNoiseAlert();
 			XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()).PerformEndTurn(ePlayerEndTurnType_PlayerInput);
 			Info("host: End turn pressed (every client ready)");
 			NextPhase();
@@ -2717,14 +2722,23 @@ function RunScenario()
 			break;
 		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
 		// Another player's action replayed meanwhile (e.g. sent while we were loading) clears the preview, like
-		// in solo while an action plays; a player moves the mouse again. Same here, up to 3 times.
+		// in solo while an action plays; a player moves the mouse again. Same here, up to 3 times: on another tile
+		// each time, the game only builds a cleared preview again for a new destination (XComPathingPawn.Tick, #141).
 		if (!PreviewStartsOn(PC, Unit.TileLocation) && PreviewRetries < 3)
 		{
 			++PreviewRetries;
 			Info("no movement preview yet (" $ PreviewDesc(PC) $ ", visualizer busy=" $ bBusy $ "), cursor put again");
 			if (!bBusy)
-				PointCursorNear(PC, Unit);
+				PointCursorNear(PC, Unit, true);
 			WaitTime = 0;
+			break;
+		}
+		if (!bPreviewCleared && !bBusy && PreviewStartsOn(PC, Unit.TileLocation))
+		{
+			bPreviewCleared = true;
+			ClearPreview(PC);
+			Info("preview hidden for a moment, cursor still (" $ PreviewDesc(PC) $ ")");
+			GotoStep(130);
 			break;
 		}
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "movement preview attached to the selected soldier at mission start (" $ PreviewDesc(PC) $ ")");
@@ -2743,6 +2757,16 @@ function RunScenario()
 		if (Unit != none && PC.Visualizer_SelectUnit(Unit))
 			EarlyOtherID = Unit.ObjectID;
 		GotoStep(3);
+		break;
+
+	case 130: // #141: shown again by the game, still empty while the cursor stays on its tile, back on another one
+		if (bBusy || WaitTime < 1.0)
+			break;
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		Info("preview after " $ WaitTime $ " s with the cursor still: " $ PreviewDesc(PC));
+		Check(PointCursorNear(PC, Unit, true) && PreviewStartsOn(PC, Unit.TileLocation) && PreviewEndsOn(PC, CursorTile),
+			"movement preview cleared: back once the cursor is on another tile (" $ PreviewDesc(PC) $ ")");
+		GotoStep(2);
 		break;
 
 	case 3: // the host executes the move, the client sees it
@@ -3132,11 +3156,48 @@ function RunScenario()
 			++NewTurnPreviewRetries;
 			Info("new turn: no movement preview yet (" $ PreviewDesc(PC) $ ", visualizer busy=" $ bBusy $ "), cursor put again");
 			if (!bBusy)
-				PointCursorNear(PC, Unit);
+				PointCursorNear(PC, Unit, true);
 			WaitTime = 0;
 			break;
 		}
 		Check(PreviewStartsOn(PC, Unit.TileLocation), "new turn: movement preview attached to the selected soldier (" $ PreviewDesc(PC) $ ")");
+		Check(TacticalHUD.bIsVisible, "new turn: the combat interface is shown (last turn banner " $ `PRES.GetLastTurnOverlay()
+			$ ", waits for an update " $ TacticalHUD.m_bIgnoreShowUntilInternalUpdate $ ")");
+		CheckNoiseAlert();
+		GotoStep(70);
+		break;
+
+	case 70: // #141: the soldier selected under the enemy's banner, our turn shown after (its last frame came by itself)
+		if (bBusy || WaitTime < 1)
+			break;
+		`PRES.UIEndTurn(eTurnOverlay_TheLost);
+		TacticalHUD.ForceUpdate(-1);
+		`PRES.UIEndTurn(eTurnOverlay_Local);
+		Info("late start of our turn: combat interface shown " $ TacticalHUD.bIsVisible);
+		GotoStep(71);
+		break;
+
+	case 71:
+		if (WaitTime < 3 && !TacticalHUD.bIsVisible)
+			break;
+		Check(TacticalHUD.bIsVisible, "late start of our turn: the combat interface comes back (after " $ WaitTime $ " s)");
+		if (!TacticalHUD.bIsVisible)
+			TacticalHUD.ForceUpdate(-1); // (for the rest of the test)
+		// A move the host refuses: PerformPath has already marked the soldier as moving.
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		XGUnit(Unit.GetVisualizer()).m_bIsMoving = true;
+		ResultsAtStart = Spike.NumActionResults;
+		SendUnknownAction(TestUnitID);
+		GotoStep(72);
+		break;
+
+	case 72:
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(TestUnitID));
+		if (WaitTime < 10 && (Spike.NumActionResults == ResultsAtStart || XGUnit(Unit.GetVisualizer()).m_bIsMoving))
+			break;
+		Check(Spike.NumActionResults > ResultsAtStart && Left(Spike.LastActionResult, 7) == "refused", "refused move: the host refused it (" $ Spike.LastActionResult $ ")");
+		Check(!XGUnit(Unit.GetVisualizer()).m_bIsMoving, "refused move: the soldier can move and aim again (after " $ WaitTime $ " s)");
+		XGUnit(Unit.GetVisualizer()).m_bIsMoving = false;
 		GotoStep(15);
 		break;
 
@@ -4227,6 +4288,16 @@ function ClientGeoscapeTick(XComPlayerController PC)
 		Check(Geoscape.m_fTimeScale == 0, "client avenger: our geoscape's time does not run (" $ Geoscape.m_fTimeScale $ ")");
 		// (the test save's campaign is at its final mission: the game does not run the time then, the host sends its clock
 		// once; the clock running is checked in a real game)
+		ClockCheckTime = Elapsed;
+	}
+	if (ClockCheckTime > 0)
+	{
+		Geoscape = `GAME.GetGeoscape();
+		// (a time just received is shown at the next frame)
+		if (!(Spike.bClientHostTime && Geoscape.m_kDateTime.m_iDay == Spike.ClientHostTime.m_iDay && int(Geoscape.m_kDateTime.m_fTime) == int(Spike.ClientHostTime.m_fTime))
+			&& Elapsed - ClockCheckTime < 1)
+			return;
+		ClockCheckTime = 0;
 		Check(Spike.bClientHostTime && Geoscape.m_kDateTime.m_iDay == Spike.ClientHostTime.m_iDay && int(Geoscape.m_kDateTime.m_fTime) == int(Spike.ClientHostTime.m_fTime),
 			"client avenger: our clock is the host's (" $ Spike.NumHostTimes $ " time(s) received, " $ (Spike.NumHostTimes - GeoscapeTimesBefore) $ " on the geoscape, day " $ Geoscape.m_kDateTime.m_iDay $ " " $ int(Geoscape.m_kDateTime.m_fTime) $ " s)");
 		return;
@@ -8986,6 +9057,7 @@ function HostOrdersTick(XComPlayerController PC)
 			HostOrdersStep = 3;
 			return;
 		}
+		HostOrdersScreen = Screen;
 		HostOrdersApplied = GetSpike().NumIntentsApplied;
 		HostOrdersTime = Elapsed;
 		HostOrdersStep = 1;
@@ -8993,7 +9065,11 @@ function HostOrdersTick(XComPlayerController PC)
 	case 1:
 		if (Screen == none)
 		{
-			Fail("avenger: our resistance orders closed before the players' moves");
+			// (Long War of the Chosen turns the orders off: it closes the window as it opens)
+			if (HostOrdersScreen != none && HostOrdersScreen.ClosedByMod != "" && Elapsed - HostOrdersTime < 3)
+				Info("avenger: the resistance orders closed at once by another mod (" $ HostOrdersScreen.ClosedByMod $ "), not tested");
+			else
+				Fail("avenger: our resistance orders closed before the players' moves");
 			HostOrdersStep = 3;
 			return;
 		}
@@ -9257,6 +9333,15 @@ function bool OrdersClientTick(XComPlayerController PC)
 	case 0:
 		if (AvOrdersTime == 0)
 			AvOrdersTime = Elapsed;
+		if (Screen == none && bAvOrdersSeen)
+		{
+			// (the host's test tells whether another mod did it, or fails)
+			Info("client avenger: the host's resistance orders closed as they opened, not tested here");
+			AvOrdersStep = 9;
+			AvClientTime = Elapsed;
+			return false;
+		}
+		bAvOrdersSeen = Screen != none;
 		if (Screen == none || !Screen.bIsInited)
 		{
 			if (Elapsed - AvOrdersTime > 60)
@@ -10729,13 +10814,33 @@ function PlanSquadByGiving()
 		"avenger: the plan is stored on the soldiers, in the campaign (" $ CountStoredFor(Units, GetSpike().PlayerIds[1]) $ " with player 2's id)");
 }
 
+/// An action the host refuses: an ability that does not exist.
+static function SendUnknownAction(int UnitID)
+{
+	local array<byte> Params;
+	local array<TTile> NoTiles;
+
+	class'UR_Actions'.static.AddInt(-1, Params); // ability
+	class'UR_Actions'.static.AddInt(UnitID, Params);
+	class'UR_Actions'.static.AddInt(0, Params); // target, other targets, locations
+	class'UR_Actions'.static.AddInt(0, Params);
+	class'UR_Actions'.static.AddInt(0, Params);
+	NoTiles.Length = 0;
+	class'UR_Actions'.static.AddTiles(NoTiles, Params); // path, waypoints
+	class'UR_Actions'.static.AddTiles(NoTiles, Params);
+	class'UR_Players'.static.SendToHost(class'UR_Actions'.const.CMD_ACTION, Params);
+}
+
 /// What makes the game ignore a click on an ability (UITacticalHUD_AbilityContainer.DirectConfirmAbility, SetAbilityByIndex).
 static function string DescribeRefusedClick(XComTacticalController PC, UITacticalHUD HUD, int Index)
 {
 	local XGUnit Active;
+	local GameRulesCache_Unit UnitCache;
 
 	Active = PC.GetActiveUnit();
-	return "HUD visible " $ HUD.bIsVisible $ ", visualizer busy " $ class'XComGameStateVisualizationMgr'.static.VisualizerBusy()
+	`TACTICALRULES.GetGameRulesCache_Unit(PC.GetActiveUnitStateRef(), UnitCache);
+	return "input " $ PC.GetInputState() $ ", actions " $ UnitCache.AvailableActions.Length $ ", mouse's ability " $ HUD.m_kAbilityHUD.m_iMouseTargetedAbilityIndex
+		$ ", top screen " $ PC.Pres.ScreenStack.GetCurrentScreen() $ ", HUD visible " $ HUD.bIsVisible $ ", visualizer busy " $ class'XComGameStateVisualizationMgr'.static.VisualizerBusy()
 		$ ", blocking " $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation() $ ", soldier " $ (Active != none ? Active.ObjectID : 0)
 		$ " moving " $ (Active != none && Active.m_bIsMoving) $ ", ability " $ Index $ " of " $ HUD.m_kAbilityHUD.m_arrAbilities.Length
 		$ " (" $ HUD.m_kMouseControls.CommandAbilities.Length $ " commands), current " $ HUD.m_kAbilityHUD.m_iCurrentIndex;
@@ -11716,7 +11821,7 @@ function CheckMilitia()
 	foreach Slots(Slot)
 	{
 		if (class'UR_Militia'.static.FindSpot(Slot, Spot, Around) && class'UR_Militia'.static.IsFree(Spot) && !class'UR_Militia'.static.IsAvoided(Spot, Around)
-			&& class'UR_Militia'.static.IsReachable(class'UR_Militia'.static.FindAnchor(Slot, `PARCELMGR.SoldierSpawn.Location), Spot))
+			&& IsReachedByOthers(Slot, Spot))
 		{
 			++NumSpots;
 			Around.AddItem(`XWORLD.GetTileCoordinatesFromPosition(Spot));
@@ -11724,6 +11829,58 @@ function CheckMilitia()
 		}
 	}
 	Check(NumNeed > 0 && NumSpots == Slots.Length, "host: militia: a tile for each player further out, on foot from the others, with the " $ NumNeed $ " around taken (" $ Spots $ ")");
+}
+
+/// Host: a change shown by a function of an object that only the host has, as the Community Highlander's yell of a fleeing
+/// civilian (a client's game closed on it).
+function SubmitNoiseAlert()
+{
+	local XComGameState NewGameState;
+	local UR_VisualizationHolder Holder;
+	local array<XComGameState_Unit> Units;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	Holder = new class'UR_VisualizationHolder';
+	Holder.OriginalFn = ShowNothing;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState(class'UR_ClientRuleset'.const.NOISE_ALERT);
+	XComGameStateContext_ChangeContainer(NewGameState.GetContext()).BuildVisualizationFn = Holder.CallOriginal;
+	NewGameState.ModifyStateObject(class'XComGameState_Unit', Units[0].ObjectID);
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	Info("host: a yell submitted, shown by an object of the host's (frame " $ `XCOMHISTORY.GetCurrentHistoryIndex() $ ")");
+}
+
+static function ShowNothing(XComGameState VisualizeGameState)
+{
+}
+
+/// Client: that change came, our game went on.
+function CheckNoiseAlert()
+{
+	local XComGameStateContext_ChangeContainer Context;
+	local int Index, Count;
+
+	for (Index = `XCOMHISTORY.FindStartStateIndex(); Index <= `XCOMHISTORY.GetCurrentHistoryIndex(); ++Index)
+	{
+		Context = XComGameStateContext_ChangeContainer(`XCOMHISTORY.GetGameStateFromHistory(Index).GetContext());
+		if (Context != none && Context.ChangeInfo == class'UR_ClientRuleset'.const.NOISE_ALERT)
+			++Count;
+	}
+	Check(Count > 0, "new turn: a change shown by an object of the host's did not stop our game (" $ Count $ " here)");
+}
+
+/// On foot from one of the other players' soldiers (not only the first: it may be boxed in by its squad).
+static function bool IsReachedByOthers(int Slot, vector Spot)
+{
+	local array<XComGameState_Unit> Anchors;
+	local XComGameState_Unit Anchor;
+
+	class'UR_Militia'.static.FindAnchors(Slot, Anchors);
+	foreach Anchors(Anchor)
+	{
+		if (class'UR_Militia'.static.IsReachable(Anchor, Spot))
+			return true;
+	}
+	return false;
 }
 
 /// Living enemies (aliens, the Lost): a new mission created as a multiplayer game had none.
@@ -12720,8 +12877,17 @@ static function int FindPairPartner(int HackerID)
 	return Assistants.Length > 0 ? Assistants[0].ObjectID : 0;
 }
 
+/// The preview hidden for one frame, by the game's own code (XComPathingPawn.Tick clears the path of a hidden pawn).
+static function ClearPreview(XComTacticalController PC)
+{
+	PC.m_kPathingPawn.SetVisible(false);
+	PC.m_kPathingPawn.Tick(0);
+}
+
 /// Put the 3D cursor on a reachable tile a few tiles away from the unit, like the mouse would.
-function bool PointCursorNear(XComTacticalController PC, XComGameState_Unit Unit)
+/// bOtherTile: not the preview's last destination, and the preview updated at once (the game puts the cursor back under
+/// the real mouse at the next frame).
+function bool PointCursorNear(XComTacticalController PC, XComGameState_Unit Unit, optional bool bOtherTile)
 {
 	local XComWorldData World;
 	local XGUnit Visualizer;
@@ -12748,11 +12914,15 @@ function bool PointCursorNear(XComTacticalController PC, XComGameState_Unit Unit
 		Position = World.GetPositionFromTileCoordinates(Tile);
 		if (!World.GetFloorTileForPosition(Position, FloorTile))
 			continue;
+		if (bOtherTile && SameTile(FloorTile, PC.m_kPathingPawn.LastDestinationTile))
+			continue;
 		if (Visualizer.m_kReachableTilesCache.BuildPathToTile(FloorTile, Path) && Path.Length > 1)
 		{
 			CursorTile = FloorTile;
 			XCom3DCursor(PC.Pawn).CursorSetLocation(World.GetPositionFromTileCoordinates(FloorTile));
 			Info("cursor put on (" $ FloorTile.X $ "," $ FloorTile.Y $ "," $ FloorTile.Z $ ") near " $ Unit.GetFullName());
+			if (bOtherTile)
+				PC.m_kPathingPawn.Tick(0);
 			return true;
 		}
 	}
@@ -12774,14 +12944,15 @@ static function bool PreviewEndsOn(XComTacticalController PC, TTile Tile)
 
 static function string PreviewDesc(XComTacticalController PC)
 {
-	local TTile First;
+	local TTile First, Dest;
 
+	Dest = PC.m_kPathingPawn.LastDestinationTile;
 	if (PC.m_kPathingPawn.PathTiles.Length == 0)
-		return "no path: pawn hidden " $ PC.m_kPathingPawn.bHidden $ ", mouse over the interface " $ XComInputBase(PC.PlayerInput).TestMouseConsumedByFlash()
+		return "no path: last destination (" $ Dest.X $ "," $ Dest.Y $ "," $ Dest.Z $ "), pawn hidden " $ PC.m_kPathingPawn.bHidden $ ", mouse over the interface " $ XComInputBase(PC.PlayerInput).TestMouseConsumedByFlash()
 			$ ", blocking " $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation() $ ", state being built " $ `TACTICALRULES.BuildingLatentGameState
 			$ ", camera hides it " $ `CAMERASTACK.ActiveCameraHidesBorder(); // (what hides it in ActiveUnit_Moving.Tick)
 	First = PC.m_kPathingPawn.PathTiles[0];
-	return PC.m_kPathingPawn.PathTiles.Length $ " tiles from (" $ First.X $ "," $ First.Y $ "," $ First.Z $ ")";
+	return PC.m_kPathingPawn.PathTiles.Length $ " tiles from (" $ First.X $ "," $ First.Y $ "," $ First.Z $ ") to (" $ Dest.X $ "," $ Dest.Y $ "," $ Dest.Z $ ")";
 }
 
 static function bool SameTile(TTile A, TTile B)

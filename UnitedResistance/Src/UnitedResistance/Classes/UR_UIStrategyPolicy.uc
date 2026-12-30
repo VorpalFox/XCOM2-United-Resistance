@@ -18,6 +18,7 @@ const FOLLOW_INTERVAL = 0.5;
 
 var bool bHostClosed; // client: the host closed its window, ours goes too
 var string SlotsKey;  // the slots as last shown (FollowSlots)
+var string ClosedByMod; // host: the other mod's class that closed our window ("Package.Class"), if any
 
 simulated function OnInit()
 {
@@ -197,6 +198,9 @@ simulated function CloseScreen()
 	ClearTimer(nameof(FollowSlots));
 	if (!class'UR_StrategyClientListener'.static.IsStrategyClient())
 	{
+		ClosedByMod = class'UR_ModCompat'.static.CallingModClass();
+		if (ClosedByMod != "")
+			class'UR_Log'.static.Add("Orders: closed by another mod (" $ ClosedByMod $ ")");
 		super.CloseScreen();
 		return;
 	}
