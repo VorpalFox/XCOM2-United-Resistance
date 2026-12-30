@@ -9058,26 +9058,20 @@ static function string DescribeAmmoProject(XComGameState_Tech Tech)
 	return Text;
 }
 
-/// #132: the test save's experimental ammo deck holds cards of another mod's ammo (FlechetteRounds, ...): drawn, the game
-/// gives no item and shows no window (measured: half the runs). Those cards removed for the test.
-function RemoveMissingAmmoCards()
+/// #136: the test save's experimental ammo deck holds cards of an uninstalled mod's ammo (FlechetteRounds, ...): drawn,
+/// the game gives no item and shows no window. Removed as the save loads (UR_ModCompat.RemoveMissingRewardCards).
+function CheckNoMissingAmmoCards()
 {
-	local X2CardManager CardManager;
 	local array<string> Cards;
-	local string Removed;
-	local int Idx;
+	local string Card, MissingCards;
 
-	CardManager = class'X2CardManager'.static.GetCardManager();
-	CardManager.GetAllCardsInDeck('ExperimentalAmmoRewards', Cards);
-	for (Idx = 0; Idx < Cards.Length; ++Idx)
+	class'X2CardManager'.static.GetCardManager().GetAllCardsInDeck('ExperimentalAmmoRewards', Cards);
+	foreach Cards(Card)
 	{
-		if (class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Cards[Idx])) != none)
-			continue;
-		CardManager.RemoveCardFromDeck('ExperimentalAmmoRewards', Cards[Idx]);
-		Removed $= (Removed != "" ? ", " : "") $ Cards[Idx];
+		if (class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Card)) == none)
+			MissingCards $= (MissingCards != "" ? ", " : "") $ Card;
 	}
-	if (Removed != "")
-		Info("avenger: experimental ammo cards without an item in the test save, removed: " $ Removed);
+	Check(Cards.Length > 0 && MissingCards == "", "avenger: no experimental ammo card without an item (" $ Cards.Length $ " cards" $ (MissingCards != "" ? ", missing: " $ MissingCards : "") $ ")");
 }
 
 /// #132: every alert made, on the stack or not.
@@ -9119,7 +9113,7 @@ function HostInstantTick(XComPlayerController PC)
 			Alert.CloseScreen();
 			return;
 		}
-		RemoveMissingAmmoCards();
+		CheckNoMissingAmmoCards();
 		XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
 		NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: instant experimental ammo");
 		XComHQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', XComHQ.ObjectID));

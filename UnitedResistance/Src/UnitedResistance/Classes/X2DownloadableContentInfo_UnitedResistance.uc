@@ -31,6 +31,7 @@ static event OnLoadedSavedGameToStrategy()
 {
 	class'UR_BiggerMissions'.static.RegisterSquadListener();
 	class'UR_Tweaks'.static.ApplyAcademy(); // (Pincer: solo or co-op known now)
+	class'UR_ModCompat'.static.RemoveMissingRewardCards();
 }
 
 /// A mission leaves the Avenger (XGStrategy, host or solo): its tougher enemies (#96), the Pincer rule (#123).
@@ -44,6 +45,7 @@ static event OnPreMission(XComGameState StartGameState, XComGameState_MissionSit
 static event OnPostMission()
 {
 	class'UR_Ownership'.static.FlushPendingPlans();
+	class'UR_ModCompat'.static.RemoveMissingRewardCards(); // (a save loaded in the mission)
 	ClearMissionContent();
 }
 

@@ -8,7 +8,8 @@
 //           - the game classes both this mod and another one replace (ModClassOverrides: the engine keeps one);
 //           - what is a mod's screen or control: its class comes from a script package that is not the game's nor ours.
 //             On a client, such a screen is view only (UR_StrategyClientListener.DisableControls);
-//           - the squad screen's slots, wherever the screen keeps them (a mod's squad screen may not use m_kSlotList).
+//           - the squad screen's slots, wherever the screen keeps them (a mod's squad screen may not use m_kSlotList);
+//           - the proving ground's decks: the cards an uninstalled mod left in the campaign (#136).
 //  NOTE:    the notes live in UR_NetSpike, for the whole game: texts and counts only, no reference.
 //---------------------------------------------------------------------------------------
 
@@ -398,4 +399,52 @@ static function FindSquadItems(UIPanel Panel, out array<UISquadSelect_ListItem> 
 		else
 			FindSquadItems(Child, Items, Depth + 1);
 	}
+}
+
+//---------------------------------------------------------------------------------------
+// The proving ground's decks
+//---------------------------------------------------------------------------------------
+
+/// A mod's items added to a project's random rewards stay in the campaign's deck once the mod is uninstalled: drawn, the
+/// project is paid and gives nothing (#136). Those cards removed. A deck without a single known item is left alone: a
+/// mod's project may hold something else than items in it.
+static function RemoveMissingRewardCards()
+{
+	local array<X2StrategyElementTemplate> Templates;
+	local X2StrategyElementTemplate Template;
+	local X2TechTemplate Tech;
+	local array<name> Decks;
+
+	if (class'UR_NetSpike'.static.GetRole() == "client")
+		return; // the host draws
+	Templates = class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().GetAllTemplatesOfClass(class'X2TechTemplate');
+	foreach Templates(Template)
+	{
+		Tech = X2TechTemplate(Template);
+		if (Tech == none || Tech.RewardDeck == '' || Decks.Find(Tech.RewardDeck) != INDEX_NONE)
+			continue;
+		Decks.AddItem(Tech.RewardDeck);
+		CleanRewardDeck(Tech.RewardDeck);
+	}
+}
+
+static function CleanRewardDeck(name Deck)
+{
+	local array<string> Cards, MissingCards;
+	local string Card, Text;
+
+	class'X2CardManager'.static.GetCardManager().GetAllCardsInDeck(Deck, Cards);
+	foreach Cards(Card)
+	{
+		if (class'X2ItemTemplateManager'.static.GetItemTemplateManager().FindItemTemplate(name(Card)) == none)
+			MissingCards.AddItem(Card);
+	}
+	if (MissingCards.Length == 0 || MissingCards.Length == Cards.Length)
+		return;
+	foreach MissingCards(Card)
+	{
+		class'X2CardManager'.static.GetCardManager().RemoveCardFromDeck(Deck, Card);
+		Text $= (Text != "" ? ", " : "") $ Card;
+	}
+	class'UR_Log'.static.Add("ModCompat: cards without an item removed from the deck " $ Deck $ ": " $ Text);
 }
