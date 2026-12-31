@@ -633,7 +633,8 @@ function PrepareCleaningCheck()
 	GetSpike().NumUnitsCleaned = 0;
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
 	{
-		if (Unit.GetMyTemplateName() != 'Sectoid' && Unit.GetMyTemplateName() != 'HostileCivilian' && Unit.GetMyTemplateName() != 'AdvTrooperM1')
+		if (Unit.GetMyTemplateName() != 'Sectoid' && Unit.GetMyTemplateName() != 'HostileCivilian' && Unit.GetMyTemplateName() != 'AdvTrooperM1'
+			&& Unit.GetMyTemplateName() != 'PsiZombie')
 			continue;
 		// (the oldest ones: the last mission's stay)
 		if (CleanKeptID == 0 || Unit.ObjectID < CleanKeptID)
@@ -706,8 +707,9 @@ function CheckCleaning()
 	local XComGameState_Item Item;
 	local XComGameState_Unit Carrier;
 	local XComGameState NewGameState;
-	local string MissingDLC;
-	local int Soldiers, Dangling, SaveID, Orphans;
+	local string MissingDLC, LoadedMissingDLC;
+	local int Soldiers, Dangling, SaveID, LoadedSaveID, Orphans;
+	local bool bAccepted, bLoadedAccepted;
 
 	if (GetSpike().NumUnitsCleaned == 0)
 	{
@@ -728,8 +730,13 @@ function CheckCleaning()
 	}
 	Check(Orphans == 0, "history cleaning: no item left of a removed unit (" $ Orphans $ ")");
 	SaveID = `ONLINEEVENTMGR.SaveNameToID("save_" $ class'UR_HistoryCleaner'.static.GetSaveName());
-	Check(SaveID >= 0 && `ONLINEEVENTMGR.CheckSaveVersionRequirements(SaveID) && `ONLINEEVENTMGR.CheckSaveDLCRequirements(SaveID, MissingDLC),
-		"history cleaning: the safety save is there and the game accepts to load it (id " $ SaveID $ ")");
+	Check(SaveID >= 0 && `ONLINEEVENTMGR.CheckSaveVersionRequirements(SaveID), "history cleaning: the safety save is there, its version accepted (id " $ SaveID $ ")");
+	// (a campaign begun with mods absent here: the game says so for each of its saves, the one this test loaded included)
+	LoadedSaveID = `ONLINEEVENTMGR.SaveNameToID(SaveFile);
+	bAccepted = SaveID >= 0 && `ONLINEEVENTMGR.CheckSaveDLCRequirements(SaveID, MissingDLC);
+	bLoadedAccepted = LoadedSaveID >= 0 && `ONLINEEVENTMGR.CheckSaveDLCRequirements(LoadedSaveID, LoadedMissingDLC);
+	Check(bAccepted || (LoadedSaveID >= 0 && !bLoadedAccepted && MissingDLC == LoadedMissingDLC),
+		"history cleaning: the game accepts the safety save as it does the save loaded (" $ bAccepted $ "/" $ bLoadedAccepted $ ", missing '" $ MissingDLC $ "' / '" $ LoadedMissingDLC $ "')");
 	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: the enemy referred to, back");
 	HQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
 	HQ.TutorialSoldier = CleanTutorialRef;
