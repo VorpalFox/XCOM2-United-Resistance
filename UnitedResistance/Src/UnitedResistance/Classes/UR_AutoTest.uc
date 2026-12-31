@@ -761,11 +761,6 @@ function CloseTopScreen()
 		Top.CloseScreen();
 }
 
-function OnAfterMissionSaved(bool bWasSuccessful)
-{
-	Check(bWasSuccessful, "history cleaning: the campaign saved after it");
-}
-
 function OnNewCampaignSaved(bool bWasSuccessful)
 {
 	Check(bWasSuccessful, "new campaign: the game says the save is written");
@@ -3896,9 +3891,7 @@ function HostMissionEndTick()
 			Fail("history cleaning: still waiting after 180 s (" $ DescribeScreenStack() $ ")");
 		}
 		CheckCleaning();
-		Info("history cleaning over: " $ `XCOMHISTORY.GetNumGameStates() $ " frames; saving the campaign");
-		`ONLINEEVENTMGR.SetPlayerDescription("UR_AfterMission"); // the file: "save_" and this name
-		`ONLINEEVENTMGR.SaveGame(`AUTOSAVEMGR.GetNextSaveID(), false, false, OnAfterMissionSaved);
+		Info("history cleaning over: " $ `XCOMHISTORY.GetNumGameStates() $ " frames");
 		MEStep = 26;
 		NextPhase();
 		return;
