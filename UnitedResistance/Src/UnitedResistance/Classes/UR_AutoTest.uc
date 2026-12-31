@@ -3878,6 +3878,8 @@ function HostMissionEndTick()
 			return;
 		}
 		Pass("mission end: the campaign was shared with every client after the after-action screen (" $ int(WaitTime) $ " s)");
+		if (CleanSoldiers == 0)
+			PrepareCleaningCheck(); // (no after-action screen after the final mission; the pop-up on screen holds the cleaning)
 		MEStep = 24;
 		NextPhase();
 		return;
