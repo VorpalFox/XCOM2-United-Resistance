@@ -47,6 +47,7 @@ static event OnPostMission()
 	class'UR_Ownership'.static.FlushPendingPlans();
 	class'UR_ModCompat'.static.RemoveMissingRewardCards(); // (a save loaded in the mission)
 	ClearMissionContent();
+	class'UR_HistoryCleaner'.static.Start(); // #134, #82
 }
 
 /// Back on the Avenger after a mission (host: OnPostMission; client: UR_HQGame.StartMatch, which never runs the game's

@@ -618,6 +618,36 @@ function NewCampaignTick(Actor Runner)
 	}
 }
 
+static function bool HistoryCleanerRuns()
+{
+	local UR_HistoryCleaner Cleaner;
+
+	foreach class'WorldInfo'.static.GetWorldInfo().DynamicActors(class'UR_HistoryCleaner', Cleaner)
+		return true;
+	return false;
+}
+
+/// The pop-ups after a mission, closed one after the other (every 8 s) until the Avenger is free.
+function CloseTopScreen()
+{
+	local UIScreen Top;
+
+	Top = `HQPRES.ScreenStack.GetCurrentScreen();
+	if (Top == none || UIFacilityGrid(Top) != none || UIStrategyMap(Top) != none || Elapsed - LoadScreenTime < 8)
+		return;
+	LoadScreenTime = Elapsed;
+	Info("history cleaning: closing " $ Top.Class.Name);
+	if (UIDialogueBox(Top) != none)
+		CloseDialogs(XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController()));
+	else
+		Top.CloseScreen();
+}
+
+function OnAfterMissionSaved(bool bWasSuccessful)
+{
+	Check(bWasSuccessful, "history cleaning: the campaign saved after it");
+}
+
 function OnNewCampaignSaved(bool bWasSuccessful)
 {
 	Check(bWasSuccessful, "new campaign: the game says the save is written");
@@ -3735,6 +3765,28 @@ function HostMissionEndTick()
 			return;
 		Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == NumClients,
 			"mission end: every client is still on the Avenger 45 s later (" $ class'UR_Players'.static.DescribeStates() $ ")");
+		MEStep = 25;
+		NextPhase();
+		return;
+	case 25: // #134, #82: the past missions' enemies leave the campaign once the Avenger is free (UR_HistoryCleaner)
+		if (HistoryCleanerRuns())
+		{
+			CloseTopScreen();
+			if (WaitTime < 180)
+				return;
+			Fail("history cleaning: still waiting after 180 s (" $ DescribeScreenStack() $ ")");
+		}
+		Info("history cleaning over: " $ `XCOMHISTORY.GetNumGameStates() $ " frames; saving the campaign");
+		`ONLINEEVENTMGR.SetPlayerDescription("UR_AfterMission"); // the file: "save_" and this name
+		`ONLINEEVENTMGR.SaveGame(`AUTOSAVEMGR.GetNextSaveID(), false, false, OnAfterMissionSaved);
+		MEStep = 26;
+		NextPhase();
+		return;
+	case 26: // the players' Avenger still there once the cleaned campaign was sent
+		if (WaitTime < 40)
+			return;
+		Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) == NumClients,
+			"history cleaning: every client is still on the Avenger 40 s later (" $ class'UR_Players'.static.DescribeStates() $ ")");
 		MEStep = 6;
 		NextPhase();
 		return;
@@ -9233,6 +9285,14 @@ function HostInstantTick(XComPlayerController PC)
 		if (Screen == none || Idx >= Screen.m_arrRefs.Length)
 		{
 			Info("avenger: no experimental ammo to start here (" $ (Screen != none ? Screen.m_arrRefs.Length $ " project(s)" : "no project screen") $ "), skipped");
+			HostInstantStep = 2;
+			HostInstantTime = Elapsed;
+			return;
+		}
+		if (!Screen.CanAffordItem(Idx))
+		{
+			Info("avenger: this campaign cannot pay for the experimental ammo, skipped");
+			Screen.CloseScreen();
 			HostInstantStep = 2;
 			HostInstantTime = Elapsed;
 			return;
