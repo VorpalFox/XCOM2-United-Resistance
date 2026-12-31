@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/IM2AG-Seal%20of%20Quality-blue" alt="IM2AG">
   <a href="https://store.steampowered.com/app/593380/XCOM_2_War_of_the_Chosen/"><img src="https://img.shields.io/badge/XCOM%202-War%20of%20the%20Chosen-1f6f8b" alt="XCOM 2: War of the Chosen"></a>
-  <img src="https://img.shields.io/badge/version-4.2-blue" alt="Version 4.2">
+  <img src="https://img.shields.io/badge/version-4.3-blue" alt="Version 4.3">
   <img src="https://img.shields.io/badge/players-2%20to%204-brightgreen" alt="2 to 4 players">
   <img src="https://img.shields.io/badge/language-UnrealScript-orange" alt="UnrealScript">
   <a href="https://github.com/VorpalFox/XCOM2-United-Resistance/commits/main"><img src="https://img.shields.io/github/last-commit/VorpalFox/XCOM2-United-Resistance" alt="Last commit"></a>
@@ -45,6 +45,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 <details>
 <summary><b>📜 Changelog</b></summary>
 
+- **4.3**: lighter long campaigns. The game keeps every enemy of every past mission in the campaign for good: after 62 missions, more than 2,000 of them, written again at each save and each send to the players. Back on the Avenger, solo or as the host, the mod now removes the ordinary enemies and civilians of the missions before the last one, and what they carried. Soldiers, crew, captured soldiers, the Chosen, the rulers and the memorial stay. On that campaign, the freeze at each Avenger change went from 0.74 s to 0.29 s for the host and from 1.8 s to 0.8 s for a player, and a save from 4.4 MB to 2 MB. The effect shows after the next mission. **It is permanent in the campaign**: before the first time, the mod saves the game under the name `UR_BeforeCleaning_` and a number; load it to go back. Nothing is removed in Ironman, nor with a mod that adds its own objects to the campaign, such as Long War of the Chosen.
 - **4.2**: small fixes. In a mission, a player's combat interface no longer stays hidden for a whole turn after the enemies' (nothing could be aimed); a soldier whose move the host refuses no longer stays frozen on its player's screen. With the Community Highlander, a fleeing civilian's yell no longer closes the other players' game. The Resistance militia no longer arrives where it cannot walk to the squad when a soldier is boxed in by the others. When a mod is uninstalled, its experimental ammo, grenades and other rewards no longer stay among those the Proving Ground can draw.
 - **4.1**: everyday mods and the Steam join. Tested with cosmetic mods, Hack Plus, Use My Class, map mods and more; a player who lacks the mission's map goes back to the menu with its name instead of hanging; with Hack Plus, a player's hack gives the reward they chose. An enemy slowed down by reaction fire no longer stays short of its real place on a player's screen. Hosting through Steam shows the session's code to copy and INVITE once it is ready, and a player joining a session without a code is told what to ask the host.
 - **4.0**: mod compatibility. The co-op session adapts to other mods, none known by name: their squad screens, soldier lists, recruitment, windows and squad sizes, squads that infiltrate a mission for days, a journal of the conflicts in the bug reports. Tested with the Community Highlander, robojumper's Squad Select and Long War of the Chosen. Without mods too: a game crash after a map change once a player has connected, players dropped during the host's long movies, a frozen player who lost part of the campaign, a mission summary missing on a player's screen, a shot greyed out with enemies in view, a militia without a free tile.
@@ -124,6 +125,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
   - A mod that sets the squad size turns our **Bigger squads** tweak off.
 - **Campaign rules, not multiplayer rules**: the host runs XCOM 2's own rules, AI and randomness. Nothing is simplified.
 - **The campaign belongs to the host**: the host saves it, flies the Avenger on the geoscape and launches the missions. Anything that spends time stays the host's. What the others may do is set with **PLAYERS' RIGHTS**, in the co-op box once hosting.
+- **Past enemies leave the campaign** (4.3, solo too): permanent, after a save named `UR_BeforeCleaning_` and a number (see the changelog). Not in Ironman, nor with Long War of the Chosen.
 - **No pause** during a co-op session.
 - **Crashes in a mission or when the map changes**, once a player has connected: most likely a bug of the game itself, worked around since version 4.0 ([#146](https://github.com/VorpalFox/XCOM2-United-Resistance/issues/146)). This page used to blame the Steam overlay: it was not loaded in the crashes of December 23 and 24, 2026 that we examined, so turning it off is not a known fix. If your game still crashes, please send a bug report.
 
