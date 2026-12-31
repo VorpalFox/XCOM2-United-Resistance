@@ -9237,6 +9237,14 @@ function HostInstantTick(XComPlayerController PC)
 			HostInstantTime = Elapsed;
 			return;
 		}
+		if (!Screen.CanAffordItem(Idx))
+		{
+			Info("avenger: this campaign cannot pay for the experimental ammo, skipped");
+			Screen.CloseScreen();
+			HostInstantStep = 2;
+			HostInstantTime = Elapsed;
+			return;
+		}
 		HostInstantNotices = GetSpike().NumHostNoticesSent;
 		Info("avenger: experimental ammo bought, instant: " $ Tech.IsInstant() $ " (order flag " $ class'UIUtilities_Strategy'.static.GetXComHQ().bInstantRandomAmmo
 			$ ", paused project: " $ class'UIUtilities_Strategy'.static.GetXComHQ().HasPausedProject(Screen.m_arrRefs[Idx]) $ ", affordable: " $ Screen.CanAffordItem(Idx) $ ")");
