@@ -163,6 +163,8 @@ var int CovertStartedID, CovertCheckFrame; // host: the covert action seen runni
 var bool bCovertRead;                 // host: the running covert action read once (none told at the start)
 var int NumCovertLeft;                // host: soldiers taken back from covert actions their players left (automated test)
 var UR_MarketShortcut MarketShortcut; // the black market in the Avenger's Command shortcuts (GetMarketShortcut)
+var int SafetySaveState;              // host or solo: the save before a campaign's first cleaning (UR_HistoryCleaner.SAFETY_SAVE_...)
+var int NumUnitsCleaned;              // host or solo: the units the last cleaning removed (automated test)
 var UR_HostNotices HostNotices;       // host: what it does itself, told to the players (GetHostNotices)
 var UR_SteamSession SteamSession;     // #108: the Steam online session, the game's own way (GetSteamSession)
 var string HostNoticeLabel;           // host: a player who could not load the mission (its coloured label), see UR_HostTacticalListener
@@ -1347,6 +1349,11 @@ function UR_HostNotices GetHostNotices()
 	if (HostNotices == none)
 		HostNotices = new class'UR_HostNotices';
 	return HostNotices;
+}
+
+function OnSafetySaved(bool bWasSuccessful)
+{
+	SafetySaveState = bWasSuccessful ? class'UR_HistoryCleaner'.const.SAFETY_SAVE_WRITTEN : class'UR_HistoryCleaner'.const.SAFETY_SAVE_FAILED;
 }
 
 /// Client on the host's Avenger, silent host (UR_Latency.CheckHostSilenceOnAvenger): as when the connection closes

@@ -49,6 +49,8 @@
 class UR_AutoTest extends Object config(UnitedResistanceTest);
 
 // Written by tools/autotest.ps1
+var int CleanKeptID, CleanGoneID, CleanSoldiers, CleanDangling; // host: the history cleaning's checks (PrepareCleaningCheck)
+var StateObjectReference CleanTutorialRef;
 var string ProbeCode; // -SteamProbe: the code shown at the first hosting
 var config string Role;        // "host" or "client"; empty = test mode off
 var config string SaveFile;    // host: save to load, e.g. "save_UR_Test"
@@ -616,6 +618,122 @@ function NewCampaignTick(Actor Runner)
 		Finish();
 		return;
 	}
+}
+
+/// Host, on the after-action screen: two enemies of past missions, one of which the campaign refers to (the tutorial's
+/// soldier, unused outside of it), and what must not change.
+function PrepareCleaningCheck()
+{
+	local XComGameState_Unit Unit;
+	local XComGameState_HeadquartersXCom HQ;
+	local XComGameState NewGameState;
+
+	CleanKeptID = 0;
+	CleanGoneID = 0;
+	GetSpike().NumUnitsCleaned = 0;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.GetMyTemplateName() != 'Sectoid' && Unit.GetMyTemplateName() != 'HostileCivilian' && Unit.GetMyTemplateName() != 'AdvTrooperM1')
+			continue;
+		// (the oldest ones: the last mission's stay)
+		if (CleanKeptID == 0 || Unit.ObjectID < CleanKeptID)
+		{
+			CleanGoneID = CleanKeptID;
+			CleanKeptID = Unit.ObjectID;
+		}
+		else if (CleanGoneID == 0 || Unit.ObjectID < CleanGoneID)
+			CleanGoneID = Unit.ObjectID;
+	}
+	CountCampaignPeople(CleanSoldiers, CleanDangling);
+	if (CleanKeptID == 0)
+		return;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: an enemy the campaign refers to");
+	HQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
+	CleanTutorialRef = HQ.TutorialSoldier;
+	HQ.TutorialSoldier.ObjectID = CleanKeptID;
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+}
+
+/// The soldiers in the campaign; the references of the lists of people that lead to nobody.
+static function CountCampaignPeople(out int Soldiers, out int Dangling)
+{
+	local XComGameState_Unit Unit;
+	local XComGameState_HeadquartersXCom HQ;
+	local XComGameState_AdventChosen Chosen;
+	local array<StateObjectReference> Refs;
+	local StateObjectReference Ref;
+
+	Soldiers = 0;
+	Dangling = 0;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.IsSoldier())
+			++Soldiers;
+	}
+	HQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	Refs = HQ.Crew;
+	foreach HQ.DeadCrew(Ref)
+	{
+		Refs.AddItem(Ref);
+	}
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_AdventChosen', Chosen)
+	{
+		foreach Chosen.CapturedSoldiers(Ref)
+		{
+			Refs.AddItem(Ref);
+		}
+	}
+	foreach Refs(Ref)
+	{
+		if (!IsUnitInCampaign(Ref.ObjectID))
+			++Dangling;
+	}
+}
+
+static function bool IsUnitInCampaign(int UnitID)
+{
+	local XComGameState_Unit Unit;
+
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	return Unit != none && !Unit.bRemoved;
+}
+
+/// Host, the cleaning over: the past enemy nothing refers to is gone, the other one and every soldier are there, the
+/// safety save can be loaded.
+function CheckCleaning()
+{
+	local XComGameState_HeadquartersXCom HQ;
+	local XComGameState_Item Item;
+	local XComGameState_Unit Carrier;
+	local XComGameState NewGameState;
+	local string MissingDLC;
+	local int Soldiers, Dangling, SaveID, Orphans;
+
+	if (GetSpike().NumUnitsCleaned == 0)
+	{
+		Info("history cleaning: nothing removed (no past enemies, Ironman, or another mod's objects in the campaign)");
+		return;
+	}
+	Check(IsUnitInCampaign(CleanKeptID), "history cleaning: an enemy the campaign refers to stays (" $ CleanKeptID $ ")");
+	if (CleanGoneID != 0)
+		Check(!IsUnitInCampaign(CleanGoneID), "history cleaning: a past enemy nothing refers to is gone (" $ CleanGoneID $ ", " $ GetSpike().NumUnitsCleaned $ " in all)");
+	CountCampaignPeople(Soldiers, Dangling);
+	Check(Soldiers == CleanSoldiers && Dangling == CleanDangling, "history cleaning: every soldier stays, the crew, the dead and the captured are found ("
+		$ Soldiers $ "/" $ CleanSoldiers $ " soldiers, " $ Dangling $ "/" $ CleanDangling $ " not found)");
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Item', Item)
+	{
+		Carrier = Item.OwnerStateObject.ObjectID > 0 ? XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Item.OwnerStateObject.ObjectID)) : none;
+		if (Carrier != none && Carrier.bRemoved)
+			++Orphans;
+	}
+	Check(Orphans == 0, "history cleaning: no item left of a removed unit (" $ Orphans $ ")");
+	SaveID = `ONLINEEVENTMGR.SaveNameToID("save_" $ class'UR_HistoryCleaner'.static.GetSaveName());
+	Check(SaveID >= 0 && `ONLINEEVENTMGR.CheckSaveVersionRequirements(SaveID) && `ONLINEEVENTMGR.CheckSaveDLCRequirements(SaveID, MissingDLC),
+		"history cleaning: the safety save is there and the game accepts to load it (id " $ SaveID $ ")");
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR autotest: the enemy referred to, back");
+	HQ = XComGameState_HeadquartersXCom(NewGameState.ModifyStateObject(class'XComGameState_HeadquartersXCom', class'UIUtilities_Strategy'.static.GetXComHQ().ObjectID));
+	HQ.TutorialSoldier = CleanTutorialRef;
+	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
 }
 
 static function bool HistoryCleanerRuns()
@@ -3726,6 +3844,7 @@ function HostMissionEndTick()
 				CheckFeatCounts();
 				Check(CountTestChats() >= NumClients, "chat: every player's message on the Avenger reached the host (" $ CountTestChats() $ "/" $ NumClients $ ")");
 				Info("mission end: the host validates the after-action screen");
+				PrepareCleaningCheck();
 				AfterActionScreen().OnContinue();
 				AfterActionSince = 0;
 				WaitTime = 0;
@@ -3776,6 +3895,7 @@ function HostMissionEndTick()
 				return;
 			Fail("history cleaning: still waiting after 180 s (" $ DescribeScreenStack() $ ")");
 		}
+		CheckCleaning();
 		Info("history cleaning over: " $ `XCOMHISTORY.GetNumGameStates() $ " frames; saving the campaign");
 		`ONLINEEVENTMGR.SetPlayerDescription("UR_AfterMission"); // the file: "save_" and this name
 		`ONLINEEVENTMGR.SaveGame(`AUTOSAVEMGR.GetNextSaveID(), false, false, OnAfterMissionSaved);

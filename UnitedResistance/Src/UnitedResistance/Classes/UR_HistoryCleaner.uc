@@ -1,11 +1,12 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_HistoryCleaner.uc
-//  PURPOSE: (prototype, #134 and #82) Host or solo, back on the Avenger after a mission: the ordinary enemies and civilians
-//           of the missions before the last one, and what they carried, leave the campaign. The game keeps them all for good:
-//           after 62 missions, 2,048 of them for 151 soldiers, and every send and save writes them again.
+//  PURPOSE: #134, #82. Host or solo, back on the Avenger after a mission: the ordinary enemies and civilians of the missions
+//           before the last one, and what they carried, leave the campaign. The game keeps them all for good: after 62
+//           missions, 2,048 of them for 151 soldiers, written again at every send to the players and every save.
 //           Marked as removed in a plain game state; the game drops them itself when it archives, at the next mission.
-//           When in doubt, kept: only known ordinary enemies (REMOVABLE), that nothing in the campaign refers to; nothing at
-//           all if another mod has objects of its own in the campaign, or in Ironman (no safety save there).
+//           Permanent in the campaign. When in doubt, kept: only known ordinary enemies (RemovableExact, RemovablePrefixes)
+//           that nothing in the campaign refers to; nothing at all if another mod has objects of its own in the campaign (they
+//           may refer to any unit), nor in Ironman (one save per campaign: no safety save).
 //           Before a campaign's first cleaning, a save of ours: SAVE_NAME and the campaign's start time.
 //           Spawned by the return from a mission (OnPostMission), dies with the map.
 //---------------------------------------------------------------------------------------
@@ -15,6 +16,9 @@ class UR_HistoryCleaner extends Actor;
 const SAVE_NAME = "UR_BeforeCleaning_";
 const CALM_SECONDS = 5.0; // the Avenger free of the return's screens for that long
 const SAVE_TIMEOUT = 60.0;
+const SAFETY_SAVE_ASKED = 1; // UR_NetSpike.SafetySaveState
+const SAFETY_SAVE_WRITTEN = 2;
+const SAFETY_SAVE_FAILED = 3;
 
 struct NameCount
 {
@@ -30,7 +34,7 @@ var array<string> RemovablePrefixes;
 var array<name> GamePackages;
 
 var float CalmTime, SaveTime;
-var bool bSaving, bSaved, bSaveFailed;
+var bool bSaving;
 var array<int> Referenced;      // what the campaign refers to
 var array<NameCount> Removed, Kept; // by template; by reason (the log)
 
@@ -53,7 +57,7 @@ event Tick(float DeltaTime)
 		return;
 	}
 	CalmTime = IsAvengerFree() ? CalmTime + DeltaTime : 0.0;
-	if (CalmTime < CALM_SECONDS)
+	if (CalmTime < CALM_SECONDS || IsSendingCampaign())
 		return;
 	if (!CanClean())
 	{
@@ -69,18 +73,28 @@ event Tick(float DeltaTime)
 	Destroy();
 }
 
-/// The after-action screens and the first pop-ups are over: the Avenger or the Geoscape on top.
+/// The after-action screens and the first pop-ups are over: the Avenger or the Geoscape on top, no mission on its way.
 static function bool IsAvengerFree()
 {
 	local UIScreen Top;
 
-	if (`TACTICALRULES != none || `HQPRES == none || `HQPRES.ScreenStack == none)
+	if (`TACTICALRULES != none || `HQPRES == none || `HQPRES.ScreenStack == none || !`HQPRES.AllowSaving())
 		return false;
+	if (`XCOMHISTORY.GetStartState() != none)
+		return false; // a mission is being launched: nothing may come after its start state
 	if (class'UR_PostMission'.static.HostStage() != class'UR_PostMission'.const.STAGE_NONE
 		&& class'UR_PostMission'.static.HostStage() != class'UR_PostMission'.const.STAGE_GEOSCAPE)
 		return false;
 	Top = `HQPRES.ScreenStack.GetCurrentScreen();
 	return UIFacilityGrid(Top) != none || UIStrategyMap(Top) != none;
+}
+
+/// Host: a player on the main menu waits for the whole campaign, or pieces of the history are still on their way.
+static function bool IsSendingCampaign()
+{
+	if (class'UR_NetSpike'.static.GetRole() != "host")
+		return false;
+	return GetSpike().bHistorySenderBusy || class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_LOBBY) > 0;
 }
 
 /// One per campaign: its start time is the game's only unique mark of a campaign (its number is not).
@@ -126,35 +140,31 @@ function bool CanClean()
 
 function SaveFirst()
 {
+	local UR_NetSpike Spike;
+
+	Spike = GetSpike();
 	bSaving = true;
 	SaveTime = 0;
 	Log("first cleaning of this campaign: saving '" $ GetSaveName() $ "' first");
 	`ONLINEEVENTMGR.SetPlayerDescription(GetSaveName()); // the file: "save_" and this name
-	`ONLINEEVENTMGR.SaveGame(`AUTOSAVEMGR.GetNextSaveID(), false, false, OnSaved);
-}
-
-function OnSaved(bool bWasSuccessful)
-{
-	bSaved = bWasSuccessful;
-	bSaveFailed = !bWasSuccessful;
+	Spike.SafetySaveState = SAFETY_SAVE_ASKED;
+	`ONLINEEVENTMGR.SaveGame(`AUTOSAVEMGR.GetNextSaveID(), false, false, Spike.OnSafetySaved); // (the spike outlives the map)
 }
 
 function WaitForSave(float DeltaTime)
 {
 	SaveTime += DeltaTime;
-	if (bSaveFailed || SaveTime > SAVE_TIMEOUT)
+	if (GetSpike().SafetySaveState == SAFETY_SAVE_FAILED || SaveTime > SAVE_TIMEOUT)
 	{
+		`ONLINEEVENTMGR.SetPlayerDescription(""); // (the game clears it only once written: the player's next save would take it)
 		Log("nothing removed: the safety save was not written");
 		Destroy();
 		return;
 	}
-	if (!bSaved)
+	if (GetSpike().SafetySaveState != SAFETY_SAVE_WRITTEN || `ONLINEEVENTMGR.SaveNameToID("save_" $ GetSaveName()) < 0)
 		return;
-	if (`ONLINEEVENTMGR.SaveNameToID("save_" $ GetSaveName()) < 0)
-		return; // (the list of saves not refreshed yet)
-	// the player may have moved on meanwhile: the calm Avenger again
 	bSaving = false;
-	CalmTime = 0;
+	CalmTime = 0; // the player may have moved on meanwhile
 }
 
 function Clean()
@@ -181,6 +191,7 @@ function Clean()
 		NewGameState.RemoveStateObject(UnitIDs[Idx]);
 	}
 	`XCOMGAME.GameRuleset.SubmitGameState(NewGameState);
+	GetSpike().NumUnitsCleaned = UnitIDs.Length;
 	Log("done in " $ (class'UR_HitchLogger'.static.WallMs(self) - StartMs) $ " ms");
 }
 
@@ -300,6 +311,16 @@ function FindReferences()
 			ReferAll(XComGameState_BattleData(Obj).RewardUnitOriginals);
 			Refer(XComGameState_BattleData(Obj).ChosenRef);
 		}
+		else if (XComGameState_WorldNarrativeActor(Obj) != none)
+			Refer(XComGameState_WorldNarrativeActor(Obj).UnitThatSawMeRef);
+		else if (XComGameState_LootDrop(Obj) != none)
+			ReferAll(XComGameState_LootDrop(Obj).LootableItemRefs);
+		else if (XComGameState_Effect(Obj) != none)
+		{
+			Refer(XComGameState_Effect(Obj).ApplyEffectParameters.SourceStateObjectRef);
+			Refer(XComGameState_Effect(Obj).ApplyEffectParameters.TargetStateObjectRef);
+			Refer(XComGameState_Effect(Obj).CreatedObjectReference);
+		}
 	}
 }
 
@@ -370,6 +391,11 @@ function ReferAll(array<StateObjectReference> Refs)
 //#endregion
 
 //#region Statics
+static function UR_NetSpike GetSpike()
+{
+	return class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+}
+
 static function Log(string Text)
 {
 	class'UR_Log'.static.Add("History cleaning: " $ Text);
