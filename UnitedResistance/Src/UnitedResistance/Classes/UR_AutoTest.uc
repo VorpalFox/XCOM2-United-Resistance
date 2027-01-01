@@ -7359,7 +7359,7 @@ function CheckTweaksWindow()
 		return;
 	bAllOn = true;
 	for (Tweak = 0; Tweak < class'UR_Tweaks'.const.NUM_TWEAKS; ++Tweak)
-		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) != class'UR_Tweaks'.static.IsBlocked(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
+		bAllOn = bAllOn && class'UR_Tweaks'.static.IsOn(Tweak) && Window.GetChildByName(name("UR_Tweak" $ Tweak), false) != none;
 	Check(bAllOn && HasAcademyUnlock() && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: a line per tweak, every one on, Pair Programming and Pincer in the GTS");
 	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING), false));
 	Button.OnClickedDelegate(Button);
@@ -7375,28 +7375,34 @@ function CheckTweaksWindow()
 		&& !HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK) && HasAcademyUnlock(), "host: Pincer switched off: out of the GTS, Pair Programming still in ('" $ class'UR_Settings'.default.DisabledTweaks $ "')");
 	Button.OnClickedDelegate(Button);
 	Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) && HasAcademyUnlock(class'UR_Pincer'.const.PINCER_UNLOCK), "host: Pincer switched on again, back in the GTS");
-	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE), false));
-	if (class'UR_Tweaks'.static.IsBlocked(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE))
-		Check(Button.IsDisabled && Button.Text == Window.m_strOff && !HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK),
-			"host: another mod's squad size: our bigger squads blocked off, out of the GTS");
+	Button = UIButton(Window.GetChildByName(name("UR_Tweak" $ class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS), false));
+	if (class'UR_BiggerMissions'.static.IsSquadSizeModded())
+	{
+		Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS) && !Button.IsDisabled && !HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK),
+			"host: another mod's squad size: bigger missions still on, without Squad Size 0 and III");
+		Button.OnClickedDelegate(Button);
+		Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS) && class'UR_Settings'.default.DisabledTweaks == "SquadSize", "host: another mod's squad size: bigger missions can be switched off");
+		Button.OnClickedDelegate(Button);
+		Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS) && class'UR_Settings'.default.DisabledTweaks == "", "host: another mod's squad size: bigger missions switched on again");
+	}
 	else
 	{
 		Button.OnClickedDelegate(Button);
-		Check(!HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK) && class'UR_Settings'.default.DisabledTweaks == "SquadSize", "host: bigger squads switched off: Squad Size 0 out of the GTS");
+		Check(!HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK) && class'UR_Settings'.default.DisabledTweaks == "SquadSize", "host: bigger missions switched off: Squad Size 0 out of the GTS");
 		Button.OnClickedDelegate(Button);
-		Check(HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK) && class'UR_Settings'.default.DisabledTweaks == "", "host: bigger squads switched on again, Squad Size 0 back in the GTS");
+		Check(HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK) && class'UR_Settings'.default.DisabledTweaks == "", "host: bigger missions switched on again, Squad Size 0 back in the GTS");
 		// #28: as a mod that changes the squad size does
 		SquadSize = class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission;
 		class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = 10;
 		class'UR_Tweaks'.static.ApplyAcademy();
 		Window.UpdateButtons();
-		Check(!class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) && Button.IsDisabled && !HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)
-			&& class'UR_Settings'.default.DisabledTweaks == "", "host: a mod changes the squad size: bigger squads blocked off, the player's choice kept");
+		Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS) && !Button.IsDisabled && !HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK)
+			&& class'UR_Settings'.default.DisabledTweaks == "", "host: a mod changes the squad size: Squad Size 0 out of the GTS, bigger missions still on");
 		class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = SquadSize;
 		class'UR_Tweaks'.static.ApplyAcademy();
 		Window.UpdateButtons();
-		Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) && !Button.IsDisabled && HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK),
-			"host: the game's squad size again: bigger squads back");
+		Check(class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS) && !Button.IsDisabled && HasAcademyUnlock(class'UR_BiggerMissions'.const.SQUAD_SIZE_0_UNLOCK),
+			"host: the game's squad size again: Squad Size 0 back");
 	}
 	Window.CloseScreen();
 }
@@ -11354,7 +11360,7 @@ function CheckSquadSizeUnlocks()
 	Academy = X2FacilityTemplate(Manager.FindStrategyElementTemplate(class'UR_BiggerMissions'.const.ACADEMY));
 	if (!Check(I != none && II != none && III != none && IV != none && Academy != none, "avenger: the GTS's Squad Size 0 to III found"))
 		return;
-	if (class'UR_Tweaks'.static.IsBlocked(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE))
+	if (class'UR_BiggerMissions'.static.IsSquadSizeModded())
 	{
 		Check(Academy.SoldierUnlockTemplates.Find(III.DataName) == INDEX_NONE && Academy.SoldierUnlockTemplates.Find(IV.DataName) == INDEX_NONE,
 			"avenger: another mod's squad size: Squad Size 0 and III out of the GTS");
@@ -11740,11 +11746,131 @@ function bool HostPincerFlankTick()
 			return true;
 		Check(class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_SYNCED) == NumClients,
 			"pincer: the client still synchronized 40 s after the Outflanked enemy (" $ class'UR_Players'.static.DescribeStates() $ ")");
+		CheckBiggerMissionsTweak();
 		PincerStep = 4;
 		Finish();
 		return true;
 	}
 	return true;
+}
+
+/// Host, the scenario's end, the bigger missions tweak off, then on: the enemies' HP sitrep of a mission that starts, a
+/// kill's XP, and the militia of a client whose soldiers are all dead.
+function CheckBiggerMissionsTweak()
+{
+	local array<XComGameState_Unit> Units;
+	local XComGameState NewGameState;
+	local XComGameState_Unit Unit, Killer, Enemy;
+	local int NumDead, CreditsOff, CreditsOn, MilitiaOff, MilitiaOn;
+	local bool bHPOff, bHPOn, bNeeded;
+
+	class'UR_NetSpike'.static.GetXComUnits(Units);
+	foreach Units(Unit)
+	{
+		if (Killer == none && Unit.IsSoldier() && class'UR_Ownership'.static.GetOwner(Unit.ObjectID) == class'UR_Players'.const.HOST_SLOT)
+			Killer = Unit;
+	}
+	Enemy = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PincerTargetID));
+	if (!Check(Killer != none && Enemy != none, "bigger missions: a soldier of ours and an enemy for the test"))
+		return;
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_AutoTest: the client's soldiers dead");
+	foreach Units(Unit)
+	{
+		if (class'UR_Ownership'.static.GetOwner(Unit.ObjectID) != 1)
+			continue;
+		Unit = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', Unit.ObjectID));
+		Unit.SetCurrentStat(eStat_HP, 0);
+		++NumDead;
+	}
+	`TACTICALRULES.SubmitGameState(NewGameState);
+
+	class'UR_Tweaks'.static.SetOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS, false);
+	bHPOff = GetsTougherEnemies();
+	CreditsOff = CountScaledCredits(Killer.ObjectID, Enemy.ObjectID);
+	AnnounceXComTurn();
+	bNeeded = class'UR_Militia'.static.NeedsMilitia(1);
+	MilitiaOff = CountMilitia(1);
+
+	class'UR_Tweaks'.static.SetOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS, true);
+	bHPOn = GetsTougherEnemies();
+	CreditsOn = CountScaledCredits(Killer.ObjectID, Enemy.ObjectID);
+	AnnounceXComTurn();
+	AnnounceXComTurn();
+	MilitiaOn = CountMilitia(1);
+
+	Check(!bHPOff && bHPOn, "bigger missions: a mission's enemies with more HP only with the tweak on (off " $ bHPOff $ ", on " $ bHPOn $ ")");
+	Check(CreditsOff == 0 && CreditsOn == 1, "bigger missions: a kill counts whole with the tweak off, less with it on (reduced: off " $ CreditsOff $ ", on " $ CreditsOn $ ")");
+	Check(NumDead > 0 && bNeeded && MilitiaOff == 0 && MilitiaOn == 1 && CountMilitia(class'UR_Players'.const.HOST_SLOT) == 0,
+		"bigger missions: the client's " $ NumDead $ " soldier(s) dead: no militia with the tweak off (" $ MilitiaOff $ "), one with it on, once (" $ MilitiaOn $ ")");
+}
+
+/// This mission, as if it left the Avenger now: the enemies' HP sitrep added (nothing kept in the history).
+function bool GetsTougherEnemies()
+{
+	local XComGameState NewGameState;
+	local XComGameState_BattleData Battle;
+	local XComGameState_MissionSite Mission;
+	local bool bTougher;
+
+	Battle = XComGameState_BattleData(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData'));
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_AutoTest: a mission starts");
+	Mission = XComGameState_MissionSite(NewGameState.ModifyStateObject(class'XComGameState_MissionSite', Battle.m_iMissionID));
+	Mission.GeneratedMission.SitReps.Length = 0;
+	class'UR_BiggerMissions'.static.AddMissionSitReps(NewGameState, Mission);
+	bTougher = Mission.GeneratedMission.SitReps.Find(class'UR_BiggerMissions'.const.TOUGHER_ENEMIES_SITREP) != INDEX_NONE;
+	`XCOMHISTORY.CleanupPendingGameState(NewGameState);
+	return bTougher;
+}
+
+/// That soldier gets a kill, as the game gives it: the changes of its XP that follow (UR_SharedKills.ScaleKillCredit).
+function int CountScaledCredits(int KillerID, int EnemyID)
+{
+	local XComGameState NewGameState;
+	local XComGameState_Unit Killer, Enemy;
+	local XComGameStateContext_ChangeContainer Context;
+	local int Idx, FirstFrame, Count;
+
+	FirstFrame = `XCOMHISTORY.GetNumGameStates();
+	Enemy = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(EnemyID));
+	NewGameState = class'XComGameStateContext_ChangeContainer'.static.CreateChangeState("UR_AutoTest: a kill");
+	Killer = XComGameState_Unit(NewGameState.ModifyStateObject(class'XComGameState_Unit', KillerID));
+	Killer.SimGetKill(Enemy.GetReference());
+	`TACTICALRULES.SubmitGameState(NewGameState);
+	class'UR_SharedKills'.static.OnUnitDied(Enemy, none, NewGameState, 'UnitDied', none);
+	for (Idx = FirstFrame; Idx < `XCOMHISTORY.GetNumGameStates(); ++Idx)
+	{
+		Context = XComGameStateContext_ChangeContainer(`XCOMHISTORY.GetGameStateFromHistory(Idx).GetContext());
+		if (Context != none && Context.ChangeInfo == "UR_SharedKills.ScaleKillCredit")
+			++Count;
+	}
+	return Count;
+}
+
+/// What the militia hears at the start of each XCOM turn.
+function AnnounceXComTurn()
+{
+	local XComGameState_Player Player;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Player', Player)
+	{
+		if (Player.GetTeam() == eTeam_XCom)
+			break;
+	}
+	class'UR_Militia'.static.OnPlayerTurnBegun(Player, none, none, 'PlayerTurnBegun', none);
+}
+
+/// The militia that came for this player in the mission.
+function int CountMilitia(int Slot)
+{
+	local XComGameState_Unit Unit;
+	local int Count;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (class'UR_Militia'.static.MilitiaSlot(Unit) == Slot)
+			++Count;
+	}
+	return Count;
 }
 
 /// -PincerFlank, host: a soldier of ours and one of the client's teleported on both sides of a visible enemy, the Nth

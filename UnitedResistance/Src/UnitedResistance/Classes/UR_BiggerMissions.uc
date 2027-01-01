@@ -1,7 +1,8 @@
 //---------------------------------------------------------------------------------------
 //  FILE:    UR_BiggerMissions.uc
 //  PURPOSE: Bigger missions (#96). Squad Size 0 and III in solo campaigns too; the tougher enemies (and the XP,
-//           UR_SharedKills) only in a hosted game, the host alone too (UR_Session.IsHosted).
+//           UR_SharedKills) only in a hosted game, the host alone too (UR_Session.IsHosted). All of it, and the
+//           Resistance militia (UR_Militia), under the host's tweak UR_Tweaks.TWEAK_BIGGER_MISSIONS.
 //           - GTS: the game's Squad Size I and II untouched; 0 (Corporal) and III (Major) (UR_AcademyUnlocks) +1
 //             soldier each. The game's GetMaxSoldiersAllowedOnMission only knows I and II by
 //             name: the host (or the solo player) adds a sitrep of ours (UR_SitReps, +1 or +2 soldiers, hidden, never
@@ -71,6 +72,12 @@ static function bool IsSquadSizeModded()
 	Facility = X2FacilityTemplate(class'X2StrategyElementTemplateManager'.static.GetStrategyElementTemplateManager().FindStrategyElementTemplate(ACADEMY));
 	return Facility != none && (Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_I_UNLOCK) == INDEX_NONE
 		|| Facility.SoldierUnlockTemplates.Find(SQUAD_SIZE_II_UNLOCK) == INDEX_NONE);
+}
+
+/// Squad Size 0 and III in this game: the tweak on, and no other mod that manages the squad size (the two would add up).
+static function bool AddsSquadSizes()
+{
+	return class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS) && !IsSquadSizeModded();
 }
 
 //#endregion
@@ -251,7 +258,7 @@ static function ApplySquadSizeSitRep(UISquadSelect Screen, XComGameState NewGame
 	}
 	Screen.SoldierSlotCount = class'X2StrategyGameRulesetDataStructures'.static.GetMaxSoldiersAllowedOnMission(Mission);
 	class'UR_Log'.static.Add("BiggerMissions: squad screen, Squad Size 0/III bonus " $ SquadSizeBonus() $ ", sitrep " $ (Wanted != '' ? string(Wanted) : "none")
-		$ (CanGrowSquad(Mission) ? "" : " (tweak off, fixed or limited squad)") $ ", " $ Screen.SoldierSlotCount $ " slots");
+		$ (CanGrowSquad(Mission) ? "" : " (squad sizes left out, fixed or limited squad)") $ ", " $ Screen.SoldierSlotCount $ " slots");
 }
 
 /// The squad size sitrep the mission should have ('' for none).
@@ -294,12 +301,12 @@ static function int SquadSizeBonus()
 	return Bonus;
 }
 
-/// No bonus with the tweak off (another mod's squad size: UR_Tweaks.IsBlocked), on a mission with a fixed squad, or with a sitrep that limits the squad (Fireteam...).
+/// No bonus with the squad sizes left out (AddsSquadSizes), on a mission with a fixed squad, or with a sitrep that limits the squad (Fireteam...).
 static function bool CanGrowSquad(XComGameState_MissionSite Mission)
 {
 	local X2SitRepEffect_SquadSize Effect;
 
-	if (Mission.GeneratedMission.Mission.MaxSoldiers > 0 || !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE))
+	if (Mission.GeneratedMission.Mission.MaxSoldiers > 0 || !AddsSquadSizes())
 		return false;
 	foreach class'X2SitRepTemplateManager'.static.IterateEffects(class'X2SitRepEffect_SquadSize', Effect, Mission.GeneratedMission.SitReps)
 	{
@@ -365,7 +372,8 @@ static function AddMissionSitReps(XComGameState StartGameState, XComGameState_Mi
 {
 	if (!class'UR_Session'.static.IsHosted())
 		return; // (co-op only: a plain solo game keeps the game's enemies)
-	if (default.HPBonusPercent > 0 && AddHiddenSitRep(StartGameState, MissionState, TOUGHER_ENEMIES_SITREP))
+	if (default.HPBonusPercent > 0 && class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS)
+		&& AddHiddenSitRep(StartGameState, MissionState, TOUGHER_ENEMIES_SITREP))
 		class'UR_Log'.static.Add("BiggerMissions: mission " $ MissionState.GeneratedMission.Mission.MissionName $ ", enemies +" $ default.HPBonusPercent $ "% HP");
 	AddHiddenSitRep(StartGameState, MissionState, class'UR_Pincer'.const.PINCER_SITREP);
 }
