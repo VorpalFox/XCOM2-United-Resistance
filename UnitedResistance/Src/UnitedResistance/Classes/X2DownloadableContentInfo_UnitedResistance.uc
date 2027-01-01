@@ -80,8 +80,8 @@ static function AddAcademyUnlocks()
 	class'UR_Tweaks'.static.ApplyAcademy();
 	`log("GTS: Pair Programming " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PAIR_PROGRAMMING) ? "added" : "left out (tweak off)")
 		$ ", Pincer " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_PINCER) ? "added" : "left out (tweak off)")
-		$ ", Squad Size 0 and III " $ (class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) ? "added"
-			: (class'UR_Tweaks'.static.IsBlocked(class'UR_Tweaks'.const.TWEAK_SQUAD_SIZE) ? "left out (another mod changes the squad size)" : "left out (tweak off)")),, 'UnitedResistance');
+		$ ", Squad Size 0 and III " $ (class'UR_BiggerMissions'.static.AddsSquadSizes() ? "added"
+			: (class'UR_BiggerMissions'.static.IsSquadSizeModded() ? "left out (another mod changes the squad size)" : "left out (tweak off)")),, 'UnitedResistance');
 }
 
 /// Ability rules that must change for the mod's class overrides to work (see UR_AbilityRules).

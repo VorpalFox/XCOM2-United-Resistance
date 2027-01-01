@@ -122,7 +122,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - **Other mods**: use the same ones on every side. A window lists the differences when a player joins. A mission on a map from a mod a player lacks: they leave the session with a message, and the host plays their soldiers until they are back with the mod.
   - Tested by automated games for two on one PC, not in a long real campaign yet: the **Community Highlander**, **robojumper's Squad Select** and **Long War of the Chosen** (Avenger, recruitment, infiltration, missions, most class abilities). Keep a copy of your save, and please report what goes wrong.
   - A screen that a mod adds from scratch (Long War's Resistance management) shows on the host only.
-  - A mod that sets the squad size turns our **Bigger squads** tweak off.
+  - A mod that sets the squad size leaves our Squad Size 0 and III out; the rest of **Bigger missions** stays.
 - **Campaign rules, not multiplayer rules**: the host runs XCOM 2's own rules, AI and randomness. Nothing is simplified.
 - **The campaign belongs to the host**: the host saves it, flies the Avenger on the geoscape and launches the missions. Anything that spends time stays the host's. What the others may do is set with **PLAYERS' RIGHTS**, in the co-op box once hosting.
 - **Past enemies leave the campaign** (4.3, solo too): permanent, after a save named `UR_BeforeCleaning_` and a number (see the changelog). Not in Ironman, nor with Long War of the Chosen.
@@ -138,7 +138,7 @@ The full plan: [milestones](https://github.com/VorpalFox/XCOM2-United-Resistance
 - 🗜️ **Flanking**: bought in the Guerrilla Tactics School, an enemy caught between two players' soldiers is flanked (20% more damage).
 - 💻 **Pair Programming**: a hacker gets part of the hacking skill of any Specialist standing next to them. A hack gives +1 hacking to the hacker and the helpers.
 
-The host switches Pair Programming, Flanking, cross-player bonds (soldiers of different players bond 20% faster) and bigger squads (Squad Size 0 and III) on or off with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default.
+The host switches Pair Programming, Flanking, cross-player bonds (soldiers of different players bond 20% faster) and Bigger missions (everything in its line above) on or off with **TWEAKS**, next to PLAYERS' RIGHTS in the co-op box once hosting. They are all on by default.
 
 ## 🐞 Found a bug?
 

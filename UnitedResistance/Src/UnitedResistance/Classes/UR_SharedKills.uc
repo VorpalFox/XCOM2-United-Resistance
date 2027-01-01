@@ -10,7 +10,7 @@
 //           Host only, from the 'UnitDied' event (X2EventListener_UnitedResistance): the new values reach the players
 //           with the history, no command of our own.
 //           XP, the whole co-op campaign, the host alone too (#96, not in a plain solo game): each kill credits KillCreditScale of a kill to its killer, through
-//           the same fractions (the game's whole kill taken back from KillCount).
+//           the same fractions (the game's whole kill taken back from KillCount). Part of the bigger missions tweak.
 //---------------------------------------------------------------------------------------
 
 class UR_SharedKills extends Object config(Game);
@@ -32,7 +32,7 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 	Killer = FindKiller(Dead, GameState);
 	if (Killer == none)
 		return ELR_NoInterrupt; // nobody got the kill (environment, a unit that earns none): nothing to share
-	if (default.KillCreditScale > 0 && default.KillCreditScale < 1 && IsCampaignHost())
+	if (default.KillCreditScale > 0 && default.KillCreditScale < 1 && IsCampaignHost() && class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS))
 		ScaleKillCredit(Dead, Killer);
 	if (default.AssistKillShare <= 0 || !class'UR_Session'.static.IsCoopHostActive())
 		return ELR_NoInterrupt;

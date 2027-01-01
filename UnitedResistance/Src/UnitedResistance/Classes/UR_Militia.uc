@@ -12,6 +12,7 @@
 //           banner says so and it is tried again each turn), concealed if XCOM's squad concealment still holds (never spotted). The player controls it (ownership table sent at once). A banner on every machine
 //           ("Resistance reinforcements for <player>", the militia's name; the visualization of its game state).
 //           Mission-provided and not in the squad: no XP, no loot, it leaves with the Resistance after the mission.
+//           A tweak of the host's (UR_Tweaks.TWEAK_BIGGER_MISSIONS): off, none comes.
 //           The unit carries unit value UR_MilitiaFor (the player's slot + 1): once per mission, the same on reload.
 //---------------------------------------------------------------------------------------
 
@@ -51,7 +52,8 @@ static function EventListenerReturn OnPlayerTurnBegun(Object EventData, Object E
 	local int Slot;
 
 	Player = XComGameState_Player(EventData);
-	if (Player == none || Player.GetTeam() != eTeam_XCom || !class'UR_Session'.static.IsCoopHostActive())
+	if (Player == none || Player.GetTeam() != eTeam_XCom || !class'UR_Session'.static.IsCoopHostActive()
+		|| !class'UR_Tweaks'.static.IsOn(class'UR_Tweaks'.const.TWEAK_BIGGER_MISSIONS))
 		return ELR_NoInterrupt;
 	class'UR_Players'.static.GetPlayingSlots(Slots);
 	foreach Slots(Slot)
