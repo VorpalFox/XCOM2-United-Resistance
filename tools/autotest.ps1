@@ -92,6 +92,7 @@
 #                    the client: cut, it must come back by itself. Then the host's game is killed: noticed in 30 s or so.
 #   -PincerFlank     #139, with -HostInMission: Flanking bought, the host puts a soldier of each player on both sides of
 #                    a visible enemy; it must be Outflanked on both machines and the client keep running.
+#                    At the end, the bigger missions tweak off then on: HP sitrep, XP of a kill, militia.
 #   -ClientLogReport #63: once the clients are synchronized in the mission, the host sends a bug report to the test
 #                    server (started and stopped here, its output printed at the end): it must carry each client's log.
 #                    Then a client sends one: it must carry the host's and the other clients' logs, gathered by the host.
