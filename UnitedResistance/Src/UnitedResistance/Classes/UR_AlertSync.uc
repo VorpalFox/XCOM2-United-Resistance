@@ -254,16 +254,38 @@ static function ListScreens(XComHQPresentationLayer Pres, out array<name> Names)
 static function UIScreen BindNewScreen(UR_NetSpike Spike, XComHQPresentationLayer Pres, const out array<name> Before, class<UIScreen> ScreenClass, string Id)
 {
 	local UIScreen Screen;
+	local int Idx;
 
 	foreach Pres.ScreenStack.Screens(Screen)
 	{
 		if (Screen.bIsRemoved || !ClassIsChildOf(Screen.Class, ScreenClass) || Before.Find(Screen.Name) != INDEX_NONE)
 			continue;
+		// (names start again on each map: a window of an earlier one, its closing never received, hid this one, #154)
+		for (Idx = 0; Idx < Spike.ClientAlertHostIds.Length; ++Idx)
+		{
+			if (Spike.ClientAlertHostIds[Idx] == Id || Spike.ClientAlertScreenNames[Idx] == string(Screen.Name))
+				Spike.ClientAlertHostIds[Idx] = "";
+		}
 		Spike.ClientAlertHostIds.AddItem(Id);
 		Spike.ClientAlertScreenNames.AddItem(string(Screen.Name));
 		return Screen;
 	}
 	return none;
+}
+
+/// Client: the copy of a window the host has not closed yet.
+static function bool IsOpenHostCopy(UIScreen Screen)
+{
+	local UR_NetSpike Spike;
+	local int Idx;
+
+	Spike = class'X2DownloadableContentInfo_UnitedResistance'.static.FindNetSpike();
+	for (Idx = 0; Spike != none && Idx < Spike.ClientAlertHostIds.Length; ++Idx)
+	{
+		if (Spike.ClientAlertHostIds[Idx] != "" && Spike.ClientAlertScreenNames[Idx] == string(Screen.Name))
+			return true;
+	}
+	return false;
 }
 
 /// Client: the game's callback of an alert whose action only takes the player somewhere (a room, a soldier's promotion),

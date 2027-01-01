@@ -262,6 +262,7 @@ var bool bAvOrdersSeen; // client: #18, the host's orders window opened here, no
 var UR_UIStrategyPolicy HostOrdersScreen; // host: #18, our orders window
 var int AvOrdersStep, AvOrdersCard; // client: #18 (OrdersClientTick; 9: done), the order played
 var float AvOrdersTime;
+var bool bHostMonthEndShown; // host: #154, the end of the month's ADVENT operations opened (HostOrdersTick)
 var int ConcOrderA, ConcOrderB; // round 7: the orders of players 2 and 3, played in the first wild card slot
 var int AvSoldierSlotID, AvSoldierID, AvIntentRefused, AvStatesBefore; // AvengerClientTick: #104 (91 to 98), the soldier slot, our soldier
 var int AvCovertActionID, AvCovertSlotID, AvCovertUnitID; // CovertClientTick: #17 (120 to 129), the action, its slot, our soldier
@@ -4148,7 +4149,7 @@ function ClientHostScreenTick(XComPlayerController PC)
 {
 	local UIScreen Screen;
 
-	if (bCheckedHostScreenClosed)
+	if (bCheckedHostScreenClosed || AvOrdersStep < 9) // (#154: the end of the month's own first, OrdersClientTick)
 		return;
 	Screen = PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations');
 	if (!bCheckedHostScreenShown)
@@ -9215,7 +9216,8 @@ function bool ClientConcurrencyTick(XComPlayerController PC)
 	return true;
 }
 
-/// -FromAvenger, host, #18: the end of the month's resistance orders opened once the players are on the Avenger (shared,
+/// -FromAvenger, host, #154, #18: the end of the month as the game plays it: the ADVENT operations, closed after a few
+/// seconds, open the resistance orders. Opened once the players are on the Avenger (shared,
 /// blocking them), closed once a player played and took back an order (OrdersClientTick), without confirming them.
 function HostOrdersTick(XComPlayerController PC)
 {
@@ -9230,7 +9232,18 @@ function HostOrdersTick(XComPlayerController PC)
 		if (!bHostIntentSetup || HostAvengerSince == 0 || Elapsed - HostAvengerSince < 8
 			|| class'UR_Players'.static.CountClients(class'UR_Players'.const.STATE_AVENGER) < NumClients)
 			return;
-		XComHQPresentationLayer(PC.Pres).UIStrategyPolicy(true, true);
+		if (!bHostMonthEndShown)
+		{
+			bHostMonthEndShown = true;
+			HostOrdersTime = Elapsed;
+			Info("avenger: the host opens the end of the month's ADVENT operations");
+			XComHQPresentationLayer(PC.Pres).UIAdventOperations(true);
+			return;
+		}
+		if (Elapsed - HostOrdersTime < 6)
+			return;
+		if (PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations') != none)
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations').CloseScreen(); // (the game opens the orders)
 		Screen = UR_UIStrategyPolicy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy'));
 		if (!Check(Screen != none && Screen.IsShared(), "avenger: the end of the month's resistance orders open, ours, shared"))
 		{
@@ -9641,6 +9654,38 @@ function bool OrdersClientTick(XComPlayerController PC)
 			return true;
 		}
 		Pass("client avenger: the orders closed here with the host's");
+		AvOrdersStep = 7;
+		AvOrdersTime = Elapsed;
+		return true;
+	case 7:
+		// #154: our ADVENT operations, still open under the orders, closed: our game must not open orders of its own
+		if (Elapsed - AvOrdersTime < 2)
+			return true;
+		AvOrdersStep = 8;
+		AvOrdersTime = Elapsed;
+		if (Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations') != none, "client avenger: the end of the month's ADVENT operations still open here"))
+			PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIAdventOperations').CloseScreen();
+		return true;
+	case 8:
+		if (Elapsed - AvOrdersTime < 3)
+			return true;
+		if (!Check(Screen == none, "client avenger: closing the ADVENT operations opens no resistance orders here (#154)"))
+			Screen.CloseScreen();
+		// one our game opens by itself all the same: the player can close it
+		XComHQPresentationLayer(PC.Pres).UIStrategyPolicy(true, true);
+		Screen = UR_UIStrategyPolicy(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy'));
+		AvOrdersStep = 5;
+		AvOrdersTime = Elapsed;
+		Check(Screen != none, "client avenger: resistance orders opened by our own game");
+		return true;
+	case 5:
+		if (Elapsed - AvOrdersTime < 2)
+			return true;
+		if (Screen != none)
+		{
+			Screen.CloseScreen();
+			Check(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UIStrategyPolicy') == none, "client avenger: orders that are not the host's can be closed here (#154)");
+		}
 		AvOrdersStep = 9;
 		AvClientTime = Elapsed;
 		return false;

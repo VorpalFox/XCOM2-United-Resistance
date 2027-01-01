@@ -3,6 +3,7 @@
 //  PURPOSE: #18, the resistance orders screen (ModClassOverride). At the end of the month (bResistanceReport) in a
 //           co-op session it is a shared window: it opens on every player with the host's (UR_AlertSync), a player
 //           cannot close it (no Continue, Escape and its other ways refused): it closes with the host's (HostClosed).
+//           One that is not the copy of an open window of the host can be closed: nothing else would close it (#154).
 //           Every player drags the cards; on a client a move is an intent the host runs (UR_Intents.Orders), the game's
 //           code changing nothing here. Every side follows the slots as they change, whoever moved a card (FollowSlots).
 //           Elsewhere (a client looking at the orders during the month, a single-player game), the game's screen.
@@ -53,6 +54,12 @@ function bool IsShared()
 function bool IsSharedClient()
 {
 	return bResistanceReport && class'UR_StrategyClientListener'.static.IsStrategyClient();
+}
+
+/// Client: the copy of a window still open on the host, which closes it (#154: any other one is the player's to close).
+function bool IsHeldByHost()
+{
+	return IsSharedClient() && !bHostClosed && class'UR_AlertSync'.static.IsOpenHostCopy(self);
 }
 
 /// Client: the game's "the screen is open" state is the host's (its own window submits it).
@@ -154,7 +161,7 @@ simulated function OnClickedContinue()
 {
 	if (IsSharedClient())
 	{
-		RefuseClosing();
+		CloseScreen(); // (refused while the host's is open; the game's code confirms the orders, the host's to do)
 		return;
 	}
 	super.OnClickedContinue();
@@ -167,7 +174,7 @@ simulated function bool OnUnrealCommand(int cmd, int arg)
 		|| cmd == class'UIUtilities_Input'.const.FXS_KEY_ENTER))
 	{
 		if (CheckInputIsReleaseOrDirectionRepeat(cmd, arg))
-			RefuseClosing();
+			CloseScreen();
 		return true;
 	}
 	return super.OnUnrealCommand(cmd, arg);
@@ -177,7 +184,7 @@ simulated function bool OnUnrealCommand(int cmd, int arg)
 simulated function UpdateNavHelp()
 {
 	super.UpdateNavHelp();
-	if (IsSharedClient() && NavHelp != none)
+	if (IsHeldByHost() && NavHelp != none)
 		NavHelp.ClearButtonHelp();
 }
 
@@ -190,7 +197,7 @@ function RefuseClosing()
 /// Client: closed only with the host's (HostClosed); the covert actions that follow it on the host are the host's.
 simulated function CloseScreen()
 {
-	if (IsSharedClient() && !bHostClosed)
+	if (IsHeldByHost())
 	{
 		RefuseClosing();
 		return;

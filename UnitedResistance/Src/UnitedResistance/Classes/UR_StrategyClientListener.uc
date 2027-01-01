@@ -176,6 +176,10 @@ function ApplyTo(UIScreen Screen)
 		TakeShortcutClicks(UIAvengerHUD(Screen).Shortcuts);
 	if (UIAlert(Screen) != none)
 		ArrangeClientAlert(UIAlert(Screen));
+	// #154: closed at the end of the month, the ADVENT operations open the resistance orders: here the host's window does,
+	// not ours (nothing closed that one, the player was stuck)
+	if (UIAdventOperations(Screen) != none)
+		UIAdventOperations(Screen).bResistanceReport = false;
 	if (UR_UISquadSelect(Screen) != none)
 		class'UR_SquadReady'.static.ClientUpdate(UR_UISquadSelect(Screen), self);
 	if (UIArmory_MainMenu(Screen) != none)
@@ -441,6 +445,12 @@ static function bool IsSharedOrders(UIScreen Screen)
 	return UR_UIStrategyPolicy(Screen) != none && UR_UIStrategyPolicy(Screen).IsSharedClient();
 }
 
+/// #154: the same, still open on the host: no CLOSE button.
+static function bool IsHeldOrders(UIScreen Screen)
+{
+	return UR_UIStrategyPolicy(Screen) != none && UR_UIStrategyPolicy(Screen).IsHeldByHost();
+}
+
 /// The game's overlay windows (rule of 2026-12-05, playtest 3: shown with the host's, closed by each player on its own
 /// game, never with the host's): alerts, the loot screen, research report, faction, end of month, Chosen...
 static function bool IsOverlayScreen(UIScreen Screen)
@@ -472,7 +482,7 @@ function UpdateDismissButton(XComHQPresentationLayer Pres)
 	if (Pres == none || Spike == none)
 		return;
 	Top = Pres.ScreenStack.GetCurrentScreen();
-	bShow = Top != none && UIAlert(Top) == none && !IsGameMissionWindow(Top) && !IsSharedOrders(Top)
+	bShow = Top != none && UIAlert(Top) == none && !IsGameMissionWindow(Top) && !IsHeldOrders(Top)
 		&& (IsOverlayScreen(Top) || Spike.ClientAlertScreenNames.Find(string(Top.Name)) != INDEX_NONE);
 	Holder = Pres.m_kAvengerHUD;
 	if (Pres.StrategyMap2D != none)
