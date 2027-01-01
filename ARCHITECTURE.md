@@ -139,6 +139,16 @@ When the host is on its Avenger, the players of the session get its campaign:
 - **Client**: opens `Avenger_Root`. `UR_HQGame` replaces the Avenger's game class and rebuilds the base from the received history, like a loaded save without a file.
 - **Afterwards**: every change of the host's history goes to the players as a partial history.
 
+### Past missions' enemies
+
+The game sends and saves the whole history each time, and never forgets a unit: the cost of a change on the Avenger follows the number of objects (#134, #82). `UR_HistoryCleaner`, host or solo, removes the ordinary enemies and civilians of the missions before the last one, and their items:
+
+- **When**: spawned by `OnPostMission`, it waits for 5 s with the Avenger or the Geoscape on top: no screen of the return, no save being written, no mission on its way, no history being sent.
+- **What**: a unit goes only if its template is a known ordinary one **and** nothing in the campaign refers to it (`FindReferences`: headquarters, crew, dead, squads, slots, rewards, projects, battles, Chosen, items...). When in doubt, it stays. A new kind of game state that refers to units must be added there.
+- **Never**: in Ironman (one save per campaign, so no safety save), nor when an object of the campaign belongs to a package that is not the game's (Long War of the Chosen: its objects may refer to any unit).
+- **Safety save**: before a campaign's first cleaning, `UR_BeforeCleaning_` and the digits of the campaign's start time (its number is not unique). No save written, nothing removed.
+- **How**: `RemoveStateObject` in one plain game state, sent to the players like any other. The game drops the removed objects itself when it archives its history, at the next mission: the gain comes then.
+
 ### What a client may do
 
 - **Its own soldiers**: armory, loadout, promotions, customization, dismissal, giving a soldier to another player (`UR_UIGiveSoldier`).
@@ -240,6 +250,7 @@ The players send reports from the game in one step (`UR_BugReport`): the game's 
 | `UR_CoopPoster`, `UR_Photobooth_CoopAutoGen`, `UR_CoopPosterListener` | #125: the co-op poster. On its mission summary the host picks the best soldiers of each player from the debrief's numbers (most kills, then damage dealt; alive and fit for the photobooth: 2 each with 2-3 players, 1 each with 4, 6 at most) and a formation that holds them, and sends the choice with the text (the mission's name, the players' names). Every player takes the same poster at once on its own summary (a subclass of the game's tactical auto-gen, our soldiers and formation, our text set before the capture), in its gallery for the campaign; the game's poster is skipped. The host's Continue waits for every poster (15 s at most). Fewer than 2 players on it: the game's poster. |
 | `UR_SharedKills`, `X2EventListener_UnitedResistance` | Co-op extras (README): the host splits half a kill between the soldiers of the other players who damaged an enemy during the turn it died (`AssistKillShare`, `XComGame.ini`); the fractions are kept on the soldier until they make a whole kill. In a hosted game (the host alone too, not a plain solo game), a kill credits its killer with 0.9 kill through the same fractions (`KillCreditScale`, #96). |
 | `UR_ShellListener`, `UR_HostTacticalListener`, `UR_PauseMenuListener`, `UR_UIWaitPlayers`, `UR_UITransfer`, `UR_UICodeBox`, `UR_UISpinner` | Menus: the co-op box (hosting through Steam: a spinner, then INVITE and the code to copy, or the script to run), automatic sharing, the pause menu's Co-op entry, waiting for the players, the transfer screen. |
+| `UR_HistoryCleaner` | Host or solo, back from a mission: the past missions' enemies leave the campaign (section 4). |
 | `UR_StrategyListener`, `UR_StrategyMarker`, `UR_ServerProbe` | Host back on the Avenger: the end of the shared mission, and the server check. |
 | `UR_HQGame` and section 4 | The shared Avenger. |
 | `UR_Session`, `UR_HostRuleset`, section 5 | Solo rules kept in a session. |
