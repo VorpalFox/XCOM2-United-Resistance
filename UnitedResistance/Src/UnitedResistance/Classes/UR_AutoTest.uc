@@ -262,6 +262,7 @@ var bool bAvOrdersSeen; // client: #18, the host's orders window opened here, no
 var UR_UIStrategyPolicy HostOrdersScreen; // host: #18, our orders window
 var int AvOrdersStep, AvOrdersCard; // client: #18 (OrdersClientTick; 9: done), the order played
 var float AvOrdersTime;
+var int OwnSquadSize; // client: our game's squad size before the test changes it (ClientSquadTick)
 var bool bHostMonthEndShown; // host: #154, the end of the month's ADVENT operations opened (HostOrdersTick)
 var int ConcOrderA, ConcOrderB; // round 7: the orders of players 2 and 3, played in the first wild card slot
 var int AvSoldierSlotID, AvSoldierID, AvIntentRefused, AvStatesBefore; // AvengerClientTick: #104 (91 to 98), the soldier slot, our soldier
@@ -4514,7 +4515,11 @@ function ClientSquadTick(XComPlayerController PC)
 		return;
 	Squad = UR_UISquadSelect(PC.Pres.ScreenStack.GetFirstInstanceOf(class'UISquadSelect'));
 	if (Squad == none)
+	{
+		if (OwnSquadSize == 0)
+			OwnSquadSize = class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission;
 		class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = 3; // (a mod's squad size of ours, not the host's: #28)
+	}
 	if (Squad == none || (!Squad.bIsVisible && SquadStep != 3)) // (3: the game's soldier list over it)
 	{
 		SquadSeenTime = 0;
@@ -11474,7 +11479,7 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 	local array<UISquadSelect_ListItem> Items;
 	local XComGameState_MissionSite Mission;
 	local bool bGrows, bGameList;
-	local int Slot;
+	local int Slot, TestSquadSize;
 
 	class'UR_ModCompat'.static.GetSquadItems(Squad, Items);
 	bGameList = Squad.m_kSlotList != none && Squad.m_kSlotList.ItemCount > 0; // (else a mod's screen, which places its slots itself)
@@ -11485,7 +11490,12 @@ function CheckBigSquad(string Who, UISquadSelect Squad, int ExpectedSlots)
 		Info(Who $ ": Squad Size III only, " $ Squad.SoldierSlotCount $ " squad slots, " $ Items.Length $ " in the list (the +2 checks are for 0 and III)");
 		return;
 	}
+	// (client: as the host sees it, without the squad size the test gave our game)
+	TestSquadSize = class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission;
+	if (OwnSquadSize > 0)
+		class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = OwnSquadSize;
 	bGrows = class'UR_BiggerMissions'.static.CanGrowSquad(Mission);
+	class'X2StrategyGameRulesetDataStructures'.default.m_iMaxSoldiersOnMission = TestSquadSize;
 	if (SquadSlots > 0 && class'UR_HQGame'.static.IsStrategyClient())
 		bGrows = false; // (the test's squad size is the host's only: its tweak is blocked there)
 	Check((Mission.GeneratedMission.SitReps.Find(class'UR_BiggerMissions'.const.SQUAD_PLUS_2_SITREP) != INDEX_NONE) == bGrows,
