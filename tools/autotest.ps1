@@ -46,6 +46,9 @@
 #                    adds classes, the soldiers stay as they are and use all their attacks.
 #   -EnemyTurns N    with -ModAbilities: no ability, N enemy turns in a row, our soldiers on overwatch, both games compared after each.
 #   -ModSkip A,B     with -ModAbilities: without these abilities, done in another run ("attack with <item>" for an item).
+#   -RandomPlay N    N actions drawn at random on a mission save (moves, abilities, soldiers given, ends of turn), by the host and
+#                    the client, often at the same moment; both games compared after each round. -RandomSeed: the draws' seed
+#                    (one of its own by default, written in the log). See UR_TestRandom.uc.
 #   -FinalMission    with -FromAvenger: the squad screen of the save's final mission (its wounded soldiers warning).
 #   -LoadInMission   with -MissionEnd: the host loads the save from the mission instead of leaving it. The host's loads
 #                    of these scenarios go through the load screen, like a player (UR_UILoadGame).
@@ -123,6 +126,8 @@ param(
     [string]$ModSkip = "",
     [string]$ModEnemies = "",
     [int]$EnemyTurns = 0,
+    [int]$RandomPlay = 0,
+    [int]$RandomSeed = 0,
     [int]$SquadSlots = 0,
     [switch]$HostQuits,
     [switch]$TransferCancel,
@@ -149,6 +154,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($RandomPlay -gt 0) { $ModAbilities = $true }
+if ($RandomPlay -gt 0 -and $RandomSeed -eq 0) { $RandomSeed = Get-Random -Minimum 1 -Maximum 1000000 }
 
 if ($ReportSpike -or $SteamProbe -or $NewCampaign) { $Clients = 0 }
 elseif ($Clients -lt 1 -or $Clients -gt 3) { throw "-Clients must be 1, 2 or 3 (4 players at most)." }
@@ -221,6 +229,8 @@ function Write-TestConfig([string]$Path, [string]$Role, [string]$ValidUntil, [bo
         "ModSkip=$ModSkip",
         "ModEnemies=$ModEnemies",
         "EnemyTurns=$EnemyTurns",
+        "RandomPlay=$RandomPlay",
+        "RandomSeed=$RandomSeed",
         "MindControl=$(if ($MindControl) { 'True' } else { 'False' })",
         "FakeContentDiff=$(if ($ContentDiff) { 'True' } else { 'False' })",
         "ReportToWorker=$(if ($ReportToWorker) { 'True' } else { 'False' })",

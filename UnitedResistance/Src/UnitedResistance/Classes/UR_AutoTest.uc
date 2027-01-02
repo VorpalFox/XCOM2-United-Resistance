@@ -70,6 +70,8 @@ var config string ModClasses;  // with ModAbilities: only these soldier classes 
 var config string ModEnemies;  // -ModEnemies, with ModAbilities: these enemies (character templates, e.g. an alien ruler) instead of the mod's
 var config int EnemyTurns;     // -EnemyTurns N, with ModAbilities: no ability, N enemy turns in a row, compared after each
 var config string ModSkip;     // with ModAbilities: abilities done in another run (comma-separated, as the AUTOTEST ABILITY lines name them)
+var config int RandomPlay;     // -RandomPlay N, with ModAbilities: N actions drawn at random instead of the mod's (UR_TestRandom)
+var config int RandomSeed;     // with RandomPlay: the draws' seed
 var UR_TestAbilities Abilities;
 var bool bAbilitiesPrepared;
 var config bool FormedSquad;   // with FromAvenger: a squad formed by a mod, sent to the mission's spot, launched from there days later (HostFormedTick)
@@ -1377,7 +1379,7 @@ function HostTick()
 	NetMgr = class'UR_NetSpike'.static.GetNetMgr();
 	if (MindControl && bQuicksaveTested)
 		HostMindControlTick();
-	if (Player2Losses > 0)
+	if (Player2Losses > 0 && RandomPlay == 0) // (random play: the client does not come back, UR_TestRandom.CheckLost)
 	{
 		HostReconnectTick();
 		return;
@@ -1579,7 +1581,10 @@ function UR_TestAbilities GetAbilities()
 {
 	if (Abilities == none)
 	{
-		Abilities = new class'UR_TestAbilities';
+		if (RandomPlay > 0)
+			Abilities = new class'UR_TestRandom';
+		else
+			Abilities = new class'UR_TestAbilities';
 		Abilities.Test = self;
 	}
 	return Abilities;
